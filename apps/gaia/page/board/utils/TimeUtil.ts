@@ -9,6 +9,8 @@ import { MILLISECONDS_PER_MINUTE } from '../../shared/constants/TimeUnits.ts';
 
 const SHORTEST_NAMED_DURATION = 'under a minute';
 
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
 /** The board's `limits` fields a stamp is cut by, named here so a stamp needs none of the board's other fields. */
 export interface TimestampSlices {
   readonly dateAndClockLength:    number;
@@ -42,6 +44,14 @@ function yearOf(calendarDate: string): string {
 function calendarDateOf(epochMilliseconds: number): string {
   const moment = new Date(epochMilliseconds);
   return `${moment.getFullYear()}-${monthAndDayOf(moment)}`;
+}
+
+/** "28 November" of a calendar date such as `2026-11-28`; `null` for text that names no month and day. */
+function dayAndMonthTextOf(calendarDate: string): string | null {
+  const [, month, day] = calendarDate.split('-').map(Number);
+  const monthName = month === undefined ? undefined : MONTH_NAMES[month - 1];
+  if (monthName === undefined || day === undefined || Number.isNaN(day)) return null;
+  return `${String(day)} ${monthName}`;
 }
 
 function fullStampText(stamp: string, slices: TimestampSlices): string {
@@ -145,6 +155,7 @@ export const TimeUtil = {
   calendarDateOf,
   clockOf,
   monthAndDayOf,
+  dayAndMonthTextOf,
   fullStampText,
   stampIsFromDay,
   shortStampText,

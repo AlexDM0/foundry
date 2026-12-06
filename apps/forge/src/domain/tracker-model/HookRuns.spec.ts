@@ -157,15 +157,17 @@ describe('a blocking no returns the work to the agent of its hook point', () => 
     return world;
   }
 
-  test('before any code, after the spec, the ticket goes back to draft for User', () => {
+  test('before any code, after the ticket step, the ticket goes back to draft and the ticket\'s agent gets the findings in its file\'s session', () => {
     const world = saidNoAt('after-the-spec-or-ticket-step', 'submitted', 'draft');
     expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
     expect(world.board.hookPointOfTicket('001')).toBeNull();
     expect(world.tickets[0]?.frontmatter.status).toBe('draft');
-    expect(world.records.at(-1)).toMatchObject({ kind: 'hook-point-left', fields: { how: 'returned', hookId: 'hook-1' } });
+    expect(world.records.at(-2)).toMatchObject({ kind: 'hook-point-left', fields: { how: 'returned', hookId: 'hook-1' } });
+    expect(world.records.at(-1)).toMatchObject({ kind: 'ticket-document-message-queued', fields: { document: 'ticket.md', messageId: 'M1' } });
+    expect(world.board.artifactSessions().sessionOf('001', 'ticket.md')?.messages.map((message) => message.from)).toEqual(['board']);
   });
 
-  test('after the plan the planner takes the work back: a message names the hook and its findings, and its agent is launched next', () => {
+  test('after the plan the planner takes the work back: a message names the hook and its findings, the plan\'s step opens again, and its agent is launched next', () => {
     const judges: DocumentMoveJudges = {
       bodyGapsOf:       () => [],
       conflictNoticeOf: (proposal) => `Example notice: ${proposal.proposalId} conflicted.`,
@@ -200,6 +202,15 @@ describe('a blocking no returns the work to the agent of its hook point', () => 
     const plan = world.board.editedDocumentsOf('001')?.documents.find((document) => document.kind === 'plan');
     expect(plan?.session.messages).toEqual([expect.objectContaining({ from: 'board', state: 'queued', text: 'Example agent hook-1 said no: The plan names no test' })]);
     expect(world.follow()).toEqual([{ kind: 'launch-document-agent', ticketId: '001', document: 'plan' }]);
+    expect(plan?.session.readyAtNumber).toBeUndefined();
+    const corrected = documents.propose('001', 'plan', 'J6', {
+      baseNumber: 1,
+      edits:      [{
+        fromLine: 1, toLine: 1, originalLines: ['# Example plan'], replacementLines: ['# Example plan', '', 'Test the basket.']
+      }],
+      summary: 'Name the test'
+    }, judges, AT);
+    expect(corrected.proposal.state).toBe('applied');
   });
 
   test('after the ticket a blocking no can only halt for User: nothing is returned', () => {
@@ -311,5 +322,91 @@ describe('a crash between a hook\'s verdict and its record', () => {
     const restarted = world.restart();
     expect(restarted.follow()).toEqual([]);
     expect(restarted.jobs()).toHaveLength(1);
+  });
+});
+
+describe('User\'s accept of a hook\'s red', () => {
+  /** A hook that reads the code says no and halts for User; a hook after it returns the work, so the ticket passes the hook point again. */
+  function haltedWorld(): HookRunWorld {
+    const world = builtWorld([scriptHookOf('hook-1', { whenItSaysNo: HALTS, codeAccess: 'snapshot' }), agentHookOf('hook-9', { whenItSaysNo: RETURNS_TWICE })]);
+    world.follow();
+    world.endRun({ outcome: 'said-no', findings: ['The example check failed'] });
+    return world;
+  }
+
+  test('a no that halts for User waits with its findings, and nothing runs until User acts', () => {
+    const world = haltedWorld();
+    expect(world.board.hookWaitsOf()).toMatchObject([{ hookId: 'hook-1', waitsFor: 'said-no', findings: ['The example check failed'] }]);
+    expect(world.follow()).toEqual([]);
+  });
+
+  test('the accept lets the flow go on past the red, logged with who accepted which run\'s no and why', () => {
+    const world = haltedWorld();
+    const redJobId = world.records.findLast((record) => record.kind === 'job-ended')?.jobId;
+    world.board.acceptHookRed('001', 'hook-1', 'The example check is known to fail on this branch', AT);
+    expect(world.records.at(-1)).toMatchObject({
+      kind:     'hook-red-accepted',
+      ticketId: '001',
+      fields:   {
+        hookPoint:    'after-the-build',
+        hookId:       'hook-1',
+        jobId:        redJobId,
+        by:           'USER',
+        reason:       'The example check is known to fail on this branch',
+        readsVersion: `code ${HANDED_OVER_COMMIT}`,
+      },
+    });
+    world.follow();
+    expect(launchedRunOf(world).hookId).toBe('hook-9');
+  });
+
+  test('the accept is refused without a reason, at a hook that did not say no, and the red is not moved past by hand', () => {
+    const world = haltedWorld();
+    expect(() => world.board.acceptHookRed('001', 'hook-1', ' ', AT)).toThrow('hook-move-without-reason');
+    expect(() => world.board.acceptHookRed('001', 'hook-9', 'Not its turn', AT)).toThrow('hook-not-waiting');
+    expect(() => world.board.moveTicketPastHook('001', 'hook-1', 'Past the red', AT)).toThrow('hook-not-waiting');
+    world.board.askToRunHookAgain('001', 'hook-1', 'The example service is back', AT);
+    expect(() => world.board.acceptHookRed('001', 'hook-1', 'It is due', AT)).toThrow('hook-not-waiting');
+  });
+
+  test('a no that returns the work by itself has no red to accept: the work goes back as the hook says', () => {
+    const world = builtWorld([agentHookOf('hook-1', { whenItSaysNo: RETURNS_TWICE })]);
+    world.follow();
+    world.endRun({ outcome: 'said-no', findings: ['The example is wrong'] });
+    expect(() => world.board.acceptHookRed('001', 'hook-1', 'Past the returned work', AT)).toThrow('hook-not-waiting');
+    expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
+  });
+
+  test('a no that returns the work has a red to accept once its count parked the ticket, and the hook then stands passed', () => {
+    const world = builtWorld([agentHookOf('hook-1', { whenItSaysNo: RETURNS_TWICE })]);
+    world.follow();
+    world.endRun({ outcome: 'said-no', findings: ['The example is wrong'] });
+    for (let returned = 0; returned < 2; returned += 1) {
+      expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
+      world.board.enterHookPoint('001', { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(`${returned}`.repeat(40)) }, AT);
+      world.follow();
+      world.endRun({ outcome: 'said-no', findings: ['Still wrong'] });
+    }
+    expect(stepKindsOf(world.follow())).toEqual(['park']);
+    expect(world.board.hookWaitsOf()).toMatchObject([{ hookId: 'hook-1', waitsFor: 'said-no' }]);
+    world.board.acceptHookRed('001', 'hook-1', 'The example finding is accepted', AT);
+    expect(world.records.at(-1)).toMatchObject({ kind: 'hook-red-accepted', fields: { hookId: 'hook-1', reason: 'The example finding is accepted' } });
+    expect(world.board.hookWaitsOf()).toEqual([]);
+    expect(world.board.hookRunStandingsOf('001')).toEqual([{ hookId: 'hook-1', standing: { standing: 'passed' } }]);
+  });
+
+  test('the accept holds for the version it accepted: on a new commit the hook runs again, on the same one it stays passed', () => {
+    const returnedAt = (commit: string): HookRunWorld => {
+      const world = haltedWorld();
+      world.board.acceptHookRed('001', 'hook-1', 'Known to fail', AT);
+      world.follow();
+      world.endRun({ outcome: 'said-no', findings: ['The example is wrong'] });
+      expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
+      world.board.enterHookPoint('001', { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(commit) }, AT);
+      world.follow();
+      return world;
+    };
+    expect(launchedRunOf(returnedAt(LATER_COMMIT)).hookId).toBe('hook-1');
+    expect(launchedRunOf(returnedAt(HANDED_OVER_COMMIT)).hookId).toBe('hook-9');
   });
 });

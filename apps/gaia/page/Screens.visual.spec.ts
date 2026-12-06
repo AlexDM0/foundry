@@ -1,7 +1,7 @@
 /**
- * The visual pass's screens: each artboard the page builds, painted from its fixture as a whole document a browser opens at 1440 x 1016,
- * in both themes, with no artboard left out and each showing the state its artboard draws. The by-eye comparison itself is not a spec: it
- * opens `screenDocumentOf` for each screen with reduced motion forced, since the package's pulse and dialog entry run even with motion off.
+ * The visual pass's screens: each artboard the page builds but the pipeline's, painted from its fixture as a whole document a browser opens
+ * at 1440 x 1016, in both themes, each showing the state its artboard draws. The by-eye comparison itself is not a spec: it opens
+ * `screenDocumentOf` for each screen with reduced motion forced, since the package's pulse and dialog entry run even with motion off.
  */
 import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
@@ -33,22 +33,13 @@ import {
   MONITOR_WARNING_SCREENS,
   OUTAGE_ENDINGS_SCREENS,
   type PageArtboard,
-  pipelineDocumentScreenDocumentOf,
-  pipelineDocumentScreenMarkupOf,
-  PIPELINE_EDIT_SCREENS,
   TICKET_ARTIFACTS_SCREENS,
   ticketArtifactsScreenDocumentOf,
   ticketArtifactsScreenMarkupOf,
-  PIPELINE_VIEW_SCREENS,
-  pipelineViewScreenDocumentOf,
-  pipelineViewScreenMarkupOf,
   RESTART_PENDING_SCREENS,
   screenDocumentOf,
   SCREEN_THEMES,
   screenMarkupOf,
-  SETUP_SCREENS,
-  setupScreenDocumentOf,
-  setupScreenMarkupOf,
   SPLASH_MARK_SIZE_PIXELS,
   SPLASH_PAGE_PATH,
   SPLASH_SCREENS,
@@ -67,16 +58,13 @@ import {
   whatNotifiesDocumentOf,
   whatNotifiesMarkupOf,
 } from './testing/ArtboardScreens.tsx';
-import { DesignSystemStylesheet }         from './testing/DesignSystemStylesheet.ts';
-import { type MarkupElement, MarkupTree } from './testing/MarkupTree.ts';
-import { PackageStylesheet }              from './testing/PackageStylesheet.ts';
-import { PIPELINE_DOCUMENT_SCREENS }      from './testing/PipelineDocumentArtboards.tsx';
-import { TRACK_SCREENS }                  from './testing/TrackArtboards.tsx';
+import { DesignSystemStylesheet }           from './testing/DesignSystemStylesheet.ts';
+import { type MarkupElement, MarkupTree }   from './testing/MarkupTree.ts';
+import { PackageStylesheet }                from './testing/PackageStylesheet.ts';
+import { COLOUR_VALUE, ScreenMarkupChecks } from './testing/ScreenMarkupChecks.ts';
+import { TRACK_SCREENS }                    from './testing/TrackArtboards.tsx';
 
 const STYLESHEETS = ['tokens.css', 'gaia.css'].map((fileName) => readFileSync(join(import.meta.dir, 'styles', fileName), 'utf8'));
-
-/** A colour written as a value: what only tokens.css may hold. */
-const COLOUR_VALUE = /oklch\(|rgba?\(|hsla?\(|#[0-9a-f]{3,8}\b|\bcolor:/i;
 
 /** Every screen painted from the page: each artboard, and each state the owner added over one. */
 const PAINTED_OVER_ARTBOARDS: readonly ArtboardScreen[] = [
@@ -117,13 +105,6 @@ function onlyThemeButtonOf(markup: string): MarkupElement {
   return MarkupTree.onlyElementIn(MarkupTree.parse(markup), MarkupTree.withRole('button', /^Theme: /));
 }
 
-function elementsLabelled(scope: MarkupElement, label: string | RegExp): MarkupElement[] {
-  return MarkupTree.elementsIn(scope, (element) => {
-    const ariaLabel = element.attributes['aria-label'];
-    return ariaLabel !== undefined && (typeof label === 'string' ? ariaLabel === label : label.test(ariaLabel));
-  });
-}
-
 function elementsReading(scope: MarkupElement, text: string): MarkupElement[] {
   return MarkupTree.elementsIn(scope, (element) => MarkupTree.textOf(element) === text);
 }
@@ -144,10 +125,6 @@ function restartPendingStepsIn(scope: MarkupElement): MarkupElement[] {
 }
 
 const PRIMARY_BUTTON = () => MarkupTree.variantAttributesOf(createElement(Button, { label: 'Example' }), createElement(Button, { label: 'Example', emphasis: 'primary' }));
-
-function inlineStylesOf(markup: string): string[] {
-  return [...markup.matchAll(/ style="([^"]*)"/g)].map(([, style = '']) => style);
-}
 
 describe('the screens of the visual pass', () => {
   test('paints every artboard the page builds, each from its own artboard source', () => {
@@ -210,7 +187,7 @@ describe('the screens of the visual pass', () => {
       for (const theme of SCREEN_THEMES) {
         const markup = screenMarkupOf(screen, theme);
         expect(markup).not.toContain('<style');
-        for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        for (const inlineStyle of ScreenMarkupChecks.inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
       }
     }
   });
@@ -235,7 +212,7 @@ describe('each screen shows the state its artboard draws', () => {
         const markup = whatNotifiesMarkupOf(screen, theme);
         expect(markup).toContain('>5 of 7 on<');
         expect(MarkupTree.elementsIn(MarkupTree.parse(markup), MarkupTree.withRole('checkbox'))).toHaveLength(7);
-        for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        for (const inlineStyle of ScreenMarkupChecks.inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
         const screenDocument = whatNotifiesDocumentOf(screen, theme);
         expect(screenDocument).toContain(`data-theme="${theme}"`);
         expect(screenDocument).toContain('dialog.showModal()');
@@ -262,7 +239,7 @@ describe('each screen shows the state its artboard draws', () => {
     expect(MarkupTree.elementsIn(tree, (element) => MarkupTree.withClass('gaia-agents-group')(element) && MarkupTree.withRole('rowgroup')(element))).toHaveLength(4);
     const selectedRow = selectedOf(markup);
     expect(MarkupTree.roleOf(selectedRow)).toBe('row');
-    expect(elementsLabelled(selectedRow, 'Example Storefront, J4')).toHaveLength(1);
+    expect(ScreenMarkupChecks.elementsLabelled(selectedRow, 'Example Storefront, J4')).toHaveLength(1);
     expect(elementsReading(selectedRow, 'J4').length).toBeGreaterThan(0);
     expect(markup).toContain('Open J4 in its forge');
   });
@@ -403,7 +380,7 @@ describe('the restart an update left pending, over the artboard it changes', () 
     const tree = MarkupTree.parse(markup);
     expect(restartPendingStepsIn(tree)).toHaveLength(1);
     const heldLook = MarkupTree.onlyElementIn(tree, (element) => (
-      MarkupTree.withClass('gaia-attention-look')(element) && elementsLabelled(element, 'Example Mobile App: Launches held.').length > 0
+      MarkupTree.withClass('gaia-attention-look')(element) && ScreenMarkupChecks.elementsLabelled(element, 'Example Mobile App: Launches held.').length > 0
     ));
     const [pendingStep, ...otherPendingSteps] = restartPendingStepsIn(heldLook);
     if (pendingStep === undefined) throw new Error('Example Mobile App\'s callout holds no pending restart.');
@@ -491,7 +468,7 @@ describe('the warnings of monitor contract 2, over the artboard that shows each'
     const looks = MarkupTree.elementsIn(MarkupTree.parse(markup), MarkupTree.withClass('gaia-attention-look'));
     expect(looks).toHaveLength(3);
     const [restartLook = MarkupTree.parse('')] = looks;
-    expect(elementsLabelled(restartLook, 'Invoice Service: Restart failed.')).toHaveLength(1);
+    expect(ScreenMarkupChecks.elementsLabelled(restartLook, 'Invoice Service: Restart failed.')).toHaveLength(1);
     expect(MarkupTree.textOf(restartLook)).toContain(RESTART_FAILED_SENTENCE);
     expect(MarkupTree.elementsIn(restartLook, MarkupTree.withRole('link', 'Open'))).toHaveLength(1);
   });
@@ -543,17 +520,14 @@ describe('C3, the launcher\'s splash, opened as the file it is', () => {
 });
 
 /** What each documents artboard shows that no other does, in the words the page draws. */
-const TICKET_DOCUMENT_SCREEN_STATES: Readonly<Record<number, readonly string[]>> = {
-  1:  ['Reading package.json for C2', 'Approve spec · start Plan', 'Plan · after spec'],
+const TICKET_DOCUMENT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
+  1:  ['Reading package.json for C2', 'Sign off spec.md', 'Example Storefront›Tickets›In draft›#004 Account pages dark mode›spec.md'],
   2:  ['C3 · § 2 Outcome · line 11 · Preview', 'The agent gets the quote, its section and lines 9–13.'],
   3:  ['C3 · lines 17–23 · Code', '§ 3 Behaviour › mermaid block Theme flow'],
-  4:  ['Spec agent proposes · line 29 only', 'Waiting on you · 1 edit to review', 'spec · v4 · 1 edit proposed'],
-  5:  ['Replying to C3 · started on v5', 'Queue ⌘↵', 'Queued for the agent', 'spec · v6 · editing', 'You changed line 34 while the agent works.'],
+  4:  ['Spec agent proposes · line 29 only', 'Waiting on you · 1 edit to review', '1 edit proposed'],
+  5:  ['Replying to C3 · started on v5', 'Queue ⌘↵', 'Queued for the agent', 'Editing', 'You changed line 34 while the agent works.'],
   6:  ['C3 · § 3 Behaviour · line 20 · Preview', 'The agent gets the node, its section and lines 18–22.'],
-  7:  ['What the plan names', 'Unresolved · 2', 'Approve plan · start build', 'Waiting on you · 2 unresolved places'],
-  8:  ['Approve plan again · start build', 'then Build · held', 'The spec changed after this plan was approved', 'Plan agent proposes, for spec v6'],
   11: [
-    'Example Storefront›Tickets›In draft›#004 Account pages dark mode',
     'Next waiting on you ›',
     '1 question open',
     'E7 · § 3 Behaviour · line 16',
@@ -564,23 +538,31 @@ const TICKET_DOCUMENT_SCREEN_STATES: Readonly<Record<number, readonly string[]>>
     '✓ E8',
     'Waiting on your 1 answer · reads v4',
   ],
+  ED3: ['test-criteria.md', '7d02', 'Changes since 51ab', 'Test criteria ran again · +2, ~1', 'Editing agent', 'C1', 'Sign off test-criteria.md'],
+  ED7: [
+    'Changes since 51ab',
+    'Editing agent proposes · line 3 only',
+    '1 edit proposed',
+    'Waiting on you · 1 edit to review',
+    'Apply or discard the agent\'s edit first',
+  ],
 };
 
 describe('the ticket document screens', () => {
-  test('artboards 1 to 8 and 11 are each painted once', () => {
-    expect(TICKET_DOCUMENT_SCREENS.map((screen) => screen.artboard)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 11]);
+  test('artboards 1 to 6, 11, ED3 and ED7 are each painted once', () => {
+    expect(TICKET_DOCUMENT_SCREENS.map((screen) => screen.artboard)).toEqual([1, 2, 3, 4, 5, 6, 11, 'ED3', 'ED7']);
   });
 
   test('each screen shows the state its artboard draws', () => {
     for (const screen of TICKET_DOCUMENT_SCREENS) {
       const text = MarkupTree.textOf(MarkupTree.parse(ticketDocumentScreenMarkupOf(screen)));
-      for (const shown of TICKET_DOCUMENT_SCREEN_STATES[screen.artboard] ?? []) expect([screen.artboard, text.includes(shown)]).toEqual([screen.artboard, true]);
+      for (const shown of TICKET_DOCUMENT_SCREEN_STATES[String(screen.artboard)] ?? []) expect([screen.artboard, text.includes(shown)]).toEqual([screen.artboard, true]);
     }
   });
 
   test('a screen holds no colour of its own, and its document names its theme and links the documents\' stylesheet', () => {
     for (const screen of TICKET_DOCUMENT_SCREENS) {
-      for (const inlineStyle of inlineStylesOf(ticketDocumentScreenMarkupOf(screen))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+      for (const inlineStyle of ScreenMarkupChecks.inlineStylesOf(ticketDocumentScreenMarkupOf(screen))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
       for (const theme of SCREEN_THEMES) {
         const screenDocument = ticketDocumentScreenDocumentOf(screen, theme);
         expect([screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('.board-document-page')]).toEqual([true, true]);
@@ -589,172 +571,7 @@ describe('the ticket document screens', () => {
   });
 });
 
-/** What each pipeline documents artboard shows, in the words the page draws: 9 the Ticket phase open, 10 the reviewer's documents. */
-const PIPELINE_DOCUMENT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  9:  ['Phase 1 of 4', 'How a ticket is written', 'Human spec review', 'plan.md', 'An approved plan'],
-  10: ['Phase 3 of 4', 'Pipeline documents', 'Reads the spec and the plan, always.', 'Reset to default'],
-};
-
-describe('the pipeline document screens', () => {
-  test('artboards 9 and 10 are each painted once', () => {
-    expect(PIPELINE_DOCUMENT_SCREENS.map((screen) => screen.artboard)).toEqual(['9', '10']);
-  });
-
-  test('each screen shows the phase and the state its artboard draws', () => {
-    for (const screen of PIPELINE_DOCUMENT_SCREENS) {
-      const text = MarkupTree.textOf(MarkupTree.parse(pipelineDocumentScreenMarkupOf(screen, 'light')));
-      for (const shown of PIPELINE_DOCUMENT_SCREEN_STATES[screen.artboard] ?? []) expect([screen.artboard, text.includes(shown)]).toEqual([screen.artboard, true]);
-    }
-  });
-
-  test('a screen holds no colour of its own, its document names its theme, and only artboard 10 opens a dialog', () => {
-    for (const screen of PIPELINE_DOCUMENT_SCREENS) {
-      for (const theme of SCREEN_THEMES) {
-        for (const inlineStyle of inlineStylesOf(pipelineDocumentScreenMarkupOf(screen, theme))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
-        const screenDocument = pipelineDocumentScreenDocumentOf(screen, theme);
-        expect([screen.artboard, screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('showModal()')])
-          .toEqual([screen.artboard, true, screen.artboard === '10']);
-      }
-    }
-  });
-});
-
-/** What each screen of view mode shows, in the words the page draws, by its mark. */
-const PIPELINE_VIEW_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  PV1: ['Your pipeline', 'Spec, then plan', 'You approve the code', 'Version 3 · applied 08:30 by you · a draft with 4 changes', 'Continue editing', 'lint'],
-  PV2: ['Earlier versions', 'Version 2', 'Applied 10 November, 11:40', 'Version 1', 'Applied at setup, 3 November'],
-  PV3: ['Artifacts', 'With the ticket', 'Delivered by Spec', 'Delivered by Plan', 'Delivered by Architecture check', 'Expects', 'Exactly one', 'Signed off at', 'Stored in: Files'],
-  PV5: ['Version 2, applied 10 November. Read only.', 'Back to the current version', 'Roll back to this version'],
-  PV6: ['Roll back to version 2? It is applied as version 4.', 'The 4 changes of your draft are discarded.', 'Cancel', 'Roll back'],
-  PV8: ['Help', 'The pipeline', 'Hook point', 'Marks', 'A ticket passes it by', 'Moving a hook', 'Put it back'],
-  SU7: ['Your pipeline', 'Single ticket', 'Version 1 · applied just now', 'Edit pipeline'],
-};
-
-/** What each screen of edit mode shows, in the words the page draws, by its mark. */
-const PIPELINE_EDIT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  PE1:  ['Your pipeline', 'Draft · from version 3', 'Single ticket', 'Spec, then plan', 'You approve the code', 'Airlock only', 'Discard changes', 'Update pipeline'],
-  PE8:  ['Artifacts', 'Delivered by Plan', 'plan.md', 'Used by', 'Builder', 'Stored in: Files', 'Change'],
-  PD15: ['Where tickets\' artifacts are stored', 'Stored in', 'In use', 'Team database', 'Not reachable from this machine', 'Choose another place to save', 'Cancel', 'Save'],
-  PD16: ['Store new tickets\' artifacts in Team database?', 'The change takes effect with Update pipeline.', 'Store in Team database', 'Keep Files'],
-  PE2:  ['Draft · from version 1', 'Approve the ticket', 'Nothing changed yet', 'Discard changes', 'Update pipeline'],
-  PE4:  ['Draft · from version 3', 'ReviewOff', 'Airlock merge', 'Done on main', 'Update pipeline'],
-  PE7:  ['Discard 4 changes?', 'Keep editing', 'Discard'],
-  PE3:  ['Single ticket', 'Dormant · after the plan · 1 hook kept', 'Show the kept hook', 'Test criteria', 'Add a hook'],
-  PE5:  ['Test criteria can\'t go after the ticket', 'which signs off', 'Nothing was written.'],
-  PE6:  ['Changelog note has no instructions yet', 'Not updated: 1 problem, at Changelog note', 'Edit hook'],
-  PE10: ['Move here', 'Architecture check', 'Post to #storefront'],
-  PE11: ['Moving Architecture check. Up and Down to move, Enter to place, Escape to cancel.', 'Architecture check: after the review, 2 of 3', 'Move here'],
-  PD1:  ['Edit hook', 'Runs after the build, before review', 'forge/agents/hook-2.md', 'Delivered by Plan', 'Delivers', 'Returns the work', 'Remove hook', 'Save'],
-  PD2:  ['Add a hook', 'Runs after the build, before review', 'No instructions yet', 'Give it the code first', 'Give it a name', 'Add hook'],
-  PD3:  ['Edit hook', 'Runs after Approve the code, before the merge', 'Reads', 'staging.example.com', 'Not for a hook that gets the code.', 'Halts for you'],
-  PD25: ['Add a hook', 'Agent', 'Command', 'You', 'Choose at least one file to sign off'],
-  PD26: ['Runs after the plan, before your approval', 'Delivered by Spec', 'Delivered by Plan', 'No code exists before the build.'],
-  PD27: ['Runs after the merge, once the ticket is on main', 'Delivered by Spec', 'The ticket is on main; nothing after the merge holds it.'],
-  PD28: ['Runs after the build, before review', 'hooks.slack.com', 'SLACK_WEBHOOK_URL', 'Add a secret'],
-  PD29: ['worktree', 'May change the code', 'Its commits pass the gates again.'],
-};
-
-describe('the pipeline view screens', () => {
-  test('PV1, PV2, PV3, PV5, PV6, PV8 and SU7 are each painted once, from their own artboard source', () => {
-    expect(PIPELINE_VIEW_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
-      ['PV1', 'colour-PG-LeftBar.dc.html'],
-      ['PV2', 'colour-PA-EarlierVersions.dc.html'],
-      ['PV3', 'colour-PA-ViewArtifacts.dc.html'],
-      ['PV5', 'colour-PC-VersionOpened.dc.html'],
-      ['PV6', 'colour-PC-RollbackConfirm.dc.html'],
-      ['PV8', 'colour-PC-Help.dc.html'],
-      ['SU7', 'colour-PO-8-Applied.dc.html'],
-    ]);
-  });
-
-  test('each screen shows the state its artboard draws, in view mode', () => {
-    for (const screen of PIPELINE_VIEW_SCREENS) {
-      const tree = MarkupTree.parse(pipelineViewScreenMarkupOf(screen, 'light'));
-      const text = MarkupTree.textOf(tree);
-      for (const shown of PIPELINE_VIEW_SCREEN_STATES[screen.mark] ?? []) expect([screen.mark, shown, text.includes(shown)]).toEqual([screen.mark, shown, true]);
-      expect([screen.mark, MarkupTree.elementsIn(tree, (element) => element.attributes['data-screen'] === 'view').length]).toEqual([screen.mark, 1]);
-    }
-  });
-
-  test('an earlier version holds no note and no edit button, and only the rollback screen asks', () => {
-    for (const screen of PIPELINE_VIEW_SCREENS) {
-      const tree = MarkupTree.parse(pipelineViewScreenMarkupOf(screen, 'light'));
-      const isEarlier = screen.boardRoute.item === 'version/2';
-      expect([screen.mark, elementsLabelled(tree, 'An earlier version').length === 1]).toEqual([screen.mark, isEarlier]);
-      expect([screen.mark, MarkupTree.elementsIn(tree, MarkupTree.withRole('alertdialog')).length]).toEqual([screen.mark, screen.mark === 'PV6' ? 1 : 0]);
-    }
-  });
-
-  test('a screen holds no colour of its own, its document names its theme, and both themes paint the same words', () => {
-    for (const screen of PIPELINE_VIEW_SCREENS) {
-      const texts = SCREEN_THEMES.map((theme) => {
-        const markup = pipelineViewScreenMarkupOf(screen, theme);
-        for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
-        expect([screen.mark, pipelineViewScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)]).toEqual([screen.mark, true]);
-        return MarkupTree.textOf(MarkupTree.parse(markup)).replace(/Theme: \w+/, '');
-      });
-      expect([screen.mark, texts[0] === texts[1]]).toEqual([screen.mark, true]);
-    }
-  });
-});
-
-describe('the pipeline edit screens', () => {
-  test('PE1 to PE8, PE10, PE11, PD1 to PD3, PD15, PD16 and PD25 to PD29 are each painted once, from their own artboard source', () => {
-    expect(PIPELINE_EDIT_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
-      ['PE1', 'colour-PG-LeftBarEdit.dc.html'],
-      ['PE2', 'colour-PA-PipelineEmpty.dc.html'],
-      ['PE4', 'colour-PG-ReviewOff.dc.html'],
-      ['PE7', 'colour-PA-DiscardConfirm.dc.html'],
-      ['PE8', 'colour-PG-Artifacts.dc.html'],
-      ['PD15', 'colour-PA-Storage.dc.html'],
-      ['PD16', 'colour-PA-StorageChange.dc.html'],
-      ['PE3', 'colour-PG-SingleTicket.dc.html'],
-      ['PE5', 'colour-PG-LeftBarMoveRefused.dc.html'],
-      ['PE6', 'colour-PA-UpdateRefused.dc.html'],
-      ['PE10', 'colour-PB-HookMoving.dc.html'],
-      ['PE11', 'colour-PB-HookMovingKeyboard.dc.html'],
-      ['PD1', 'colour-PG-LeftBarEditDialog.dc.html'],
-      ['PD2', 'colour-PA-HookNew.dc.html'],
-      ['PD3', 'colour-PA-HookScript.dc.html'],
-      ['PD25', 'colour-PB-HookNewYou.dc.html'],
-      ['PD26', 'colour-PB-HookTestCriteria.dc.html'],
-      ['PD27', 'colour-PB-HookChangelog.dc.html'],
-      ['PD28', 'colour-PB-HookPost.dc.html'],
-      ['PD29', 'colour-PC-HookMayChangeCode.dc.html'],
-    ]);
-  });
-
-  test('each screen shows the state its artboard draws, in edit mode', () => {
-    for (const screen of PIPELINE_EDIT_SCREENS) {
-      const tree = MarkupTree.parse(pipelineViewScreenMarkupOf(screen, 'light'));
-      const text = MarkupTree.textOf(tree);
-      for (const shown of PIPELINE_EDIT_SCREEN_STATES[screen.mark] ?? []) expect([screen.mark, shown, text.includes(shown)]).toEqual([screen.mark, shown, true]);
-      expect([screen.mark, MarkupTree.elementsIn(tree, (element) => element.attributes['data-screen'] === 'edit').length]).toEqual([screen.mark, 1]);
-    }
-  });
-
-  test('only PE7 asks to discard, and only PE2 says nothing changed yet', () => {
-    for (const screen of PIPELINE_EDIT_SCREENS) {
-      const tree = MarkupTree.parse(pipelineViewScreenMarkupOf(screen, 'light'));
-      expect([screen.mark, MarkupTree.elementsIn(tree, MarkupTree.withRole('alertdialog')).length]).toEqual([screen.mark, screen.mark === 'PE7' ? 1 : 0]);
-      expect([screen.mark, MarkupTree.textOf(tree).includes('Nothing changed yet')]).toEqual([screen.mark, screen.mark === 'PE2']);
-    }
-  });
-
-  test('a screen holds no colour of its own, its document names its theme, and both themes paint the same words', () => {
-    for (const screen of PIPELINE_EDIT_SCREENS) {
-      const texts = SCREEN_THEMES.map((theme) => {
-        const markup = pipelineViewScreenMarkupOf(screen, theme);
-        for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
-        expect([screen.mark, pipelineViewScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)]).toEqual([screen.mark, true]);
-        return MarkupTree.textOf(MarkupTree.parse(markup)).replace(/Theme: \w+/, '');
-      });
-      expect([screen.mark, texts[0] === texts[1]]).toEqual([screen.mark, true]);
-    }
-  });
-});
-
-/** What each Tickets screen shows, in the words the page draws, by its title. */
+/** What each board document artboard shows, in the words the page draws. */
 const TICKETS_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
   'Tickets, In draft': [
     'Opens on In draft while something there waits on you.',
@@ -788,73 +605,14 @@ describe('the Tickets screens', () => {
   test('a screen holds no colour of its own, and its document names its theme', () => {
     for (const screen of TICKETS_SCREENS) {
       for (const theme of SCREEN_THEMES) {
-        for (const inlineStyle of inlineStylesOf(ticketsScreenMarkupOf(screen, theme))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        for (const inlineStyle of ScreenMarkupChecks.inlineStylesOf(ticketsScreenMarkupOf(screen, theme))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
         expect(ticketsScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)).toBe(true);
       }
     }
   });
 });
 
-/** What each onboarding screen shows, in the words the page draws, by its title. */
-const SETUP_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  'Welcome to a new forge': [
-    'Not set up yet',
-    '~/development/example-storefront',
-    'Set up Example Storefront\'s pipeline',
-    'Every answer is saved as you go',
-    'Start with the agent',
-    '4 tickets wait for a pipeline; none of them builds yet.',
-  ],
-  'Setup step 1, Agent':    ['Setting up · step 1 of 6', 'Step 1 of 6', 'Which agent builds Example Storefront', 'Where forge looked', 'Continue to billing'],
-  'Setup step 3, Research': ['Setting up · step 3 of 6', 'Step 3 of 6', 'What Example Storefront is made of', 'Continue to constitution'],
-};
-
-/**
- * What the onboarding leaves out: the bar's status line and controls, the running versions, the not-launched banners, the board's header
- * and the question panel.
- */
-const LEFT_OUT_OF_SETUP = ['wait on you', 'Pause', 'Open in new tab', 'Restart Hephaestus', 'is not launched', 'Set up the pipeline', 'saved as you go ·'];
-
-/** The step the forge bar's stepper marks current, by its label; `null` with no stepper in the bar. */
-function currentSetupStepOf(markup: string): string | null {
-  const forgeBar = MarkupTree.onlyElementIn(MarkupTree.parse(markup), (element) => element.attributes['class'] === 'gaia-forge-frame-bar');
-  const [stepper] = elementsLabelled(forgeBar, 'Setup steps');
-  if (stepper === undefined) return null;
-  const [currentStep] = MarkupTree.elementsIn(stepper, (element) => element.attributes['aria-current'] === 'step');
-  return currentStep === undefined ? '' : MarkupTree.textOf(currentStep);
-}
-
-describe('the onboarding screens', () => {
-  test('the welcome, the agent step and the research step are each painted once, from their own artboard source', () => {
-    expect(SETUP_SCREENS.map((screen) => screen.designFile)).toEqual(['onboarding/Main.dc.html', 'onboarding/AgentStep.dc.html', 'onboarding/ResearchStep.dc.html']);
-  });
-
-  test('each screen shows the state its artboard draws, and nothing of the forge but the onboarding', () => {
-    for (const screen of SETUP_SCREENS) {
-      const markup = setupScreenMarkupOf(screen, 'light');
-      const text = MarkupTree.textOf(MarkupTree.parse(markup));
-      for (const shown of SETUP_SCREEN_STATES[screen.title] ?? []) expect([screen.title, shown, text.includes(shown)]).toEqual([screen.title, shown, true]);
-      for (const leftOut of LEFT_OUT_OF_SETUP) expect([screen.title, leftOut, text.includes(leftOut)]).toEqual([screen.title, leftOut, false]);
-      expect([screen.title, markup.includes('class="board-header"'), markup.includes('gaia-forge-frame-bar-status'), markup.includes('board-question-panel')])
-        .toEqual([screen.title, false, false, false]);
-    }
-  });
-
-  test('the stepper in the forge\'s bar marks the step the page and the rail name, and the welcome shows none', () => {
-    expect(SETUP_SCREENS.map((screen) => currentSetupStepOf(setupScreenMarkupOf(screen, 'light')))).toEqual([null, 'Agent', 'Research']);
-  });
-
-  test('a screen holds no colour of its own, and its document names its theme', () => {
-    for (const screen of SETUP_SCREENS) {
-      for (const theme of SCREEN_THEMES) {
-        for (const inlineStyle of inlineStylesOf(setupScreenMarkupOf(screen, theme))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
-        expect(setupScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)).toBe(true);
-      }
-    }
-  });
-});
-
-/** What each Tracks artboard shows, in the words the page draws, by its mark. */
+/** What each setup screen shows, in the words the page draws, by its mark. */
 const TRACK_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
   T1: [
     'Ticket to review',
@@ -896,7 +654,7 @@ describe('the Tracks screens', () => {
   test('a screen holds no colour of its own, its document names its theme, and none opens a dialog', () => {
     for (const screen of TRACK_SCREENS) {
       for (const theme of SCREEN_THEMES) {
-        for (const inlineStyle of inlineStylesOf(trackScreenMarkupOf(screen, theme))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        for (const inlineStyle of ScreenMarkupChecks.inlineStylesOf(trackScreenMarkupOf(screen, theme))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
         const screenDocument = trackScreenDocumentOf(screen, theme);
         expect([screen.artboard, screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('showModal()')])
           .toEqual([screen.artboard, true, false]);
@@ -907,6 +665,31 @@ describe('the Tracks screens', () => {
 
 /** What each screen of a ticket's artifacts shows, in the words the page draws, by its mark. */
 const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
+  'TK1': ['Waiting on you · 5h 49m',
+    'Approve the plan and test criteria',
+    'Ticket phase',
+    'You must sign off',
+    '1 of 4 signed off',
+    'Signed off by you at 4f1c · today 08:25',
+    'Version 7d02 · delivered by Test criteria, today 08:27',
+    'Signed off at 51ab · changed since',
+    'Changes since 51ab: +2, ~1',
+    'illustration-*.html 2 files',
+    'Also available',
+    'notes-*.md 1 file',
+    'Sign-offs on this ticket',
+    'You signed off spec.md',
+    'Test criteria ran again',
+    'Send findings to the planner',
+    'Made from: ticket version 2b7e · plan.md version 4f1c · main at 3e1b77',
+    'Sign off all'],
+  'TK3': ['This file changed.', 'Look at the new version.', 'Version e4a7 · delivered by Test criteria, today 09:28', 'Changes since 51ab: +2, ~2'],
+  'TK4': ['Going on to Build', '4 of 4 signed off', 'Every file is signed off'],
+  'TK7': ['1 of 3 signed off',
+    'illustration-*.html 1 file · 1 withdrawn',
+    'Withdrawn',
+    'Plan\'s delivery of today 09:20 no longer holds it · version 0b5d stays readable',
+    'illustration-2.html withdrawn; version 0b5d kept'],
   'TK2': ['Tickets',
     '#142 · Retry failed webhook deliveries',
     'File',
@@ -921,30 +704,107 @@ const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>
     'Kept by forge',
     'Not delivered yet · Builder',
     'Preview',
-    'Stored in: Files'],
-  'TK5':         ['Not delivered yet · Spec', 'Not delivered yet · Plan, any number', 'Not delivered yet · Plan, at least one, at most 5'],
+    'Stored in: Files',
+    'Builder',
+    'Build phase',
+    'After the merge',
+    'Not delivered yet · Changelog note',
+    'Version 7d02 · Test criteria, today 08:27'],
+  'TK2-earlier-version': ['Reviewer', 'Review phase', 'security-report.md', 'Version 5e6f · Security scan, today 08:58'],
+  'TK5':                 ['Draft',
+    'Ticket phase',
+    'Not delivered yet · Test criteria',
+    'Not delivered yet · Spec',
+    'Not delivered yet · Plan, any number',
+    'Not delivered yet · Plan, at least one, at most 5'],
   'TK6':         ['test-criteria.md no longer matches its record', 'Its content was changed outside forge after version 7d02.', 'Show the ticket\'s folder', 'Damaged'],
   'TK6-meta':    ['meta.json no longer matches its record', 'No run of this ticket starts until the change is undone.', 'Show the ticket\'s folder'],
   'TK6-storage': ['The ticket\'s storage cannot be reached', 'No run of this ticket starts until the storage can be reached again.'],
+  'TK8':         ['Waiting on you',
+    'Test criteria · Ticket phase',
+    'Test criteria could not run',
+    'It ended without delivering test-criteria.md. Nothing runs it again by itself: the ticket waits here until you run it again or move the ticket past it.',
+    'Move past Test criteria',
+    'Run Test criteria again',
+    'Not delivered',
+    'Version 8c3d · Plan, today 09:05'],
+  'TK9': ['Waiting on you',
+    'Approve the code',
+    'Merge phase',
+    'This branch is 3 commits behind main.',
+    'Bring up to date first',
+    'Review it as it is',
+    'The Reviewer merges main into this branch and the review gates run again. Your review starts after that.',
+    'The code of the ticket',
+    'Branch frg-142-retry-webhooks · at 5c2a91',
+    'Build gates passed',
+    'Review gates passed',
+    '3 commits',
+    '4 files changed +165 −15',
+    'Open the diff'],
+  'TK9-diff': ['Close the diff', 'src/webhooks/RetrySchedule.ts', '+    await this.sendWithRetries(delivery);', '-    await this.send(delivery);'],
+  'TK10':     ['Being brought up to date',
+    'Your review starts when the branch is up to date.',
+    'The Reviewer is merging main',
+    'Build gates passed',
+    'Review gates',
+    'typecheck',
+    'Waiting'],
+  'TK10-gates-running': ['Review gates', 'Passed', 'Running'],
+  'TK11':               ['Up to date with main · review gates passed at 3f8e20',
+    'Notes, kept with the ticket',
+    'Optional',
+    'I shortened the first retry delay',
+    'Kept as code-approval-notes-1.md when you approve, written or empty.',
+    'Approve the code',
+    'Approving takes the latest commit of this branch, your own changes included.',
+    'Start the retry delay at 30 seconds',
+    'Log each failed attempt with its endpointReviewer'],
+  'TK13': ['Review 2',
+    'Main changed after you approved.',
+    'Up to date with main · merge gates passed',
+    'Signed off at e07b44 in review 1 · changed since',
+    '2 commits, 2 files',
+    'Resolve the conflict in the delivery worker',
+    '2 files changed by the agent +612 −188',
+    'Show the whole change: 5 commits, 4 files',
+    'code-approval-notes-1.md',
+    'You approved the code',
+    'Asked again',
+    'Kept as code-approval-notes-2.md when you approve, written or empty.'],
+  'TK8-said-no': ['Staging smoke · Merge phase', 'Staging smoke said no', 'The checkout page answered 502 on staging.', 'Run Staging smoke again', 'Accept the red'],
 };
 
 describe('the ticket\'s artifacts screens', () => {
-  test('TK2, TK5 and TK6 are each painted once from their own artboard source, with the two held variants no artboard draws', () => {
+  test('TK1 to TK13 are each painted once from their own artboard source, but TK12, drawn for later, with the variants no artboard draws', () => {
     expect(TICKET_ARTIFACTS_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
+      ['TK1', 'colour-PG-TicketSignoff.dc.html'],
       ['TK2', 'colour-PA-TicketArtifacts.dc.html'],
+      ['TK2-earlier-version', null],
       ['TK5', 'colour-PB-TicketNothingDelivered.dc.html'],
       ['TK6', 'colour-PC-TicketRecordDamaged.dc.html'],
       ['TK6-meta', null],
       ['TK6-storage', null],
+      ['TK3', 'colour-PB-TicketSignoffChanged.dc.html'],
+      ['TK4', 'colour-PB-TicketSignoffAllSigned.dc.html'],
+      ['TK7', 'colour-PC-FileWithdrawn.dc.html'],
+      ['TK8', 'colour-PC-HookCouldNotRun.dc.html'],
+      ['TK8-said-no', null],
+      ['TK9', 'colour-PC-CodeApproval.dc.html'],
+      ['TK9-diff', null],
+      ['TK10', 'colour-PC-CodeApprovalUpdating.dc.html'],
+      ['TK10-gates-running', null],
+      ['TK11', 'colour-PC-CodeApprovalNotes.dc.html'],
+      ['TK13', 'colour-PC-CodeApprovalAfterMerge.dc.html'],
     ]);
   });
 
-  test('each screen shows the state its artboard draws, a damaged or held one under its alert', () => {
+  test('each screen shows the state its artboard draws, a damaged, held or waiting one and a file changed while open under its alert', () => {
     for (const screen of TICKET_ARTIFACTS_SCREENS) {
       const tree = MarkupTree.parse(ticketArtifactsScreenMarkupOf(screen, 'light'));
       const text = MarkupTree.textOf(tree);
       for (const shown of TICKET_ARTIFACTS_SCREEN_STATES[screen.mark] ?? []) expect([screen.mark, shown, text.includes(shown)]).toEqual([screen.mark, shown, true]);
-      const isAlerted = screen.mark.startsWith('TK6');
+      const isAlerted = screen.mark.startsWith('TK6') || screen.mark.startsWith('TK8') || screen.mark === 'TK3';
       expect([screen.mark, MarkupTree.elementsIn(tree, MarkupTree.withRole('alert')).length]).toEqual([screen.mark, isAlerted ? 1 : 0]);
     }
   });
@@ -953,7 +813,7 @@ describe('the ticket\'s artifacts screens', () => {
     for (const screen of TICKET_ARTIFACTS_SCREENS) {
       const texts = SCREEN_THEMES.map((theme) => {
         const markup = ticketArtifactsScreenMarkupOf(screen, theme);
-        for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        for (const inlineStyle of ScreenMarkupChecks.inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
         expect([screen.mark, ticketArtifactsScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)]).toEqual([screen.mark, true]);
         return MarkupTree.textOf(MarkupTree.parse(markup)).replace(/Theme: \w+/, '');
       });

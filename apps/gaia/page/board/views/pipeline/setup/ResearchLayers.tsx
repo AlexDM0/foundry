@@ -1,86 +1,125 @@
 /**
- * The research as one card of layers in research order, each collapsed to its marker, name and progress: a dashed ring while not reached, a
- * pulsing dot while read, a check once found. A layer with findings opens on demand to its lines, or the scripts' table; source paths show
- * on hover only.
+ * "What the agent found": each layer a fold with its count and one-line summary, the scripts open first. A finding's row shows its name and
+ * meaning, its command and file in mono, a script's verdict and needs, and "Not right", or "Rechecking" while a correction waits on it. A
+ * finding a question's subject opened opens its layer and comes into view.
  */
-import { Tag } from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { useEffect, useRef } from 'react';
 
-import { FlowGlyph }                                  from '../flow/FlowGlyph.tsx';
-import type { FindingItem, ResearchLayer, ScriptRow } from './ResearchStepModel.ts';
-import { ScriptRows }                                 from './ScriptRows.tsx';
+import {
+  BusyIndicator,
+  Button,
+  Row,
+  Tag,
+  Text
+} from '../../../../lib/design-system/DesignSystemInterface.ts';
+import {
+  ResearchStepModel,
+  type FindingRow,
+  type FindingSubject,
+  type ResearchLayer
+} from './ResearchStepModel.ts';
 
-const RECHECK_TEXT = 'recheck';
+const OPEN_FIRST_TOPIC = 'scripts';
 
-function RecheckTag({ recheck }: { readonly recheck: boolean }) {
-  return recheck ? <Tag text={RECHECK_TEXT} tone="neutral" change="changed" /> : null;
+interface FindingRowViewProps {
+  readonly row:        FindingRow;
+  readonly isShown:    boolean;
+  readonly onNotRight: (subject: FindingSubject) => void;
 }
 
-function FindingLines({ items }: { readonly items: readonly FindingItem[] }) {
+function FindingRowView({ row, isShown, onNotRight }: FindingRowViewProps) {
+  const rowRef = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    if (isShown) rowRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [isShown]);
   return (
-    <ul className="board-pipeline-research-lines">
-      {items.map((item) => (
-        <li key={item.findingId} className="board-pipeline-research-line" title={item.sourcePaths.join(', ')}>
-          <b className="board-pipeline-research-label">{item.label}</b>
-          {item.value === null ? null : <span className="board-pipeline-research-value">{item.value}</span>}
-          <RecheckTag recheck={item.recheck} />
-        </li>
-      ))}
-    </ul>
+    <li className="board-pipeline-research-finding" aria-label={row.name} ref={rowRef} data-ring={isShown ? 'selected' : undefined}>
+      <Row centerY gap="eight" wrap>
+        <Text bold>{row.name}</Text>
+        {row.meaning === null ? null : <Text muted>{row.meaning}</Text>}
+      </Row>
+      <Row centerY gap="eight" wrap>
+        {row.command === null ? null : <Text mono>{row.command}</Text>}
+        {row.file === null ? null : <Text typeRole="small" mono subtle>{row.file}</Text>}
+        {row.verdict === null ? null : <Tag text={row.verdict} tone="neutral" />}
+        {row.needs.map((need) => <Tag key={need} text={need} tone="neutral" />)}
+        <span className="board-pipeline-research-finding-end">
+          {row.rechecking
+            ? <Tag text="Rechecking" tone="state" stateTone="ink" dot dotShape="ring" />
+            : (
+              <Button
+                label="Not right"
+                accessibleName={`Tell the agent the ${row.name} finding is not right`}
+                compact
+                emphasis="ghost"
+                onPress={() => onNotRight(ResearchStepModel.subjectOf(row))}
+              />
+            )}
+        </span>
+      </Row>
+    </li>
   );
 }
 
-function LayerMarker({ layer }: { readonly layer: ResearchLayer }) {
+interface LayerFoldProps {
+  readonly layer:          ResearchLayer;
+  readonly shownFindingId: string | null;
+  readonly onNotRight:     (subject: FindingSubject) => void;
+}
+
+function LayerFold({ layer, shownFindingId, onNotRight }: LayerFoldProps) {
+  const holdsTheShownFinding = layer.rows.some((row) => row.findingId === shownFindingId);
   return (
-    <span className="board-pipeline-research-layer-marker" aria-hidden="true">
-      {layer.progress === 'found' ? <FlowGlyph glyph="check" /> : <span className="board-pipeline-research-layer-mark" />}
-    </span>
+    <details className="board-pipeline-research-layer" open={layer.topic === OPEN_FIRST_TOPIC || holdsTheShownFinding} data-topic={layer.topic}>
+      <summary className="board-pipeline-research-layer-head">
+        <span className="board-pipeline-research-layer-chevron" aria-hidden="true"><LayerChevron /></span>
+        <Text bold element="h4">{layer.title}</Text>
+        <Text typeRole="small" mono subtle>{String(layer.count)}</Text>
+        <Text muted>{layer.summary}</Text>
+      </summary>
+      {layer.rows.length === 0
+        ? null
+        : (
+          <ul className="board-pipeline-research-findings" aria-label={`${layer.title} findings`}>
+            {layer.rows.map((row) => <FindingRowView key={row.findingId} row={row} isShown={row.findingId === shownFindingId} onNotRight={onNotRight} />)}
+          </ul>
+        )}
+    </details>
   );
 }
 
-function LayerHeadContent({ layer }: { readonly layer: ResearchLayer }) {
+/** The fold's chevron, stroked in the current colour and turned a quarter while its layer is open. */
+function LayerChevron() {
   return (
-    <>
-      <LayerMarker layer={layer} />
-      <h3 className="board-pipeline-research-layer-title">{layer.title}</h3>
-      <span className="board-pipeline-research-layer-progress">{layer.progressText}</span>
-    </>
+    <svg className="board-pipeline-glyph" data-glyph="chevron" viewBox="0 0 18 12" aria-hidden="true">
+      <path d="M6.5 2.5 L10.5 6 L6.5 9.5" />
+    </svg>
   );
 }
 
-function LayerBody({ layer, scriptRows }: { readonly layer: ResearchLayer; readonly scriptRows: readonly ScriptRow[] }) {
-  return (
-    <div className="board-pipeline-research-layer-body">
-      {layer.topic === 'scripts' ? <ScriptRows rows={scriptRows} /> : <FindingLines items={layer.items} />}
-    </div>
-  );
+export interface ResearchLayersProps {
+  readonly layers:         readonly ResearchLayer[];
+  /** The agent still reads: "Still reading" follows the layers found so far. */
+  readonly stillReading:   boolean;
+  readonly shownFindingId: string | null;
+  readonly onNotRight:     (subject: FindingSubject) => void;
 }
 
-function hasFindings(layer: ResearchLayer, scriptRows: readonly ScriptRow[]): boolean {
-  return layer.topic === 'scripts' ? scriptRows.length > 0 : layer.items.length > 0;
-}
-
-function LayerRow({ layer, scriptRows }: { readonly layer: ResearchLayer; readonly scriptRows: readonly ScriptRow[] }) {
+export function ResearchLayers({
+  layers, stillReading, shownFindingId, onNotRight
+}: ResearchLayersProps) {
   return (
-    <section className="board-pipeline-research-layer" aria-label={layer.title} data-topic={layer.topic} data-progress={layer.progress}>
-      {hasFindings(layer, scriptRows)
+    <section className="board-pipeline-research-layers" aria-label="What the agent found">
+      <Text typeRole="title" element="h3">What the agent found</Text>
+      {layers.map((layer) => <LayerFold key={layer.topic} layer={layer} shownFindingId={shownFindingId} onNotRight={onNotRight} />)}
+      {stillReading
         ? (
-          <details className="board-pipeline-research-layer-fold">
-            <summary className="board-pipeline-research-layer-head" title={layer.sourcePaths.join(' · ')}>
-              <LayerHeadContent layer={layer} />
-              <span className="board-pipeline-research-layer-chevron" aria-hidden="true"><FlowGlyph glyph="chevron" /></span>
-            </summary>
-            <LayerBody layer={layer} scriptRows={scriptRows} />
-          </details>
+          <Row centerY gap="eight">
+            <BusyIndicator shape="spinner" accessibleName="The agent is reading" />
+            <Text muted>Still reading</Text>
+          </Row>
         )
-        : <div className="board-pipeline-research-layer-head"><LayerHeadContent layer={layer} /></div>}
+        : null}
     </section>
-  );
-}
-
-export function ResearchLayers({ layers, scriptRows }: { readonly layers: readonly ResearchLayer[]; readonly scriptRows: readonly ScriptRow[] }) {
-  return (
-    <ol className="board-pipeline-research-layers" aria-label="Research layers">
-      {layers.map((layer) => <li key={layer.topic}><LayerRow layer={layer} scriptRows={scriptRows} /></li>)}
-    </ol>
   );
 }

@@ -18,13 +18,14 @@ import {
   test
 } from 'bun:test';
 
-import type { BoardDocument }         from '../../../@types/board/BoardDocument.ts';
-import type { BoardJobDocument }      from '../../../@types/board/BoardJobDocuments.ts';
-import { QuestionPanelShownContext }  from '../../shared/CoveringPanel.ts';
-import { ControlSurroundingsContext } from '../../shared/commands/ControlAvailability.ts';
-import type { ControlAvailability }   from '../../shared/commands/ControlAvailability.ts';
-import type { DetailItem }            from '../../shared/routing/DetailRoute.ts';
-import { boardHrefOf }                from '../../testing/BoardRouteSurroundings.tsx';
+import type { BoardDocument }                           from '../../../@types/board/BoardDocument.ts';
+import type { BoardJobDocument }                        from '../../../@types/board/BoardJobDocuments.ts';
+import { QuestionPanelShownContext }                    from '../../shared/CoveringPanel.ts';
+import { ControlSurroundingsContext }                   from '../../shared/commands/ControlAvailability.ts';
+import type { ControlAvailability }                     from '../../shared/commands/ControlAvailability.ts';
+import type { DetailItem }                              from '../../shared/routing/DetailRoute.ts';
+import { boardHrefOf }                                  from '../../testing/BoardRouteSurroundings.tsx';
+import { codeApprovalApprovalOf, codeApprovalTicketOf } from '../../testing/CodeApprovalFixture.ts';
 import {
   EXAMPLE_DETAIL_FORMAT,
   exampleDetailBoard,
@@ -35,10 +36,13 @@ import {
   exampleStampAt,
   exampleTicketForecast
 } from '../../testing/DetailBoardFixture.ts';
-import { routedOnTab }                    from '../../testing/DetailRoutingFixture.ts';
-import { fakeControlSurroundingsOf }      from '../../testing/FakeControlSurroundings.ts';
-import { exampleTrack, exampleTrackEpic } from '../../testing/TrackBoardFixture.ts';
-import { DetailPanel }                    from './DetailPanel.tsx';
+import { routedOnTab }                        from '../../testing/DetailRoutingFixture.ts';
+import { fakeControlSurroundingsOf }          from '../../testing/FakeControlSurroundings.ts';
+import { hookWaitTicket, STAGING_SMOKE_WAIT } from '../../testing/HookWaitFixture.ts';
+import { pipelineBoardStateOf }               from '../../testing/PipelineFixture.ts';
+import { withArtifactsTicket }                from '../../testing/TicketArtifactsFixture.ts';
+import { exampleTrack, exampleTrackEpic }     from '../../testing/TrackBoardFixture.ts';
+import { DetailPanel }                        from './DetailPanel.tsx';
 
 const BOARD = exampleDetailBoard({
   tickets: [
@@ -259,23 +263,46 @@ describe('the Overview', () => {
   test('a draft leads with Ready, which posts ticket-ready; a held ticket leads with Unhold', async () => {
     const draft = renderTicket({ form: 'ticket', ticketId: '013' });
     await clicked(screen.getByRole('button', { name: 'Ready' }));
-    expect(draft.sent).toEqual([{ boardCommandVersion: 4, kind: 'ticket-ready', ticketIds: ['013'] }]);
+    expect(draft.sent).toEqual([{ boardCommandVersion: 6, kind: 'ticket-ready', ticketIds: ['013'] }]);
     cleanup();
     const held = renderTicket({ form: 'ticket', ticketId: '015' });
     expect(screen.getByText('Held: waiting on the example vendor')).toBeTruthy();
     await clicked(screen.getByRole('button', { name: 'Unhold' }));
-    expect(held.sent).toEqual([{ boardCommandVersion: 4, kind: 'ticket-unhold', ticketId: '015' }]);
+    expect(held.sent).toEqual([{ boardCommandVersion: 6, kind: 'ticket-unhold', ticketId: '015' }]);
   });
 
-  test('a ticket waiting for merge leads with Accept, disabled while the forge does not offer it, and offers Update branch under Other moves', async () => {
-    const clean = renderTicket({ form: 'ticket', ticketId: '020' });
-    await clicked(screen.getByRole('button', { name: 'Accept' }));
-    await clicked(region('Other moves').getByRole('button', { name: 'Update branch' }));
-    expect(clean.sent).toEqual([{ boardCommandVersion: 4, kind: 'merge-accept', ticketId: '020' }, { boardCommandVersion: 4, kind: 'merge-update', ticketId: '020' }]);
+  test('a ticket waiting for merge offers neither Accept nor Update branch, and lists the files git predicts to conflict', () => {
+    renderTicket({ form: 'ticket', ticketId: '020' });
+    expect([screen.queryByRole('button', { name: 'Accept' }), screen.queryByRole('button', { name: 'Update branch' })]).toEqual([null, null]);
     cleanup();
     renderTicket({ form: 'ticket', ticketId: '021' });
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Accept' }).disabled).toBe(true);
     expect(within(screen.getByRole('list', { name: 'Conflicted files' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['src/Example.ts']);
+  });
+
+  test('a ticket at Approve the code leads to its page, and its move past by hand asks why before it is sent', async () => {
+    const atTheCode = codeApprovalTicketOf('notes-written', { id: '032', approval: { ...codeApprovalApprovalOf(), movePastOffered: true } });
+    const panel = renderTicket({ form: 'ticket', ticketId: '032' }, { board: exampleDetailBoard({ tickets: [atTheCode] }) });
+    expect(screen.getByRole('link', { name: 'Approve the code' }).getAttribute('href')).toBe(boardHrefOf('artifacts/ticket/032'));
+    await clicked(region('Other moves').getByRole('button', { name: 'Move past Approve the code…' }));
+    const group = within(screen.getByRole('group', { name: 'Move past with a reason' }));
+    expect(group.getByRole<HTMLButtonElement>('button', { name: 'Move past' }).disabled).toBe(true);
+    act(() => {
+      fireEvent.change(group.getByRole('textbox', { name: 'Reason' }), { target: { value: ' Reviewed outside forge. ' } });
+    });
+    await clicked(group.getByRole('button', { name: 'Move past' }));
+    expect(panel.sent).toEqual([{
+      boardCommandVersion: 6, kind: 'ticket-approval-move-past', ticketId: '032', reason: 'Reviewed outside forge.'
+    }]);
+  });
+
+  test('every move by hand on the ticket shows with who and why', () => {
+    const moved = exampleDetailTicket('033', {
+      movesByHand: [{
+        move: 'move-past-hook', hookId: 'hook-9', by: 'USER', reason: 'Staging was down.', at: exampleStampAt('09:00')
+      }],
+    });
+    renderTicket({ form: 'ticket', ticketId: '033' }, { board: exampleDetailBoard({ tickets: [moved] }) });
+    expect(region('Moves by hand').getByRole('list', { name: 'Moves by hand' }).textContent).toContain('Moved past hook-9 by USERStaging was down.');
   });
 
   test('Park… opens the reason row; Park posts ticket-park with the typed reason, and Cancel closes it with nothing sent', async () => {
@@ -293,7 +320,7 @@ describe('the Overview', () => {
     });
     await clicked(screen.getByRole('button', { name: 'Park' }));
     expect(panel.sent).toEqual([{
-      boardCommandVersion: 4, kind: 'ticket-park', ticketId: '004', reason: 'waiting on the example vendor', incidentId: null
+      boardCommandVersion: 6, kind: 'ticket-park', ticketId: '004', reason: 'waiting on the example vendor', incidentId: null
     }]);
   });
 
@@ -305,7 +332,7 @@ describe('the Overview', () => {
     });
     await clicked(screen.getByRole('button', { name: 'Record delivered' }));
     expect(reviewed.sent).toEqual([{
-      boardCommandVersion: 4, kind: 'ticket-deliver-by-hand', ticketId: '020', branch: 'ticket-020', commit: null
+      boardCommandVersion: 6, kind: 'ticket-deliver-by-hand', ticketId: '020', branch: 'ticket-020', commit: null
     }]);
     cleanup();
     renderTicket(BUILDING);
@@ -321,7 +348,7 @@ describe('the Overview', () => {
     });
     await clicked(screen.getByRole('button', { name: 'Hold' }));
     expect(draft.sent).toEqual([{
-      boardCommandVersion: 4, kind: 'ticket-hold', ticketId: '013', reason: 'waiting on the example vendor'
+      boardCommandVersion: 6, kind: 'ticket-hold', ticketId: '013', reason: 'waiting on the example vendor'
     }]);
   });
 
@@ -329,14 +356,14 @@ describe('the Overview', () => {
     const board = exampleDetailBoard({ tickets: [exampleDetailTicket('016', { status: 'ready-for-review' }), exampleDetailTicket('017', { status: 'committed' })], });
     const forReview = renderTicket({ form: 'ticket', ticketId: '016' }, { board });
     await clicked(screen.getByRole('button', { name: 'Ready' }));
-    expect(forReview.sent).toEqual([{ boardCommandVersion: 4, kind: 'ticket-ready', ticketIds: ['016'] }]);
+    expect(forReview.sent).toEqual([{ boardCommandVersion: 6, kind: 'ticket-ready', ticketIds: ['016'] }]);
     cleanup();
     const pending = renderTicket({ form: 'ticket', ticketId: '017' }, { board });
     expect(screen.queryByRole('button', { name: 'Ready' })).toBeNull();
     await clicked(region('Other moves').getByRole('button', { name: 'Hold…' }));
     await clicked(screen.getByRole('button', { name: 'Hold' }));
     expect(pending.sent).toEqual([{
-      boardCommandVersion: 4, kind: 'ticket-hold', ticketId: '017', reason: ''
+      boardCommandVersion: 6, kind: 'ticket-hold', ticketId: '017', reason: ''
     }]);
   });
 
@@ -349,7 +376,7 @@ describe('the Overview', () => {
     expect(row.getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Priority high', 'Priority normal', 'Cancel']);
     await clicked(row.getByRole('button', { name: 'Priority high' }));
     expect(pending.sent).toEqual([{
-      boardCommandVersion: 4, kind: 'ticket-priority', ticketId: '018', priority: 'high'
+      boardCommandVersion: 6, kind: 'ticket-priority', ticketId: '018', priority: 'high'
     }]);
     expect(screen.queryByRole('group', { name: 'Priority' })).toBeNull();
   });
@@ -364,7 +391,7 @@ describe('the Overview', () => {
     await clicked(within(screen.getByRole('group', { name: 'Priority' })).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('group', { name: 'Priority' })).toBeNull();
     expect(pending.sent).toEqual([{
-      boardCommandVersion: 4, kind: 'ticket-priority', ticketId: '019', priority: 'low'
+      boardCommandVersion: 6, kind: 'ticket-priority', ticketId: '019', priority: 'low'
     }]);
   });
 
@@ -417,6 +444,20 @@ describe('the Overview', () => {
   });
 });
 
+describe('the Hooks block', () => {
+  test('shows the hook point the ticket waits at, each run with how it ended and User\'s move with why, and the hook points ahead', () => {
+    const ticket = hookWaitTicket(STAGING_SMOKE_WAIT);
+    renderTicket({ form: 'ticket', ticketId: ticket.id }, { board: withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), ticket) });
+    const waitingHere = screen.getByRole('region', { name: 'After Approve the code, waiting here' });
+    expect(within(waitingHere).getByText('Said no')).toBeDefined();
+    const runs = within(waitingHere).getByRole('list', { name: 'Runs of Staging smoke' }).textContent;
+    expect(['J40 · Could not run', 'It ran past its bound of 10 minutes.', 'J42 · Said no', 'The checkout page answered 502 on staging.'].filter((shown) => !runs?.includes(shown)))
+      .toEqual([]);
+    expect(within(waitingHere).getByRole('list', { name: 'Moves by hand on Staging smoke' }).textContent).toContain('Run again by User');
+    expect(screen.getByRole('region', { name: 'After the merge, ahead' })).toBeDefined();
+  });
+});
+
 describe('the live job\'s controls', () => {
   function moreButton(): HTMLElement {
     return screen.getByRole('button', { name: 'More controls for J4 and #004' });
@@ -449,7 +490,7 @@ describe('the live job\'s controls', () => {
     });
     await clicked(screen.getByRole('button', { name: 'Send message' }));
     expect(panel.sent).toEqual([{
-      boardCommandVersion: 4, kind: 'job-message', jobId: 'J4', text: 'Rebase onto main first', pictures: [], incidentId: null
+      boardCommandVersion: 6, kind: 'job-message', jobId: 'J4', text: 'Rebase onto main first', pictures: [], incidentId: null
     }]);
     expect(box.value).toBe('');
   });
@@ -467,7 +508,7 @@ describe('the live job\'s controls', () => {
     expect(panel.sent).toEqual([]);
     await clicked(within(confirmation).getByRole('button', { name: 'Stop J4' }));
     expect(panel.sent).toEqual([{
-      boardCommandVersion: 4, kind: 'job-stop', jobId: 'J4', mode: 'stop'
+      boardCommandVersion: 6, kind: 'job-stop', jobId: 'J4', mode: 'stop'
     }]);
     expect(stopMenu()).toBeNull();
   });
@@ -482,10 +523,10 @@ describe('the live job\'s controls', () => {
     await clicked(within(screen.getByRole('group', { name: 'Confirm a fresh agent for J4' })).getByRole('button', { name: 'Start fresh agent' }));
     expect(panel.sent).toEqual([
       {
-        boardCommandVersion: 4, kind: 'job-stop', jobId: 'J4', mode: 'wind-down'
+        boardCommandVersion: 6, kind: 'job-stop', jobId: 'J4', mode: 'wind-down'
       },
       {
-        boardCommandVersion: 4, kind: 'job-fresh', jobId: 'J4', incidentId: null
+        boardCommandVersion: 6, kind: 'job-fresh', jobId: 'J4', incidentId: null
       },
     ]);
   });
@@ -541,11 +582,65 @@ describe('the controls', () => {
   });
 
   test('every command button is disabled while the stream is down, but Watch J4 still leads to the transcript', () => {
-    renderTicket({ form: 'ticket', ticketId: '020' }, { availability: 'stream-down' });
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Accept' }).disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Update branch' }).disabled).toBe(true);
+    renderTicket({ form: 'ticket', ticketId: '013' }, { availability: 'stream-down' });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Ready' }).disabled).toBe(true);
     cleanup();
     renderTicket(BUILDING, { availability: 'stream-down' });
     expect(screen.getByRole('link', { name: 'Watch J4' }).getAttribute('href')).toBe(boardHrefOf('agents/J4'));
+  });
+});
+
+describe('what User said on the ticket', () => {
+  const ANSWERED = exampleDetailBoard({
+    tickets: [exampleDetailTicket('030', {
+      acceptanceItems:   [{ label: 'A1', text: 'Retries five times', waived: false }, { label: 'A2', text: 'Logs each retry', waived: true }],
+      waivers:           [{ acceptanceItem: 1, reason: 'The vendor caps retries at three.' }],
+      answeredQuestions: [{
+        askedIn: 'D4', question: 'Which retry cap?', answer: 'Ten minutes.', askedByJobKind: 'plan', answeredAt: exampleStampAt('11:20'),
+      }],
+    })],
+  });
+
+  test('the Overview shows each answered question with who asked, and each waived item with why', () => {
+    renderTicket({ form: 'ticket', ticketId: '030' }, { board: ANSWERED });
+    const answered = within(screen.getByRole('list', { name: 'Answered questions' }));
+    expect(answered.getByText('Which retry cap?')).toBeTruthy();
+    expect(answered.getByText('Ten minutes.')).toBeTruthy();
+    expect(answered.getByText(/^Asked in D4 by its plan job · answered/u)).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Waived Acceptance items' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'A2 · Logs each retryWaived in the ticket',
+      'A1 · Retries five timesWaived by you: The vendor caps retries at three.',
+    ]);
+  });
+
+  test('a ticket with neither shows neither block, and its facts name no commit', () => {
+    renderTicket(BUILDING);
+    expect([screen.queryByRole('list', { name: 'Answered questions' }), screen.queryByRole('list', { name: 'Waived Acceptance items' })]).toEqual([null, null]);
+    expect(screen.queryByText('commit')).toBeNull();
+  });
+
+  test('a ticket waiting for User\'s sign-off leads to its files to sign off', () => {
+    const approval = {
+      approvalRowId: 'approve-the-spec', waitingSince: exampleStampAt('09:00'), files: [], movePastOffered: false
+    };
+    const waiting = exampleDetailBoard({ tickets: [exampleDetailTicket('031', { approval })] });
+    renderTicket({ form: 'ticket', ticketId: '031' }, { board: waiting });
+    expect(screen.getByRole('link', { name: 'Sign off the files' }).getAttribute('href')).toBe(boardHrefOf('artifacts/ticket/031'));
+  });
+});
+
+describe('a delivery by hand', () => {
+  test('a commit that does not resolve is refused in forge\'s words beside Record delivered, and the row stays open', async () => {
+    const refusal = 'Commit 0000000 does not resolve in this repository, so ticket #020 was not recorded as delivered. Nothing was written.';
+    const reviewed = renderTicket({ form: 'ticket', ticketId: '020' });
+    reviewed.answerWith({ verdict: 'refused', refusal });
+    await clicked(screen.getByRole('button', { name: 'Delivered by hand…' }));
+    act(() => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Commit' }), { target: { value: '0000000' } });
+    });
+    await clicked(screen.getByRole('button', { name: 'Record delivered' }));
+    expect(reviewed.sent.map((command) => (command.kind === 'ticket-deliver-by-hand' ? command.commit : null))).toEqual(['0000000']);
+    const group = within(screen.getByRole('group', { name: 'Delivered by hand' }));
+    expect(group.getByRole('status').textContent).toBe(refusal);
   });
 });

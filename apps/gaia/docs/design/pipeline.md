@@ -3,9 +3,10 @@
 The screens of a board's pipeline: the Pipeline tab in view and edit mode with its Artifacts, Board artifacts and Gates panels and its
 help panel, an earlier version and a rollback, the dialogs that edit a step, a hook, a gate, a prepare step and the storage, the markdown
 editor as it opens an agent's instructions, the constitution and a ticket's artifact, a ticket at an approval, a ticket's artifacts and
-the states of a ticket that went wrong, and the setup of a board's first pipeline. Nothing here is built. The look is taken from
-the board "Context pipeline", page "Colour" (1440 px wide, light; 37 screens also in the tuned dark theme), the behaviour from the
-design of phases and hooks, `docs/monorepo/context-pipeline.md`, whose decisions this document cites as "decision N".
+the states of a ticket that went wrong, and the setup of a board's first pipeline. Every part is built; "Where it is built" names
+the code, the specs and the forge and Gaia versions of each. The look is taken from the board "Context pipeline", page "Colour"
+(1440 px wide, light; 37 screens also in the tuned dark theme), the behaviour from the design of phases and hooks,
+`docs/monorepo/context-pipeline.md`, whose decisions this document cites as "decision N".
 
 Every sentence in quotes is the screen's own copy. The example board is Example Storefront and the example ticket FRG-142 "Retry failed
 webhook deliveries"; the file names, commands and times in the examples are example content, not taken from a real repository.
@@ -24,6 +25,34 @@ webhook deliveries"; the file names, commands and times in the examples are exam
 | Setting up a board | The forge in place while it has no pipeline (`screens.md` B1, "In setup"): the setup's steps take the place of the forge's tabs | SU |
 
 The forge bar, the rail and the brand bar are the existing ones (`screens.md`, the shell and B1) and are not specified here.
+
+## Where it is built
+
+Each part is drawn by Gaia from what forge serves from the version named; Gaia's version is the one that first relays it. Paths are
+from `apps/gaia/page/board/views/pipeline/` but where they start at `page/`. The painted screens of the Pipeline tab, the setup and a board
+document's editor are held by `page/PipelineScreens.visual.spec.ts` in both themes, from `page/testing/PipelineArtboards.tsx` and, for the
+setup, `page/testing/SetupArtboards.ts`, over the fixtures of `page/board/testing/PipelineFixture.ts`; a ticket's screens by
+`page/Screens.visual.spec.ts`, from `page/testing/ArtboardScreens.tsx`.
+
+| Part | Built in | Held by | Forge, Gaia |
+| --- | --- | --- | --- |
+| View mode, an earlier version and the rollback (PV1 to PV6) | `view/` (`PipelineViewMode.tsx`, `ViewModeModel.ts`, `ViewModePhases.tsx`, `EarlierVersionStrip.tsx`), `PipelinePhases.tsx`, `MoreForThisPipelineMenu.tsx`, `PipelineRecordReading.ts`, `PipelineView.tsx`, `PipelineViewModel.ts` | `view/ViewModeModel.spec.ts`, `PipelineViewMode.dom.tsx`, `EarlierVersionStrip.dom.tsx`, `MoreForThisPipelineMenu.dom.tsx`, `PipelineViewModel.spec.ts`, `PipelineView.dom.tsx` | 6.0, 4.8 |
+| The help panel (PV8) and "Help" in the brand bar | `view/PipelineHelpPanel.tsx`, `page/components/BrandBar.tsx`, `page/shell/GaiaApp.tsx`, `page/shared/HelpPanelChannel.ts` | `view/PipelineHelpPanel.dom.tsx`, `page/components/BrandBar.spec.tsx`, `page/shared/HelpPanelChannel.spec.ts` | no served part |
+| Edit mode, the draft, "Update pipeline" and "Discard changes" (PE1 to PE7) | `edit/` (`PipelineEditMode.tsx`, `EditModeModel.ts`, `DraftEditing.tsx`, `ApprovalEditing.tsx`), `parts/` (`PipelineRow.tsx`, `RowDetails.tsx`, `PhaseArea.tsx`, `PipelineDialogFrame.tsx`, `WhenItSaysNo.tsx`) | `edit/EditModeModel.spec.ts`, `PipelineEditMode.dom.tsx`, the `.dom.tsx` specs of `parts/` | 6.0, 4.8 |
+| Delivers, the Artifacts panel and the storage (PE8, PD6, PD15, PD16) | `parts/DeliversField.tsx`, `ArtifactListControl.tsx`, `panels/` (`ArtifactsPanel.tsx`, `ArtifactsPanelModel.ts`, `PipelineSidePanels.tsx`), `storage/` | `panels/ArtifactsPanelModel.spec.ts`, `ArtifactsPanel.dom.tsx`, `parts/DeliversField.dom.tsx`, `ArtifactListControl.dom.tsx`, `storage/StorageDialogModel.spec.ts` | 6.1, 4.9 |
+| Hooks, their dialog and moving them (PE5, PE10, PE11, PD1 to PD3, PD25 to PD29) | `hooks/` (`HookEditing.tsx`, `HookMoveModel.ts`, `HookPointModel.ts`), `dialogs/HookDialog.tsx`, `HookDialogModel.ts`, `parts/NetworkControl.tsx` | `hooks/HookMoveModel.spec.ts`, `HookPointModel.spec.ts`, `HookEditing.dom.tsx`, `HookInstructions.dom.tsx`, `dialogs/HookDialog.dom.tsx`, `parts/NetworkControl.dom.tsx` | 6.2, 4.10 |
+| Approvals and a hook done by you (PD10, PD11, PD21, PD22, PD25) | `dialogs/ApprovalDialog.tsx`, `ApprovalDialogModel.ts`, `parts/SignOffLists.tsx`, `SignOffListsModel.ts` | `dialogs/ApprovalDialog.dom.tsx`, `parts/SignOffListsModel.spec.ts` | 6.4, 4.12 |
+| Agent steps and gate steps (PD4 to PD9, PD17 to PD20, PD23, PD24, PD30, PD33) | `dialogs/steps/` (`StepDialog.tsx`, `StepDialogModel.ts`, `StepEditing.tsx`), `dialogs/gates/` (`GateStepDialog.tsx`, `GateStepDialogModel.ts`) | `dialogs/steps/StepDialogModel.spec.ts`, `StepDialog.dom.tsx`, `StepInstructions.dom.tsx`, `dialogs/gates/GateStepDialogModel.spec.ts`, `GateStepDialog.dom.tsx` | 7.3, 4.16 |
+| The Gates panel, a gate's and a prepare step's dialog (PE9, PE13, PD12 to PD14, PD31, PD32) | `gates/` (`GatesPanel.tsx`, `GatesPanelModel.ts`, `GateFiguresModel.ts`), `dialogs/gates/GateDefinitionDialog.tsx`, `GateDefinitionDialogModel.ts`, `GateEditing.tsx` | `gates/GatesPanelModel.spec.ts`, `GatesPanel.dom.tsx`, `GateFiguresModel.spec.ts`, `dialogs/gates/GateDefinitionDialogModel.spec.ts`, `GateDefinitionDialog.dom.tsx`, `GateEditing.dom.tsx` | 7.4, 4.17 |
+| The Board artifacts panel, the board's copies and an earlier version of a board document (PE14, PE15, PV7, ED1, ED2, ED4 to ED6, ED8) | `panels/board-artifacts/`, `page/board/views/documents/BoardDocumentView.tsx`, `BoardDocumentModel.ts`, `DocumentAgentPanel.tsx` | `panels/board-artifacts/BoardArtifactsPanelModel.spec.ts`, `BoardArtifactsPanel.dom.tsx`, `page/board/views/documents/BoardDocumentModel.spec.ts`, `BoardDocumentView.dom.tsx`, `DocumentAgentPanel.dom.tsx` | 7.5, 4.18 |
+| The markdown editor and a ticket's artifact in it (ED3, ED7) | `page/board/markdown-editor/`, `page/board/views/documents/` (`TicketDocumentsView.tsx`, `ArtifactEditorModel.ts`, `DocumentPreview.tsx`, `DocumentCodeEditor.tsx`, `DocumentSplitView.tsx`, `ChangedLineSignsModel.ts`, `DocumentChat.tsx`) | `page/board/markdown-editor/MarkdownEditorModel.spec.ts`, `page/board/views/documents/ArtifactEditorModel.spec.ts`, `ChangedLineSignsModel.spec.ts`, `TicketDocumentsView.dom.tsx`, `DocumentPreview.dom.tsx`, `DocumentCodeEditor.dom.tsx`, `DocumentSplitView.dom.tsx`, `DocumentChat.dom.tsx` | 7.0, 4.13 |
+| A ticket's artifacts (TK2, TK5, TK6) | `page/board/views/ticket-artifacts/` (`TicketArtifactsView.tsx`, `TicketArtifactsModel.ts`, `TicketArtifactsReads.ts`, `ArtifactFrame.tsx`) | `page/board/views/ticket-artifacts/TicketArtifactsModel.spec.ts`, `TicketArtifactsView.dom.tsx` | 6.1, 4.9; by the ticket's own version 7.6, 4.19 |
+| A ticket whose hook could not run or said no (TK8) | `page/board/views/ticket-artifacts/HookWaitAlertModel.ts`, `page/board/views/detail-panel/TicketHooks.tsx`, `TicketHooksModel.ts` | `HookWaitAlertModel.spec.ts`, `TicketArtifactsView.hookWait.dom.tsx`, `TicketHooksModel.spec.ts` | 6.3, 4.11 |
+| A ticket at an approval (TK1, TK3, TK4, TK7) | `page/board/views/ticket-artifacts/TicketApproval.tsx`, `TicketApprovalModel.ts`, `page/board/views/detail-panel/TicketAnswers.tsx` | `TicketApprovalModel.spec.ts`, `TicketApproval.dom.tsx`, `TicketAnswersModel.spec.ts` | 7.1, 4.14 |
+| A ticket at the approval of the code (TK9 to TK11, TK13) | `page/board/views/ticket-artifacts/CodeApproval.tsx`, `CodeApprovalModel.ts`, `CodeDiffModel.ts`, `page/board/views/detail-panel/TicketMoves.tsx`, `TicketMovesByHandModel.ts` | `CodeApprovalModel.spec.ts`, `CodeApproval.dom.tsx`, `CodeDiffModel.spec.ts` | 7.2, 4.15; a bring-up's gates and the code change 7.6, 4.19 |
+| Setting up a board (SU1, SU2, SU4 to SU7) | `setup/` (`SetupFrame.tsx`, `SetupFrameModel.ts`, `SetupWelcome.tsx`, `BillingStep.tsx`, `ResearchStep.tsx`, `ConstitutionStep.tsx`, `PipelineStep.tsx`, `ApplyStep.tsx` with their models), `agent/`, `agent-panel/SetupAgentPanel.tsx`, `SetupAgentPanelModel.ts`, `page/board/shell/SetupStepBar.tsx` | the specs of `setup/`, `agent/AgentChoiceModel.spec.ts`, `AgentNotLaunched.dom.tsx`, `agent-panel/SetupAgentPanelModel.spec.ts`, `SetupAgentPanel.dom.tsx`, `page/views/forge/ForgeLayout.setup.spec.tsx` | 7.7, 4.20 |
+
+TK12, the second review of the code, is drawn for later and not built (decision 128).
 
 ## The artboards
 
@@ -119,20 +148,20 @@ The forge bar, the rail and the brand bar are the existing ones (`screens.md`, t
 | SU2 | Step 2, Research, finished | "CPO · 2 · Research" | `colour-PO-2-Research.dc.html` |
 | SU2b | Step 2, Research, still running | "CPO · 2b · Research running" | `colour-PO-2b-ResearchRunning.dc.html` |
 | SU2c | Step 2, Research, a finding marked not right | "CPB · Research, a finding marked not right" | `colour-PB-ResearchNotRight.dc.html` |
-| SU3 | Step 3, Entities | "CPO · 3 · Entities" | `colour-PO-3-Entities.dc.html` |
-| SU4 | Step 4, Constitution, a question open | "CPO · 4 · Constitution" | `colour-PO-4-Constitution.dc.html` |
-| SU4b | Step 4, Constitution, first draft not written yet | "CPO · 4b · Constitution, first draft not written yet" | `colour-PO-4b-ConstitutionDrafting.dc.html` |
-| SU4c | Step 4, Constitution, coming back to an unfinished setup | "CPC · Setup, coming back to an unfinished step" | `colour-PC-SetupResume.dc.html` |
-| SU5 | Step 5, Pipeline, two questions open | "CPO · 6 · Pipeline" | `colour-PO-6-Pipeline.dc.html` |
-| SU5b | Step 5, Pipeline, the Gates panel | "CPO · The proposed pipeline, its gates" | `colour-PO-6b-PipelineGates.dc.html` |
-| SU5c | Step 5, Pipeline, the agent failed | "CPO · 6c · Pipeline, the agent failed" | `colour-PO-6c-PipelineAgentFailed.dc.html` |
-| SU5d | Step 5, Pipeline, one question answered | "CPB · Pipeline, one question answered" | `colour-PB-PipelineAnswered.dc.html` |
-| SU5e | Step 5, Pipeline, both questions answered | "CPB · Pipeline, both questions answered" | `colour-PB-PipelineAllAnswered.dc.html` |
-| SU5f | Step 5, Pipeline, the Artifacts panel | "CPB · Pipeline, the artifacts" | `colour-PB-SetupArtifacts.dc.html` |
-| SU6 | Step 6, Apply | "CPO · 7 · Apply" | `colour-PO-7-Apply.dc.html` |
-| SU6b | Step 6, Apply, the storage dialog | "CPO · 7b · Apply, where artifacts are stored" | `colour-PO-7b-ApplyStorage.dc.html` |
-| SU6c | Step 6, Apply refused | "CPO · 7c · Apply refused" | `colour-PO-7c-ApplyRefused.dc.html` |
-| SU6d | Step 6, applying | "CPB · Apply, applying" | `colour-PB-Applying.dc.html` |
+| SU3 | One pipeline, or one per app and package: drawn for the round that designs a pipeline per app and package, no step of the setup (decision 139) | "CPO · 3 · Entities" | `colour-PO-3-Entities.dc.html` |
+| SU4 | Step 3, Constitution, a question open | "CPO · 4 · Constitution" | `colour-PO-4-Constitution.dc.html` |
+| SU4b | Step 3, Constitution, first draft not written yet | "CPO · 4b · Constitution, first draft not written yet" | `colour-PO-4b-ConstitutionDrafting.dc.html` |
+| SU4c | Step 3, Constitution, coming back to an unfinished setup | "CPC · Setup, coming back to an unfinished step" | `colour-PC-SetupResume.dc.html` |
+| SU5 | Step 4, Pipeline, two questions open | "CPO · 6 · Pipeline" | `colour-PO-6-Pipeline.dc.html` |
+| SU5b | Step 4, Pipeline, the Gates panel | "CPO · The proposed pipeline, its gates" | `colour-PO-6b-PipelineGates.dc.html` |
+| SU5c | Step 4, Pipeline, the agent failed | "CPO · 6c · Pipeline, the agent failed" | `colour-PO-6c-PipelineAgentFailed.dc.html` |
+| SU5d | Step 4, Pipeline, one question answered | "CPB · Pipeline, one question answered" | `colour-PB-PipelineAnswered.dc.html` |
+| SU5e | Step 4, Pipeline, both questions answered | "CPB · Pipeline, both questions answered" | `colour-PB-PipelineAllAnswered.dc.html` |
+| SU5f | Step 4, Pipeline, the Artifacts panel | "CPB · Pipeline, the artifacts" | `colour-PB-SetupArtifacts.dc.html` |
+| SU6 | Step 5, Apply | "CPO · 7 · Apply" | `colour-PO-7-Apply.dc.html` |
+| SU6b | Step 5, Apply, the storage dialog | "CPO · 7b · Apply, where artifacts are stored" | `colour-PO-7b-ApplyStorage.dc.html` |
+| SU6c | Step 5, Apply refused | "CPO · 7c · Apply refused" | `colour-PO-7c-ApplyRefused.dc.html` |
+| SU6d | Step 5, applying | "CPB · Apply, applying" | `colour-PB-Applying.dc.html` |
 | SU7 | After setup: the pipeline, version 1, in view mode | "CPO · 8 · Applied" | `colour-PO-8-Applied.dc.html` |
 | IX | Other states, an index: links to the artboards no control on another artboard leads to (PE11, PE13, TK5, TK2, SU1b, SU1d); no screen | "CPB · 0 · Other states" | `colour-PB-0-OtherStates.dc.html` |
 
@@ -205,7 +234,7 @@ this file.
 | Forge's default | Instructions forge installs in `.forge/agents/<name>.md` and replaces when it updates; no board artifact (decision 85) |
 | Your copy | The board's copy of forge's default, `forge/agents/<name>.md`, a board artifact the agent reads in place of the default (decision 85) |
 | This board's | The instructions of a hook the board added, its own document from the start |
-| Work done by | Who does a step's or hook's work: "Agent", "Script", "You", or "Hephaestus" for a command forge runs. A step's is fixed and shown as text; a hook's is chosen (decision 91) |
+| Work done by | Who does a step's or hook's work: "Agent", "Script", "You", or "Hephaestus" for a command forge runs. A step's is fixed and shown as text; a hook's is chosen (decision 91), on runner cards that read "Agent", "Command" and "You" (decision 163) |
 | When it says no | What a hook's no does: "Never blocks", "Returns the work", "Halts for you" (decisions 30, 54) |
 | Bound | How long an agent or script may run: turns for an agent, minutes for a script (decision 55). No upper limit (decision 106). A gate has none |
 | Benchmark | The pipeline agent's one timed run of each gate during setup, with a limit of 120 s |
@@ -305,7 +334,7 @@ The menu (PD5, PD11) is titled by its button and has two groups:
 | "Delivered after this step" | A file name and its deliverer; drawn in PD5 and PD11: `test-criteria.md` (PD5 only), `architecture-report.md` (Architecture check) | Disabled (`aria-disabled`, described by the group's heading), name and deliverer in muted ink |
 
 With nothing left to add, the first group holds the one muted line "Nothing earlier left to add". The menu never offers a file from the
-repository (whether "Add context" should is open, see the end). Where a name it shows repeats in another phase, the phase is added:
+repository: "Add context" offers artifacts only (decision 163). Where a name it shows repeats in another phase, the phase is added:
 "Lint check, Build" (decision 103). `constitution.md` is in the menu like any other entry and can be removed from a step's Context; a
 new agent step's Context holds it, marked "Added by default".
 
@@ -432,7 +461,7 @@ that version. Drawn, version 2 differs from version 3: it has no Changelog note 
 | "Back to the current version" | Opens the applied version in view mode (PV1). A draft that has changes is kept |
 | "Roll back to this version" | Asks in place: the strip becomes `role="alertdialog"`, "Roll back to version 2? It is applied as version 4." When a draft has changes it adds the line "The 4 changes of your draft are discarded." and turns into the danger strip (the crimson tint and edge), with the plain "Cancel" and the crimson confirming "Roll back", as "Discard" in PE7 (PV6). Without a draft the strip stays neutral and "Roll back" is the primary |
 | "Cancel" | Returns to the strip of PV5 |
-| "Roll back" | Applies version 2 as the next version, 4, discards the draft's changes, and opens view mode at version 4. The earlier versions stay readable. That a rollback is recorded as a new version is the run's own, not yet confirmed by the owner |
+| "Roll back" | Applies version 2 as the next version, 4, discards the draft's changes, and opens view mode at version 4. The earlier versions stay readable. A rollback is recorded as the next version, history never rewritten (decision 163) |
 
 The same menu in edit mode opens an earlier version the same way; the draft is kept until a rollback discards it.
 
@@ -472,7 +501,8 @@ between hook points"; "Space or Enter" "Place it"; "Escape" "Put it back". Learn
 The question: what should change in this pipeline? Everything changed here is one draft (decision 92).
 
 - The head: "Your pipeline" and the tag "Draft · from version 3" ("Draft · from version 1" on a new board, PE2), then "Artifacts",
-  "Board artifacts" and "Gates".
+  "Board artifacts" and "Gates". Decision 58 words the tag "Editing a copy of version N"; the screens draw, and Gaia builds, the
+  shorter tag.
 - The phases, each header with its setting:
 
 | Header | Control | Values | What it changes in the draft |
@@ -570,8 +600,8 @@ in the Board artifacts panel. It edits nothing; it links to the dialog that does
 A row opens as "The side panels" say. "Used by" names every step and hook that gets the file, exactly as their dialogs' Context and Reads
 hold it; "Signed off at" and "Also available at" name every approval whose "You must sign off" or "You also see" holds it (decision 120).
 Each name in an open row is a link, in view mode too (PV3): in edit mode and in setup it opens that step's or hook's dialog over the
-panel, and after Save or Cancel the panel is there again. What it opens in view mode, which has no dialogs, is open (see the end). The
-open row does not repeat its deliverer: the heading says it.
+panel, and after Save or Cancel the panel is there again. In view mode, which has no dialogs, a name folds that row's Details open
+(decision 163). The open row does not repeat its deliverer: the heading says it.
 
 | Open row | Shows |
 | --- | --- |
@@ -585,8 +615,8 @@ the pipeline forge proposes (decision 124). A board whose instructions have one 
 
 ### The Board artifacts panel (PE14, PE15, PV7)
 
-The question: which documents does this pipeline work by, outside a ticket's flow? (decision 118) The panel's name is the run's own, not
-yet confirmed by the owner; the owner said "global artifacts".
+The question: which documents does this pipeline work by, outside a ticket's flow? (decision 118) The panel is named "Board artifacts"
+(decision 171).
 
 - The head: "Board artifacts" and "Close the board artifacts" (×), which closes the panel and unpresses "Board artifacts".
 - The group "Constitution": one row, `constitution.md` with "Used by Spec, Plan, Builder, Reviewer, Re-review" (every step and hook whose
@@ -606,7 +636,7 @@ instructions shows the same fields for its document: the step or hook that uses 
 | "Open" on the constitution | In edit mode: opens the constitution in the editor (ED8), with the pipeline agent and comments; its edits join the draft. In view mode: opens it read only, with no agent and no comments |
 | "Open" on a copy or a hook's own instructions | In edit mode: opens them in the editor (ED1). In view mode: read only |
 | "Open" on forge's default | Opens it read only (ED2), in either mode |
-| The names in an open row | In edit mode, links to that step's or hook's dialog, as in the Artifacts panel; in view mode plain text |
+| The names in an open row | Links, as in the Artifacts panel: in edit mode to that step's or hook's dialog; in view mode they fold that row's Details open (decision 163, A4) |
 
 In setup the head holds the same three buttons (SU5f); the Board artifacts panel there takes the agent's place as the other panels do.
 
@@ -617,7 +647,8 @@ The question: which gates run where, and what do they cost? (decision 90)
 - The head: "Gates" and "Close the gates" (×), with no "?", as the other two panels. In setup the head has no close; above it the quiet
   button back to the agent, "Pipeline agent" with its state ("2 questions for you"), closes the panel (SU5b).
 - Under the head one line: "Last 30 runs"; before any run, in setup and after it, "No runs yet" (PE13, SU5b).
-- "Prepare" with the sub line "Run once per worktree, before the build gates, in this order" (decision 108): each prepare step as a row, in
+- "Prepare" with the sub line "Run once per worktree and again after each merge of main, before the build gates, in this order"
+  (decisions 108, 163): each prepare step as a row, in
   the order they run, its name and command in mono, "· network" where it reaches the network, and "Typical time:" "12 s" (before any run
   "Benchmark time:" "12 s" "benchmark"). Open, it shows Command, Folder ("The project's folder" when empty), Network (its domains, or "Does
   not reach the network"), and in edit mode "Edit" ("Edit install"), which opens "Edit prepare step" (PD14). In edit mode and setup the
@@ -649,7 +680,7 @@ under "Shared parts" is named, not described again. "New" is the value a new hoo
 | --- | --- | --- | --- |
 | The step's switch ("Run build gates", "Run review gates", "Ask for this approval") | Switch at the top | An optional step | The same setting as the row's switch. A gate step's reads "Run <phase> gates" (decision 114) |
 | "Name" | Text field | Every one | Empty: "A name is needed." |
-| "Work done by" | A step: its kind as text, "Agent", "Hephaestus" or "You", with no choice (decision 91). A hook: radio cards (`radiogroup` named "Work done by"), icon and word, "Agent" \| "Script" \| "You" | Every one | A new hook: Agent. A hook's fields below follow its choice |
+| "Work done by" | A step: its kind as text, "Agent", "Hephaestus" or "You", with no choice (decision 91). A hook: radio cards (`radiogroup` named "Work done by"), icon and word, "Agent" \| "Command" \| "You" (decision 163) | Every one | A new hook: Agent. A hook's fields below follow its choice |
 | "Model" | List button (`listbox`) | Agent | The models forge offers, today Haiku, Sonnet, Opus, Fable (`pipelineChoices`); new: Sonnet |
 | "Effort" | List button | Agent | The efforts forge offers, today Low, Medium, High, Xhigh, Max; new: Medium |
 | "Instructions" | A document row: "<Name> instructions", its source tag, the source's link, and "Open" | Agent | See the next table |
@@ -657,7 +688,7 @@ under "Shared parts" is named, not described again. "New" is the value a new hoo
 | "Command" | Text field in mono | Script | Empty: "A command is needed." The program comes from the main line or the machine, never the branch (decision 21) |
 | "Reads" | The list control, "Choose an artifact", with "?" ("About how the script reads them") | Script | A script never fetches an artifact: before it starts, forge writes the files it reads to a folder under `.forge/tickets/` and passes their paths in its launch arguments, whatever the storage (decision 115) |
 | "A snapshot of the code" | Checkbox | Hooks, Reviewer, Re-review | New: unchecked. While "May change the code" is on it reads "The ticket's worktree", checked and disabled (PD29) |
-| "May change the code" | Switch, after "A snapshot of the code" | Hooks done by an agent, but not after the merge | New: off. While "A snapshot of the code" is unchecked the switch is disabled with "Give it the code first" under it (PD2, PD26). Off, the hook reads a snapshot and reports. On, it works in the ticket's worktree, its commits pass the gates again, and the hint under the switch reads "Its commits pass the gates again." (decision 116, PD29) |
+| "May change the code" | Switch, after "A snapshot of the code" | Hooks done by an agent after the build or after the review only (decision 163) | New: off. While "A snapshot of the code" is unchecked the switch is disabled with "Give it the code first" under it (PD2, PD26). Off, the hook reads a snapshot and reports. On, it works in the ticket's worktree, its commits pass the gates again, and the hint under the switch reads "Its commits pass the gates again." (decision 116, PD29) |
 | "Delivers" | Delivers | Agent, script | See Rules |
 | "Reaches the network" | The network control | Hooks done by an agent or a script | New: off |
 | "Bound" | Number field and "turns" (agent) or "minutes" ("minute" at 1, script) | Agent, script | New agent hook: 20 turns; new script hook: 1 minute, until the person changes it (decision 105). Under 1: "Enter 1 or more." No upper limit; over 200 turns a quiet line under the field: "Over 200 turns the context may be full, and every turn spends many tokens." It refuses nothing (decision 106, PD30) |
@@ -682,8 +713,8 @@ instructions".
 
 | Step | Subtitle | Field before Model | Model, Effort | Instructions | Context | A snapshot of the code | Delivers | Bound |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Spec (PD17) | "Ticket phase, on the Spec, then plan route" | "How the spec is made" | Opus, High | Forge's default | `constitution.md` (Added by default) | – | `spec.md`, Exactly one | 40 turns |
-| Ticket, on Single ticket (PD18) | "Ticket phase, on the Single ticket route" | "How the ticket is made" | Opus, High | Forge's default | `constitution.md` (Added by default) | – | `ticket.md`, Exactly one | 40 turns |
+| Spec (PD17) | "Ticket phase, on the Spec, then plan route" | – | Opus, High | Forge's default | `constitution.md` (Added by default) | – | `spec.md`, Exactly one | 40 turns |
+| Ticket, on Single ticket (PD18) | "Ticket phase, on the Single ticket route" | – | Opus, High | Forge's default | `constitution.md` (Added by default) | – | `ticket.md`, Exactly one | 40 turns |
 | Plan (PD4 to PD6) | "Ticket phase, on the Spec, then plan route" | "How the plan is made" | Opus, High | Forge's default | `spec.md` (Delivered by Spec), `constitution.md` (Added by default) | – | `plan.md`, Exactly one; `illustration-*.html`, At least one, at most 5; `notes-*.md`, Any number, no limit | 40 turns |
 | Builder (PD7) | "Build phase" | – | Opus, High | Your copy | `plan.md` (Delivered by Plan), `constitution.md` (Added by default) | – | Empty: the add row alone | 60 turns |
 | Reviewer (PD19) | "Review phase" | – | Opus, High | Your copy | `plan.md` (Delivered by Plan), `test-criteria.md` (Delivered by Test criteria), `constitution.md` (Added by default) | Checked | Empty: the add row alone | 40 turns |
@@ -697,10 +728,8 @@ instructions".
   constitution and the code, nothing the builder or the first reviewer delivered. It is a default, not a refusal: a file a board has
   the builder or the reviewer deliver, "Add context" offers like any file delivered before the step.
 - "How the plan is made" (decision 39), with "?": radio cards "The planner works alone" ("You read the plan when it is done") | "In a
-  conversation with you" ("You lead; the planner drafts"). Drawn: the second. Spec and Ticket have the same field, "How the spec is
-  made" and "How the ticket is made", with "?": "The agent works alone" ("You read the spec when it is done", "the ticket" on Ticket) |
-  "In a conversation with you" ("You lead; the agent drafts"); drawn: the second (PD17, PD18). Decision 39 names the plan only; that the
-  spec and the ticket get the choice too is the run's own, to confirm with the owner.
+  conversation with you" ("You lead; the planner drafts"). Drawn: the second. Spec and Ticket have no such field (decision 163, C1):
+  PD17 and PD18 draw "How the spec is made" and "How the ticket is made", which are not built.
 - "Runs when": the sentence "a fix is over" [750] "lines", a number field of at least 1; the threshold its row's tag shows (decision 53).
   Under 1: "Enter 1 or more."
 - Plan draws the instructions line "The instructions also name `risks.md`." with "Add it" (PD4) and the refusal "`spec.md` is already
@@ -785,7 +814,7 @@ the end of its hook point; Cancel adds nothing. The subtitle names the hook poin
 
 | Work done by | Fields after "Name" and "Work done by" |
 | --- | --- |
-| Agent | Model, Effort, Instructions, Context, A snapshot of the code, May change the code (not after the merge), Delivers, Reaches the network, Bound in turns, When it says no |
+| Agent | Model, Effort, Instructions, Context, A snapshot of the code, May change the code (after the build or after the review only), Delivers, Reaches the network, Bound in turns, When it says no |
 | Script | Command, Reads with "?", A snapshot of the code, Delivers, Reaches the network, Bound in minutes, Secrets, When it says no |
 | You | You must sign off, You also see, Show me, as an approval (PD25). No network, no bound and no "When it says no": a person never says no, the ticket waits. Its row's icon is the person and it has no tag |
 
@@ -809,7 +838,8 @@ file to sign off" before "Cancel".
 "May change the code" is off on every drawn agent hook but in PD29, Architecture check with the switch on: its checkbox reads "The
 ticket's worktree", checked and disabled, and the hint "Its commits pass the gates again." stands under the switch. Where the code
 checkbox is unchecked (PD2, PD26) the switch is disabled with "Give it the code first". Changelog note, after the merge, has no
-switch (PD27); that it is not offered after the merge is the run's own, not yet confirmed by the owner. A hook's agent that may change the
+switch (PD27): it is offered after the build and after the review only, so no hook changes code a person signed off
+(decision 163, narrowing decision 116). A hook's agent that may change the
 code is a change of decision 17 and settles the open part of decision 53. An existing hook done by you opens as "Edit hook" with the same
 fields and "Remove hook".
 
@@ -836,7 +866,7 @@ placed yet"; the gate runs nowhere until a gate step places it.
 
 ### Edit prepare step and Add a prepare step (PD14, PD32)
 
-"Edit prepare step", subtitle "Runs once per worktree, before the build gates". "Name" (`install`), "Folder" with "?" (placeholder "The
+"Edit prepare step", subtitle "Runs once per worktree and again after each merge of main, before the build gates" (decision 163). "Name" (`install`), "Folder" with "?" (placeholder "The
 project's folder"), "Command" (`bun install --frozen-lockfile`), the network control (on, `registry.npmjs.org`), "Remove prepare step",
 "Cancel", "Save". An empty name or command refuses as for a gate.
 
@@ -1096,8 +1126,8 @@ place: the row reads "Not delivered" in muted ink. `plan.md` there is Plan's own
 
 ## Setting up a board (SU0 to SU7)
 
-Six steps, one question each (decision 82): Billing, Research, Entities (only where research records more than one app or package),
-Constitution, Pipeline, Apply; then the pipeline in view mode at version 1.
+Five steps, one question each (decisions 82 and 139): Billing, Research, Constitution, Pipeline, Apply; then the pipeline in view
+mode at version 1. No step sets up the agents (decision 86); the agent program is chosen behind Billing's "Change".
 
 ### The setup's frame
 
@@ -1108,17 +1138,17 @@ Constitution, Pipeline, Apply; then the pipeline in view mode at version 1.
 - The main column: the question as the page title with a "?" beside it ("About <step>"), then the one answer area. No version tag
   stands beside the title (decision 113).
 - The footer: "Back" (absent on Billing), the status "Draft saved", the reason the primary is disabled when it is, and the one primary.
-- The agent's panel at the right on steps 1 to 5; Apply has none.
+- The agent's panel at the right on steps 1 to 4; Apply has none.
 
 | Control | What it does | Disabled, and what it then says |
 | --- | --- | --- |
 | A finished step's link, "Back" | Opens that step as it was decided. Nothing is undone. A change there keeps the later steps' drafts; the agent is told what changed and may ask or propose again | Never |
-| The primary "Continue to research", "Continue to entities", "Continue to constitution", "Continue to pipeline", "Continue to apply" | The next step | Until the pipeline agent finished its work for this step and none of its questions about it is open (decision 94): "The agent is still reading", "The agent is still writing", "Answer 1 question to continue", "Answer 2 questions to continue", "Start the agent again to continue". Billing: see there |
+| The primary "Continue to research", "Continue to constitution", "Continue to pipeline", "Continue to apply" | The next step | Until the pipeline agent finished its work for this step and none of its questions about it is open (decision 94): "The agent is still reading", "The agent is still writing", "Answer 1 question to continue", "Answer 2 questions to continue", "Start the agent again to continue". Billing: see there |
 | "Answer" | Sends the picked answer | Until a letter is picked |
 | "Send" | Sends the message | While the textarea is empty, the agent has not started, or it failed |
 | "Start again" | Starts the agent again from the draft | |
 
-The setup's draft (Billing, the findings and their corrections, the entities choice, the constitution draft, the proposed pipeline) is
+The setup's draft (Billing, the findings and their corrections, the constitution draft, the proposed pipeline) is
 kept in the board's store as the person goes and survives closing Gaia. Nothing reaches the repository before "Apply pipeline".
 
 Coming back to a setup that was not finished (SU4c, decision 117) opens the step where the person left off, as it was left, with the
@@ -1162,24 +1192,6 @@ command and the file it came from in mono, the verdict tag ("Can be a gate", "No
   agent is then "Working" and Continue waits.
 - Running (SU2b): "Working"; the layers found so far, then the row "Still reading" with the working icon; "Not right" already works;
   Continue disabled, "The agent is still reading". Before the first finding the list holds only "Still reading".
-- Entities enters the indicator once research recorded more than one app or package; until then Continue reads "Continue to
-  constitution" (SU2b).
-
-### Entities (SU3)
-
-Not built in this run (decision 139): setting up a board has five steps until the round that designs a pipeline per app
-and package, and this step returns with it.
-
-"One pipeline, or one per app and package?" The radio group "How many pipelines": "One pipeline for the repository" ("Every ticket runs
-the same steps, gates and constitution."), chosen as the agent proposed; "A pipeline per app and package" ("Each gets its own
-constitution, gates and reviewers. The agent proposes these:"), with the list "Proposed entities": `web` App `/apps/web`, `admin`,
-`ui` Package, `payments`, and `root` "Every path no other entity owns", each with "Details of <entity>", and as the list's last row
-"Add an entity" with the plus, as every add row.
-
-- An entity's Details show its summary, what it depends on, its whitelist, its reach and whether a constitution was found; root's show
-  its choice "Kept for a person" or "Gets gates and a constitution".
-- "A pipeline per app and package" chosen is not designed: each entity would get its own constitution, pipeline and gates, and the steps
-  after Entities an entity switch. "Add an entity" is not designed either.
 
 ### Constitution (SU4, SU4b, SU4c)
 
@@ -1257,7 +1269,6 @@ Each "?" opens a toggletip with these words.
 | "Where other storage comes from" | Storage dialog | "Other storage is installed on this machine, never in the repository. What it needs to connect stays on this machine." |
 | "About billing" | SU1 | "Every agent of this forge is billed this way, the pipeline agent too. You can change it later in the forge's settings. When you continue, the pipeline agent starts: it reads a snapshot of main and tells you what it found." |
 | "About the research" | SU2 | "The agent read the repository and ran nothing. Mark what is wrong; it reads the files again." |
-| "About entities" | SU3 | "An entity is an app, a package or root. A ticket changes one entity; root owns every path no other entity owns." |
 | "About the constitution" | SU4 | "Applying commits it to the repository as `forge/constitution.md`. Edit it here or ask the agent." |
 | "About the pipeline" | SU5 | "The agent proposed this from the research. Change any step or hook; nothing runs until you apply." |
 | "About applying" | SU6 | "Applying commits the files above to main as one commit and saves the pipeline as version 1. The pipeline agent stops." |
@@ -1298,7 +1309,7 @@ The page's help panel behind "Help" holds the terms and the keys for moving a ho
 | A step's, hook's, approval's name | Not empty after trimming. Names may repeat (decision 103); where a list shows a name outside its phase and it repeats, the phase is added: "Lint check, Build" |
 | A gate's name | Not empty; may repeat (decision 103) |
 | A Delivers file name | Letters, digits, `.`, `-`, `_` and `*`, where `*` stands for any characters; no `/` (forge names the folder, decision 64); not empty. It is no regular expression (decision 63) |
-| Two Delivers entries | May not match the same name, in one dialog or across the pipeline (decision 66) |
+| Two Delivers entries | Within one list two entries may match the same name, and a file belongs to the first it matches; an entry an earlier one fully covers can never match and is refused (decision 155). A name another row delivers is refused in the dialog; two rows whose entries could deliver a common name are refused by "Update pipeline" at the later row, with an example name (decisions 66, 156) |
 | "at most" | Shown for "At least one" and "Any number"; a whole number of at least 1; empty means no limit |
 | A bound | A whole number of at least 1, with no upper limit (decision 106): turns for an agent (new hook 20; drawn Spec, Ticket, Plan, Reviewer and Re-review 40, Builder 60, Changelog note 10; over 200 the quiet warning, PD30), minutes for a script (new hook 1, decision 105; drawn 10 and 1) |
 | A return count | A whole number of at least 1, no upper limit (decision 31); 2 for a new hook (decision 54); drawn 3 for each gate step |
@@ -1306,7 +1317,7 @@ The page's help panel behind "Help" holds the terms and the keys for moving a ho
 | The threshold for asking again after the merge | A whole number of at least 1, in lines, no upper limit; starts at the value of Airlock merge's re-review threshold, drawn 750 (decision 130) |
 | The network | On names at least one domain (decision 107) |
 | An approval | At least one file to sign off; a file is in "You must sign off" or "You also see", never both (decision 102) |
-| A hook's "May change the code" | Only a hook done by an agent, and not after the merge (decision 116) |
+| A hook's "May change the code" | Only a hook done by an agent, after the build or after the review (decisions 116 and 163) |
 | A gate's folder | A folder of the project, or of the repository when it starts with `/`; no `..`, drive or backslash |
 | A folder a gate writes | Absolute or under `~/`; never a folder of programs or on Hephaestus's search path |
 | A command | Not empty |
@@ -1325,7 +1336,7 @@ domain (PD31), an approval without a file to sign off (PD25); the other messages
 | A bound, a return count, a threshold or "at most" under 1 | "Enter 1 or more." |
 | A file name another step or hook delivers | "`spec.md` is already delivered by Spec." |
 | A file name with `/` or another character not allowed | "A file name holds letters, digits, `.`, `-`, `_` and `*`, and no `/`." |
-| Two entries of the dialog that match the same name | "`notes-final.md` also matches `notes-*.md`." |
+| The same name twice in the dialog's Delivers | "`notes.md` is listed twice." |
 | Removing a Delivers entry a later step uses or an approval names | Under the row, the row kept: "Used by Builder and Approve the plan and test criteria. Take it out there first." |
 | The network on without a domain | Under the chips, `role="alert"`: "Name at least one domain"; before "Cancel" "Name a domain to save" |
 | An approval with "You must sign off" empty | Before "Cancel": "Choose at least one file to sign off" |
@@ -1335,7 +1346,8 @@ name to save", and so on.
 
 "Update pipeline" refuses what only shows across the whole pipeline (decisions 23, 57, 67): a reader of something no earlier step or hook
 delivers, a hook with a secret that reads code, a blocking hook after the merge, a hook set to return the work that reads nothing its phase
-delivered. Nothing is applied. Each refusal shows at the row it concerns, that row outlined in crimson, as a failure box under it (PE6):
+delivered, an entry of Delivers an earlier entry of its list fully covers (decision 155), and two rows whose Delivers could deliver a
+common name, at the later row with a name both match (decision 156). Nothing is applied. Each refusal shows at the row it concerns, that row outlined in crimson, as a failure box under it (PE6):
 "Nothing delivers `changelog-note.md` before the merge" over "**Approve the code** still shows it. Take it out there, or move Changelog
 note before it." with "Edit approval", which opens that row's dialog; and beside the footer's buttons "Not updated: 1 problem, at
 Approve the code". The example is a board that shows `changelog-note.md` at Approve the code and has its hook Changelog note run after
@@ -1347,7 +1359,7 @@ the merge, so nothing delivers the file before the approval.
 | --- | --- |
 | A Delivers entry removed in its dialog | Refused in the dialog while a later step uses it or an approval names it |
 | A hook that delivers removed ("Remove hook") | Asks nothing; its readers then read what nobody delivers, and "Update pipeline" refuses at each reader's row |
-| A step or phase switched off, or a route that drops it | Its deliveries count as absent; "Update pipeline" refuses at each reader's row |
+| A step or phase switched off, or a route that drops it | What only it delivers is kept and dormant: a reader reads nothing from it while that is so, and an approval does not ask for it. "Update pipeline" refuses only a name no row delivers at all, or delivers only later (decision 174) |
 | A hook moved after an approval that signs off what it delivers | Refused in place on the drop (PE5) |
 | A hook moved after a step or hook that reads what it delivers | "Update pipeline" refuses at the reader's row (PE6) |
 | What a list control offers | Only what is delivered before its step; what is delivered after is shown and disabled |
@@ -1381,37 +1393,17 @@ These states are specified above in words and have no artboard.
 | Coming back to a setup at another step than Constitution | The setup's frame |
 | The dialog behind Billing's "Change" | Billing |
 | Research: "Rechecking" after a correction is sent; "Still reading" before the first finding | Research |
-| An entity's Details | Entities |
 | The pipeline step while the agent still proposes; "Stopped" | Pipeline |
 | Apply refused because the chosen storage is not installed | Apply |
 
 ## Open, for the owner
 
-Decisions 91 and 97 to 130 are the owner's, but for the parts they mark as the run's own (point 2). Decisions 90 and 92
-to 96 are the run's own and stand until the owner says otherwise. These points are open; the screens draw what is said here.
-
-1. **A pipeline per app and package** is designed as its own round (decision 101), and with it "Add an entity". Until then a board has
-   one pipeline; SU3's second choice is not designed.
-2. **The run's own, to confirm:** "May change the code" not offered to a hook after the merge (decision 116); the panel's name "Board artifacts", where the owner said "global
-   artifacts" (decision 118). Also that a rollback is recorded as a new version (decision 110), and that Spec and Ticket get "How the
-   spec is made" and "How the ticket is made", where decision 39 names the plan only.
-3. **"Script" on a hook's runner card** in "Work done by": whether it should read "CLI" or "Command".
-4. **"Add context"** offers only artifacts delivered before the step: whether it should also offer a markdown file from the repository.
-5. **The names in an open Artifacts row in view mode** are links (PV3), as in edit mode, but view mode has no dialogs: whether they
-   open the dialog read only, fold open that row's Details, or are plain text after all.
-6. **Four dark colour points** (`review-dark.md`, held for the owner):
-   - E2: a selection ring in dark takes the full orange (`--signal`) on some controls and the softer orange (`--soft-signal`) on others;
-     which one should every selection ring take?
-   - E6: the dark failure box's tint and edge are see-through, so the box changes colour with what it sits on. Kept for now; or one
-     solid tint and edge (`#483238`, `#8f3c53`), in place of the decided ones, which were chosen for the older, darker greys?
-   - E8: white on the dark primary button reaches 3.86:1, under 4.5:1; keep the light theme's exception in dark too, or darken the dark
-     button?
-   - E9: the dark crimson is the tuned `#de4670`, not the decided `#ec4274`, and only just reaches 3:1 on the dialog; which one goes into
-     the token table?
-7. **The approval of the code** (decisions 128 to 130). The run's own, to confirm: the screen shows how far the branch is behind the
-   main line ("3 commits behind `main`"); where the Review phase is off, bringing the branch up to date runs the build's gates instead
-   of the review's; the threshold for asking again after the merge starts at the value of the re-review after a conflict, and asking
-   again shows what changed since the person's sign-off (TK13).
+Nothing is open. The points this section held are settled: a pipeline per app and package is a later round of its own (decision 139);
+"May change the code" only after the build and after the review, a rollback recorded as the next version, "Command" on a hook's runner
+card, "Add context" offering artifacts only, an open row's names folding its Details open, and the approval of the code as the screens
+draw it (decision 163); the panel's name "Board artifacts" (decision 171); and the four dark colour points of `dark-mapping.md`,
+"Held for the owner": every selection ring `--signal`, the failure tint and edge solid `#483238` and `#8f3c53`, the crimson `#ec4274`
+(decision 163), and the primary button kept at `#e15306` (decision 171, under "Deviations from the guidelines").
 
 ## Deviations from the guidelines
 
@@ -1424,13 +1416,20 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   button, the selected segment and the open row of a side panel. A hook a refused move returned to takes the same orange ring, the 2px
   `--selection-ring`, not the crimson one (decision 163): it marks where the hook is, and the refusal says the move failed. This changes
   FC2 of the colour guidelines; link text keeps the link token.
-- **The dark link is #ff914c,** not the mapping's #ff7a2e: link text must hold 4.5:1 on every ground it meets, and at #ff7a2e a link on a
-  hovered row reads 4.35:1, while #ff8136 still falls under on a dialog's hovered row (4.11:1) and on a warn tag in a dialog (4.36:1).
-  #ff914c, along the same hue, is the first value that holds all of them (4.57:1 and 4.85:1).
+- **The dark link is #ff914c,** not the mapping's #ff7a2e, an argued exception beside decision 171's button: link text must hold 4.5:1
+  on every ground it meets, and at #ff7a2e a link on a hovered row reads 4.35:1, while #ff8136 still falls under on a dialog's hovered
+  row (4.11:1) and on a warn tag in a dialog (4.36:1). #ff914c, along the same hue, is the first value that holds all of them (4.57:1
+  and 4.85:1). Unlike the button, it keeps the floor and gives up the mapping's value.
 - **The dark primary button keeps #e15306,** white on it at 3.86:1, under the 4.5:1 for text (decision 171): Forge's orange stays the
   orange of the one primary, an argued exception held by name beside the light button's 3.31:1.
 - **The dark runner card keeps the mapping's soft fill** (rgba(250, 140, 88, 0.08)) under the `--signal` ring; a plain checked choice takes
   the ring and no fill, and the light runner card draws no fill, as before.
+- **A ticket's artifact keeps the page's bar, not ED3's footer** (ED3, ED7): the breadcrumb runs to the file's name, the bar holds the file,
+  its version, "Saved", the toggle "Changes since", the view switch, the comments and the one primary, as the spec's and plan's page
+  always had it. "Back to the ticket" is the breadcrumb's ticket. The changes are drawn in Preview after the lines they touched, each line
+  with its sign ("+", "−", "~" with "was:" and "now:"); Code carries each sign in its gutter, beside the line's number, with what a
+  changed line was in its title and words, and Split draws Preview's marks in its preview; both drop them while User's text differs from the saved one. Compact and Clear stand under the head of
+  the Spec, Ticket and Plan agents' panel (decision 170); the editing agent of any other file has neither.
 - **The phases carry colour:** a 4 px bar and a light wash (decision 60), for a screen whose structure is the phases; an argued deviation
   from a neutral base. Their values are entered in the guidelines as drawn (decision 98).
 - **The dark theme's greys are lighter than the decided values** (page `#202020`, area `#272727`, step `#2f2f2f`, dialog `#363636`), so
@@ -1443,19 +1442,44 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **"Folder" stands beside "Name", before "Command"** in "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step", where
   decision 90 lists a gate as name, command, fix command, folder. The folder is where the command runs, so it is read first: go there,
   then run this. Name and folder are short and share a row; the command gets the full width.
-- **The Artifacts panel reads who gets a file from the order of the pipeline,** until the record holds each step's Context and each
-  approval's files: a file is used by every agent step after its deliverer, signed off at the approval right after its step in the Ticket
-  phase, and the ticket's own document is also available at Approve the code. A closed row shows its line cut short with its whole text
-  on hover; the open row shows every name.
-- **A step's name in an open Artifacts row folds that step's Details open in edit mode too,** as in view mode: the step dialogs of the
-  new pipeline view are not built yet, so a step's name has no dialog to open. A hook's name opens its dialog.
-- **The Artifacts panel reads who uses a hook's file from the hooks' Context and Reads alone,** so `test-criteria.md` reads "Signed off
-  at Approve the plan and test criteria" until steps have Context lists; a step's file is still used by every later agent step as well.
-- **A hook dialog's Instructions show the document's path, `forge/agents/<hookId>.md`, with no "Open" and no "Write",** and a new hook
-  "No instructions yet": the editor is not built. "Update pipeline" refuses an agent hook whose document is missing, at its row, in
-  forge's words, with "Edit hook" in the box.
-- **"You" in "Work done by" draws PD25's frame only:** picked, the dialog holds no field yet and "Add hook" waits with "Choose at least
-  one file to sign off", until approvals hold a hook's lists.
+- **"Signed off at" and "Also available at" are read from the lists of each approval that is on and each hook done by you,** and
+  `code-approval-notes-*.md` is also available at Approve the code, whose fixed row shows the notes. A closed row shows its line cut
+  short with its whole text on hover; the open row shows every name.
+- **The Ticket step's model and effort read as text, "Opus · high",** since the forge keeps the pair it stores for that step.
+- **A step's "Instructions" buttons are quiet buttons,** not links: "Copy and change", "Back to forge's default" and "Open" carry the
+  agent in their names for assistive technology ("Copy and change the plan instructions"), which the library's text button cannot.
+- **Removing a Delivers entry a later row reads is refused by the forge on Save,** in its words in the dialog, not in place under the
+  row before Save; the row is gone from the form until the dialog is closed or the entry added again.
+- **A Context entry whose only deliverer is on the route not taken reads "Delivered by nothing on this route",** kept and dormant
+  (decision 174), and Details read the bound of Spec, Ticket and Plan as "75 turns until it first delivers" (decision 170).
+- **A hook dialog's Instructions show the document's path, `forge/agents/<hookId>.md`,** with "Open", or "Write" where it has no
+  instructions yet; a hook not added yet reads "No instructions yet" with no "Write": its instructions are written once "Add hook" placed
+  it, since Gaia reserves no hook id for a dialog on its way to the editor. "Update pipeline" refuses an agent hook whose document is
+  missing, at its row, in forge's words, with "Write" in the box (decision 178), which opens the hook's instructions in the editor.
+- **A hook's own instructions are named by the hook in the editor bar,** "Architecture check instructions", with their path under
+  "Stored at" in the Board artifacts panel, where the bar names a board artifact by its stored path: the hook's id in the path means
+  nothing to the person.
+- **The editor saves a board document on a pause in typing and on leaving the field,** as a ticket's file does, each save one edit of the
+  draft; the bar reads "Draft saved" once the draft holds a text of it. A document opened read only from view mode has a quiet "Back" in
+  the foot, which no artboard draws.
+- **An open Board artifacts row says who applied its version beside it,** "`9b3e` · applied by you with version 3", "committed
+  outside a version by Alex Example" with git's author for a commit no version made, and "changed in the draft, not applied yet" in edit
+  mode (decision 153); PE14 draws the version alone.
+- **An earlier version of a board document is listed by its version and the stamp it was applied at,** "`a71f` · applied 2026-11-03
+  09:00", and a commit no version made reads "committed outside a version": the board serves no author or time for such a commit.
+- **A gate step's Details list its gates with their typical time as chips,** "lint · 9 s", and a gate step that is off reads "Off" with
+  its Details shut; Airlock merge with "Run merge gates" off reads "Runs no merge gates".
+- **The Gates panel and the gate dialogs differ in four words:** a total with no time "–", the gate's domains in setup in place of
+  "Yes", "Every gate runs here" as the empty line of "Add a gate", and "No gate placed" for an empty gate list. "Also takes it out of
+  Merge" stays a muted line at the end of the dialog's body, not beside "Remove gate" in the foot: the dialog's shared frame takes no note
+  beside its remove action.
+- **An approval's "You must sign off" never offers `constitution.md`,** where the menu's table offers it like any entry: the forge
+  refuses the constitution to be signed off, so only "You also see" offers it. A hook done by you after the build also offers "The code
+  of the ticket", in words with the source "The ticket's branch", in both lists.
+- **A hook done by you cannot be picked after the merge:** its card "You" is disabled there, as the forge refuses it, and a placed one is
+  never offered a drop line there.
+- **An approval's row and a hook done by you show their lists in Details** ("You must sign off", "You also see", "Show me"; Approve the
+  code with its fixed rows leading them and "Asked again after the merge"), as every row's Details show its dialog's settings.
 - **"A snapshot of the code" stays in every hook dialog but is disabled where no code exists yet,** with "No code exists before the
   build." (PD26 draws it enabled); "May change the code" is offered after the build and after the review only (decision 163), and a
   choice of "When it says no" the hook point does not offer is disabled with its line, "After the ticket, a no can only halt for you."
@@ -1464,11 +1488,87 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   design's second line, which forge does not word.
 - **"Update pipeline" refused at a row shows forge's sentence alone in the box under the row,** with no title of Gaia's, since forge
   refuses one problem at a time in one sentence.
-- **A ticket's artifacts page heads with the ticket's title and its state,** not its step and phase ("Builder", "Build phase"), which the
-  board document does not name yet.
+- **A ticket standing at a hook point while its hooks run is headed by its hooks' names over the hook point's phase,** "Architecture
+  check, Post to #storefront" over "Build phase", and one done on the main line by "Done on main" with no phase; no artboard draws either.
 - **"Show the ticket's folder" in place of "Open the ticket's folder" shows the folder's path under the alert,** since Gaia has no way
   yet to open a folder in Finder; the control takes the specification's label when it can.
-- **TK2 and TK5 are drawn without the group "After the merge"** and its `changelog-note.md`: only a hook after the merge delivers there,
-  and no pipeline has hooks yet. The page lists the group last once the forge lists a file in it.
 - **A markdown artifact opens read only, drawn from its text in a sandboxed frame,** as a ticket's description is; the editor that edits and
   signs off a ticket's artifact (ED3) comes with the markdown editor's later stages.
+- **"Run <hook> again" asks why, as "Move past <hook>" does,** where TK8 draws a plain button that starts the hook at once: forge keeps
+  why in its log for both moves and refuses either without it (decision 12). Each opens one row under the alert, "Why" with its
+  confirmation and "Cancel"; forge's refusal stands beside the confirmation.
+- **A hook that said no and halts for you shows the same alert as one that could not run,** titled "<Hook> said no" over its findings,
+  with the moves forge takes on it; no artboard draws it.
+- **A ticket's form lists its hook points under "Hooks",** each placed passed, waiting here or ahead, and at the one it waits at each
+  hook's standing, runs and moves by hand; no artboard draws it. On the form a hook point it passed reads from the applied version, the
+  one list the board carries outside a wait; the artifacts page and the approvals read every list and name from the ticket's own version.
+- **A ticket at an approval is shown on its artifacts page,** the page a ticket waiting on you opens on, with the whole list one press away
+  under "All artifacts of the ticket", folded: the approval asks only for its own files, and the list keeps every other file in reach.
+  The ticket's form leads there with "Sign off the files" in place of "Open the artifacts" while the ticket waits for your sign-off.
+- **"Made from" names every file the run read beside the ticket's version,** "Made from: ticket version `2b7e` · `plan.md` version `4f1c`
+  · main at `3e1b77`", read from the first file to sign off that a run made; an approval of files no run made shows no line.
+- **"Sign off all" names each open file at the version on screen,** not every open file at whatever version is current, so a file
+  that changed before the board brought it is refused as "Sign off" refuses it, and one the page already shows as changed is left out:
+  it waits for its own "Sign off" once you looked at the new version.
+- **The tag's age is the inbox's, "Waiting on you · 2h 0m",** in its two largest units, not "2h".
+- **The findings go to the agent that made the first file the approval signs off:** "Send findings to the planner" for the plan, "the spec
+  writer" for the spec and "the ticket writer" for a ticket; an approval of files no agent step made has no findings control.
+- **"Sign-offs on this ticket" lists every sign-off, edit, new version and withdrawal of the ticket's files,** oldest first; a new version
+  "asked again" where an earlier version of that file was signed off.
+- **The painted TK1 shows its previews folded:** a server render draws no frame, so the illustration and the notes stay folded there.
+- **A ticket's form shows the answered questions and the waived Acceptance items** under "Answered questions" and "Waived", each answer
+  with where it was asked and when, each waiver with its reason, or "Waived in the ticket" where the ticket's text marks it; no artboard
+  draws them.
+- **"Open the diff" folds the diff open under the code's row,** file by file as git's text with each line's sign, and "Close the diff" folds
+  it away, not a view of its own: the change is read beside its commits and files.
+- **Being brought up to date lists each gate with how it stands, "Waiting", "Running", "Passed", "Failed" or "Could not run",** with a
+  dashed ring, a ring, a fill and a crimson fill, and a stalled bring-up lists them in its box; where forge lists no gate, the line "Then
+  the review gates run again." names their phase. Where the Review phase is off the Builder brings the branch up to date and the build's
+  gates run again; where that phase places no gate, none run, and the screen names none (decisions 129 and 163).
+- **Approving with a fact to confirm opens one question under the field,** naming each fact (the uncommitted paths in forge's worktree of
+  the ticket, a commit that does not descend from where the review started), with "Approve anyway" and "Cancel"; "Approve the code"
+  itself is never disabled. A fact forge names that the board did not show yet opens the same question.
+- **A stall reads "Could not bring up to date"** in the failure box over the list, why the agent ended, "Run again" and "Review it as it
+  was before"; going back asks once, naming the paths it drops, where forge finds uncommitted changes. An abandoned bring-up reads its
+  reason, where the branch went back to, the commits taken off and the paths dropped, above "You must sign off".
+- **Who made a commit reads as the ticket's runs name it:** the step, hook or agent ("Builder", "Reviewer", "Merge main into the tree",
+  "Airlock merge", a hook's name), "You" for a person's at a review, and git's author for a commit no run made.
+- **The Kanban leads each lane with the tickets at Approve the code, "Waiting for User's approval of the code",** where it led the Merge
+  queue with the tickets waiting for User's accept.
+- **The setup's steps stand in the Focus layout every pipeline page shares:** the main column beside the agent's panel as a card whose
+  width User drags, over the footer bar that runs under both, where the artboards draw the panel as an edge-to-edge column and the footer
+  under the main column alone. The Pipeline step keeps edit mode's layout, the panel at 380 px beside the phases. One frame for every
+  pipeline page keeps a step from moving its parts as User walks from one to the next.
+- **Research has five layers, with no "Layout":** forge records no layout finding, so a sixth fold would always read "None found".
+- **The phases stand in a column of at most 960 px, with "Artifacts", "Board artifacts" and "Gates" at its right edge,** where the
+  artboards stretch both across the page: a row's Details and its name stay within one reach of the eye on a wide window, and the panel
+  buttons stay over the phases they open panels on.
+- **Details are the library's fact grid, two columns under micro-caps labels,** where the artboards draw three columns under sentence-case
+  labels; the grid is the one look of label over value on every screen of Gaia. Delivers there names each file alone; what it expects
+  ("Exactly one") is read in the step's dialog and in the Artifacts panel.
+- **A row's fold reads "Details" beside its chevron,** where the artboards draw the chevron alone: the word says what the fold holds,
+  and the button keeps its name "Details of <name>" for assistive technology.
+- **"Forge settings" is the last item of "More for this pipeline",** under a line after the earlier versions, a place no artboard draws:
+  the forge's settings (the agent, its program and its tools, and the billing the setup asks "can be changed later") had their one
+  standing entry in the flow the pipeline page replaced, and the menu is where the page keeps what is reached now and then.
+- **"Help" in the brand bar is a disclosure with no pressed ring and no `aria-keyshortcuts`:** it says `aria-expanded`, and the library's
+  button, which draws the pressed ring for a toggle only, takes no key shortcut; the panel shows it is open, and lists the key "?" itself.
+- **A prepare step whose newest run could not run says so, "Could not run last time",** under its typical time in the Gates panel, a
+  state no artboard draws: forge tells a step that could not run (no shell, no command, a signal) from one that failed, and it is never
+  red.
+- **A prepare step shows no time before any run,** where the Gates panel's artboards draw "Benchmark time:" "12 s" "benchmark": the
+  pipeline agent's benchmark times the gates only, and forge records no time of the prepare steps it runs for it.
+- **An Apply forge refuses at once reads forge's own sentence, whole, in the failure box,** "Pipeline setup S1 was not applied:
+  `forge/constitution.md` already exists on the main line…", with no title of Gaia's over it (rule 4, decision 45); a commit forge
+  refused later reads "Not applied:" with its reason. The box stands under the facts it is about, not against the footer, and the facts
+  are the library's fact table, not SU6's bordered card.
+- **The setup's Constitution offers no "Ask first" | "Auto-apply":** forge refuses the agent beside a document while a setup is open, and
+  the setup's agent writes its draft itself; the panel is the setup's.
+- **A comment is made on a selection in Preview and in Split's preview, not in Code,** and the setup's composer names it "Comment on line
+  9" with "Remove Comment on line 9"; it is sent as the editor sends a comment.
+- **Beside a board document the panel shows no "N questions for you",** since forge serves that agent no questions, and an agent between
+  turns shows no state word.
+- **A question about a rule of the constitution names the rule as plain text,** not a link: the editor finds no rule by its name, so
+  there is nothing to open. A row, a gate and a finding are links.
+- **A launch forge refused shows "Not launched" with forge's reason under the step's title on every step the agent works at,** with the
+  way to fix it and "Look again", beside the panel's "Failed".

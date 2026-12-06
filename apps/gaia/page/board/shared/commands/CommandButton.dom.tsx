@@ -24,7 +24,7 @@ import { CommandButton }                                                      fr
 import { COMMAND_WAIT_PANEL_DELAY_MILLISECONDS, type CommandWaitExplanation } from './CommandWait.ts';
 import { ControlSurroundingsContext, type ControlSurroundings }               from './ControlAvailability.ts';
 
-const START_COMMAND: BoardCommandDocument = { boardCommandVersion: 4, kind: 'hephaestus-pause' };
+const START_COMMAND: BoardCommandDocument = { boardCommandVersion: 6, kind: 'hephaestus-pause' };
 const APPLIED: CommandOutcome = { verdict: 'applied', outcome: 'done', result: { startedJobId: null, writtenVersionNumber: null } };
 const WAIT: CommandWaitExplanation = { title: 'Checking Claude Code', explanation: 'Forge starts the program once to check that it runs.' };
 const BUTTON_LABEL = 'Continue to billing';

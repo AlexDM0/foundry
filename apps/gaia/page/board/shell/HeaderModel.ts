@@ -4,16 +4,18 @@
  * which the setup chooses, and list the new-code notice, which no status line shows then.
  */
 
+import type { BoardCommandDocument }                                       from '../../@types/board/BoardCommandDocument.ts';
 import type { BoardDocument, BoardHephaestusDocument, BoardUsageDocument } from '../../@types/board/BoardDocument.ts';
 import type { BoardNoticeDocument }                                        from '../../@types/board/BoardFactDocuments.ts';
-import type { BoardSetupRecordDocument }                                   from '../../@types/board/BoardPipelineDocuments.ts';
-import type { StepperStep }                                                from '../../lib/design-system/DesignSystemInterface.ts';
+import type { BoardPipelineSetupDocument }                                 from '../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardSetupStep }                                             from '../../@types/board/BoardVocabulary.ts';
 import type { SetupProgress }                                              from '../../shared/@types/SetupProgress.ts';
 import type { BoardRoute, BoardTab }                                       from '../../shared/BoardRouter.ts';
+import { SETUP_STEPS }                                                     from '../../shared/constants/SetupSteps.ts';
 import { CountTextUtil }                                                   from '../../shared/utils/CountTextUtil.ts';
 import type { ConnectionState }                                            from '../api/BoardEventStreamClient.ts';
 import { TimeUtil }                                                        from '../utils/TimeUtil.ts';
-import { PIPELINE_SETUP_STEPS, PipelineViewModel, SETUP_STEP_LABELS }      from '../views/pipeline/PipelineViewModel.ts';
+import { PipelineViewModel, SETUP_STEP_NAMES }                             from '../views/pipeline/PipelineViewModel.ts';
 import { ActivityStripModel, NO_ACTIVITY, type ActivityStripFacts }        from './ActivityStripModel.ts';
 
 /** The state pill's state: `live` only while serving, unpaused, with the event stream up; the pill is orange and its dot pulses only then. */
@@ -35,8 +37,24 @@ export interface HeaderStatistic {
   readonly explanation: string | null;
 }
 
-/** A setup step as the stepper shows it, with the route a done or recheck step reopens; the header turns the route into its link. */
-export type SetupStepView = Omit<StepperStep, 'href'> & { readonly reopensAt: BoardRoute | null };
+/** How far the setup walked a step: finished, reached and not finished (the walk's step or one to check again), or not reached yet. */
+export type SetupStepReach = 'done' | 'reached' | 'later';
+
+/** Where a reached step opens from the step indicator: its route, and the move that records it as the step shown. */
+export interface SetupStepOpening {
+  readonly route:   BoardRoute;
+  readonly command: BoardCommandDocument;
+}
+
+/** A step of the step indicator: its name, whether it is the step shown, how far the setup walked it, and how it opens. */
+export interface SetupStepView {
+  readonly key:     BoardSetupStep;
+  readonly label:   string;
+  readonly isShown: boolean;
+  readonly reach:   SetupStepReach;
+  /** `null` for the step shown, a step not reached, and every step while an Apply is under way. */
+  readonly opening: SetupStepOpening | null;
+}
 
 export interface HeaderModel {
   readonly statusToken:   StatusToken;
@@ -109,13 +127,33 @@ function usageTextsOf(usage: BoardUsageDocument): string[] {
   return [...windowTexts, `${window}usage limit hit${resetText}`];
 }
 
-/** The record's current step is current; a done or recheck step reopens at its route; with no record, Agent is current. */
-function setupStepsOf(record: BoardSetupRecordDocument | null): SetupStepView[] {
-  return PIPELINE_SETUP_STEPS.map((step) => {
-    const status = PipelineViewModel.setupStepStatusOf(record, step);
-    const reopens = status === 'done' || status === 'recheck';
+function setupStepReachOf(setup: BoardPipelineSetupDocument, step: BoardSetupStep): SetupStepReach {
+  const { record } = setup;
+  const state = record.stepStates[step] ?? 'not-started';
+  if (state === 'done') return 'done';
+  return step === record.currentStep || state !== 'not-started' ? 'reached' : 'later';
+}
+
+/**
+ * The step the record shows is the one shown; every other step the setup reached opens with its move, but while an Apply is under way;
+ * with no record Billing is shown, reached, and nothing opens.
+ */
+function setupStepsOf(setup: BoardPipelineSetupDocument | null): SetupStepView[] {
+  return SETUP_STEPS.map((step) => {
+    const label = SETUP_STEP_NAMES[step];
+    if (setup === null) {
+      const isShown = step === SETUP_STEPS[0];
+      return {
+        key: step, label, isShown, reach: isShown ? 'reached' : 'later', opening: null,
+      };
+    }
+    const { record } = setup;
+    const isShown = step === record.shownStep;
+    const reach = setupStepReachOf(setup, step);
+    const opens = !isShown && reach !== 'later' && !PipelineViewModel.setupApplyIsUnderWay(setup);
+    const opening = opens ? { route: PipelineViewModel.setupStepRouteOf(step), command: PipelineViewModel.setupStepMoveCommandOf(record.setupId, step, 'open') } : null;
     return {
-      key: step, label: SETUP_STEP_LABELS[step], status, reopensAt: reopens ? PipelineViewModel.setupStepRouteOf(step) : null,
+      key: step, label, isShown, reach, opening,
     };
   });
 }
@@ -123,23 +161,15 @@ function setupStepsOf(record: BoardSetupRecordDocument | null): SetupStepView[] 
 /** In setup while the board says its pipeline is anything but readable; before the first board it is not. */
 function setupStepsOfBoard(board: BoardDocument | null): SetupStepView[] | null {
   if (board === null || !PipelineViewModel.isInSetup(board)) return null;
-  return setupStepsOf(board.pipeline.setup?.record ?? null);
+  const { setup } = board.pipeline;
+  return setupStepsOf(setup);
 }
 
-/** The setup stands at the stepper's current step; with none current it has not started. */
-function progressAtCurrentStepOf(setupSteps: readonly SetupStepView[]): SetupProgress {
-  const currentIndex = setupSteps.findIndex((step) => step.status === 'current');
-  return currentIndex < 0 ? { stage: 'not-started' } : { stage: 'setting-up', stepNumber: currentIndex + 1, stepCount: setupSteps.length };
-}
-
-/** A setup record in setup mode stands at its current step; before one opens the setup has not started. */
-function setupProgressOf(board: BoardDocument, setupSteps: readonly SetupStepView[]): SetupProgress {
-  return board.pipeline.setup?.record.mode === 'setup' ? progressAtCurrentStepOf(setupSteps) : { stage: 'not-started' };
-}
-
-/** On the agent step that starts a setup, before a record opens, the setup stands at that first step, which its stepper marks current. */
-export function setupProgressOnStartingStepOf(setupSteps: readonly SetupStepView[]): SetupProgress {
-  return progressAtCurrentStepOf(setupSteps);
+/** A setup record stands at the step its walk finishes next; before one opens the setup has not started. */
+function setupProgressOf(board: BoardDocument): SetupProgress {
+  const record = board.pipeline.setup?.record ?? null;
+  if (record === null) return { stage: 'not-started' };
+  return { stage: 'setting-up', stepNumber: SETUP_STEPS.indexOf(record.currentStep) + 1, stepCount: SETUP_STEPS.length };
 }
 
 /** A job not launched because the board has no agent yet says only what the setup is there to choose. */
@@ -220,7 +250,7 @@ export function headerModelOf(board: BoardDocument | null, now: Date, connection
     isRunning:     statusToken === 'live',
     statusDetails: board === null ? [] : usageTextsOf(board.usage),
     setupSteps,
-    setupProgress: board === null || setupSteps === null ? null : setupProgressOf(board, setupSteps),
+    setupProgress: board === null || setupSteps === null ? null : setupProgressOf(board),
     newCodeNotice: notices.find((notice) => notice.kind === NEW_CODE)?.text ?? null,
     statistics:    board === null ? [] : statisticsOf(board, boardFiguresOf(board, activity, TimeUtil.calendarDateOf(now.getTime()))),
     activity,

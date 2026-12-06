@@ -1,7 +1,7 @@
 /**
  * The Waiting on User list. What matters: each kind comes from its own source; an escalated decision leads, then the rest oldest first, a
- * tie in key order, so no clock orders it; each entry names what it opens as a typed target; a draft its agent writes waits on its agent;
- * a held ticket waits on User with why; and a board without its optional slices lists its decisions alone.
+ * tie in key order; each entry names what it opens; a draft its agent writes waits on its agent; a held ticket says why; a ticket at
+ * Approve the code waits only while User must act; and a board without its optional slices lists its decisions alone.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -41,14 +41,16 @@ const BOARD: AttentionBoard = {
       },
     },
   },
-  mergeQueue: { targets: [{ target: 'main', waitingForMerge: [{ ticketId: '005' }] }] },
+  codeApprovals: [{
+    ticketId: '005', target: 'main', stage: 'choosing', askedAgain: false, stallCause: null, since: '2026-11-12T07:00:00'
+  }],
 };
 
 describe('attentionEntriesOf', () => {
   test('lists the escalated decision first, then the rest oldest first, a tie in key order, each with the target it opens', () => {
     expect(attentionEntriesOf(BOARD).map((entry) => [entry.key, entry.kind, entry.target])).toEqual([
       ['decision:E1', 'escalated-question', { subject: 'decision', id: 'E1' }],
-      ['merge-accept:005', 'merge-accept', { subject: 'ticket', id: '005' }],
+      ['sign-off:005', 'sign-off', { subject: 'ticket', id: '005' }],
       ['decision:E2', 'question', { subject: 'decision', id: 'E2' }],
       ['ticket:006', 'review', { subject: 'ticket', id: '006' }],
       ['ticket:009', 'draft-ticket', { subject: 'ticket', id: '009' }],
@@ -107,7 +109,7 @@ describe('attentionEntriesOf', () => {
     ]);
   });
 
-  test('a ticket waiting on User at a hook is a held ticket\'s entry naming the hook; a draft whose hooks run waits on nobody', () => {
+  test('a ticket waiting on User at a hook is a hook-wait entry naming the hook; a draft whose hooks run waits on nobody', () => {
     const waiting: AttentionBoard = {
       ...BOARD,
       hookWaits: [
@@ -121,8 +123,8 @@ describe('attentionEntriesOf', () => {
     };
     const hookEntries = attentionEntriesOf(waiting).filter((entry) => entry.key.startsWith('hook-wait:'));
     expect(hookEntries.map((entry) => [entry.key, entry.kind, entry.metaText, entry.actionLabel])).toEqual([
-      ['hook-wait:006', 'ticket-held', 'its hook Smoke test could not run (time-bound), so it waits until User runs the hook again or moves it past', 'Open'],
-      ['hook-wait:009', 'ticket-held', 'its hook Plan check said no and halts for User', 'Open'],
+      ['hook-wait:006', 'hook-wait', 'its hook Smoke test could not run (time-bound), so it waits until User runs the hook again or moves it past', 'Open'],
+      ['hook-wait:009', 'hook-wait', 'its hook Plan check said no and halts for User', 'Open'],
     ]);
     const draftAtAHookPoint: AttentionBoard = {
       decisions: [],
@@ -134,6 +136,58 @@ describe('attentionEntriesOf', () => {
       },
     };
     expect(attentionEntriesOf(draftAtAHookPoint)).toEqual([]);
+  });
+
+  test('a ticket halted at a hook done by User is a sign-off entry, waiting since it halted there', () => {
+    const waiting: AttentionBoard = {
+      ...BOARD,
+      codeApprovals: [],
+      hookWaits:     [{
+        ticketId: '006', hookId: 'hook-2', hookName: 'Look at the report', waitsFor: 'sign-off', cause: null, since: '2026-11-12T05:00:00'
+      }],
+    };
+    const signOffEntries = attentionEntriesOf(waiting).filter((entry) => entry.kind === 'sign-off');
+    expect(signOffEntries.map((entry) => [entry.key, entry.metaText, entry.stamp, entry.stampWord, entry.actionLabel])).toEqual([
+      ['sign-off:006', 'its hook Look at the report is done by User and waits for User\'s sign-off', '2026-11-12T05:00:00', 'waiting since', 'Open'],
+    ]);
+  });
+
+  test('a ticket at Approve the code waits for User\'s approval, its code asked again or its stalled bring-up, and on nobody while it brings up or lands', () => {
+    const approvalOf = (
+      ticketId: string, stage: NonNullable<AttentionBoard['codeApprovals']>[number]['stage'], askedAgain = false, stallCause: string | null = null
+    ): NonNullable<AttentionBoard['codeApprovals']>[number] => ({
+      ticketId, target: 'main', stage, askedAgain, stallCause, since: `2026-11-12T0${ticketId.at(-1) ?? '0'}:00:00`
+    });
+    const waiting: AttentionBoard = {
+      decisions:     [],
+      codeApprovals: [
+        approvalOf('001', 'choosing'),
+        approvalOf('002', 'in-review', true),
+        approvalOf('003', 'bring-up-stalled', false, 'out-of-calls'),
+        approvalOf('004', 'bringing-up'),
+        approvalOf('005', 'signed-off'),
+        approvalOf('006', 'moved-by-hand'),
+      ],
+    };
+    expect(attentionEntriesOf(waiting).map((entry) => [entry.key, entry.kind, entry.metaText, entry.stamp, entry.stampWord, entry.actionLabel])).toEqual([
+      ['sign-off:001', 'sign-off', 'waits for User\'s approval of the code on main', '2026-11-12T01:00:00', 'waiting since', 'Open'],
+      [
+        'code-asked-again:002',
+        'code-asked-again',
+        'its code is put before User again and waits for User\'s approval of the code on main',
+        '2026-11-12T02:00:00',
+        'waiting since',
+        'Open',
+      ],
+      [
+        'bring-up-stalled:003',
+        'bring-up-stalled',
+        'its bring-up to main stalled (out-of-calls), so it waits until User brings it up again or abandons the bring-up',
+        '2026-11-12T03:00:00',
+        'waiting since',
+        'Open',
+      ],
+    ]);
   });
 
   test('a board without its optional slices lists its decisions alone', () => {

@@ -11,6 +11,8 @@ import type {
   MonitorJobDocument,
   MonitorNoticeDocument,
   MonitorHephaestusDocument,
+  MonitorPipelineDocument,
+  MonitorPipelineSetupDocument,
   MonitorSnapshotDocument,
   MonitorTodayDocument,
   MonitorUsageDocument,
@@ -24,6 +26,7 @@ import { ContractVersionUtil }                                          from '..
 import type { ForgeDocumentReading, ForgeIdentity, ForgeRegistryFacts } from './@types/ForgeDocumentReading.ts';
 import { TARGET_SHAPE }                                                 from './constants/BoardDocumentShapes.ts';
 import { ForgeReadingMapUtil }                                          from './utils/ForgeReadingMapUtil.ts';
+import { VocabularyMapUtil }                                            from './utils/VocabularyMapUtil.ts';
 
 const VERSION_KEYS = { majorKey: 'monitorVersion' } as const;
 
@@ -48,9 +51,22 @@ const CONCURRENCY_SHAPE = {
   ticketsWaitingForMachineSlot: NULLABLE_WHOLE_NUMBER,
 } as const satisfies ShapeOf<MonitorConcurrencyDocument>;
 
+const ATTENTION_KINDS = [
+  'escalated-question',
+  'question',
+  'draft-ticket',
+  'filing-draft',
+  'review',
+  'ticket-held',
+  'hook-wait',
+  'sign-off',
+  'code-asked-again',
+  'bring-up-stalled',
+] as const satisfies readonly MonitorAttentionEntryDocument['kind'][];
+
 const ATTENTION_ENTRY_SHAPE = {
   key:                     'text',
-  kind:                    { oneOf: ['escalated-question', 'question', 'draft-ticket', 'filing-draft', 'review', 'merge-accept', 'ticket-held'] },
+  kind:                    { oneOf: ATTENTION_KINDS },
   idText:                  'text',
   ticketIds:               'text-list',
   subject:                 'text',
@@ -60,8 +76,8 @@ const ATTENTION_ENTRY_SHAPE = {
   escalatedFromIncidentId: NULLABLE_TEXT,
   metaText:                NULLABLE_TEXT,
   stamp:                   'text',
-  stampWord:               { oneOf: ['opened', 'filed', 'ready since', 'reviewed', 'held since'] },
-  actionLabel:             { oneOf: ['Answer', 'Ready', 'Review', 'Accept', 'Open'] },
+  stampWord:               { oneOf: ['opened', 'filed', 'ready since', 'held since', 'waiting since'] },
+  actionLabel:             { oneOf: ['Answer', 'Ready', 'Review', 'Open'] },
   target:                  TARGET_OBJECT,
 } as const satisfies ShapeOf<MonitorAttentionEntryDocument>;
 
@@ -75,7 +91,7 @@ const JOB_SHAPE = {
   attempt:             'whole-number',
   startedAt:           'text',
   calls:               'whole-number',
-  callBudget:          NULLABLE_WHOLE_NUMBER,
+  boundTurns:          NULLABLE_WHOLE_NUMBER,
   tokens:              'whole-number',
   toolCalls:           'whole-number',
   lastToolCall:        NULLABLE_TEXT,
@@ -113,6 +129,16 @@ const USAGE_SHAPE = {
 /** A warning's kind is read as text: a kind this Gaia does not know is shown as a warning, worded only by the command guard. */
 const WARNING_SHAPE = NOTICE_SHAPE;
 
+const PIPELINE_SETUP_SHAPE = {
+  currentStep: { oneOf: VocabularyMapUtil.forgeValuesOf(VocabularyMapUtil.vocabularies.setupStep) },
+  stepCount:   'whole-number',
+} as const satisfies ShapeOf<MonitorPipelineSetupDocument>;
+
+const PIPELINE_SHAPE = {
+  readingVerdict: { oneOf: ['absent', 'readable', 'older', 'malformed'] },
+  setup:          { nullable: { object: PIPELINE_SETUP_SHAPE } },
+} as const satisfies ShapeOf<MonitorPipelineDocument>;
+
 const MONITOR_SNAPSHOT_SHAPE = {
   monitorVersion: 'whole-number',
   trackerId:      'text',
@@ -129,6 +155,7 @@ const MONITOR_SNAPSHOT_SHAPE = {
   today:          { object: TODAY_SHAPE },
   usage:          { object: USAGE_SHAPE },
   activity:       { listOf: ACTIVITY_ENTRY_SHAPE },
+  pipeline:       { object: PIPELINE_SHAPE },
 } as const satisfies ShapeOf<MonitorSnapshotDocument>;
 
 export class MonitorSnapshotIngestion {

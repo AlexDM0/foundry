@@ -1,6 +1,6 @@
-/** `pipeline propose`: the pipeline agent's edits of the draft pipeline, `{edits: [{field, value, summary}]}`, landed as one move. */
+/** `pipeline propose`: the pipeline agent's edits of the setup's draft, `{edits: [...]}` of the draft's closed kinds, landed as one change. */
 import { SetupPayloadSchemas }                from '../../src/adapters/pipeline-setup/SetupPayloadSchemas.ts';
-import type { ProposedFieldEdit }             from '../../src/shared/@types/ControlCommand.ts';
+import type { DraftEdit }                     from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { CommandContext }                from '../CommandContext.ts';
 import type { ArgumentParser }                from '../arguments/ArgumentParser.ts';
 import { agentPayloadOf, agentSetupNamingOf } from './AgentCommandLine.ts';
@@ -11,9 +11,8 @@ export async function proposePipelineEdits(commandArguments: ArgumentParser, con
   const usage = PIPELINE_AGENT_USAGE.propose;
   commandArguments.rejectUnknownOptions(['file', 'json'], usage);
   const { naming, consumed } = agentSetupNamingOf(commandArguments, context, usage);
-  const { payload } = await agentPayloadOf(commandArguments, context, {
+  const { value } = await agentPayloadOf(commandArguments, context, {
     kind: 'pipeline-draft-propose', consumed, usage, readingOf: SetupPayloadSchemas.proposalReadingOf
   });
-  // The schema read every edit as {field, value, summary}, so the edits are sent as written, for the applier to read again.
-  await applySetupCommand(commandArguments, context, { kind: 'pipeline-draft-propose', ...naming, edits: payload['edits'] as ProposedFieldEdit[] });
+  await applySetupCommand(commandArguments, context, { kind: 'pipeline-draft-propose', ...naming, edits: value satisfies DraftEdit[] });
 }

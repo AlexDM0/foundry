@@ -86,17 +86,21 @@ These lines come from a session's relayed command or from a hook, and each exits
 
 ## Every printed refusal
 
-- [Tickets and rows](#tickets-and-rows) (44)
-- [Jobs and worktrees](#jobs-and-worktrees) (21)
-- [Epics](#epics) (4)
+- [Tickets and rows](#tickets-and-rows) (68)
+- [Jobs and worktrees](#jobs-and-worktrees) (32)
+- [Sign-offs](#sign-offs) (3)
+- [Ticket documents](#ticket-documents) (26)
+- [Epics](#epics) (5)
+- [Tracks](#tracks) (11)
 - [Filing drafts](#filing-drafts) (10)
 - [Decisions and incidents](#decisions-and-incidents) (13)
-- [Gates and pipeline](#gates-and-pipeline) (5)
-- [Pipeline setup](#pipeline-setup) (30)
-- [Airlocks and landing](#airlocks-and-landing) (12)
-- [Hephaestus and Hephaestus lock](#hephaestus-and-hephaestus-lock) (17)
-- [Hatch and roles](#hatch-and-roles) (7)
-- [Install and version](#install-and-version) (6)
+- [Gates and pipeline](#gates-and-pipeline) (14)
+- [Pipeline setup](#pipeline-setup) (66)
+- [Airlocks and landing](#airlocks-and-landing) (14)
+- [Hephaestus and Hephaestus lock](#hephaestus-and-hephaestus-lock) (23)
+- [Machine limit](#machine-limit) (5)
+- [Hatch and roles](#hatch-and-roles) (12)
+- [Install and version](#install-and-version) (5)
 - [Tracker, lock and journal](#tracker-lock-and-journal) (11)
 - [Stored files](#stored-files) (5)
 - [Refusals with no code](#refusals-with-no-code) (8)
@@ -114,7 +118,7 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 [review bar](../glossary.md#review-bar), [track](../glossary.md#track), [Customs](../glossary.md#customs).
 
 <details open>
-<summary>63 sentences</summary>
+<summary>68 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -178,9 +182,13 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 | `are not on one track, so one agent cannot work them in a row` | `claim-after-a-ticket-off-its-track` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
 | `and no move takes a ticket to ready for review` | `move-to-ready-for-review` | `ticket status <ticket> ready-for-review`, or another move to that status. | Close the draft with `ticket submit` or `intake close`. | |
 | `waits at its hook point <hook point>, so …: it moves on once its hooks have passed` | `ticket-at-a-hook-point` | A move, a launch, a run, a queue, a claim, a document's approval or `merge update` reached a ticket that waits at a hook point; the words after "so" name the move. From User: `merge update`, `ticket ready` or `ticket rereview` of a waiting ticket, or the approval of its spec or plan on the board page. From Hephaestus never: each path checks the state first, and a refusal there is a path that missed its check. | Wait until the ticket leaves its hook point, or take it back out of the flow by hand (`ticket abandon`, `ticket reopen`, `ticket unready`, `ticket status`). | [cli.md](../cli.md#a-ticket-at-a-hook-point) |
-| `does not wait on hook <hook-id>`, `waits at no hook point` | `hook-not-waiting` | `ticket rerun-hook` of a hook whose run is not ended with no yes, or `ticket move-past-hook` of a hook that runs or passed; or a hook not of the ticket's wait, or a ticket at no hook point. | Read the ticket's wait in what waits on User, and name the hook it waits on. | [cli.md](../cli.md#a-tickets-hooks) |
-| `the log keeps why, and no reason was given` | `hook-move-without-reason` | `ticket rerun-hook` or `ticket move-past-hook` without a reason. | Pass `--reason` with why. | [cli.md](../cli.md#a-tickets-hooks) |
+| `does not wait on hook <hook-id>`, `waits at no hook point` | `hook-not-waiting` | `ticket rerun-hook` of a hook whose run is not ended with no yes, `ticket move-past-hook` of a hook that runs, passed or said no, or `ticket accept-red` of a hook whose newest run did not say no or whose no returns the work by itself; or a hook not of the ticket's wait, or a ticket at no hook point. | Read the ticket's wait in what waits on User, and name the hook it waits on; accept a no with `ticket accept-red`. | [cli.md](../cli.md#a-tickets-hooks) |
+| `the log keeps why, and no reason was given` | `hook-move-without-reason` | `ticket rerun-hook`, `ticket move-past-hook` or `ticket accept-red` without a reason. | Pass `--reason` with why. | [cli.md](../cli.md#a-tickets-hooks) |
+| `the log keeps who moved it and why, and no reason was given` | `approval-move-without-reason` | `ticket move-past-approval` without a reason. | Pass `--reason` with why. | [cli.md](../cli.md#a-tickets-hooks) |
+| `which holds no version to move past` | `approval-move-not-offered` | Never printed: every approval a ticket waits at takes `ticket move-past-approval`, the approval of a spec or a plan only once its document holds a version. | None. | [cli.md](../cli.md#a-tickets-hooks) |
+| `still works on its branch, so the ticket was not moved past Approve the code` | `code-bring-up-running` | `ticket move-past-approval` while a bring-up of the ticket runs. | Wait for the bring-up, or stop it, then move the ticket. | [cli.md](../cli.md#a-tickets-hooks) |
 | `is ready for review, so it was not moved` | `move-of-a-ticket-ready-for-review` | A move of a `ready-for-review` ticket other than `ticket abandon`. | User reviews it and runs `ticket ready <ticket>`. | |
+| `is held, and nothing of it was changed: its record meta.json` | `ticket-record-unusable` | A change to a ticket's files, a sign-off or a document's ready while its record is missing from its storage, was changed outside the program, cannot be reached, or is of an older format: a record of format 1, before the entry of a move by hand past the approval of a spec or a plan, is older. | Undo the change in the ticket's folder, or bring its storage back; an older record is set up again with the ticket. | [cli.md](../cli.md#artifacts) |
 | `There is no readable ticket <reference>` | `no-readable-ticket` | No ticket has that id. A file that does not parse shows in `ticket list`. | Read the ids with `ticket list`. | [cli.md](../cli.md) |
 
 </details>
@@ -191,7 +199,7 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 [product owner](../glossary.md#product-owner), [decision](../glossary.md#decision), [incident](../glossary.md#incident).
 
 <details open>
-<summary>26 sentences</summary>
+<summary>32 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -206,6 +214,7 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 | `waits on a question for the user; a chat turn would answer it` | `job-awaits-user-answer` | `job message --incident` while the job or its ticket waits on an `agent-question`. | Answer the decision. | |
 | `is the user's product-owner session; only the user chats with it` | `job-is-product-owner` | `job message --incident` at a product-owner job. | Send it without `--incident`, as User. | |
 | `it takes messages and stops through that document only` | `job-is-document-agent` | `job message`, `job wind-down` or `job stop` at a spec or plan agent. | Comment on the document, or stop its turn there. | [cli.md](../cli.md#job-message) |
+| `it takes messages and stops through that file's session only` | `job-is-file-agent` | `job message`, `job wind-down` or `job stop` at the agent of another file of a ticket: the Ticket step's agent or the editing agent of a hook's file. | Comment on the file, or stop its turn there. | [cli.md](../cli.md#job-message) |
 | `Name the product-owner job whose intake to close` | `intake-close-without-job` | A control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | |
 | `Name the product-owner job whose intake to title` | `intake-title-without-job` | An `intake-title` control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | [cli.md](../cli.md#intake-title) |
 | `Name the job whose question the option notes are for` | `question-options-without-job` | A `question-options` control command with no `jobId`. The terminal refuses earlier with a usage line, so an API caller sees this. | Send `jobId`. | [cli.md](../cli.md#question-options) |
@@ -217,6 +226,7 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 | `bytes, so it was not stored` | `picture-too-large` | `POST /api/pictures` with more than `PICTURE_SIZE_LIMIT_BYTES`, answered 413. | Send a smaller picture. | [hephaestus-api.md](hephaestus-api.md#routes) |
 | `By its first bytes the picture is none of` | `picture-type-unsupported` | `POST /api/pictures` with bytes that are no PNG, JPEG, WebP or GIF, whatever its name or `Content-Type`, answered 415. | Send a picture of one of those types. | [hephaestus-api.md](hephaestus-api.md#routes) |
 | `so it cannot be recorded delivered by hand` | `ticket-has-live-job` | `ticket deliver --by-hand` while a job works the ticket. | Run `job stop` first. | [cli.md](../cli.md) |
+| `so it cannot go in the record of` | `commit-does-not-resolve` | `ticket abandon --commit` or `ticket deliver --by-hand --commit` naming a commit the repository does not hold. | Name a commit the repository holds. | [cli.md](../cli.md) |
 | `could not be read as a time, so it is not a range bound` | `chart-range-bound-unreadable` | `range`, or the `chart-range-set` command, with a bound that is no time. | Write an ISO 8601 timestamp, `start`, `now` or a signed offset. | [cli.md](../cli.md#the-boards-lifetime) |
 | `a kind this forge no longer runs` | `job-of-a-retired-kind` | A move that reopens an ended job named a job the log records as the retired kind `refresh`. | Nothing: a refresh never comes back. | |
 | `is not before --to` | `chart-range-backwards` | Two timestamps, or two bounds relative to now, out of order. | Swap them, or widen the window. | [cli.md](../cli.md#the-boards-lifetime) |
@@ -228,6 +238,21 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 
 </details>
 
+### Sign-offs
+
+A person's `ticket sign-off` of files at the approval or the hook done by User a ticket waits at.
+
+<details>
+<summary>3 sentences</summary>
+
+| Printed words | Code | Cause | What to do | Home |
+| --- | --- | --- | --- | --- |
+| `waits at no approval and at no hook done by User` | `no-approval-waits` | A sign-off of a ticket that waits at no approval and at no hook done by User. | Sign off when the ticket waits at its approval. | [cli.md](../cli.md) |
+| `is not asked for at` | `not-a-file-to-sign-off` | A sign-off of a file, or the code, that the approval's "You must sign off" does not name or the ticket does not hold. | Sign off a file the approval asks for. | [cli.md](../cli.md) |
+| `read it again before you sign it off` | `sign-off-of-an-older-version` | A sign-off named a version of the file that is no longer its current one. | Read the file again and sign off its current version. | [cli.md](../cli.md) |
+
+</details>
+
 ### Ticket documents
 
 Words here: [ticket documents](../glossary.md#ticket-documents), [spec agent, plan agent](../glossary.md#spec-agent-plan-agent).
@@ -235,13 +260,13 @@ A client sends these as board commands and reads them in a 409, or in the docume
 reads its own through the Hatch.
 
 <details open>
-<summary>15 sentences</summary>
+<summary>26 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
 | `has no spec or plan: only a ticket written as a spec, then a plan, has them` | `ticket-has-no-documents` | A document command, or the documents endpoint, on a ticket with no edit session record: outside the spec-then-plan route, or a draft whose documents never opened. | Set the route, then write or comment on the draft's spec. | [cli.md](../cli.md#ticket-documents) |
 | `cannot be changed: the ticket is` | `document-not-editable` | A save, comment, Apply or Discard once an agent picked the ticket up, or a save, Apply or Discard on a document whose review is off. | Talk to the agent; with the review off it writes the document. | [cli.md](../cli.md#ticket-documents) |
-| `read it again first` | `document-version-moved` | A save, approval or effect reading named a version that is no longer the head or that the document never held, or a comment's lines that its version does not hold. | Read the document again and act on its head. | [cli.md](../cli.md#ticket-documents) |
+| `read it again first` | `document-version-moved` | A save or approval named a version that is no longer the head or that the document never held, or a comment's lines that its version does not hold. | Read the document again and act on its head. | [cli.md](../cli.md#ticket-documents) |
 | `overlaps a later change` | `document-merge-conflict` | A save made on an older version changed lines another save of User changed since. | Read it again and make the change there. | [cli.md](../cli.md#ticket-documents) |
 | `characters, more than the` | `document-too-long` | A save or an agent's proposal past `TICKET_DOCUMENT_CHARACTER_LIMIT` characters. | Shorten the document. | |
 | `has no message` | `document-unknown-message` | A withdraw named a message the document does not hold. | Read the document again. | |
@@ -255,7 +280,16 @@ reads its own through the Hatch.
 | `so it cannot be approved` | `spec-acceptance-unnumbered` | An approval, or an agent's ready with the review off, of a spec whose head has no numbered `## Acceptance` item. | Number the Acceptance items `A1.`, `A2.`, … | |
 | `is not the live agent of the` | `document-agent-not-live` | A `document` verb from a job that is not the one agent of that ticket document, or one Hephaestus did not stamp. | Never printed to User: a defect or a stale agent. | [cli.md](../cli.md#document-verbs) |
 | `changed its read-only snapshot` | `document-snapshot-touched` | A spec or plan agent's turn changed its snapshot, so Customs refused every request of that turn and ended the job. | Comment again: a fresh agent starts on a clean snapshot. | [cli.md](../cli.md#document-verbs) |
+| `is not the live agent of` … `of #` | `file-agent-not-live` | A `document` verb from a job that is not the one agent of that ticket's file, which is no spec or plan, or one Hephaestus did not stamp. | Never printed to User: a defect or a stale agent. | [cli.md](../cli.md#document-verbs) |
+| `The agent of` … `changed its read-only snapshot` | `file-snapshot-touched` | The turn of the agent of a ticket's file that is no spec or plan changed its snapshot, so Customs refused every request of that turn and ended the job. | Comment again: a fresh agent starts on a clean snapshot. | [cli.md](../cli.md#document-verbs) |
 | `called it ready without the files its step expects` | `document-run-short-of-files` | A spec or plan agent sent `document ready` while a file its step delivers beside its document was missing or too large, so Customs V21 refused the ready and ended the job as a failed run. | Comment again: a fresh agent starts, hands its files over and calls the document ready again. | [cli.md](../cli.md#document-verbs) |
+| `has no edit session: only a markdown file has one` | `artifact-not-markdown` | An `artifact-session-*` move on a file whose name does not end in `.md`. | Edit the file with `artifact edit`. | [cli.md](../cli.md#artifacts) |
+| `Read it again and repeat the change` | `artifact-version-moved` | A save or an anchored comment on a file that is no spec or plan, made on another version than its current one; its agent's question on a version the board holds no text of. | Read the file again and repeat the change. | [cli.md](../cli.md#artifacts) |
+| `The session of` … `has no message` | `artifact-session-unknown-message` | A withdraw named a message the file's session does not hold. | Read the session again. | |
+| `so it can no longer be withdrawn` | `artifact-session-message-not-queued` | A withdraw of a message already sent. | Nothing: it was sent. | |
+| `The session of` … `has no proposal` | `artifact-session-unknown-proposal` | An Apply or Discard named a proposal the file's session does not hold. | Read the session again. | |
+| `so it can no longer be applied or discarded` | `artifact-session-proposal-not-open` | An Apply or Discard of a proposal already settled. | Read the session again. | |
+| `findings go only to the agent of a ticket's document that makes it` | `findings-without-their-agent` | Findings on a file that a hook, a script, forge or a worker of the code makes; a person's version of a hook's file is the hook's. | Edit the file, or ask the hook to run again. | [cli.md](../cli.md#artifacts) |
 
 </details>
 
@@ -283,7 +317,7 @@ Words here: [track](../glossary.md#track), [proto-track](../glossary.md#proto-tr
 [Merge to main](../glossary.md#merge-to-main), [Bring main in](../glossary.md#bring-main-in).
 
 <details open>
-<summary>13 sentences</summary>
+<summary>11 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -354,7 +388,7 @@ Words here: [decision](../glossary.md#decision), [incident](../glossary.md#incid
 Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 
 <details open>
-<summary>9 sentences</summary>
+<summary>14 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -363,29 +397,24 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `must run in at least one phase` | `gate-without-phase` | A `pipeline-gate-add` command sent an empty `phases` list. `gate add --phases` refuses that as usage first. | Name at least one phase. | |
 | `There is no phase <phase>` | `unknown-gate-phase` | A gate command named a phase other than `build`, `review` or `merge`. | Name one of the three phases. | |
 | `cannot be read as a pipeline` | `malformed-pipeline` | The applied version file, or the board settings, is damaged; the sentence names the file and its problem (among them `has no name`, `has no command`, `is under one`, `reaches the network and names no domain`, `is not an identifier of the form gate-<number>`, `holds the identifier … twice`, `a number not issued yet`, `is not a board settings key`). Every `gate` verb but `gate retry` refuses, so nothing builds on it. | A version is written once: set the pipeline up again over it with `pipeline setup --replace-unreadable`, whose Apply replaces every version file. | |
-| `written by an earlier forge, in a pipeline format this one does not read` | `older-pipeline` | A `pipeline.json` is stored, or a version or the board settings is of a lower format: an earlier release wrote it, and no release converts it. `gate list` and every `gate` write refuse it, so none overwrites it. | Set the pipeline up again with `pipeline setup --replace-unreadable`, and Apply over the older files. | |
+| `written by an earlier forge, in a pipeline format this one does not read` | `older-pipeline` | A `pipeline.json` is stored, or a version or the board settings is of a lower format, such as a definition of format 9 where this build reads 10: an earlier release wrote it, and no release converts it. `gate list` and every `gate` write refuse it, so none overwrites it. | Set the pipeline up again with `pipeline setup --replace-unreadable`, and Apply over the older files. | |
 | `gates are named` | `names-more-than-one-gate` | A `gate` verb named a gate by a name more than one gate holds, which names that may repeat allow; the sentence lists their ids. | Rename one first, or edit the draft by id with `pipeline edit`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `prepare steps are named` | `names-more-than-one-prepare-step` | `gate prepare` named a prepare step by a name more than one holds. | Edit the draft by id with `pipeline edit`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `cannot be read as a pipeline version, so nothing is built on the versions` | `pipeline-versions-unreadable` | A move of the draft over versions of an earlier format or damaged; the commands refuse `older-pipeline` or `malformed-pipeline` before it, so it is printed only from a move the store did not guard. | Set the pipeline up again over them. | [pipeline-versions](../cli.md#datapipeline-versionsnjson) |
 | `No gate pipeline is stored, so approval <approval> was not set` | `approval-without-pipeline` | `gate approval` on a board with no version applied: a version holding only the switch would read as no gates on purpose. | Set the gates first with `gate add` or `gate none`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `No gate pipeline is stored, so the Assistant was not switched` | `assistant-without-pipeline` | `gate assistant` on a board with no version applied: board settings holding only the switch would read as no gates on purpose. | Set the gates first with `gate add` or `gate none`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `No gate pipeline is stored and no pipeline setup is open, so the agent was not set` | `agent-without-pipeline` | `gate agent` or `pipeline-agent-set` on a board with neither a version applied nor an open setup record. | Start the pipeline setup first; its agent step sets the agent. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `No gate pipeline is stored, so the tools were not set` | `tools-without-pipeline` | `gate tools` or `pipeline-tools-set` on a board with no version applied. | Set the gates first with `gate add` or `gate none`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `No gate pipeline is stored, so the reach was not set` | `reach-without-pipeline` | `gate reach` on a board with no version applied: board settings holding only the reach would read as no gates on purpose. | Set the gates first with `gate add` or `gate none`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 
 </details>
 
 ### Pipeline setup
 
 <details open>
-<summary>46 sentences</summary>
+<summary>66 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
 | `Pipeline setup <id> is open, and only one setup is open at a time` | `setup-in-progress` | A second setup opened beside the open record. | Resume the open setup, or start it over. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `Pipeline setup <id> is not open` | `no-setup-open` | A setup move named a record that is not the open one, or none is open. | Read the open record's id again. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `The pipeline setup record cannot be read` | `pipeline-setup-unreadable` | `pipeline-setup.json` is malformed, such as a record of an earlier format; nothing writes over it but a start over, which a new `pipeline setup` runs first. | Start the setup over (`pipeline-setup-start-over`, any setup id), which removes the record and stops every pipeline agent; or repair the file. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `No pipeline is stored, so there is nothing to update` | `no-pipeline-to-update` | An update or advise opened with no readable version applied. | Set the pipeline up first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `waits for its Apply to land` | `pipeline-apply-pending` | A setup move, a `gate` write, or an Apply of another revision while the record's Apply request is `committing` or `held`. | Cancel the Apply first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `has no Apply to cancel or settle` | `no-apply-pending` | `pipeline apply-cancel` with no Apply request. | Nothing to do. | [Apply](../cli.md#apply) |
 | `has a check not ended yet` | `pipeline-check-running` | `pipeline check` while the record's check is `queued` or `running`. | Wait for its result. | [Pipeline checks](../cli.md#pipeline-checks) |
@@ -393,20 +422,19 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `still asks <ids>: answer every question before the Apply` | `setup-question-open` | An Apply while a setup question has no answer. | Answer each question named. | [Apply](../cli.md#apply) |
 | `needs a recheck of <steps>` | `setup-step-needs-recheck` | An Apply while a step before Apply needs a recheck. | Continue each step named. | [Apply](../cli.md#apply) |
 | `changed its snapshot, so its findings cannot be trusted` | `setup-snapshot-touched` | An Apply after a turn end of the pipeline agent found its snapshot changed. | Resume the setup, then apply. | [Apply](../cli.md#apply) |
-| `The stored pipeline changed since pipeline setup <id> opened` | `pipeline-moved` | An Apply after a `gate` write changed the stored pipeline since the record opened. | Start the update again. | [Apply](../cli.md#apply) |
-| `The constitution forge/constitution.md on the main line changed since pipeline setup <id> opened` | `constitution-moved` | An Apply after main's `forge/constitution.md` changed since the record opened, to a text other than the draft's. | Start the update again. | [Apply](../cli.md#apply) |
-| `The constitution forge/constitution.md on the main line could not be read` | `main-constitution-unreadable` | An Apply, `pipeline update` or `advise` whose read of main's `forge/constitution.md` git could not answer; exit 2. | Check the repository with git, then run it again. | [Apply](../cli.md#apply) |
-| `has no agent yet, so the agent step was not continued` | `setup-agent-not-chosen` | `pipeline continue <S> agent` on a record that holds no agent. | Choose the agent's program with `pipeline agent`. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `has no billing yet, so the billing step was not continued` | `setup-billing-not-chosen` | `pipeline continue <S> billing` on a record whose billing is `null`: none was chosen yet, or a change of agent to a vendor that does not bill that way cleared it. | Choose one of the agent's ways to bill with `pipeline billing`. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `has no agent yet, and the billing is one of the agent's ways to bill` | `setup-billing-before-agent` | `pipeline billing <S>` on a record that names no agent, an update over a pipeline without one. | Choose the agent first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
+| `of the pipeline was applied since pipeline setup <id> opened` | `pipeline-moved` | An Apply after a version was applied, by `pipeline update`, a rollback or a `gate` verb, since the setup's draft was made on another. | Start the setup over, or change the pipeline in edit mode. | [Apply](../cli.md#apply) |
+| `Pipeline setup <id> was not applied: <path> already exists on the main line` (or `changed on the main line since the setup read it`, or `was removed from the main line`) | `board-document-on-main` | An Apply of a board document main holds as another file than the one the setup's draft started from, or no longer holds, to a text other than the draft's. | Move or remove the file on the main line, then apply again; for a removed one, restore it or start the setup over. | [Apply](../cli.md#apply) |
+| `The constitution forge/constitution.md on the main line could not be read` | `main-constitution-unreadable` | An Apply or `pipeline update` whose read of main's `forge/constitution.md` git could not answer; exit 2. | Check the repository with git, then run it again. | [Apply](../cli.md#apply) |
+| `has no agent yet, and the billing is one of the agent's ways to bill` | `setup-billing-before-agent` | `pipeline billing <S>`, or `pipeline setup --billing`, on a record that names no agent: none was named and the machine's program was not found. | Choose the agent first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `has no billing yet, so its pipeline agent was not resumed` | `setup-resume-before-billing` | `pipeline resume <S>` on a first setup whose billing is `null`, which no pipeline agent starts under. | Choose one of the agent's ways to bill with `pipeline billing`, then `pipeline continue <S> billing`, which starts the pipeline agent. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `does not bill by <mode>: choose one of the ways it bills` | `billing-not-offered` | `pipeline setup --billing` or `pipeline billing <S>` with a way the record's agent's vendor does not bill, as its agent adapter names them; `gate agent` whose `--billing`, else the stored `billing` or an open update or advise record's, is a way the new agent's vendor does not bill. | Choose one of the ways the agent bills; with `gate agent`, name it with `--billing`. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
+| `does not bill by <mode>: choose one of the ways it bills` | `billing-not-offered` | `pipeline setup --billing` or `pipeline billing <S>` with a way the record's agent's vendor does not bill, as its agent adapter names them; `gate agent` whose `--billing`, else the board settings' `billing`, is a way the new agent's vendor does not bill. | Choose one of the ways the agent bills; with `gate agent`, name it with `--billing`. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `The program was not kept:` | `agent-program-does-not-run` | A chosen agent program (`machine agent`, `gate agent`, `pipeline agent`, `pipeline setup` with an agent, or the same commands from a client) did not run once with its version arguments: the tail names the program and why, such as `is not there`, `did not answer in time` or `did not answer as` the agent. | Choose a program that runs. | [Pipeline setup](../cli.md#pipeline-setup) |
 | `No program <name> is in` | `tool-not-found` | A tool named alone (`gate tools`, `pipeline-tools-set`, or a draft's `tools` edit) that none of the places installers use holds. | Name the tool with its path, `<name>=<path>`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `The tool <name> was not kept:` | `tool-refused` | A tool named with its path (`gate tools <name>=<path>`, `pipeline-tools-set`, or a draft's `tools` edit) that is no program there, or that lies inside a registered forge's repository or this forge's worktrees, where a job could have written it; the tail is the reason. | Name a program that lies outside every repository. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `A budget cap of <n> USD is not above 0` | `billing-cap-not-positive` | A setup's API billing cap is 0 or below. | Give a positive cap, or none. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `so <step> was not continued` | `setup-step-not-current` | Continue, or the pipeline agent's `pipeline ready`, named a step other than the current one. | Name the current step. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `has not reached the <step> step` | `setup-step-not-reached` | A reopening named a step that never started, or one after the current step. Never printed: no verb reopens a step yet, and an edit reopens only an earlier step. | Go back only to a step at or before the current one. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
+| `did not continue the <step> step:` | `setup-continue-held` | User's Continue of a step that is not finished: at billing the record has no agent, no billing, a cap of 0 or below, or the API key's variable is not set; at research, constitution and pipeline a question of the step is open, or the pipeline agent has not said the step is done, has not started or ended. The tail names the hold. | Do what the tail names: choose the agent or the billing, set the key, answer the questions, or wait for the agent. | [Pipeline setup](../cli.md#pipeline-setup) |
+| `has not reached the <step> step` | `setup-step-not-reached` | `pipeline open <S> <step>`, Back or a step's link named a step the walk has not reached; an edit reopens only an earlier step. | Go back only to a step at or before the current one. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `ends with an Apply, not a Continue` | `setup-step-not-continued` | Continue named the `apply` step. | Apply instead. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `has no question <id>` | `unknown-setup-question` | An answer named a question the record does not hold. | Read the record's questions again. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `names no option and holds no text` | `empty-setup-answer` | An answer with no letter, or with blank text. | Name a letter, or write the answer. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
@@ -416,20 +444,11 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `the setup question takes one` | `several-letters-on-single-select-setup-question` | Several letters on a question that takes one. | Name one letter. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `The constitution has no text` | `constitution-empty` | The agent sent an empty constitution, or an Apply of a draft with no constitution text while main holds a `forge/constitution.md`. | Send the whole document. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `may hold at most <n>` | `constitution-too-long` | The constitution is longer than the limit. | Shorten it. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `the constitution does not hold that line that many times` | `constitution-source-unanchored` | A source names a line the text does not hold, or not that often. | Name a whole line of the text, without its line ending. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `a line takes one source` | `constitution-source-repeated` | Two sources name the same line. | Name one source per line. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `the SOURCES ticks of the setup do not select` | `constitution-source-not-ticked` | The agent named a source of a kind the record's SOURCES ticks leave off; with no constitution yet the ticks are `contributing` and `research`. | Name only the sources the ticks select, or tick that source first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `The constitution of pipeline setup <id> is at revision` | `constitution-draft-stale` | User's edit carried an older revision. | Read it again, then edit. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `The draft pipeline of pipeline setup <id> is at revision` | `pipeline-draft-stale` | A draft edit carried an older revision. | Read it again, then edit. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `names no change` | `no-draft-edits` | A draft edit with no change in it. Never printed: an empty edit list is refused first, as `malformed-setup-command`. | Name at least one change. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `keeps the name its field gives it` | `draft-edit-name-mismatch` | A gate or prepare step edit whose value names another name than its field. | Use the field's name. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `The prepare steps were not reordered` | `prepare-order-not-a-reorder` | A prepare order that does not name each prepare step once. | Name each prepare step once. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `has no edit <id>` | `unknown-setup-edit` | Undo named an edit the record does not hold. | Read the record's edits again. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
-| `is already undone` | `setup-edit-already-undone` | Undo named an edit that is already undone. | Nothing to do. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `The draft holds no gate` | `unknown-gate-identifier` | A draft edit named a gate id the draft does not hold. | Read the draft with `pipeline versions` and `gate list`, and name a gate it holds. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `The draft holds no prepare step` | `unknown-prepare-step-identifier` | A draft edit named a prepare step id the draft does not hold. | Name a prepare step it holds. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `The prepare steps were not reordered` | `prepare-step-order-not-a-reorder` | `order-prepare-steps` did not name each prepare step id once. | Name each once, and no other. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
-| `which that step does not take that way` | `draft-edit-field-not-of-its-step` | A saved step's dialog sent a field another step owns: a model or effort on the Ticket step, none on another agent step, a threshold off Re-review or Airlock merge. | Send the step's own fields. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `which that step does not take that way` | `draft-edit-field-not-of-its-step` | A saved step's dialog sent a field another step owns: a model or effort on the Ticket step, none on another agent step, a threshold off Re-review or Airlock merge, the turns until the first delivery off Spec, Ticket and Plan, the way the plan is made off Plan, a bound in turns off Builder, Reviewer and Re-review, or whether it reads the code off Reviewer and Re-review. | Send the step's own fields. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `The pipeline's draft is at revision` | `pipeline-draft-revision-stale` | `pipeline edit` named a revision other than the draft's: it changed since it was read. | Read it again with `pipeline versions`, then edit. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `The pipeline has no draft` | `no-pipeline-draft` | `pipeline update` or `pipeline discard` with no draft open. | Nothing to do. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `cannot be read as the pipeline's draft` | `pipeline-draft-unreadable` | The stored draft is damaged or of another format, so it is not edited or applied. | `pipeline discard` drops it. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
@@ -437,14 +456,26 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `and a board has one draft` | `pipeline-draft-open` | A setup or an update record opened, or `pipeline rollback` ran, while the one draft has changes; a board has one draft, and a rollback drops none unwarned. | `pipeline update` or `pipeline discard` first. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `changes nothing against the version it was made on` | `pipeline-draft-unchanged` | `pipeline update` of a draft equal to its base. | Nothing to apply; `pipeline discard` drops it. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `The pipeline's draft was made on` | `pipeline-draft-base-stale` | `pipeline update`, or a `gate` verb, on a draft made on another version than the applied one. | Discard the draft and edit again. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
-| `would not be a pipeline the board can run` | `pipeline-draft-refused` | A draft edit would leave a definition the store refuses; the tail is its problem, naming the field. A hook's problems name its field `definition.hookPoints.<hook point>[<n>]`: `secret-to-an-agent-hook`, `secret-beside-code`, `not-a-variable-name`, `blocks-after-the-merge`, `returns-the-work-after-the-ticket`, `changes-code-at-this-hook-point`, `reads-the-code-before-it-exists`, `reads-what-nothing-earlier-delivers`, `returns-what-its-phase-cannot-change`, `moved-after-its-sign-off`, `names-no-hook` (at `hookId`), `has-no-instructions` and `instructions-unreadable`; the last five are refused by `pipeline update` or a move only, the rest also by a dialog's check. | Send the edits that belong together in one command, or fix the field. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `would not be a pipeline the board can run` | `pipeline-draft-refused` | A draft edit would leave a definition the store refuses; the tail is its problem, naming the field. A hook's problems name its field `definition.hookPoints.<hook point>[<n>]`: `secret-to-an-agent-hook`, `secret-beside-code`, `not-a-variable-name`, `blocks-after-the-merge`, `returns-the-work-after-the-ticket`, `changes-code-at-this-hook-point`, `reads-the-code-before-it-exists`, `reads-what-nothing-earlier-delivers`, `returns-what-its-phase-cannot-change`, `moved-after-its-sign-off`, `names-no-hook` (at `hookId`), `has-no-instructions` and `instructions-unreadable`; the last five are refused by `pipeline update` or a move only, the rest also by a dialog's check. An edit that takes away the one deliverer of a file a step, an approval or a hook still reads is `delivery-still-read`, naming the reader and the file. | Send the edits that belong together in one command, or fix the field. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `are forge's default, which is read only` | `instructions-of-forge-default` | `write-board-document` or `pipeline write` of a step agent's instructions the draft and the main line hold no copy of, or `return-instructions-to-default` of a step on forge's default already. | Copy the instructions into the draft first. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `works beside the <document> already, and one works beside a document at a time` | `pipeline-agent-already-beside-a-document` | `pipeline document-agent` while the agent started beside a document is still on the board. | Stop it with `job stop`, then start one again. | [Pipeline setup](../cli.md#pipeline-setup) |
+| `No pipeline agent works beside a board document` | `no-pipeline-agent-beside-a-document` | A chat turn, a switch of its writes or a word on its proposal while the edit draft holds no agent beside a document. | Start one with `pipeline document-agent`. | [Pipeline setup](../cli.md#pipeline-setup) |
+| `holds no proposed edit` | `no-proposed-document-edit` | `pipeline document-agent-proposal` while the agent holds no write under "Ask first". | Nothing to do. | [Pipeline setup](../cli.md#pipeline-setup) |
+| `holds a copy of the instructions of` | `instructions-already-copied` | `copy-instructions` of a step the draft or the main line holds a copy of already, which a second copy would drop. | Change that copy, or take it back to forge's default first. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `installed default of the instructions of` | `default-instructions-unread` | `copy-instructions` of a step whose default under `<data>/agents/` is not installed, so the copy would have no text and no origin. | `forge update` installs it. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `is no agent hook of the pipeline's draft` | `board-document-of-no-agent-hook` | A write of a hook's own instructions for an id the draft holds as no agent hook, and no left "Add a hook" reserved. | Add the hook first, or name an agent hook's id. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `text of the … was not read` | `board-document-unread-on-the-main-line` | A write of a board document, or an Apply of a setup's draft that changes one, where git could not read the main line's file, or the context reads none, so its change would have no base. | Fix what git says of the main line, then write or apply again. | [Board documents](../cli.md#board-documents) |
+| `the draft takes no change until it lands` | `pipeline-update-waiting` | An edit, a write, another `pipeline update`, a dialog left or a `gate` verb while the draft's update waits for, or is held from, its board documents' commit. | Wait for the commit, clean the main checkout where it is held, or `pipeline discard`. | [The constitution commit](../cli.md#the-constitution-commit) |
+| `which reach the main line only with "Update pipeline"` | `pipeline-draft-holds-board-documents` | A `gate` verb over a draft that changes a board document. | `pipeline update` first. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `No update of the pipeline waits` | `no-pipeline-update-waiting` | Never printed: only the Airlock lands a waiting update, and it finds one first. | | |
+| `is no hook id the draft reserved` | `hook-identifier-not-reserved` | `add-hook`, or "Add a hook" left again, named a `reservedHookId` no left "Add a hook" of the draft was given, such as a removed hook's id, or one a hook holds already. | Leave "Add a hook" first, or add the hook with no id. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `There is no pipeline version` | `unknown-pipeline-version` | `pipeline rollback` named a version no file holds. | Run `pipeline versions`. | [pipeline-versions](../cli.md#datapipeline-versionsnjson) |
+| `is no version of` | `unknown-board-document-version` | A client asked a board document's text at a commit that changed no such file on the main line (`GET /api/v1/pipeline/board-documents/<document>/versions/<commit>`, 404). | Read the document's versions first. | [The board's documents](hephaestus-api.md#the-boards-documents) |
 | `is the applied pipeline already` | `rollback-to-the-applied-version` | `pipeline rollback` named the applied version. | Nothing to do. | [pipeline-versions](../cli.md#datapipeline-versionsnjson) |
 | `command's <field> is missing or is not of its shape` | `malformed-setup-command` | A setup command sent to the API, or relayed, lacks a field or holds one of the wrong shape, such as `edits[0].value`. The `pipeline` verbs refuse most of these as usage first; the pipeline agent's verbs read their payload through the same closed schema before they relay, so a field outside it, or an option offering "Other", is refused here. | Send the field as `docs/cli.md` gives it. | [Pipeline setup](../cli.md#pipeline-setup) |
 | `The gate profile runs cannot be read` | `gate-profiles-unreadable` | `gate-profiles.json` is malformed; nothing writes over it. | Repair or remove the file. | [gate-profiles.json](../cli.md#datagate-profilesjson) |
 | `has profile <id> in the <phase> phase not ended yet` | `gate-profile-running` | A second profile press on a gate and phase whose run is `queued` or `running`. | Wait for the run, or stop it. | [Gate profiles](../cli.md#gate-profiles) |
 | `There is no gate profile <id>` | `unknown-profile-run` | A Stop named a run `gate-profiles.json` does not hold. | Read the runs again. | [gate-profiles.json](../cli.md#datagate-profilesjson) |
-| `draft a pipeline that cannot be stored` | `pipeline-draft-invalid` | A setup record's draft edit from a client, the pipeline agent's proposal or a client's Undo would leave a draft that the pipeline's validator refuses, such as a gate that runs in no phase. The tail is the validator's reason. | Send the edits that belong together in one move, as a gate with its phase order. | [Pipeline setup](../cli.md#pipeline-setup) |
 
 </details>
 
@@ -454,18 +485,20 @@ Words here: [Airlock](../glossary.md#airlock), [Pass](../glossary.md#pass), [swe
 [target](../glossary.md#target), [track](../glossary.md#track), [incident](../glossary.md#incident).
 
 <details open>
-<summary>11 sentences</summary>
+<summary>14 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
 | `so it was not queued to merge` | `merge-queue-of-a-ticket-not-in-review` | Never printed: only a Hephaestus step queues a ticket, right after a passing review. | Nothing to do. | |
 | `was not queued to merge: Hephaestus's last green gate run was not on its HEAD tree` | `merge-queue-without-a-current-green` | Never printed: only a Hephaestus step queues a ticket, and each one checks first that the ticket's green is current on its tree and phase. | Nothing to do. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `Merge approval is off, so ticket #<ticket> needs no accept` | `merge-approval-off` | `merge accept` or `merge update` with merge approval off. | Switch it on with `gate approval merge on`, or let the ticket land. | [Merge approval](../cli.md#merge-approval) |
-| `and does not wait for merge: only a ticket in review whose review passed on a green tree, with no job on it, does` | `merge-accept-of-a-ticket-not-waiting` | `merge accept` named a ticket that does not wait for merge. | Run `merges` and accept a waiting ticket. | [Merge approval](../cli.md#merge-approval) |
-| `was not accepted: its branch conflicts with <target> in <files>` | `merge-accept-would-conflict` | `merge accept` on a ticket whose branch git predicts to conflict with its target. | Run `merge update <ticket>` first. | [Merge approval](../cli.md#merge-approval) |
-| `was not accepted: git could not predict its merge into <target>` | `merge-accept-prediction-failed` | `merge accept` when git could not predict the merge. | Check the repository with git, then accept again. | [Merge approval](../cli.md#merge-approval) |
-| `and does not wait for merge, so its branch was not updated` | `merge-update-of-a-ticket-not-waiting` | `merge update` named a ticket that does not wait for merge. | Run `merges` and name a waiting ticket. | [Merge approval](../cli.md#merge-approval) |
-| `The merge of <target> into ticket #<ticket>'s worktree failed` | `merge-update-failed` | `merge update`'s merge of the target into the ticket's worktree failed; the tail is git's reason. | Check the worktree with git, then run it again. | [Merge approval](../cli.md#merge-approval) |
+| `is not at Approve the code` | `code-approval-off` | A move of Approve the code where merge approval is off, the ticket does not land on the main line, or it is not queued to merge. | Nothing: the ticket needs no approval of its code. | [cli.md](../cli.md#merge-approval) |
+| `has not started, so its code was not approved` | `code-review-not-started` | `code approve` before the review of the code started. | Choose `code review-as-it-is` or `code bring-up` first, or wait for the bring-up. | [cli.md](../cli.md#merge-approval) |
+| `is signed off last: sign off` | `code-approval-files-not-signed-off` | `code approve` while a file of Approve the code's "You must sign off" is not signed off at its current version. | Sign the files off with `ticket sign-off`, then approve the code. | [cli.md](../cli.md#merge-approval) |
+| `at Approve the code, where` | `code-bring-up-not-offered` | A choice of Approve the code at a stage that does not offer it. | Use the moves the ticket's stage offers. | [cli.md](../cli.md#merge-approval) |
+| `Git cannot read the commit of the branch` | `code-branch-unreadable` | A move of Approve the code where git cannot read the ticket's branch. | Repair the branch, then try again. | |
+| `was not approved:` | `code-approval-needs-a-confirm` | `code approve` with uncommitted changes in the ticket's worktree, or a commit that does not descend from the review's start, not confirmed. | Confirm each fact with `--confirm`, or commit the changes first. | [cli.md](../cli.md#merge-approval) |
+| `so it was not brought up to date` | `code-bring-up-with-uncommitted-changes` | `code bring-up` with uncommitted changes in the ticket's worktree. | Commit or drop them, then ask again. | [cli.md](../cli.md#merge-approval) |
+| `which going back drops` | `code-bring-up-abandon-needs-a-confirm` | `code bring-up-abandon` with uncommitted changes in the worktree, not confirmed. | Confirm with `--confirm drops-uncommitted-changes`. | [cli.md](../cli.md#merge-approval) |
 | `holds the <target> Airlock, and a target merges one ticket at a time` | `airlock-held` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
 | `is not queued to merge into <target>` | `merge-candidate-not-queued` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
 | `queued to merge first` | `higher-priority-queued` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
@@ -479,7 +512,7 @@ Words here: [Hephaestus](../glossary.md#hephaestus), [Hephaestus lock](../glossa
 [Starting Hephaestus is refused](../operations/runbook.md#starting-hephaestus-is-refused).
 
 <details open>
-<summary>22 sentences</summary>
+<summary>23 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -533,7 +566,7 @@ Words here: [Hatch](../glossary.md#hatch), [Bouncer](../glossary.md#bouncer), [r
 [reviewer](../glossary.md#reviewer), [Handoff](../glossary.md#handoff).
 
 <details open>
-<summary>14 sentences</summary>
+<summary>12 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -542,7 +575,6 @@ Words here: [Hatch](../glossary.md#hatch), [Bouncer](../glossary.md#bouncer), [r
 | `this job has already filed as many findings as one job may` | `worker-filing-limit` | `WORKER_FILINGS_PER_JOB` (10) reached. | Put the rest in the Handoff. | |
 | `it changes only a draft ticket this job filed` | `not-own-draft` | A product owner reached for a ticket it did not file, or one past `draft`. | Touch only its own draft tickets. | |
 | `this job is the agent of no open pipeline setup record` | `job-serves-no-setup` | A pipeline agent relayed a setup move while no open record names its job as the agent. | Nothing to do from the job: the record was started over or applied. | |
-| `only User sets the tools agents run` | `tools-set-by-user-only` | A pipeline agent relayed a draft proposal that edits `tools`: a tool's path puts a folder on every agent's search path. | Nothing to do from the job: forge finds each program the pipeline runs by itself, and User keeps the list. | [cli.md](../cli.md#the-pipeline-agents-verbs) |
 | `it is legal only as a move the named delivered incident allows` | `incident-move-not-allowed` | The incident was not delivered to this Assistant, or does not allow the move. A terminal move under `--incident` prints it too, and so do `incident answer`, `incident note` and `incident escalate` on a kind that does not list them, with no `--incident` flag involved. Some listed moves cannot succeed. | Use a move the incident allows. | |
 | `a request may not name a job, a role or an admission` | `hatch-identity-mismatch` | A pipeline agent's request names a `setupId`; Hephaestus stamps the record the agent serves. A `jobId`, `role` or `admission` never gets here: the Hatch format check below catches these fields first. | Send the verb with no setup id under the job. | |
 | `names a job or role of its own` | `hatch-identity-mismatch` | A request carries `jobId`, `role` or `admission`, or a body id unlike its file name. The Assistant's job-targeting moves fall here. | The verb cannot be sent from a session. An Assistant settles the incident by another allowed move such as `ticket park <id> --incident <I> -- <reason>`, or leaves it for its default move; User can run the job move at a terminal with `--incident <I>`. A builder or reviewer reports it in the Handoff. | |
@@ -555,7 +587,7 @@ Words here: [Hatch](../glossary.md#hatch), [Bouncer](../glossary.md#bouncer), [r
 ### Install and version
 
 <details open>
-<summary>6 sentences</summary>
+<summary>5 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -573,7 +605,7 @@ Words here: [tracker](../glossary.md#tracker), [lock hold](../glossary.md#lock-h
 [hold journal](../glossary.md#hold-journal). Recipe: [Lock refusals](../operations/runbook.md#lock-refusals).
 
 <details open>
-<summary>12 sentences</summary>
+<summary>11 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -630,7 +662,7 @@ These sentences come from `cli/` as text and carry no code.
 
 | Refused by | Where |
 | --- | --- |
-| [Customs](../glossary.md#customs): a report refused, routed to a resume or an incident, `main-not-merged-in` among them (a track-merge ticket's build whose HEAD lacks the main tip its [line merge](../glossary.md#line-merge) recorded), `board-document-changed` (a branch that changes a path under the tracker's `forge/`, which forge alone writes), and `expected-artifact-missing` (V21: a run that ends with an entry of its step's Delivers short of its files, or with a matching file too large to store) | `src/services/lifecycle/Customs.ts`, `src/services/lifecycle/CustomsHistoryChecks.ts`, `src/services/lifecycle/CustomsBoardDocumentsCheck.ts`, `src/services/lifecycle/CustomsDeliveriesCheck.ts` |
+| [Customs](../glossary.md#customs): a report refused, routed to a resume or an incident, `main-not-merged-in` among them (a track-merge ticket's build whose HEAD lacks the main tip its [line merge](../glossary.md#line-merge) recorded), `board-document-changed` (a branch that changes a path under the tracker's `forge/`, which forge alone writes), `expected-artifact-missing` (V21: a run that ends with an entry of its step's Delivers short of its files, or with a matching file too large to store), and `gate-unclaimed` (V15: a gate of the next gate step that the report neither claims on HEAD nor names as not run in `gatesNotRun`) | `src/services/lifecycle/Customs.ts`, `src/services/lifecycle/CustomsHistoryChecks.ts`, `src/services/lifecycle/CustomsBoardDocumentsCheck.ts`, `src/services/lifecycle/CustomsDeliveriesCheck.ts`, `src/services/lifecycle/CustomsReportChecks.ts` |
 | The Airlock's `merge-refused` causes, `merge-behind-track` among them (a merge-to-main ticket's branch lacks its track's tip) | `src/services/hephaestus/constants/AirlockCauses.ts` |
 | Landing: `target-moved`, `dirty-checkout`, `acceptance-waived` and the rest, with the action each leads to | `src/services/hephaestus/AirlockLandings.ts` |
 | The Hatch ladder: which check refuses a relayed command, in order | `src/services/control/Bouncer.ts` |
@@ -656,17 +688,17 @@ At commit e408bd50 a one-off script, not kept in the repository, matched every `
 `src/adapters/utils/OperationRefusalWordingUtil.ts`, every `reason` in `src/domain/tracker-model/BoardRefusal.ts` and every
 key of `RoleCommandRefusalReason` to a `Code` cell here, and every code here to the source. No spec keeps this page in
 step; rerun the comparison after changing a wording.
-The counts below are that commit's. The rows under [Ticket documents](#ticket-documents), `job-is-document-agent` and
-the 413 `body-too-large` came after it, by hand, and no comparison has run since.
+The counts below were taken again when the refusals nothing raised were removed: the code's from the types, the page's
+from its tables. The comparison of each code to a row has not run since e408bd50.
 
 | Measure | Count |
 | --- | --- |
-| `reason` values in `BoardRefusalDetail` | 147 |
-| `case` labels in the wording util: Board reasons, detail kinds, install mismatches | 200 (147, 48, 5) |
+| `reason` values in `BoardRefusalDetail` | 226 |
+| `case` labels in the wording util: Board reasons, detail kinds, install mismatches | 316 (226, 85, 5) |
 | `RoleCommandRefusalReason` values | 8 |
-| Sentences with a code, in the families above | 206 |
-| Of those, marked "Never printed" | 22 |
-| Sentences with no code, under [Refusals with no code](#refusals-with-no-code) | 11 |
+| Sentences with a code, in the families above | 314 |
+| Of those, marked "Never printed" | 24 |
+| Sentences with no code, under [Refusals with no code](#refusals-with-no-code) | 8 |
 
 `board-refusal` is the wrapper around every Board reason, so it has no row of its own. `role-command-refused` has one
 row per reason.

@@ -8,11 +8,12 @@ import type { GitPathStyle }    from '../../../lib/git/GitPaths.ts';
 import type { RefMovesAllowed } from './RefMoves.ts';
 
 /**
- * `airlock-agent` is the ticket's last worker resumed into the Airlock for a conflict or a red merged tree; a conflict re-reviewer in the
- * Airlock is verified as a `reviewer`, and a fixer, a builder one attempt on, as a `builder`. A hook's agent is verified by where it ran:
- * `hook-agent-on-snapshot` on its read-only snapshot of the code handed over, `hook-agent` in a folder of its own with no code.
+ * `airlock-agent`: the last worker resumed into the Airlock; there a conflict re-reviewer is a `reviewer` and a fixer a `builder`. A hook's
+ * agent is verified by where it ran: `hook-agent` in its own folder, `hook-agent-on-snapshot` on a read-only snapshot of the code handed
+ * over, `hook-agent-in-worktree` in the ticket's worktree, committing on its branch.
  */
-export type VerifiedRole = 'builder' | 'reviewer' | 'airlock-agent' | 'pipeline-agent' | 'document-agent' | 'hook-agent' | 'hook-agent-on-snapshot';
+export type VerifiedRole =
+  | 'builder' | 'reviewer' | 'airlock-agent' | 'pipeline-agent' | 'document-agent' | 'hook-agent' | 'hook-agent-on-snapshot' | 'hook-agent-in-worktree';
 
 /** The roles that end with a report: the pipeline agent and a document agent are sessions, verified at each turn end with no report. */
 export type ReportingRole = Exclude<VerifiedRole, 'pipeline-agent' | 'document-agent'>;
@@ -67,14 +68,8 @@ export interface CustomsSubject {
    */
   nextGates?:             readonly Readonly<PipelineGate>[];
   /**
-   * For `checksDefinitionUnchanged`: the tracked files, as repository paths, each role's resolved instruction list names
-   * (`InstructionFiles.trackedInstructionPathsOf`). The board's constitution among them is refused by `boardDocumentsUntouched` first,
-   * whatever the ticket names.
-   */
-  instructionFiles?:      readonly string[];
-  /**
-   * For `checksDefinitionUnchanged`: the line the branch lands on. When set, an instruction file counts as changed only where the branch
-   * changed it itself; a change that reached the branch through a merge of this line, such as a constitution commit, is not the worker's edit.
+   * The line the branch lands on, for the checks that judge only what the branch changed itself (the project's scope, the board's documents):
+   * a change that reached the branch through a merge of this line, such as a constitution commit, is not the worker's edit.
    */
   target?:                string;
   /** For `filedFindingsWereFiledByThisJob`: the job being verified, and the log as stored plus this hold's records. */

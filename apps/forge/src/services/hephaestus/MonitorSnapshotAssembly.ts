@@ -3,7 +3,8 @@
  * on User list, notices, warnings and today's figures as the board document carries them, each job's live facts, the newest usage window and
  * log entries a person cares about.
  */
-import type { BoardTarget } from 'forge-contracts/BoardReadingDocuments';
+import type { BoardTarget }             from 'forge-contracts/BoardReadingDocuments';
+import type { MonitorPipelineDocument } from 'forge-contracts/MonitorSnapshotDocument';
 
 import type { JobWithLiveFacts, UsageWindowReport } from '../../adapters/@types/BoardStateParts.ts';
 import { MONITOR_INTERRUPTION_CAUSE_OF_CAUSE }      from '../../adapters/constants/MonitorInterruptionCauseOfCause.ts';
@@ -13,6 +14,7 @@ import type { Incident }                            from '../../domain/tracker-m
 import type { JobKind }                             from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord, LogRecordKind }            from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                               from '../../domain/tracker-model/Board.ts';
+import { PIPELINE_SETUP_STEPS }                     from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { LocalTimeUtil }                            from '../../lib/local-time/LocalTimeUtil.ts';
 import { SERVED_CONTRACT_VERSIONS }                 from '../../shared/constants/HephaestusApiContracts.ts';
 import type {
@@ -54,9 +56,13 @@ export interface MonitorMachineFacts {
 }
 
 export interface MonitorSnapshotSource {
-  state:      BoardState;
-  project:    string;
-  board:      Pick<Board, 'concurrency' | 'readyTicketEntries' | 'ticketCountByStatus' | 'pipelineOfTicket' | 'tickets' | 'editedDocumentsOf'>;
+  state:   BoardState;
+  project: string;
+  board:      Pick<
+    Board,
+    | 'concurrency' | 'readyTicketEntries' | 'ticketCountByStatus' | 'pipelineOfTicket' | 'tickets' | 'editedDocumentsOf' | 'hookWaitsOf' | 'signOffWaitsOf'
+    | 'codeApprovalStandingOf' | 'logRecordsSoFar'
+  >;
   logRecords: readonly LogRecord[];
   hephaestus: MonitorHephaestusFacts;
   /** Today is this moment's local calendar date; the moment is only shown, never compared. */
@@ -68,8 +74,12 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'note':                             'forge',
   'ticket-filed':                     'needs-user',
   'merge-queued':                     'forge',
-  'merge-acceptance-set':             null,
-  'merge-updated':                    null,
+  'sign-off':                         'forge',
+  'recorded-commit-not-kept':         null,
+  'code-review-started':              'needs-user',
+  'code-bring-up-asked':              'forge',
+  'code-bring-up-abandoned':          'needs-user',
+  'code-asked-again':                 'needs-user',
   'ticket-committed':                 'forge',
   'ticket-submitted-for-review':      'needs-user',
   'worktree-repaired':                null,
@@ -112,6 +122,8 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'hook-point-left':                  'forge',
   'hook-run-again-asked':             'forge',
   'hook-moved-past':                  'forge',
+  'hook-red-accepted':                'forge',
+  'approval-moved-past':              'forge',
   'epic-added':                       null,
   'epic-edited':                      null,
   'epic-removed':                     null,
@@ -158,6 +170,7 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'pipeline-setup-opened':            'forge',
   'pipeline-setup-billing-set':       null,
   'pipeline-setup-step-moved':        'forge',
+  'pipeline-setup-step-opened':       null,
   'pipeline-step-ready-suggested':    'needs-user',
   'pipeline-setup-resumed':           'forge',
   'pipeline-snapshot-touched':        'forge',
@@ -223,8 +236,8 @@ const RUNNING_SUBAGENT_STATE = 'running';
 
 const QUIET_JOB_INCIDENT_KIND = 'quiet-job';
 
-/** Jobs the monitor contract has no kind for: a ticket document's agent and an effect reading, both of forge 4.2, and a hook's run. */
-const JOB_KINDS_THE_MONITOR_LEAVES_OUT: readonly JobKind[] = ['document-agent', 'effect-reading', 'agent-hook', 'script-hook'];
+/** Jobs the monitor contract has no kind for: a ticket document's agent, of forge 4.2, and a hook's run. */
+const JOB_KINDS_THE_MONITOR_LEAVES_OUT: readonly JobKind[] = ['document-agent', 'agent-hook', 'script-hook'];
 
 /** The subject a record is about: its decision, its job, its ticket, its draft or its incident, the first it names; `null` for the board's own. */
 function activityTargetOf(record: LogRecord): BoardTarget | null {
@@ -263,7 +276,7 @@ function jobOf(job: JobWithLiveFacts, decisions: readonly Decision[], incidents:
     attempt:             job.attempt,
     startedAt:           job.launchedAt ?? '',
     calls:               live.calls,
-    callBudget:          live.callBudget,
+    boundTurns:          live.boundTurns,
     tokens:              live.tokens,
     toolCalls:           live.toolCalls,
     lastToolCall:        live.lastToolCall?.toolName ?? null,
@@ -296,6 +309,15 @@ function currentUsageWindowOf(jobs: readonly JobWithLiveFacts[]): Pick<MonitorUs
     return latest === null || reportedInstantOf(report) > reportedInstantOf(latest) ? report : latest;
   }, null);
   return { currentWindow: newest?.window ?? null, currentWindowResetsAt: newest?.resetsAt ?? null };
+}
+
+/** The applied version's reading and, while a setup is open, the step it stands at of the steps it walks. */
+function pipelineOf(state: BoardState): MonitorPipelineDocument {
+  const setup = state.pipelineSetup?.record ?? null;
+  return {
+    readingVerdict: state.pipelineRecord.appliedVersion.verdict,
+    setup:          setup === null ? null : { currentStep: setup.currentStep, stepCount: PIPELINE_SETUP_STEPS.length },
+  };
 }
 
 function monitorSnapshotOf(source: MonitorSnapshotSource): MonitorSnapshot {
@@ -339,6 +361,7 @@ function monitorSnapshotOf(source: MonitorSnapshotSource): MonitorSnapshot {
     today:    todayFiguresOf(state, todayCalendarDate),
     usage:    { resetsAt: state.usage.resetsAt, window: state.usage.window, ...currentUsageWindowOf(state.jobs) },
     activity: activityOf(source.logRecords),
+    pipeline: pipelineOf(state),
   };
 }
 

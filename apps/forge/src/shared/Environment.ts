@@ -225,7 +225,7 @@ export function moveTemporaryFolderTo(folder: string): void {
   process.env[TEMPORARY_FOLDER_VARIABLE] = folder;
 }
 
-/** The user's shell, which runs a gate's checks line; an empty or whitespace-only value reads as unset, and the caller picks a default. */
+/** The user's shell, which runs a gate line; an empty or whitespace-only value reads as unset, and the caller picks a default. */
 export function userShell(): string | undefined {
   return nonBlankValueOf(USER_SHELL_VARIABLE);
 }

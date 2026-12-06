@@ -1,12 +1,13 @@
 /**
  * No ref moved during the job past the moves Hephaestus and the board's other jobs make, read from the log and, for a tracker sharing
- * its repository, the landing journal and the refs it watches.
+ * its repository, the landing journal and the refs it watches; the refs that keep recorded commits are forge's and never count.
  */
 import { type RepositoryLandingFiles, RepositoryLandings } from '../../adapters/repository-landings/RepositoryLandings.ts';
 import type { LoggedJobOutcome }                           from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                  from '../../domain/tracker-model/@types/LogRecord.ts';
 import { type GitPathStyle, GitPaths }                     from '../../lib/git/GitPaths.ts';
 import type { BranchNames }                                from '../../shared/BranchNames.ts';
+import { KEPT_COMMIT_REFS_ROOT }                           from '../artifact-storage/TicketCommitRefs.ts';
 
 import type { CustomsSubject } from './@types/CustomsSubject.ts';
 import type { CheckVerdict }   from './@types/CustomsVerdict.ts';
@@ -83,7 +84,8 @@ function foreignRefsMovedOf(
   const isSnapshotHead = (ref: string): boolean => ref.startsWith(WORKTREE_HEAD_PREFIX)
     && snapshotFolders.some((folder) => GitPaths.relativeInsideOf(style, folder, ref.slice(WORKTREE_HEAD_PREFIX.length)) !== null);
   const moved = [...new Set([...launchRefs.keys(), ...nowRefs.keys()])].filter((ref) => {
-    if (exempt.has(ref) || isSnapshotHead(ref)) return false;
+    // Forge keeps recorded commits there while other jobs run, a sibling tracker's too; a kept ref names its own commit.
+    if (exempt.has(ref) || isSnapshotHead(ref) || ref.startsWith(KEPT_COMMIT_REFS_ROOT)) return false;
     if (!refIsWatched(style, nowRefs.get(ref)?.ref ?? launchRefs.get(ref)?.ref ?? ref, refMovesAllowed.watchedRefs)) return false;
     const after = nowRefs.get(ref)?.commit;
     if (launchRefs.get(ref)?.commit === after) return false;

@@ -8,12 +8,14 @@ import { useId, useState, type ReactNode } from 'react';
 import type { BoardPipelineChoicesDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type {
   BoardHookDocument,
+  BoardHookIdDocument,
   BoardHookPointNameDocument,
   BoardHookRulesDocument,
   BoardPipelineDraftEditDocument,
   BoardPipelineRecordDefinitionDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import {
+  Button,
   Checkbox,
   ChipListField,
   ChoiceInput,
@@ -27,12 +29,14 @@ import {
   Toggletip,
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { HookPointModel }      from '../hooks/HookPointModel.ts';
-import { ArtifactListControl } from '../parts/ArtifactListControl.tsx';
-import { DeliversField }       from '../parts/DeliversField.tsx';
-import { NetworkControl }      from '../parts/NetworkControl.tsx';
-import { PipelineDialogFrame } from '../parts/PipelineDialogFrame.tsx';
-import { WhenItSaysNo }        from '../parts/WhenItSaysNo.tsx';
+import { HookPointModel }           from '../hooks/HookPointModel.ts';
+import { BoardArtifactsPanelModel } from '../panels/board-artifacts/BoardArtifactsPanelModel.ts';
+import { ArtifactListControl }      from '../parts/ArtifactListControl.tsx';
+import { DeliversField }            from '../parts/DeliversField.tsx';
+import { NetworkControl }           from '../parts/NetworkControl.tsx';
+import { PipelineDialogFrame }      from '../parts/PipelineDialogFrame.tsx';
+import { SignOffLists }             from '../parts/SignOffLists.tsx';
+import { WhenItSaysNo }             from '../parts/WhenItSaysNo.tsx';
 import {
   type HookFieldRefusal,
   type HookForm,
@@ -51,18 +55,30 @@ export type HookEditAnswer =
   | { readonly verdict: 'not-sent' };
 
 export type HookDialogTarget =
-  | { readonly kind: 'add'; readonly hookPoint: BoardHookPointNameDocument }
+  /** A new hook; the id a left "Add a hook" reserved once its instructions were written, `null` before. */
+  | { readonly kind: 'add'; readonly hookPoint: BoardHookPointNameDocument; readonly reservedHookId: BoardHookIdDocument | null }
   | { readonly kind: 'edit'; readonly hookPoint: BoardHookPointNameDocument; readonly hook: BoardHookDocument };
 
+/** An agent hook's own instructions: the names they deliver, and "Open" or "Write", which leaves the dialog with the edit its primary would send. */
+export interface HookInstructionsActions {
+  readonly hasText:        boolean;
+  readonly deliveredNames: readonly string[] | null;
+  readonly onOpen:         (unsavedEdit: BoardPipelineDraftEditDocument) => void;
+}
+
 export interface HookDialogProps {
-  readonly target:       HookDialogTarget;
-  readonly definition:   BoardPipelineRecordDefinitionDocument;
-  readonly rules:        BoardHookRulesDocument;
-  readonly choices:      BoardPipelineChoicesDocument;
-  readonly onSend:       (edit: BoardPipelineDraftEditDocument) => Promise<HookEditAnswer>;
-  readonly onClose:      () => void;
+  readonly target:        HookDialogTarget;
+  readonly definition:    BoardPipelineRecordDefinitionDocument;
+  readonly rules:         BoardHookRulesDocument;
+  readonly choices:       BoardPipelineChoicesDocument;
+  readonly onSend:        (edit: BoardPipelineDraftEditDocument) => Promise<HookEditAnswer>;
+  readonly onClose:       () => void;
   /** The form as a painted screen draws it at mount: its work picked, or "May change the code" switched on. */
-  readonly paintedForm?: Partial<Pick<HookForm, 'workDoneBy' | 'changesTheCode' | 'getsTheCode'>>;
+  readonly paintedForm?:  Partial<Pick<HookForm, 'workDoneBy' | 'changesTheCode' | 'getsTheCode'>>;
+  /** Absent where the dialog cannot leave for the editor of the hook's instructions. */
+  readonly instructions?: HookInstructionsActions;
+  /** The form a dialog left for the editor held, as it opens again; else the hook as placed. */
+  readonly formAtMount?:  HookForm;
 }
 
 const WORK_CARDS: readonly { readonly work: HookWork; readonly label: string; readonly icon: 'spark' | 'terminal' | 'person' }[] = [
@@ -70,6 +86,8 @@ const WORK_CARDS: readonly { readonly work: HookWork; readonly label: string; re
   { work: 'script', label: 'Command', icon: 'terminal' },
   { work: 'you', label: 'You', icon: 'person' },
 ];
+
+const SIGN_OFF_FIELDS: readonly HookFormField[] = ['mustSignOff', 'alsoSee', 'showMe'];
 
 const ABOUT_FILE_NAMES = 'The file it writes; * matches any characters, as in notes-*.md.';
 
@@ -99,7 +117,14 @@ function Field({ label, children }: { readonly label: string; readonly children:
   );
 }
 
-function WorkDoneBy({ work, onChoose }: { readonly work: HookWork; readonly onChoose: (work: HookWork) => void }) {
+interface WorkDoneByProps {
+  readonly work:         HookWork;
+  /** A hook done by User may not stand at this hook point. */
+  readonly youAreBarred: boolean;
+  readonly onChoose:     (work: HookWork) => void;
+}
+
+function WorkDoneBy({ work, youAreBarred, onChoose }: WorkDoneByProps) {
   const groupName = useId();
   return (
     <div className="board-pipeline-hook-dialog-work" role="radiogroup" aria-label="Work done by">
@@ -111,31 +136,63 @@ function WorkDoneBy({ work, onChoose }: { readonly work: HookWork; readonly onCh
           variant="card"
           chosenLook="filled"
           marks={<span className="board-pipeline-hook-dialog-work-icon"><Icon name={card.icon} label={null} /></span>}
-          input={<ChoiceInput type="radio" name={groupName} checked={card.work === work} accessibleName={card.label} onChange={() => onChoose(card.work)} />}
+          input={(
+            <ChoiceInput
+              type="radio"
+              name={groupName}
+              checked={card.work === work}
+              accessibleName={card.label}
+              disabled={card.work === 'you' && youAreBarred && work !== 'you'}
+              onChange={() => onChoose(card.work)}
+            />
+          )}
         />
       ))}
     </div>
   );
 }
 
-/** The agent hook's instructions: its own document, named by its id; writing it waits for the editor. */
-function InstructionsRow({ name, hookId }: { readonly name: string; readonly hookId: string | null }) {
+interface InstructionsRowProps {
+  readonly name:    string;
+  readonly hookId:  string | null;
+  readonly actions: HookInstructionsActions | undefined;
+  readonly editOf:  () => BoardPipelineDraftEditDocument;
+}
+
+/** The agent hook's instructions: its own document by its path, opened or written in the editor, a new hook's under the id its first "Write" reserves. */
+function InstructionsRow({
+  name, hookId, actions, editOf
+}: InstructionsRowProps) {
+  const shownName = name.trim() === '' ? 'Its' : name.trim();
+  const hasText = actions?.hasText === true;
   return (
     <div className="board-pipeline-hook-dialog-instructions">
-      <span className="board-pipeline-hook-dialog-instructions-name">{`${name.trim() === '' ? 'Its' : name.trim()} instructions`}</span>
+      <span className="board-pipeline-hook-dialog-instructions-name">{`${shownName} instructions`}</span>
       <Tag tone="neutral" text="This board's" />
-      {hookId === null
-        ? <Text typeRole="small" muted>No instructions yet</Text>
-        : <code className="board-pipeline-view-chip">{`forge/agents/${hookId}.md`}</code>}
+      {hookId === null || !hasText ? <Text typeRole="small" muted>No instructions yet</Text> : null}
+      {hookId === null ? null : <code className="board-pipeline-view-chip">{`forge/agents/${hookId}.md`}</code>}
+      {actions === undefined
+        ? null
+        : (
+          <Button
+            label={hasText ? 'Open' : 'Write'}
+            accessibleName={`${hasText ? 'Open' : 'Write'} ${shownName.toLowerCase()} instructions`}
+            compact
+            emphasis="ghost"
+            onPress={() => actions.onOpen(editOf())}
+          />
+        )}
     </div>
   );
 }
 
 export function HookDialog({
-  target, definition, rules, choices, onSend, onClose, paintedForm
+  target, definition, rules, choices, onSend, onClose, paintedForm, instructions, formAtMount
 }: HookDialogProps) {
   const placed = target.kind === 'edit' ? target.hook : null;
-  const [form, setForm] = useState<HookForm>(() => ({ ...HookDialogModel.formOf(placed, rules), ...paintedForm }));
+  const reservedHookId = target.kind === 'add' ? target.reservedHookId : null;
+  const [form, setForm] = useState<HookForm>(() => ({ ...(formAtMount ?? HookDialogModel.formOf(placed, rules)), ...paintedForm }));
+  const minutesWord = form.boundMinutes === 1 ? 'minute' : 'minutes';
   const [forgeRefusal, setForgeRefusal] = useState<HookFieldRefusal | null>(null);
   const [isSending, setIsSending] = useState(false);
   const commandRefusalId = useId();
@@ -150,9 +207,9 @@ export function HookDialog({
   const fields = HookDialogModel.fieldsOf(form);
   const reason = isSending ? 'Saving' : HookDialogModel.primaryReasonOf(form, local, forgeRefusal);
   const save = (): void => {
-    if (fields === null || reason !== undefined) return;
+    if (reason !== undefined) return;
     setIsSending(true);
-    void onSend(HookDialogModel.saveEditOf(fields, target.hookPoint, placed)).then((answer) => {
+    void onSend(HookDialogModel.saveEditOf(fields, target.hookPoint, placed, reservedHookId)).then((answer) => {
       setIsSending(false);
       if (answer.verdict === 'applied') onClose();
       if (answer.verdict === 'refused') setForgeRefusal(HookDialogModel.fieldRefusalOf(answer.refusal, answer.field));
@@ -165,6 +222,8 @@ export function HookDialog({
     });
   };
   const listed = HookDialogModel.listedFilesOf(definition, target.hookPoint, placed?.hookId ?? null);
+  // An agent's Context and a script's Reads end with the files the forge keeps; neither ever starts with them.
+  const offeredFiles = [...listed.before, ...HookDialogModel.keptByForgeFilesOf(offers.keptByForgeFiles)];
   const listOf = (field: 'context' | 'reads') => {
     const entries = form[field];
     const fileNames = entries.map(HookDialogModel.fileNameOfEntry);
@@ -175,11 +234,11 @@ export function HookDialog({
           entries={entries.map((entry) => ({ fileName: HookDialogModel.fileNameOfEntry(entry), deliveredBy: '', sourceLine: HookDialogModel.sourceLineOf(entry, definition), }))}
           onRemove={(fileName) => change(field, { [field]: entries.filter((entry) => HookDialogModel.fileNameOfEntry(entry) !== fileName) })}
           menuLabel={field === 'context' ? 'Add context' : 'Choose an artifact'}
-          before={listed.before.map((file) => ({ ...file, state: fileNames.includes(file.fileName) ? 'added' : 'add' }))}
+          before={offeredFiles.map((file) => ({ fileName: file.fileName, source: file.source, state: fileNames.includes(file.fileName) ? 'added' : 'add' }))}
           after={listed.after}
           onPick={(fileName) => {
-            if (fileNames.includes(fileName) || !listed.before.some((file) => file.fileName === fileName)) return;
-            change(field, { [field]: [...entries, HookDialogModel.contextEntryOf(fileName)] });
+            if (fileNames.includes(fileName) || !offeredFiles.some((file) => file.fileName === fileName)) return;
+            change(field, { [field]: [...entries, HookDialogModel.contextEntryOf(fileName, offers.keptByForgeFiles)] });
           }}
           emptyLine="Nothing earlier left to add"
         />
@@ -223,8 +282,19 @@ export function HookDialog({
     ...(offers.returnsTheWork || form.saysNo === 'returns-the-work' ? [] : ['returns-the-work' as const]),
     ...(offers.haltsForYou || form.saysNo === 'halts-for-you' ? [] : ['halts-for-you' as const]),
   ];
+  const signOffRefusals = forgeRefusal !== null && SIGN_OFF_FIELDS.includes(forgeRefusal.field) ? { [forgeRefusal.field]: forgeRefusal.text } : {};
   const workFields = form.workDoneBy === 'you'
-    ? null
+    ? (
+      <SignOffLists
+        lists={form}
+        offers={{ before: listed.before, after: listed.after, offersTheCode: offers.signsOffTheCode }}
+        onChange={(lists) => {
+          change('mustSignOff', lists);
+          if (forgeRefusal !== null && SIGN_OFF_FIELDS.includes(forgeRefusal.field)) setForgeRefusal(null);
+        }}
+        refusals={signOffRefusals}
+      />
+    )
     : (
       <>
         {form.workDoneBy === 'agent'
@@ -242,7 +312,14 @@ export function HookDialog({
                 onModel={(model) => change('hook', { model })}
                 onEffort={(effort) => change('hook', { effort })}
               />
-              <Field label="Instructions"><InstructionsRow name={form.name} hookId={placed?.hookId ?? null} /></Field>
+              <Field label="Instructions">
+                <InstructionsRow
+                  name={form.name}
+                  hookId={placed?.hookId ?? reservedHookId}
+                  actions={instructions}
+                  editOf={() => HookDialogModel.saveEditOf(fields, target.hookPoint, placed, reservedHookId)}
+                />
+              </Field>
               <Field label="Context">{listOf('context')}</Field>
             </>
           )
@@ -279,8 +356,7 @@ export function HookDialog({
           onAdd={() => change('delivers', { delivers: [...form.delivers, { fileName: '', expects: 'exactly-one' }] })}
           onAddNamed={(fileName) => change('delivers', { delivers: [...form.delivers, { fileName, expects: 'exactly-one' }] })}
           onRemove={(index) => change('delivers', { delivers: form.delivers.filter((_file, i) => i !== index) })}
-          namedButMissing={[]}
-          listedButUnnamed={[]}
+          {...BoardArtifactsPanelModel.deliveryLinesOf(form.workDoneBy === 'agent' ? instructions?.deliveredNames ?? null : null, form.delivers.map((file) => file.fileName))}
           aboutFileNames={ABOUT_FILE_NAMES}
         />
         <NetworkControl
@@ -294,28 +370,34 @@ export function HookDialog({
         <Field label="Bound">
           {form.workDoneBy === 'agent'
             ? (
-              <NumberStepper
-                accessibleName="Bound in turns"
-                value={form.boundTurns}
-                step={1}
-                minimum={1}
-                unitText="turns"
-                lowerLabel="Fewer turns"
-                raiseLabel="More turns"
-                onChange={(boundTurns) => change('bound', { boundTurns })}
-              />
+              <span className="board-pipeline-stepper-line">
+                <NumberStepper
+                  accessibleName="Bound in turns"
+                  value={form.boundTurns}
+                  step={1}
+                  minimum={1}
+                  unitText="turns"
+                  lowerLabel="Fewer turns"
+                  raiseLabel="More turns"
+                  onChange={(boundTurns) => change('bound', { boundTurns })}
+                />
+                <Text>turns</Text>
+              </span>
             )
             : (
-              <NumberStepper
-                accessibleName="Bound in minutes"
-                value={form.boundMinutes}
-                step={1}
-                minimum={1}
-                unitText={form.boundMinutes === 1 ? 'minute' : 'minutes'}
-                lowerLabel="Fewer minutes"
-                raiseLabel="More minutes"
-                onChange={(boundMinutes) => change('bound', { boundMinutes })}
-              />
+              <span className="board-pipeline-stepper-line">
+                <NumberStepper
+                  accessibleName="Bound in minutes"
+                  value={form.boundMinutes}
+                  step={1}
+                  minimum={1}
+                  unitText={minutesWord}
+                  lowerLabel="Fewer minutes"
+                  raiseLabel="More minutes"
+                  onChange={(boundMinutes) => change('bound', { boundMinutes })}
+                />
+                <Text>{minutesWord}</Text>
+              </span>
             )}
           {form.workDoneBy === 'agent' && form.boundTurns > MANY_TURNS
             ? <Text typeRole="small" muted>{`Over ${String(MANY_TURNS)} turns the context may be full, and every turn spends many tokens.`}</Text>
@@ -380,12 +462,14 @@ export function HookDialog({
         <Field label="Work done by">
           <WorkDoneBy
             work={form.workDoneBy}
+            youAreBarred={!offers.doneByYou}
             onChoose={(workDoneBy) => {
               change('hook', { workDoneBy });
               // Another kind of work draws other fields, so a refusal at a field of the old one would stand where nothing shows it.
               setForgeRefusal(null);
             }}
           />
+          <FieldRefusal refusal={refusalAt('workDoneBy')} />
         </Field>
         {workFields}
         {forgeRefusal?.field === 'hook'

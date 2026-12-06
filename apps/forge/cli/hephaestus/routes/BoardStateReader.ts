@@ -6,6 +6,7 @@ import { UsageMarkerFile }                                             from '../
 import { UsageWindowsFile }                                            from '../../../src/adapters/usage-marker/UsageWindowsFile.ts';
 import { LogUtil }                                                     from '../../../src/adapters/utils/LogUtil.ts';
 import type { LogRecord }                                              from '../../../src/domain/tracker-model/@types/LogRecord.ts';
+import type { BillingKeyReadingOf }                                    from '../../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                  from '../../../src/domain/tracker-model/Board.ts';
 import { GitProcess }                                                  from '../../../src/lib/git/GitProcess.ts';
 import { commitCountAheadOf, predictMerges }                           from '../../../src/lib/git/MergeTree.ts';
@@ -18,16 +19,17 @@ import {
   type MergeForecasting,
   type MergeForecasts
 } from '../../../src/services/hephaestus/BoardState.ts';
-import { JobLiveFactsReader }              from '../../../src/services/hephaestus/JobLiveFactsReader.ts';
-import { MainLineReads }                   from '../../../src/services/hephaestus/MainLineReads.ts';
-import { UsageLimits }                     from '../../../src/services/hephaestus/UsageLimits.ts';
-import { mergeTargetRuleOf }               from '../../../src/services/lifecycle/MergeTargets.ts';
-import type { StoreReadFace }              from '../../../src/services/store/BoardStore.ts';
-import { readingBoardOfContents }          from '../../../src/services/tracker/BoardOfContents.ts';
-import type { Workspace }                  from '../../../src/services/tracker/Workspace.ts';
-import { type BranchNames, branchNamesOf } from '../../../src/shared/BranchNames.ts';
-import type { CommandContext }             from '../../CommandContext.ts';
-import { fullDocumentOf }                  from '../../StatusDocuments.ts';
+import { JobLiveFactsReader }               from '../../../src/services/hephaestus/JobLiveFactsReader.ts';
+import { MainLineReads }                    from '../../../src/services/hephaestus/MainLineReads.ts';
+import { UsageLimits }                      from '../../../src/services/hephaestus/UsageLimits.ts';
+import { mergeTargetRuleOf }                from '../../../src/services/lifecycle/MergeTargets.ts';
+import type { StoreReadFace }               from '../../../src/services/store/BoardStore.ts';
+import { readingBoardOfContents }           from '../../../src/services/tracker/BoardOfContents.ts';
+import type { Workspace }                   from '../../../src/services/tracker/Workspace.ts';
+import { type BranchNames, branchNamesOf }  from '../../../src/shared/BranchNames.ts';
+import type { CommandContext }              from '../../CommandContext.ts';
+import { insideHephaestusControlContextOf } from '../../CommandControlContext.ts';
+import { fullDocumentOf }                   from '../../StatusDocuments.ts';
 
 export interface BoardStateSource {
   context:             CommandContext;
@@ -107,7 +109,8 @@ export function mergeForecastingIn(
       const treeRun = GitProcess.run(repositoryRoot, ['rev-parse', '--verify', '--quiet', `refs/heads/${ticketBranchOf(ticketId)}^{tree}`]);
       return GitProcess.succeeded(treeRun) ? treeRun.standardOutput.trim() : null;
     },
-    forecastsOf: (target, ticketIds) => {
+    branchCommitOf: (ticketId) => GitProcess.resolvedCommitOf(repositoryRoot, `refs/heads/${ticketBranchOf(ticketId)}`),
+    forecastsOf:    (target, ticketIds) => {
       const tipSet = cache === null ? null : tipSetOf(repositoryRoot, target, ticketIds, ticketBranchOf);
       if (cache === null || tipSet === null) return forecastsOf(target, ticketIds);
       return cache.forecastsOf(target, tipSet, () => forecastsOf(target, ticketIds));
@@ -146,6 +149,12 @@ export interface BoardStateRead {
   logRecords:       readonly LogRecord[];
   /** What git tells of each track's branch, which the board document maps beside the Board's facts of the track. */
   trackBranchFacts: TrackBranchFactsByEpicKey;
+}
+
+/** The billing's key read as the commands read it inside Hephaestus, by the agent adapter's variable, so the hold served is the one a press meets. */
+function billingKeyReadingInsideHephaestusOf(context: CommandContext): { billingKeyReadingOf?: BillingKeyReadingOf } {
+  const { billingKeyReadingOf } = insideHephaestusControlContextOf(context.agentAdapter);
+  return billingKeyReadingOf === undefined ? {} : { billingKeyReadingOf };
 }
 
 export function readBoardState(source: BoardStateSource): BoardStateRead {
@@ -199,11 +208,11 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
     }),
     pipelineSources: {
       pipelineRecords,
-      pipelineFileText: boardReads.storedPipelineText(),
       pipelineSetupReading,
       gateProfilesReading,
-      mainLine:         source.mainLine ?? null,
-      mainLineTexts:    BoardStateAssembly.mainLineTextsOf(source.mainLineReads ?? new MainLineReads(workspace.rootDirectory), workspace.rootDirectory, source.mainLine ?? null),
+      mainLine:      source.mainLine ?? null,
+      mainLineTexts: BoardStateAssembly.mainLineTextsOf(source.mainLineReads ?? new MainLineReads(workspace.rootDirectory), workspace.rootDirectory, source.mainLine ?? null),
+      ...billingKeyReadingInsideHephaestusOf(context),
     },
   });
   return {

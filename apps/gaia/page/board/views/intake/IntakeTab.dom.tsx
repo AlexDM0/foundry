@@ -22,7 +22,7 @@ import { pipelineBoardStateOf }                               from '../../testin
 
 
 const INTAKE_BOARD: BoardDocument = boardStateFixture({
-  pipeline:        pipelineBoardStateOf('A5').pipeline,
+  pipeline:        pipelineBoardStateOf('view-mode').pipeline,
   jobs:            [productOwnerJob({ id: 'J7', state: 'running', intake: { text: 'Saved baskets', title: null } })],
   questionHistory: [sessionRecord('job-launched', 'J7', { kind: 'product-owner', ticketIds: [] })],
   // No open question, so the question panel beside the drawn tab follows no transcript of its own.

@@ -26,7 +26,6 @@ import { BuildJobHold }                                from './BuildJobHold.ts';
 import { BuildReport }                                 from './BuildReport.ts';
 import { ConstitutionCommits }                         from './ConstitutionCommits.ts';
 import { HatchInbox }                                  from './HatchInbox.ts';
-import { InstructionFiles }                            from './InstructionFiles.ts';
 import { JobArtifactFolder }                           from './JobArtifactFolder.ts';
 import { JobLaunch }                                   from './JobLaunch.ts';
 import { JobNextGateSteps }                            from './JobNextGateSteps.ts';
@@ -78,7 +77,6 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
     refMovesAllowed:       refMovesAllowedFor(hold.context, board, job),
     gates:                 pipeline === null ? [] : AppliedPipelineUtil.runGatesOf(pipeline),
     nextGates:             JobNextGateSteps.nextGateStepOfJob(board, job)?.gates ?? [],
-    instructionFiles:      InstructionFiles.trackedInstructionPathsOf(InstructionFiles.trackedConstitutionPathOf(board), projectPrefix),
     // A track-merge ticket's own work is judged past its fork point, the track's branch, with the main tip it merged left out.
     target:                lineMerge === null ? job.target ?? hold.context.mainLine : TicketLineUtil.baseBranchOf(board.ticketLineOf(ticket.frontmatter.id), lineBranches),
     ...(lineMerge === null ? {} : { mergedLineTip: lineMerge.mergedTip }),

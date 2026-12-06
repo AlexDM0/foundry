@@ -117,7 +117,7 @@ function DeliveredRow({
           onChange={(fileName) => onChange(index, { ...entry, fileName })}
           {...refusalDescribes}
         />
-        <Menu label={`Expects, ${entry.fileName}`} trigger="outlined" align="start" triggerContent={COUNT_WORDS[entry.expects]}>
+        <Menu label={`Expects, ${entry.fileName}`} trigger="outlined" align="start" overlays triggerContent={COUNT_WORDS[entry.expects]}>
           {DELIVERED_COUNTS.map((expects) => (
             <MenuItem
               key={expects}

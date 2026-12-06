@@ -64,14 +64,14 @@
       "askedBy": null,
       "decisionKind": null,
       "escalatedFromIncidentId": null,
-      "metaText": "reviewed, waits for User's accept on main",
-      "key": "merge-accept:005",
-      "kind": "merge-accept",
+      "metaText": "waits for User's approval of the code on main",
+      "key": "sign-off:005",
+      "kind": "sign-off",
       "idText": "#005",
       "subject": "Example reviewed change",
       "stamp": "2026-11-12T08:30:00+01:00",
-      "stampWord": "reviewed",
-      "actionLabel": "Accept",
+      "stampWord": "waiting since",
+      "actionLabel": "Open",
       "target": {
         "subject": "ticket",
         "id": "005"
@@ -169,7 +169,7 @@
       "attempt": 1,
       "startedAt": "2026-11-12T11:00:00+01:00",
       "calls": 12,
-      "callBudget": 200,
+      "boundTurns": 200,
       "tokens": 48000,
       "toolCalls": 30,
       "lastToolCall": "Edit",
@@ -198,7 +198,7 @@
       "attempt": 2,
       "startedAt": "2026-11-12T11:30:00+01:00",
       "calls": 0,
-      "callBudget": null,
+      "boundTurns": null,
       "tokens": 0,
       "toolCalls": 0,
       "lastToolCall": null,
@@ -225,7 +225,7 @@
       "attempt": 1,
       "startedAt": "",
       "calls": 0,
-      "callBudget": null,
+      "boundTurns": null,
       "tokens": 0,
       "toolCalls": 0,
       "lastToolCall": null,
@@ -252,7 +252,7 @@
       "attempt": 1,
       "startedAt": "2026-11-12T10:00:00+01:00",
       "calls": 0,
-      "callBudget": null,
+      "boundTurns": null,
       "tokens": 0,
       "toolCalls": 0,
       "lastToolCall": null,
@@ -279,7 +279,7 @@
       "attempt": 1,
       "startedAt": "2026-11-12T10:05:00+01:00",
       "calls": 0,
-      "callBudget": null,
+      "boundTurns": null,
       "tokens": 0,
       "toolCalls": 0,
       "lastToolCall": null,
@@ -308,7 +308,7 @@
       "attempt": 1,
       "startedAt": "2026-11-12T11:45:00+01:00",
       "calls": 0,
-      "callBudget": null,
+      "boundTurns": null,
       "tokens": 0,
       "toolCalls": 0,
       "lastToolCall": null,
@@ -411,5 +411,9 @@
       "text": "Example milestone",
       "target": null
     }
-  ]
+  ],
+  "pipeline": {
+    "readingVerdict": "readable",
+    "setup": null
+  }
 }

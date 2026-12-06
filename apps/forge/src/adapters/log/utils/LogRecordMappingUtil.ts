@@ -128,6 +128,9 @@ const COPY_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, (value: unknown) => u
   'hook-point':               sameValue,
   'hook-point-entry':         sameValue,
   'hook-point-leaving':       sameValue,
+  'code-review-start':        sameValue,
+  'bring-up-abandon-cause':   sameValue,
+  'code-asked-again-cause':   sameValue,
 };
 
 const OPTIONAL_FIELD_SHAPES: readonly LogFieldShape[] = [

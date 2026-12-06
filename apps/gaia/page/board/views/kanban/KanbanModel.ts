@@ -9,6 +9,7 @@ import type {
   BoardTicketDocument
 } from '../../../@types/board/BoardTicketDocuments.ts';
 import type {
+  BoardCodeApprovalStage,
   BoardDisplayState,
   BoardTicketPriority,
   BoardTicketSize,
@@ -46,14 +47,24 @@ const PRIORITY_GROUP_TITLE: Readonly<Record<BoardTicketPriority, string>> = { hi
 const NO_ROW_TITLE = 'Low priority: it gets a row on the Gantt once it is started';
 
 /** A run of cards that leads its lane, above its other groups: what waits on User there. */
-export type KanbanLeadingGroup = 'merge-accept';
+export type KanbanLeadingGroup = 'approve-the-code';
 
 interface LeadingDesign {
   readonly title:      string;
   readonly countLabel: string;
 }
 
-const LEADING_GROUP_DESIGN: Readonly<Record<KanbanLeadingGroup, LeadingDesign>> = { 'merge-accept': { title: 'Waiting for User\'s accept', countLabel: 'for User\'s accept' } };
+const CODE_APPROVAL_GROUP: LeadingDesign = { title: 'Waiting for User\'s approval of the code', countLabel: 'for User\'s approval of the code' };
+
+const LEADING_GROUP_DESIGN: Readonly<Record<KanbanLeadingGroup, LeadingDesign>> = { 'approve-the-code': CODE_APPROVAL_GROUP };
+
+/** The stages of Approve the code that wait on User; an agent works on a branch brought up to date, and a signed off ticket goes on by itself. */
+const STAGES_WAITING_ON_USER: ReadonlySet<BoardCodeApprovalStage> = new Set<BoardCodeApprovalStage>(['choosing', 'bring-up-stalled', 'in-review']);
+
+function waitsForTheCodeApproval(ticket: Pick<BoardTicketDocument, 'codeApproval'>): boolean {
+  const stage = ticket.codeApproval?.stage;
+  return stage !== undefined && STAGES_WAITING_ON_USER.has(stage);
+}
 
 /** A ticket still being written or waiting for User's ticket review: Tickets holds it, never the Kanban. */
 const DRAFT_STATUSES: ReadonlySet<BoardTicketDocument['status']> = new Set(['draft', 'ready-for-review']);
@@ -597,14 +608,12 @@ function laneIsDividedByPriority(lane: KanbanLaneKey, cards: readonly KanbanCard
   return (lane === 'ready' || lane === 'merge-queue') && new Set(cards.map((card) => card.priority)).size > 1;
 }
 
-/** The cards that lead the lane: the Merge queue's tickets for User's accept. */
+/** The cards that lead their lane: the tickets waiting for User's approval of the code. */
 function leadingCardsOf(
-  lane: KanbanLaneKey,
   ticketCards: readonly KanbanCardModel[],
-  ticketIdsWaitingForAccept: ReadonlySet<string>,
+  ticketIdsAtTheCodeApproval: ReadonlySet<string>,
 ): readonly (readonly [KanbanLeadingGroup, readonly KanbanCardModel[]])[] {
-  if (lane === 'merge-queue') return [['merge-accept', ticketCards.filter((card) => ticketIdsWaitingForAccept.has(card.ticketId ?? ''))]];
-  return [];
+  return [['approve-the-code', ticketCards.filter((card) => ticketIdsAtTheCodeApproval.has(card.ticketId ?? ''))]];
 }
 
 function leadingGroupsOf(leadingCards: ReturnType<typeof leadingCardsOf>): KanbanCardGroupModel[] {
@@ -615,7 +624,7 @@ function leadingGroupsOf(leadingCards: ReturnType<typeof leadingCardsOf>): Kanba
     }]));
 }
 
-/** What leads the lane, counted first in its head's hover: `1 for User's accept`. */
+/** What leads the lane, counted first in its head's hover: `1 for User's approval of the code`. */
 function leadingCountsTextOf(leadingGroups: readonly KanbanCardGroupModel[]): string[] {
   return leadingGroups.flatMap((group) => (group.kind === 'leading' ? [`${group.count} ${LEADING_GROUP_DESIGN[group.leadingGroup].countLabel}`] : []));
 }
@@ -729,14 +738,14 @@ function kanbanModelOf(board: KanbanBoard, filters: KanbanFilterModel, layout: K
     asksDecisionIdOf:    asksDecisionIdOfTicket(board),
   };
   const readyTicketIds = new Set(boardFacts.readyTickets.filter((ready) => !ready.isHeld).map((ready) => ready.id));
-  const ticketIdsWaitingForAccept = new Set(board.mergeQueue.targets.flatMap((target) => target.waitingForMerge.map((entry) => entry.ticketId)));
+  const ticketIdsAtTheCodeApproval = new Set(board.page.tickets.filter(waitsForTheCodeApproval).map((ticket) => ticket.id));
   const lanes = KANBAN_LANES.map((lane): KanbanLaneModel => {
     const members = shownTickets.filter((ticket) => laneOf(ticket, queuedTicketIds) === lane);
     const windowed = laneIsClosed(lane) ? members.filter((ticket) => finishedWorkIsShown(ticket, surroundings.cutoffEpochMilliseconds)) : members;
     const laneTickets = orderedLaneTickets(lane, windowed, board, sources);
     const shownCount = laneIsClosed(lane) ? cappedLaneShownCount(layout.shownCountByClosedLane[lane], laneTickets.length) : laneTickets.length;
     const ticketCards = laneTickets.slice(0, shownCount).map((ticket) => ticketCardOf(ticket, lane, sources));
-    const leadingGroups = leadingGroupsOf(leadingCardsOf(lane, ticketCards, ticketIdsWaitingForAccept));
+    const leadingGroups = leadingGroupsOf(leadingCardsOf(ticketCards, ticketIdsAtTheCodeApproval));
     const leadingCardKeys = new Set(leadingGroups.flatMap((group) => group.cards.map((card) => card.key)));
     const otherCards = ticketCards.filter((card) => !leadingCardKeys.has(card.key));
     const isByWave = lane === 'ready' && readyOrder === 'by-wave';

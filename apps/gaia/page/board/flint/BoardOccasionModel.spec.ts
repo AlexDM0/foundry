@@ -49,9 +49,11 @@ function incidentClosedBy(kind: string): QuestionHistory {
 
 const SETTLED_BY_DEFAULT = incidentClosedBy('incident-defaulted');
 
-function appliedPipeline(appliedRevision: number): NonNullable<OccasionBoard['pipeline']> {
-  return { applied: { readingVerdict: 'readable', application: { appliedRevision } } };
+function appliedPipeline(versionNumber: number): NonNullable<OccasionBoard['pipeline']> {
+  return { record: { appliedVersion: { readingVerdict: 'readable', version: { versionNumber } } } };
 }
+
+const NO_PIPELINE_APPLIED: NonNullable<OccasionBoard['pipeline']> = { record: { appliedVersion: { readingVerdict: 'absent' } } };
 
 /** Flint at home: the kind of no habitat. */
 const AT_HOME = null;
@@ -71,7 +73,7 @@ describe('each row of the table', () => {
     ['an incident opens', reading({ board: board({ incidents: [{ id: 'I1' }] }) }), reading({ board: board({ incidents: [{ id: 'I1' }, { id: 'I2' }] }) }), ['intercept']],
     ['an incident settles', readingOfBoard({ questionHistory: INCIDENT_OPEN }), readingOfBoard({ questionHistory: incidentClosedBy('incident-handled') }), ['happy']],
     ['a pipeline is applied again', readingOfBoard({ pipeline: appliedPipeline(1) }), readingOfBoard({ pipeline: appliedPipeline(2) }), ['happy']],
-    ['the first pipeline is applied', readingOfBoard({ pipeline: { applied: { readingVerdict: 'absent' } } }), readingOfBoard({ pipeline: appliedPipeline(1) }), ['happy']],
+    ['the first pipeline is applied', readingOfBoard({ pipeline: NO_PIPELINE_APPLIED }), readingOfBoard({ pipeline: appliedPipeline(1) }), ['happy']],
     ['Hephaestus refuses a control command', reading({ refusedCommandCount: 2 }), reading({ refusedCommandCount: 3 }), ['refuse']],
     ['the connection comes back', reading({ connection: 'down' }), reading(), ['wave']],
   ])('%s', (_change, previous, next, occasions) => {
@@ -101,7 +103,7 @@ describe('each row of the table', () => {
     ['an incident that stays settled', readingOfBoard({ questionHistory: SETTLED_BY_DEFAULT }), readingOfBoard({ questionHistory: SETTLED_BY_DEFAULT })],
     ['a pipeline that stays applied', readingOfBoard({ pipeline: appliedPipeline(2) }), readingOfBoard({ pipeline: appliedPipeline(2) })],
     ['a pipeline that is readable again after a hand edit',
-      readingOfBoard({ pipeline: { applied: { readingVerdict: 'malformed' } } }),
+      readingOfBoard({ pipeline: { record: { appliedVersion: { readingVerdict: 'malformed' } } } }),
       readingOfBoard({ pipeline: appliedPipeline(2) })],
     ['a pipeline the previous board did not serve', reading(), readingOfBoard({ pipeline: appliedPipeline(2) })],
     ['a refusal count that stays', reading({ refusedCommandCount: 2 }), reading({ refusedCommandCount: 2 })],

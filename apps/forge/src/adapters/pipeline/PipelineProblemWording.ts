@@ -1,9 +1,8 @@
 import type { HookPointName }         from '../../domain/tracker-model/@types/HookPoint.ts';
+import type { ApprovalEntry }         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineProblem }       from '../../domain/tracker-model/@types/PipelineProblem.ts';
 import { PRODUCT_NAMES }              from '../../shared/constants/ProductNames.ts';
 import { StoredRecordProblemWording } from './StoredRecordProblemWording.ts';
-
-const TOP_LEVEL_GATES = 'gates';
 
 /** Each hook point as the screens name it after "a hook". */
 const HOOK_POINT_WORDS: Readonly<Record<HookPointName, string>> = Object.freeze({
@@ -21,6 +20,15 @@ function rowNameOf(rowName: string | null): string {
   return rowName ?? `Kept by ${PRODUCT_NAMES.PROGRAM}`;
 }
 
+/** An approval's entry as its list shows it: a file by its name, the constitution and the code in words. */
+function entryWordsOf(entry: Readonly<ApprovalEntry>): string {
+  switch (entry.kind) {
+    case 'delivered-file': return JSON.stringify(entry.fileName);
+    case 'constitution':   return 'the constitution';
+    case 'the-code':       return 'the code of the ticket';
+  }
+}
+
 function sentenceOf(problem: PipelineProblem): string {
   switch (problem.code) {
     case 'unknown-pipeline-key':
@@ -28,15 +36,11 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'unknown-board-settings-key':
       return `${JSON.stringify(problem.key)} is not a board settings key; the keys are ${problem.knownKeys.join(', ')}`;
     case 'not-a-list-of-non-blank-texts':      return `${problem.field} is not a list of non-blank texts`;
-    case 'present-and-not-a-non-blank-text':   return `${problem.field} is present and is not a non-blank text`;
     case 'has-no-name':                        return `${problem.field} has no name`;
     case 'not-a-non-blank-text':               return `${problem.field} is not a non-blank text`;
-    case 'not-a-path-inside-the-repository':   return `${problem.field} is not a path inside the repository`;
     case 'not-a-folder-inside-the-repository': return `${problem.field} is not a folder inside the repository`;
-    case 'has-no-run-line':                    return `${problem.field} has no run line`;
     case 'present-and-not-true':               return `${problem.field} is present and is not true`;
     case 'holds-a-relative-folder':            return `${problem.field} holds a folder that is not absolute or ~/`;
-    case 'not-a-list-of-gate-names':           return `${problem.field} is not a list of gate names`;
     case 'not-a-known-model':                  return `${problem.field} is not a known model`;
     case 'not-a-known-effort':                 return `${problem.field} is not a known effort`;
     case 'budget-with-subscription':           return `${problem.field} is present with mode subscription`;
@@ -47,16 +51,11 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'not-machine':                        return `${problem.field} is not machine`;
     case 'neither-follows-nor-pinned':         return `${problem.field} names neither follows nor pinned alone`;
     case 'not-a-whole-number':                 return `${problem.field} is not a whole number`;
+    case 'not-a-git-object-name':              return `${problem.field} is not a commit or blob name of forty or sixty-four hex digits`;
     case 'not-a-repository-path':
       return `${problem.field} names ${JSON.stringify(problem.path)}, which is not a repository path leading with /`;
     case 'names-no-gate':                      return `${problem.field} names ${JSON.stringify(problem.name)}, which is not a gate`;
-    case 'gate-runs-in-no-phase':
-      return `the gate ${JSON.stringify(problem.gateName)}${problem.field === TOP_LEVEL_GATES ? '' : ` of ${problem.field}`} runs in no phase`;
     case 'not-one-of':                         return `${problem.field} is not one of ${problem.choices.join(', ')}`;
-    case 'always-read-document':
-      return `${problem.field} is ${problem.rule}; the ${problem.role} always reads the ${problem.document}`;
-    case 'lists-twice':                        return `${problem.field} lists ${JSON.stringify(problem.entry)} twice`;
-    case 'step-and-gate-share-a-name':         return `${JSON.stringify(problem.name)} names both a prepare step and a gate`;
     case 'newer-format':
       return `${problem.field} is ${problem.storedVersion}, a newer format than version ${problem.readVersion}, which this build reads (newer-format)`;
     case 'has-no-command':                     return `${problem.field} has no command`;
@@ -89,11 +88,16 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'reads-the-code-before-it-exists':
       return `${problem.field}: a hook ${HOOK_POINT_WORDS[problem.hookPoint]} cannot get the code, which exists only once the build has run`;
     case 'reads-what-nothing-earlier-delivers':
-      return `${problem.field}: nothing delivers ${JSON.stringify(problem.fileName)} before ${problem.hookName}`;
+      return `${problem.field}: nothing delivers ${JSON.stringify(problem.fileName)} before ${problem.readerName}`;
+    case 'nothing-to-sign-off':                return `${problem.field}: choose at least one file to sign off`;
+    case 'constitution-to-sign-off':           return `${problem.field}: the constitution is never signed off; it can be in You also see`;
+    case 'in-both-lists':                      return `${problem.field}: ${entryWordsOf(problem.entry)} is in both You must sign off and You also see`;
+    case 'delivery-still-read':
+      return `${problem.field}: ${problem.readerName} still names ${JSON.stringify(problem.fileName)}, and nothing else delivers it before it`;
     case 'returns-what-its-phase-cannot-change':
       return `${problem.field}: ${problem.hookName} returns the work, but reads nothing its phase delivers or changes`;
     case 'moved-after-its-sign-off':
-      return `${problem.field}: ${problem.hookName} can't go after ${problem.approvalName}, which signs off ${JSON.stringify(problem.fileName)}`;
+      return `${problem.field}: ${problem.hookName} can't go after ${problem.approvalName}, which signs off ${entryWordsOf(problem.changedEntry)}`;
     case 'names-no-hook':
       return `${problem.field} names ${JSON.stringify(problem.hookId)}, which is not a hook; the hooks are ${problem.hookIds.length === 0 ? 'none' : problem.hookIds.join(', ')}`;
     case 'has-no-instructions':

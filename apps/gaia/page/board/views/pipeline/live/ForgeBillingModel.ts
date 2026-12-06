@@ -1,7 +1,6 @@
 /**
- * The forge settings' billing, pure: shown only while the stored pipeline's billing, or an open update's or advise's, is not one of the ways
- * the forge's agent bills, so no job launches; the words that say so, and the command that stores the chosen way with the agent, which forge
- * judges against the agent's vendor.
+ * The forge settings' billing, pure: shown only while the billing the forge stores is not one of the ways the forge's agent bills, so no job
+ * launches; the words that say so, and the command that stores the chosen way with the agent, which forge judges against the agent's vendor.
  */
 import { PAGE_CONTRACT_VERSIONS }                                 from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardPipelineAgentDocument }                        from '../../../../@types/board/BoardAgentDocuments.ts';
@@ -14,20 +13,13 @@ export type ForgeBillingFacts = Pick<BoardDocument, 'agent' | 'pipeline'>;
 
 const BILLING_MODE_WORDS: Readonly<Record<BoardBillingDocument['mode'], string>> = { subscription: 'the subscription', api: 'an API key' };
 
-/** The billings forge launches under: the stored pipeline's, and an open update's or advise's, which has no billing step of its own. */
-function standingBillingsOf(facts: ForgeBillingFacts): BoardBillingDocument[] {
-  const { applied, setup } = facts.pipeline;
-  const storedBilling = applied.readingVerdict === 'readable' ? applied.pipeline.billing : null;
-  const recordBilling = setup !== null && setup.record.mode !== 'setup' ? setup.record.billing : null;
-  return [storedBilling, recordBilling].filter((billing): billing is BoardBillingDocument => billing !== null);
-}
-
-/** The first standing billing the forge's agent does not bill by; `null` while every one is a way it bills, or no agent is chosen. */
+/** The stored billing when the forge's agent does not bill by it; `null` while it is one of its ways, none is stored, or no agent is chosen. */
 function billingNotOfferedOf(facts: ForgeBillingFacts): BoardBillingDocument | null {
   const { choice } = facts.agent;
-  if (choice === null) return null;
+  const { storedBilling } = facts.pipeline;
+  if (choice === null || storedBilling === null) return null;
   const offeredModes = BillingStepModel.billingOptionsOf(facts, { agent: choice }).map((option) => option.mode);
-  return standingBillingsOf(facts).find((billing) => !offeredModes.includes(billing.mode)) ?? null;
+  return offeredModes.includes(storedBilling.mode) ? null : storedBilling;
 }
 
 function noticeTextOf(billing: BoardBillingDocument, displayName: string): string {

@@ -1,6 +1,6 @@
 /**
  * A ticket's artifacts end to end on the real Talos, git playing recorded flow stages, run to delivery: the builder's own session runs
- * `artifact hand-over` twice, first with `risks.md` missing, then without `notes-a.md`, which is withdrawn, and the ticket is delivered
+ * `artifact hand-over` twice, first with `risks.md` missing, then without `build-notes-a.md`, which is withdrawn, and the ticket is delivered
  * with its files. The drive pass spec of the same name plays it behind recorded Talos stages.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -112,12 +112,12 @@ function builderHandingOverTwice(): FakeAgentStep[] {
   });
   const firstHandOver = [
     printedIntoTheFolder('summary.md', HANDED_OVER_TEXTS.summary),
-    printedIntoTheFolder('notes-a.md', HANDED_OVER_TEXTS.notes),
+    printedIntoTheFolder('build-notes-a.md', HANDED_OVER_TEXTS.notes),
     printedIntoTheFolder('scratch.txt', HANDED_OVER_TEXTS.scratch),
     handOverAnsweredInto('first-answer.txt'),
   ].join(' && ');
   const secondHandOver = [
-    `rm "$${HATCH_DIRECTORY_VARIABLE}/hand-over/notes-a.md"`,
+    `rm "$${HATCH_DIRECTORY_VARIABLE}/hand-over/build-notes-a.md"`,
     printedIntoTheFolder('risks.md', HANDED_OVER_TEXTS.risks),
     handOverAnsweredInto('second-answer.txt'),
   ].join(' && ');
@@ -197,6 +197,6 @@ test('a builder hands its files over twice on the real Talos, one is withdrawn, 
 
   expect(answerOf('first-answer.txt')).toContain('Missing: risks.md.');
   expect(answerOf('first-answer.txt')).toContain('Ignored, the step delivers no such file: scratch.txt.');
-  expect(answerOf('second-answer.txt')).toContain('Withdrawn, no longer in the folder: notes-a.md');
+  expect(answerOf('second-answer.txt')).toContain('Withdrawn, no longer in the folder: build-notes-a.md');
   await expectTheDeliveredArtifacts(repositoryDirectory, SPEC_CLOCK);
 }, 180_000);

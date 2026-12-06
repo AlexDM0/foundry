@@ -15,7 +15,7 @@ export const CONTRACT_VERSIONS = {
   forgeControl:       HEPHAESTUS_CONTRACT_VERSIONS.control,
   forgeProgramAnswer: 3,
   forgeMachineLimits: { major: 1, minor: 0 },
-  gaiaSettings:       { major: 1, minor: 0 },
+  gaiaSettings:       { major: 2, minor: 0 },
   gaiaProgramAnswer:  1,
   boundaryRecording:  { major: 1, minor: 0 },
 } as const satisfies Readonly<Record<string, number | FormatVersion>>;

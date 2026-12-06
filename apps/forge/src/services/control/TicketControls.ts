@@ -1,6 +1,9 @@
 /** The ticket kinds of the control contract, each applied to the Board a `writeTracker` hold carries. */
 import { readFileSync }         from 'node:fs';
 import { TicketAcceptanceUtil } from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
+import type { ByHandMove }      from '../../domain/tracker-model/@types/TicketRecord.ts';
+import { ApprovalWaitUtil }     from '../../domain/tracker-model/utils/ApprovalWaitUtil.ts';
+import { GitProcess }           from '../../lib/git/GitProcess.ts';
 
 import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                from '../../shared/@types/ControlContext.ts';
@@ -8,6 +11,7 @@ import { filledTemplateOf }                   from '../../shared/FilledTemplate.
 import { OperationRefusal }                   from '../../shared/OperationRefusal.ts';
 import { resourceFilePathOf }                 from '../../shared/ResourceFilePath.ts';
 import type { BoardTransaction }              from '../tracker/BoardTransaction.ts';
+import { projectLocationOf }                  from '../tracker/ProjectLocation.ts';
 import { ticketIdOfReference }                from './ControlTicketLookup.ts';
 
 const TICKET_BODY_TEMPLATE_PATH = ['templates', 'TicketBody.md'];
@@ -73,6 +77,15 @@ function readyTickets(command: CommandOf<'ticket-ready'>, change: BoardTransacti
   return change.board.readyTicketsOfUser(ticketIds, TicketAcceptanceUtil.readinessGapsOf, change.at);
 }
 
+/** Only User signs off: the verb is never relayed from a job. */
+function signOff(command: CommandOf<'ticket-sign-off'>, change: BoardTransaction) {
+  const ticketId = ticketIdOfReference(change, command.ticketReference);
+  const requested = command.signOffs === 'every-open-file'
+    ? command.signOffs
+    : command.signOffs.map((signOff) => ({ subject: ApprovalWaitUtil.subjectOfLoggedFile(signOff.file), version: signOff.version ?? null }));
+  return change.board.signOffAtApproval(ticketId, requested, TicketAcceptanceUtil.readinessGapsOf, change.at);
+}
+
 function editTicket(command: CommandOf<'ticket-edit'>, change: BoardTransaction) {
   return change.board.editTicket(ticketIdOfReference(change, command.ticketReference), {
     ...(command.title === undefined ? {} : { title: command.title }),
@@ -106,14 +119,42 @@ function setTicketLine(command: CommandOf<'ticket-track-set'>, change: BoardTran
   return { ...lineSet, tickets };
 }
 
+/** A commit User names for the ticket's record, as the repository resolves it; one the repository does not hold is refused before the change. */
+function resolvedCommitNamedByHand(change: BoardTransaction, ticketId: string, commit: string | undefined): string | null {
+  if (commit === undefined) return null;
+  const resolved = GitProcess.resolvedCommitOf(projectLocationOf(change.workspace.rootDirectory).repositoryRoot, commit);
+  if (resolved === null) throw new OperationRefusal('refused', { kind: 'commit-does-not-resolve', ticketId, commit });
+  return resolved;
+}
+
+/** A move by hand that names a commit records it as the ticket's `by-hand` end, which keeps it reachable. */
+function recordCommitNamedByHand(change: BoardTransaction, ticketId: string, move: ByHandMove, commit: string | null): void {
+  if (commit === null) return;
+  change.board.recordCommitWhereUsable({
+    ticketId, moment: 'end', madeBy: { kind: 'by-hand', move, userId: 'USER' }, commit, returnedBy: null
+  }, change.at);
+}
+
+/** User's runs of the ticket that an abandon or a delivery by hand leaves without a sign-off of the code end at the branch's commit now. */
+function endOpenPersonRunsAtTheBranch(change: BoardTransaction, ticketId: string): void {
+  if (change.board.openPersonRunsOf(ticketId).length === 0) return;
+  const branch = change.board.ticketByReference(ticketId)?.frontmatter.branch;
+  const branchCommit = branch === undefined
+    ? null
+    : GitProcess.resolvedCommitOf(projectLocationOf(change.workspace.rootDirectory).repositoryRoot, `refs/heads/${branch}`);
+  change.board.endOpenPersonRuns(ticketId, branchCommit, change.at);
+}
+
 /** Abandoning ends the ticket, so a hook point it waits at is cleared first, with its record. */
 function abandonTicket(command: CommandOf<'ticket-abandon'>, change: BoardTransaction) {
   const ticketId = ticketIdOfReference(change, command.ticketReference);
+  const namedCommit = resolvedCommitNamedByHand(change, ticketId, command.commit);
+  endOpenPersonRunsAtTheBranch(change, ticketId);
+  recordCommitNamedByHand(change, ticketId, 'abandoned', namedCommit);
   const cleared  = change.board.clearHookPoint(ticketId, { how: 'abandoned' }, change.at).logged;
   const moved    = change.board.moveTicket(ticketId, 'abandoned', {
     checksLegality: true,
     ...(command.branch === undefined ? {} : { branch: command.branch }),
-    ...(command.commit === undefined ? {} : { commit: command.commit }),
     ...(command.reason === undefined ? {} : { reason: command.reason }),
     ...(command.tokens === undefined ? {} : { tokens: command.tokens }),
   }, change.at);
@@ -135,14 +176,16 @@ function deliverTicketByHand(command: CommandOf<'ticket-deliver-by-hand'>, chang
   if (liveJob !== undefined) throw new OperationRefusal('refused', {
     kind: 'ticket-has-live-job', ticketId, jobId: liveJob.id, state: liveJob.state
   });
+  const namedCommit = resolvedCommitNamedByHand(change, ticketId, command.commit);
+  endOpenPersonRunsAtTheBranch(change, ticketId);
+  recordCommitNamedByHand(change, ticketId, 'delivered-by-hand', namedCommit);
   const cleared = change.board.clearHookPoint(ticketId, { how: 'set-by-hand', status: 'delivered' }, change.at).logged;
   const moved   = change.board.moveTicket(ticketId, 'delivered', {
     checksLegality: false,
     byHand:         true,
     ...(command.branch === undefined ? {} : { branch: command.branch }),
-    ...(command.commit === undefined ? {} : { commit: command.commit }),
   }, change.at);
-  // Forge never saw the code land, so nothing is handed over; the command's commit stays on the move's record.
+  // Forge never saw the code land, so nothing is handed over; the command's commit is the ticket record's by-hand end.
   const entered = change.board.enterHookPoint(ticketId, { hookPoint: 'after-the-merge', entry: 'delivered-by-hand', handedOver: null }, change.at).logged;
   return { ...moved, logged: [...cleared, ...moved.logged, ...entered] };
 }
@@ -156,10 +199,11 @@ export const TICKET_CONTROLS = {
     command.priority,
     change.at,
   ),
-  'ticket-epic':    setEpics,
-  'ticket-abandon': abandonTicket,
-  'ticket-ready':   readyTickets,
-  'ticket-submit':  (command: CommandOf<'ticket-submit'>, change: BoardTransaction) => change.board.submitDraftTickets(
+  'ticket-epic':     setEpics,
+  'ticket-abandon':  abandonTicket,
+  'ticket-ready':    readyTickets,
+  'ticket-sign-off': signOff,
+  'ticket-submit':   (command: CommandOf<'ticket-submit'>, change: BoardTransaction) => change.board.submitDraftTickets(
     command.ticketReferences.map((reference) => ticketIdOfReference(change, reference)),
     TicketAcceptanceUtil.readinessGapsOf,
     change.at,

@@ -48,13 +48,19 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   Airlock, Assistant, Hephaestus lock, Regrouping and Bouncer, in code, stored values, wording and docs alike;
   `architecture/ComponentNames.spec.ts` holds that no tracked file names one by its retired name.
 - The role that designs a board's pipeline is the pipeline agent: `pipeline-agent` as a job kind and role,
-  `pipelineAgent` as a `pipeline.json` role key.
+  `pipelineAgent` as a role key of the board document's limits.
 - The pipeline is written only through its one draft (`PipelineDraftMoves.ts`): an edit, Gaia's or a `gate` verb's,
   changes the draft, and an update, a `gate` verb or a rollback applies it as the next version file, written once and
-  never rewritten. No move writes a version but through the draft, but a setup's Apply, whose draft is still the setup
-  record's own; each version records who applied it and how. A session applies no version: the `gate` verbs that
+  never rewritten. No move writes a version but through the draft: a setup's draft is the one draft of purpose `setup`,
+  which only its Apply applies, and beside which a `gate` verb edits the draft and applies nothing (the setup's pipeline
+  agent hears that edit as it hears `pipeline edit`); each version records who applied it and how, an Apply the channel
+  its request was asked through. An Apply runs the checks of "Update pipeline" on the setup's draft and commits exactly
+  the board documents that draft changes, in the one commit, or none where main holds every text already. A session
+  applies no version: the `gate` verbs that
   apply one are never relayed from a job. Each kind of edit has a closed shape (`@types/PipelineDraftEdit.ts`,
-  `DraftEditPayloadSchemas.ts`).
+  `DraftEditPayloadSchemas.ts`). A `gate` verb is refused over a draft that changes a board document, which only
+  "Update pipeline" commits, and checks an agent hook's instructions as "Update pipeline" does
+  (`HookInstructionsCheck.ts`).
 - `eslint.config.js` holds one-letter names (`id-length`: only `i`, `a`, `b`) and inline magic numbers
   (`@typescript-eslint/no-magic-numbers`, its ignore list the arithmetic identities, off in specs, `testing/` and
   `constants/` folders); `architecture/LintRules.spec.ts` plants each mechanised rule's forms and exceptions.
@@ -145,39 +151,119 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   the record of every ticket neither delivered nor abandoned before the Board opens; a ticket whose record cannot be
   used, or whose storage is not installed or cannot be reached, is held: every change to its files is refused
   `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits. Filing starts a ticket's
-  record, and `clear --all` removes it after the hold's own write.
+  record, and `clear --all` removes it after the hold's own write. A ticket's record `meta.json` is of format 2, raised
+  for its `approval-moved-past` entry; a record of format 1 is older, and its ticket is held.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
-  number, title, request, status and every other field the board keeps, never its content. The request is what the
-  filer wrote. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
+  number, title, request, status and every other field the board keeps, never its content. The request is what the filer
+  wrote; a `commit` key an earlier build wrote is read past and left out at the next write, as a ticket's commits are in
+  its record. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
   it was filed under (`ticket.md` or `spec.md`), once one is delivered, and its request until then. A board that still
-  holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or
-  a `<data>/ticket-documents/` folder is refused whole as an older format. Its optional key `hookPoint` is written only
+  holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or a
+  `<data>/ticket-documents/` folder is refused whole as an older format. Its optional key `hookPoint` is written only
   while the ticket waits at a hook point (`HookPointMoves.ts`): each path enters where the step before ends and leaves,
   by the move it used to make, once the hooks it entered with passed, at once with no hooks; five choke points refuse a
   waiting ticket `ticket-at-a-hook-point`, and a move by hand back out of the flow clears the state first.
-- The pipeline definition's format is 8, raised for `hookPoints`; a version or a draft of format 7 is older and set up
-  again. A version holds each hook point's hooks; an agent hook's instructions are `forge/agents/<hookId>.md` on the
-  main line, no part of a version. Which hooks of a ticket's wait passed is read from the log, never stored: each run is
+- The pipeline definition's format is 10, raised for the agent steps' and the gate steps' fields; a version or a draft
+  of format 9 is older and set up again. The draft's own format is 3, raised for its `purpose` (`edit` or `setup`) and
+  for a board document's change counted with its edit kind and row; a draft of format 2 is older, which `pipeline
+  discard` drops. The setup record's format is 7, raised for its Apply request's reason `board-document-on-main`; a
+  record of format 6 is set up again. Its steps are billing, research, constitution, pipeline and apply, and its
+  pipeline and constitution are the setup's draft.
+  Its Apply request keeps the channel it was asked through (`through`), which the version records.
+  A version records its `boardDocumentsCommit`, null where it changed no board document; the draft
+  holds `updateRequest` only while "Update pipeline" waits for the board documents' commit, or was refused it. Every
+  agent step holds its Context (`context`: delivered files and
+  the constitution, never a file forge keeps); Spec, Ticket and Plan their turns until the first delivery, Plan alone
+  how the plan is made; the builder and the reviewers their bound in turns, the reviewers whether they read the code
+  (`readsTheCode`). Build gates and Review gates hold their switch (`enabled`), Airlock merge "Run merge gates"
+  (`runMergeGates`), and each gate step `whenAGateFails`: it returns the work at most a count, or halts for User. A
+  bound, a count or the turns under one are refused, one of any height is stored. A step's Context names only files a
+  row before it delivers on some route (a dormant deliverer counts), checked by "Update pipeline"
+  (`ReaderRulesUtil.ts`). An edit that takes away the one deliverer of a file a step, an approval or a hook reads is
+  refused in the draft (`delivery-still-read`); an edit's refusal of what it made comes beside the definition it made,
+  so the refusal names its row there (`PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits`). A step's agent
+  launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`, `Board.ticketPipelineViewOfJob`):
+  its model and effort, which its session's first launch records, its bound in turns, which its job's first launch
+  records (`SessionBounds.ts`), so a pipeline edit changes neither for a running session, and its Context, read again
+  at each launch and resume. A gate step runs its gates only with its switch on
+  (`PipelineDefinitionUtil.gateStepRunsItsGates`): one switched off runs none and its green hash counts none, and with
+  "Run merge gates" off a merged tree lands ungated, the agents' change at the merge still measured. A red gate returns
+  the work to the last agent that worked on the code at most its gate step's count (`Board.redResumesAllowedOf`, read
+  from the pipeline the ticket runs on), which the red handoff records and the Playbook, a bring-up, the Airlock, a
+  stale green and a hook's commits read; past it the ticket waits for User, and a step that halts for User makes it
+  wait at the first red (`gate-halts-for-you`; at the Airlock `merge-gate-red`), returning no work. The switch, the
+  gates a run runs and their order are those of the version the ticket was filed under (`TicketGatePipelines.ts`), as
+  its green's phase hash and its agents' next gate step are, so a later version leaves them as they were. A failed
+  Customs or merge check, a review that does not hold and a red of the review's catch-up keep the lifecycle's own
+  count, the catch-up parking at once where Build gates halt for User. Every install, prepare and gate line stops at the
+  run's own stop, 60 minutes of awake time (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a
+  line past it could not run (`gate-cannot-run`, `gate-retry`), never red, and counts against nothing. A gate step as a
+  whole has no limit. A prepare step runs once per worktree, kept in the worktree's own git folder as the hash of the
+  steps it ran, and again before the gates of a run that follows a merge of the main line: the review's catch-up and a
+  bring-up's; a track build's line merge installs again. A job's own gate run runs no prepare step.
+  Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
+  is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
+  code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
+  holds `askedAgainAfterMergeThresholdLines`, a count that starts at Airlock merge's re-review threshold; nothing holds
+  a switch of a second review. A list names only files a row before it delivers on some route (a dormant deliverer
+  counts), checked by "Update pipeline" (`ApprovalRulesUtil.ts`). A hook done by User (`workDoneBy: you`, `SignOffHook`)
+  holds the same lists, which may name the code from the build on, at every hook point but after the merge, where it
+  would hold a ticket already on main; it runs no job, so `PipelineDefinitionUtil.placedHookOf` answers only a hook
+  whose work runs, and a ticket waits at it. A hook's Context or Reads may name a file forge keeps (`kept-by-forge`):
+  `meta.json` at every hook point, the notes of the reviews of the code only after Approve the code and after the merge;
+  no step's or approval's list names either, and a Delivers entry that could deliver one is refused as a name forge
+  delivers. A version holds each hook point's hooks; an agent hook's instructions are `forge/agents/<hookId>.md` on the
+  main line, no part of a version, and "Update pipeline" and every `gate` verb refuse an agent hook whose instructions
+  neither the draft writes nor the main line holds; removing a hook leaves its file. Which hooks of a ticket's wait
+  passed is read from the log, never stored: each run is
   a job whose `job-launched` names its `hookId` and the version of what it reads (`readsVersion`), so a hook runs once
   for each version of what it reads, and its count of returns is read from `hook-point-left` `returned`
   (`HookRunUtil.ts`). A script hook's secret is the name of a machine variable that Talos copies into the child at the
   spawn, never a value in a frame, record, file or log, and only a hook that reads no code gets one; its program comes
   from the main line or the machine, never the ticket's branch. A hook's agent gets no secret, its instructions from the
   main line, its Context through `readFilesForRun`, and, when it reads code, a read-only detached checkout of the commit
-  handed over in its session folder; nothing it writes reaches the ticket's worktree.
+  handed over in its session folder; nothing it writes reaches the ticket's worktree. With "May change the code"
+  (`codeAccess: worktree`, only after the build and after the review) its agent works in the ticket's worktree instead,
+  confined as a worker and judged by its own Customs column (`hook-agent-in-worktree`), and its commits pass its hook
+  point's gates again by the gate run outside a slot (`HookCommitGates.ts`) while the ticket waits: a green hands them
+  over (`handedOver`, and the run ends with their commit, so the hook is not due again on them), a red resumes the
+  hook's agent with a red handoff until its resumes are spent, then it could not run. A worktree no run of its wait
+  holds is put back at the commit handed over, so nothing ungated stays behind.
 - The spec and the plan are artifacts of their steps on the storage port: each version an `artifact-version` entry of
   `meta.json`, each of User's approvals a `sign-off` entry, written at the file's step only. Their edit session (the
   messages, proposals, proposal mode, the version the agent called ready and the counters, by file) is
   `<data>/artifact-sessions/<number>.json` in the board store (`src/adapters/artifact-sessions/`); its being there opens
-  the ticket's documents to their agents. A write reads the texts of their versions through the port before the Board
-  opens (`DocumentTextReads.ts`); the Board reads no file, and a Board that only reads without the lock takes the texts
-  and records the store's newest write held (`documentTextsAsLastWritten`, `ticketRecordsAsLastWritten`).
-- A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files the rows
-  before its own deliver, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
+  the ticket's documents to their agents. Any markdown file of a ticket has its session there, known by the ticket and
+  the file name; a record that holds only other files' sessions says `documentsOpened: false` and opens no document. A
+  file and its session change only at the file's step. A message queued in the session of the spec, the plan, the
+  ticket's own file in the route "Single ticket" or a markdown file a hook made starts a turn of that file's agent
+  (`spec-agent`, `plan-agent`, `ticket-writer`, `editing-agent`), a job named by its file (`Job.fileName`) while the
+  file stands at its step; a hook's offer is written as told to User and starts none. The turn stop, Compact and Clear
+  of `artifact-session-*` act on that agent. The agent of a file that is no spec or plan proposes edits of it in its
+  session (`document propose`, `ready`, `ask`, held to its turn end as a document agent's are): in ask-first they wait
+  for User's Apply, in auto-apply they apply at once, each a version stamped `edit-session`, and User's answer to its
+  question is its file's next message; it takes no job-level stop or message (`job-is-file-agent`). A plan the planner
+  makes alone (`howThePlanIsMade`) takes each of the planner's edits as it comes; in a conversation they wait for User's
+  Apply in ask-first. A write reads the texts of their versions through the port before the Board opens
+  (`DocumentTextReads.ts`); the Board reads no file, and a Board that only reads without the lock takes the texts and
+  records the store's newest write held (`documentTextsAsLastWritten`, `ticketRecordsAsLastWritten`).
+- A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files its step's
+  Context names (`ArtifactStepUtil.namesReadByRowOf`), an entry only the route not taken delivers dormant and read by
+  nothing, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
   and a name that matches nothing are named to it, and a ticket whose record cannot be used does not start. The copies
   of the ticket's runs that are no longer live go when its next run reads its files, and all of them with the ticket.
   Each hand-over of a run, a document agent's version among them, is logged `artifact-handed-over` with `madeFrom`: the
   files the run read, with their versions, and the commit it started from.
+- A ticket's `meta.json` records the commit at the start and the end of each round of a run that can change the code
+  (`commit-recorded`, queued in the hold that settles the moment by `RunCommitEntries.ts` and the Airlock, and for a
+  job a command's hold ended while Hephaestus runs, by its next hold): the builder, the reviewers, a bring-up, a hook
+  with "May change the code", the Airlock's parts and User's own runs at Approve the code and at a hook done by User;
+  an Airlock agent's end is recorded in a hold before its slot's reset. Each
+  recorded commit is kept under `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`, made after the hold, never
+  pushed and dropped with the record; a keep that fails is logged `recorded-commit-not-kept` and the sweep at
+  Hephaestus's start and at the pass after keeps it. Customs never counts a kept ref, and a tracker still watches only
+  its own refs. `meta.json` reaches a run only through a `kept-by-forge` entry of a hook's Context or Reads, as stored
+  at the call.
 - The pipeline record's agent steps hold their `delivers` and the definition its `ticketArtifactStorage`. A file
   belongs to the first entry of a row's Delivers it matches, letter case ignored and `*` any run of characters
   (`DeliversMatchingUtil`); an artifact changes only at its step (`ArtifactStepUtil`), and every other change is
@@ -352,8 +438,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - A change to forge keeps forge's behaviour in every other project, or it is an opt-in feature or a versioned change.
   A need of this repository alone goes in the root's files, not in forge.
 - A tracker at its repository's root with no branch namespace asks git exactly what it asked before a tracker could
-  sit in a folder. `cli/hephaestus/HephaestusBuildJob.spec.ts` holds this against
-  `cli/hephaestus/FrozenRootTrackerGitCalls.json`.
+  sit in a folder, but the keeps of a ticket's recorded commits, which follow the ticket wherever its tracker sits.
+  `cli/hephaestus/HephaestusBuildJob.spec.ts` holds this against `cli/hephaestus/FrozenRootTrackerGitCalls.json`.
 - A board with the plan off and no hook asks git, moves its ticket and logs as
   `cli/hephaestus/FrozenOneTicketRoute.json` holds. `cli/hephaestus/HephaestusBuildJob.frozenRoute.spec.ts` holds
   this. A change is an amendment in the table, with its package and its decision. An added record or field passes.
@@ -386,6 +472,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | Only the current stored format is read. | A stored open `pipeline-proposal` decision is read, and the Playbook withdraws it at the next pass. | Stored files are never rewritten. The one-shot proposal that the decision accepts is retired. |
 | Only the current stored format is read. | A `log.jsonl` record with the job kind or role `onboarder` reads as `pipeline-agent`. | The log is append-only and is never rewritten. |
 | Only the current stored format is read. | A `log.jsonl` record of a retired kind (`ticket-grouped`, `ticket-release-marked`, `ticket-release-cleared`), or of the job kind `refresh` or outcome `refreshed`, reads, and nothing logs it. | The log is append-only and is never rewritten. |
+| Only the current stored format is read. | A ticket state of format 1 that holds the retired key `commit` reads, and the next write leaves the key out (`TICKET_STATE_FORMAT.RETIRED_KEYS`). | The format did not change, only a key nothing writes left it; refusing such a state as malformed would hold every abandoned or hand-delivered ticket an earlier build wrote. |
 | Only the current stored format is read. | A lock or slot record (a lock generation, the Hephaestus lock, an agent slot, a gate run slot) of today's fields reads whatever its version, and is judged by the process it names; one whose process is gone, or that cannot be read, is taken over and logged (`docs/cli.md`, "Lock and slot records"). | Such a record is a holding by a live process, not stored data: refusing it would show a running Hephaestus as down, or stop every command until User removes it. Nothing is converted, so it is no migration. |
 | Only `agent-progress.ts` exits. | `talos.ts`, the Talos binary, exits with the code `runTalos` in `talos/` returns, and imports nothing else, held by `architecture/ImportDirection.spec.ts` and `architecture/TalosClosure.spec.ts`. `setup.ts` exits with the code `runSetup` in `cli/setup/` returns, and imports only `cli/`. | It is a second entry point: Hephaestus spawns it, detached, once per board. |
 | Every write of a file a reader may hold open goes through the atomic-file package. | Talos appends a child's `events-<instance>.ndjson` in place, fsynced before the child's `end` is written. | An append-only log is never replaced; a reader ignores an unterminated last line. |
@@ -393,7 +480,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | Every write of a file a reader may hold open goes through the atomic-file package. | Hephaestus appends `hephaestus.log` in place, one line per write. | A log someone tails is never replaced; an atomic rewrite would break the tail. |
 | A service passes a typed problem on, and `src/adapters/` or `cli/` words it at the edge. | Three services take an injected wording port for a problem whose sentence they store: the Airlocks (`AirlocksContext` in `src/services/hephaestus/@types/Airlocks.ts`) for the note of a `merge-refused` decision (`mergeDecisionSentenceOf`, in `AirlockMergeIn.ts` and `AirlockAgents.ts`: a git problem, or an invalid report's problems beside Customs facts) and for the `gitFailure` of a refused Apply (`applyRefusalSentenceOf`, in `ConstitutionCommitAirlock.ts`), `src/services/hephaestus/PipelineChecking.ts` for a pipeline check's `cannot-run` reason (`checkReasonSentenceOf`), and `src/services/hephaestus/GateProfiling.ts` for a research finding's `value` (`findingSentenceOf`). `DrivePass` passes them on from `cli/hephaestus/HephaestusForeground.ts`, which gives the adapters' wording. | Each is a text field of a stored format (the board's decisions, its pipeline setup record and `log.jsonl`): storing the problem in its place changes that format, which this change leaves as it is. |
 | A package leaves a refusal as a verdict. | The tracker model's `Board` throws `BoardRefusal`. | A domain class throws a typed domain error. |
-| One reference per fact. | `resources/templates/Reference.md`, installed as `.forge/reference.md`, copies three `docs/cli.md` sections verbatim (ticket format, ticket moves, exit codes); a change to either changes both, held by `cli/ReferenceCopies.spec.ts`. | Agents elsewhere cannot read `docs/cli.md`. |
+| One reference per fact. | `resources/templates/Reference.md`, installed as `.forge/reference.md`, copies three `docs/cli.md` sections verbatim (a ticket's state file, the ticket moves and their rows, the exit codes); a change to either changes both, held by `cli/ReferenceCopies.spec.ts`. | Agents elsewhere cannot read `docs/cli.md`. |
 | A failure exits non-zero. | `hook session-start` exits 0 whatever happens, printing nothing on failure and skipping the install check. | A failing session-start entry would reach every session in the repository. |
 | A failure exits non-zero. | `hook bash-domains` exits 0 whatever happens, skipping the install check and answering deny through its JSON on any failure. | A hook that errors lets the call through; the deny is what keeps the network inside the ticket's line. |
 | A failure exits non-zero. | A verb relayed under a job whose reply does not come within `HATCH_REPLY_TRIES` × `HATCH_REPLY_INTERVAL_MILLISECONDS` prints `queued <requestId>` and exits 0. | The request is written; Hephaestus applies it later, and the id is what a filed finding cites. |
@@ -470,21 +557,98 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   ends at its `document ready`, refused `document-run-short-of-files` and failed while a file of its step is missing;
   while its ticket is held the ready is refused `ticket-record-unusable` and the job keeps running. While the ticket is
   held a worker's job waits in Customs; once the record is usable, a run that was held hands its folder over before it
-  is judged.
+  is judged. A spec or plan agent is bound in turns only until it first delivers its document; after that User manages
+  its context: Compact ends it and its successor gets the conversation so far, Clear ends it and its successor starts
+  with the document alone. A person's version of a file a hook made, or its edit session's, pins it: the hook's later
+  hand-over keeps it, and one from changed inputs is offered in the file's session. An edit of the ticket's text at a
+  hook point is a return that enters the hook point again.
+- A ticket at an approval, or at a hook done by User, waits for each file of "You must sign off" that its record holds,
+  and the code where the list names it, read from its own version (`ApprovalWaitUtil.ts`, `ApprovalSignOffs.ts`). Each
+  sign-off is User's alone (`ticket sign-off`, a document's approve, `ticket ready` at ticket review, `code approve`),
+  per file and version, a `sign-off` entry of `meta.json` with `USER` beside a `sign-off` log record; the approval
+  passes once every file has a sign-off at its current version, and a file whose version changed after its sign-off is
+  asked again. A hook done by User halts the ticket at its hook point, launches nothing and holds no slot, is listed
+  among what waits on User, and passes on those sign-offs, which are the progress's, or on User's move past it. A held
+  ticket's sign-off is refused. No board artifact asks for a sign-off.
+- Every move User makes by hand at a hook or an approval says why and is logged with `USER` (`hook-moved-past`,
+  `hook-red-accepted`, `approval-moved-past`), and `Board.movesByHandOf` reads each back for the ticket to show. A no
+  that halts for User waits with its findings, a script's the tail of its output; it is passed only by User's accept of
+  that red (`ticket accept-red`), which names the run whose no it let through, never by a move past, and holds for the
+  version of what the hook read. A no that returns the work by itself has no red to accept until its count parks the
+  ticket. Where User may run a hook again, move past it or accept its red is one list,
+  `TicketHookPointViewUtil.STANDINGS_OF_MOVE`, which the Board's refusals and the view read. `ticket
+  move-past-approval` passes ticket review, a hook done by User, Approve the code or the approval of a spec or a plan
+  without a sign-off; past a spec or a plan it is an `approval-moved-past` entry of `meta.json`, which the document's
+  next step reads as its approval (`MoveOffers.approvalMovePastIsOffered` is where it is offered).
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
-  carries on that reviewer's session with the items and findings of its review record. Only a review whose branch could
-  not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log:
+  carries on that reviewer's session with the items and findings of its review record. The exception is a reviewer
+  whose step has "A snapshot of the code" off (`readsTheCode`): it works in a folder of its own, its sandbox denies it
+  the ticket's worktree (`LaunchProfile.ts`), it makes no fix and is told no gates, and its review that does not hold
+  sends the ticket back in progress, the builder resumed in its session with the review's items and findings. Its
+  review ends with `REVIEWED_WITHOUT_THE_CODE_CAUSE`, after which `JobResumption.lastWorkerOf` counts none of the
+  reviews of its role since the last other worker, one that ended at its bound included, so such a reviewer never
+  counts as the agent that last had the code and never gets a bring-up, while a reviewer of the other role that had the
+  code still does. Work a blocking hook's no returns goes to the builder
+  before the review and to the reviewer after it, and, before the code, to the agent of the spec, the ticket or the
+  plan, whose step opens again, each in its own session, a review that held included, told the hook and its findings
+  (`LaunchFacts.returnedWorkOf`). Only a review whose branch could not be brought up to the target, and one of a
+  reviewer without the code, goes back to the builder. The two by-hand review bars take their round from the log:
   Hephaestus's count, or one past the highest round recorded, if that is more.
+- Every agent that changes the code is told, in its first and its resuming message, the gates of the next gate step
+  after its run, from the record (`NextGateStepUtil`), as its definition of done: Build gates after the builder,
+  "Builder fixes the merge", returned work before the review and a hook with "May change the code" after the build;
+  Review gates after a reviewer's fix, a merge of the main line in the review and such a hook after the review; Airlock
+  merge after a conflict at the merge; the gates of the phase the ticket ends in before Approve the code after a
+  bring-up: Review gates where it runs a review, Build gates where it does not; none where the step is off. No prompt or
+  template lists gates of its own: the one placeholder `{{nextGates}}` names them, and a launch message without it
+  gets them after its text. A gate the agent could not run is named in its report's `gatesNotRun`; Hephaestus still runs
+  every gate.
+- Nothing merges the main line into a reviewed or gated branch unasked: a passing review and a gated build end their
+  job; User's "Bring up to date first" (`code bring-up`) launches a `bring-up` job, the ticket's last worker resumed in
+  its session, which merges, then the gates of the phase the ticket ends in run, Review gates wherever the pipeline
+  runs a review (`BringUps.gatePhaseOf`), whichever worker it resumed; a red past its count, `cannot-resolve` or User's
+  stop abandon it, and its branch goes back to where the job started, never over uncommitted changes.
+- Under merge approval a ticket that lands on the main line is queued whatever its green and waits at Approve the code;
+  where it stands there is computed from the log since it was queued (`CodeApprovals.standingOf`), never stored. User's
+  `code approve` signs the branch's commit off with the review's notes as `code-approval-notes-N.md` in one change, and
+  the order of approving is the order of merging; a branch that moved since its approval is no candidate. A move by
+  hand past Approve the code stands in for the approval in this pass: it counts no review, enters the hook point after
+  Approve the code, and is a candidate in the order of its move whatever its branch did since, taken at the branch's
+  commit when the Airlock claims it. The accept is refused neither for a stale green nor for a predicted conflict.
+  `merge accept` and `merge update` are gone.
 - A review row belongs to its ticket by `reviewOf` alone. A client reads which rows are bars from the Board facts,
   and a bar's name only to order a ticket's bars.
+- Every agent's instructions are one document, its role brief, read whole at each launch and resume: a board's copy
+  `forge/agents/<file>.md` at the main line's tip, else forge's default `<data>/agents/<file>.md`; a hook's own
+  `forge/agents/<hookId>.md`; the product owner's, the pipeline agent's and the Assistant's the program's own text.
+  Git is asked for a copy only where the main checkout shows one or a version committed the board's documents; a main
+  line git cannot read refuses the launch `instructions-missing`, naming the copy; the notice names its three causes: a
+  missing instructions document, a missing constitution, a main line git cannot read. Forge fills nothing in an
+  instructions document; the job's facts are in the launch message. The constitution is no part of any instructions:
+  it reaches a step's agent whose Context names it, and the pipeline agent, as data in its first message
+  (`ConstitutionSection.md`), and again in the message that resumes it once it changed since the session was given it
+  (`SessionLabelledData.ts`); the pipeline agent gets the board documents the edit draft changes the same way. Customs
+  reads no list of instruction files: V20's guard of `forge/` refuses a change to a board document.
 - The board's documents live in `forge/` at the tracker's own folder (`BOARD_DOCUMENTS_FOLDER` in
   `src/shared/constants/BoardDocuments.ts`, the program's name), the constitution as `forge/constitution.md`. Only forge
   writes them: any set of changed board documents is one commit, made by an Airlock job of kind `constitution-commit`
-  (`ConstitutionCommits.ts`), whose one caller is Apply. It is the one tracked write of the product to a tracked
+  (`ConstitutionCommits.ts`), whose callers are Apply and "Update pipeline". The constitution and an agent hook's own
+  instructions change only in the pipeline's draft (`write-board-document`, by User or by the pipeline agent beside the
+  editor, a document's first save its one change), and an update whose documents differ from the main line waits for
+  that commit, its version written with the commit as `boardDocumentsCommit` in the hold that lands it
+  (`ConstitutionCommitAirlock.ts`). A step's copy of its instructions is made in the draft by `copy-instructions` from
+  forge's installed default, with its origin; "Update pipeline" commits `forge/agents/<file>.md` and
+  `forge/agents/copied-from/<file>.md` in the one commit, and `return-instructions-to-default` removes both there. The
+  origin's blob on the main line is not compared; the copy's own blob guards the pair (`ConstitutionCommits.ts`,
+  `baseIsCompared: false`). Forge's default instructions are read only; a rollback changes no document; who
+  applied a document is the version whose commit last changed it, else that commit (`BoardDocumentVersions.ts`), with
+  its author and the time it was committed, which git is asked only for such a commit. It is
+  the one tracked write of the product to a tracked
   repository's main line outside a ticket's landing. The commit runs no gates, because it changes only those documents,
   and one that changes another path never lands. Customs V20 (`CustomsBoardDocumentsCheck.ts`) refuses a build's or a
   review's branch that, as a whole against its target, changes a path under `forge/`, whichever attempt committed it,
-  and a folder tracker's Airlock work that does: a resolution, a red gate's fix and a conflict re-reviewer's fix. A
+  and a folder tracker's Airlock work that does: a resolution, a red gate's fix and a conflict re-reviewer's fix, and a
+  bring-up's merge and fixes. A
   root tracker's Airlock work is not judged by V20: its resolution by V10 alone, its fixes by nothing, as for the data
   folder, so there such work can land a change under `forge/`. A session reads the constitution from the main line once
   an Apply committed one or the main checkout shows one, and the installed default where git confirms the main line

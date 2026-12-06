@@ -1,5 +1,10 @@
 # The forge monorepo merge
 
+> **Background.** This checklist is kept as the record of how the monorepo came to be. Where it and decision 139 of
+> [`context-pipeline.md`](context-pipeline.md) differ, decision 139 is right: today's entities are taken out of forge
+> until the round that designs a pipeline per app and package, a board has one pipeline, and a tracker in a folder is no
+> entity and keeps working, with its `forge/` at the tracker's own folder.
+
 The one checklist for moving forge and Gaia into forge's repository: every step in order, who does it and where it stands, and the
 decisions still open. The reasoning behind the layout, Part B (forge in a part of a repository) and the release rules is the monorepo
 design, `docs/monorepo/design.md`; where the two differ, this checklist holds.

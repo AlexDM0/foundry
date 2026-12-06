@@ -1,13 +1,15 @@
 /**
  * The ticket form's Overview: the live job joined by `ticketIds` (build, review or merge-agent only), the state card and its cue, the lead
  * and other moves exactly as the forge offers them, Next's steps, the facts, the live job's controls worded with the ticket, branch and
- * hold, the newest open incident, and the ticket's spec and plan with their standing.
+ * hold, a wait at a hook point worded by each hook's standing, the newest open incident, and the ticket's spec and plan with their standing.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardDocument }    from '../../../@types/board/BoardDocument.ts';
-import type { BoardJobDocument } from '../../../@types/board/BoardJobDocuments.ts';
-import type { BoardJobState }    from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardDocument }                           from '../../../@types/board/BoardDocument.ts';
+import type { BoardJobDocument }                        from '../../../@types/board/BoardJobDocuments.ts';
+import type { BoardJobState }                           from '../../../@types/board/BoardVocabulary.ts';
+import { BoardRouter }                                  from '../../../shared/BoardRouter.ts';
+import { codeApprovalApprovalOf, codeApprovalTicketOf } from '../../testing/CodeApprovalFixture.ts';
 import {
   EXAMPLE_DETAIL_FORMAT,
   exampleDetailBoard,
@@ -18,9 +20,11 @@ import {
   exampleStampAt,
   exampleTicketForecast
 } from '../../testing/DetailBoardFixture.ts';
-import { exampleTrack, exampleTrackEpic } from '../../testing/TrackBoardFixture.ts';
-import { DetailControlsModelUtil }        from './DetailControlsModel.ts';
-import { DetailFactsModel }               from './DetailFactsModel.ts';
+import { ARCHITECTURE_CHECK_HOOK, POST_TO_STOREFRONT_HOOK }                       from '../../testing/ExampleHooksFixture.ts';
+import { STAGING_SMOKE_SAID_NO, TEST_CRITERIA_COULD_NOT_RUN, TEST_CRITERIA_WAIT } from '../../testing/HookWaitFixture.ts';
+import { exampleTrack, exampleTrackEpic }                                         from '../../testing/TrackBoardFixture.ts';
+import { DetailControlsModelUtil }                                                from './DetailControlsModel.ts';
+import { DetailFactsModel }                                                       from './DetailFactsModel.ts';
 import {
   TicketOverviewModelUtil,
   type NextStepModel,
@@ -93,7 +97,7 @@ describe('the live job', () => {
     const reviewing = exampleDetailBoard({ tickets: [BUILDING], rows: [BUILDING_ROW, reviewRow], jobs: [exampleDetailJob('J9', '004', { kind: 'review', role: 'reviewer' })] });
     expect([overviewOf(reviewing, '004').now.heading, overviewOf(reviewing, '004').now.job?.since?.shortText]).toEqual(['Reviewing', '13:00']);
     const headingIn = (state: BoardJobState) => overviewOf(exampleDetailBoard({ tickets: [BUILDING], jobs: [exampleDetailJob('J4', '004', { state })] }), '004').now.heading;
-    expect((['in-customs', 'gating', 'merging-main', 'landing'] as const).map(headingIn)).toEqual(['In Customs', 'Gating', 'Merging main', 'Landing']);
+    expect((['in-customs', 'gating', 'landing'] as const).map(headingIn)).toEqual(['In Customs', 'Gating', 'Landing']);
   });
 
   test('the state card\'s Flint slot is cued that a build writes, a review reviews, and no job is idle', () => {
@@ -127,7 +131,7 @@ describe('the live job', () => {
     const { live } = exampleDetailJob('J4', '004');
     const job = exampleDetailJob('J4', '004', {
       live: {
-        ...live, calls: 12, callBudget: null, lastToolCall: { toolName: 'Bash', startedAt: null, running: true }
+        ...live, calls: 12, boundTurns: null, lastToolCall: { toolName: 'Bash', startedAt: null, running: true }
       }
     });
     const { now } = overviewOf(exampleDetailBoard({ tickets: [BUILDING], jobs: [job] }), '004');
@@ -268,12 +272,38 @@ describe('a ticket with no job', () => {
     ]);
   });
 
-  test('leads with Ready, Unhold or Accept as the forge offers them, and with nothing otherwise', () => {
+  test('leads with Ready or Unhold as the forge offers them, offers no Accept to a ticket waiting for merge, and leads with nothing otherwise', () => {
     const leadOf = (ticketId: string) => {
       const { lead } = overviewOf(WAITING_BOARD, ticketId);
       return lead?.kind === 'move' ? lead.move.move : lead;
     };
-    expect(['013', '015', '020', '017'].map(leadOf)).toEqual(['ready', 'unhold', 'merge-accept', null]);
+    expect(['013', '015', '020', '017'].map(leadOf)).toEqual(['ready', 'unhold', null, null]);
+  });
+
+  test('a ticket at Approve the code leads to its page, and offers the move past it by hand where forge does', () => {
+    const atTheCode = codeApprovalTicketOf('notes-written', { id: '020', approval: { ...codeApprovalApprovalOf(), movePastOffered: true } });
+    const overview = overviewOf(exampleDetailBoard({ tickets: [atTheCode] }), '020');
+    expect(overview.lead?.kind === 'open-approval' ? [overview.lead.label, overview.lead.route] : null).toEqual(['Approve the code', BoardRouter.artifactsRouteOf('020')]);
+    expect(overview.otherMoves.map((move) => [move.move, move.label, move.opens])).toContainEqual(['move-past-approval', 'Move past Approve the code…', 'reason']);
+    expect(overviewOf(exampleDetailBoard({ tickets: [{ ...atTheCode, approval: codeApprovalApprovalOf() }] }), '020').otherMoves.map((move) => move.move))
+      .not.toContain('move-past-approval');
+  });
+
+  test('lists every move by hand on the ticket with who, why and the commit a move past Approve the code handed on', () => {
+    const moved = exampleDetailTicket('020', {
+      movesByHand: [
+        {
+          move: 'accept-red', hookId: 'hook-9', jobId: 'J7', by: 'USER', reason: 'Fails on an unrelated file.', at: '2026-11-12T08:00:00+00:00'
+        },
+        {
+          move: 'move-past-approval', approval: 'approve-the-code', commit: 'e07b44'.padEnd(40, '0'), by: 'USER', reason: 'Reviewed outside forge.', at: '2026-11-12T08:30:00+00:00'
+        },
+      ],
+    });
+    expect(overviewOf(exampleDetailBoard({ tickets: [moved] }), '020').movesByHand.map((move) => [move.text, move.reason, move.commitDigits])).toEqual([
+      ['Accepted the red of hook-9 by USER', 'Fails on an unrelated file.', null],
+      ['Moved past Approve the code by USER', 'Reviewed outside forge.', 'e07b44'],
+    ]);
   });
 
   test('a ticket whose line User still chooses is readied by Where it lands alone, so no Ready leads or waits among the other moves', () => {
@@ -283,16 +313,13 @@ describe('a ticket with no job', () => {
     expect([overview.whereItLands?.readies, overview.lead, overview.otherMoves.map((move) => move.move)]).toEqual([true, null, ['hold']]);
   });
 
-  test('Accept is sendable only while the forge offers it, and only a conflicting prediction lists its files', () => {
-    const clean = overviewOf(WAITING_BOARD, '020');
-    const conflicting = overviewOf(WAITING_BOARD, '021');
-    expect([clean.lead?.kind === 'move' && clean.lead.move.sendable, conflicting.lead?.kind === 'move' && conflicting.lead.move.sendable]).toEqual([true, false]);
-    expect([clean.conflictedFiles, conflicting.conflictedFiles]).toEqual([[], ['src/Example.ts']]);
+  test('only a conflicting prediction lists its files', () => {
+    expect([overviewOf(WAITING_BOARD, '020').conflictedFiles, overviewOf(WAITING_BOARD, '021').conflictedFiles]).toEqual([[], ['src/Example.ts']]);
   });
 });
 
 describe('the other moves', () => {
-  test('keep their order without the lead: Update branch, then Hold…, Priority…, Park…, Set network… and Delivered by hand…', () => {
+  test('keep their order without the lead: Hold…, Priority…, Park…, Set network… and Delivered by hand…, with no Update branch', () => {
     const board = exampleDetailBoard({
       tickets:      [exampleDetailTicket('013', { status: 'draft' }), exampleDetailTicket('020', { status: 'in-review' })],
       mergeTargets: [{
@@ -303,7 +330,7 @@ describe('the other moves', () => {
       }],
     });
     expect(overviewOf(board, '013').otherMoves.map((move) => move.label)).toEqual(['Hold…', 'Priority…', 'Park…', 'Set network…']);
-    expect(overviewOf(board, '020').otherMoves.map((move) => move.label)).toEqual(['Update branch', 'Hold…', 'Priority…', 'Park…', 'Delivered by hand…']);
+    expect(overviewOf(board, '020').otherMoves.map((move) => move.label)).toEqual(['Hold…', 'Priority…', 'Park…', 'Delivered by hand…']);
   });
 
   test('show exactly the moves the forge offers, whatever the ticket\'s status', () => {
@@ -397,6 +424,43 @@ describe('Next', () => {
       'It lands.',
     ]);
     expect(steps?.some((step) => step.current)).toBe(false);
+  });
+
+  test('words a wait at a hook point: each hook still to pass running, stopped for User or next, by its standing at the wait', () => {
+    const architectureCheck = {
+      ...TEST_CRITERIA_COULD_NOT_RUN, hook: ARCHITECTURE_CHECK_HOOK, standing: 'due' as const, cause: null, runs: [], offers: []
+    };
+    const postToStorefront = { ...architectureCheck, hook: POST_TO_STOREFRONT_HOOK, standing: 'running' as const };
+    const hooks = [TEST_CRITERIA_COULD_NOT_RUN, STAGING_SMOKE_SAID_NO, postToStorefront, architectureCheck];
+    const waiting = exampleDetailTicket('004', { hookPoint: { ...TEST_CRITERIA_WAIT, hooks } });
+    const forecast = exampleTicketForecast('004', {
+      steps: [
+        { kind: 'at-hook-point', hookPoint: 'after-the-plan' },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-1', jobId: null
+        },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-3', jobId: null
+        },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-5', jobId: 'J50'
+        },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-2', jobId: null
+        },
+        {
+          kind: 'hook-run', hookPoint: 'after-the-plan', hookId: 'hook-9', jobId: null
+        },
+      ],
+    });
+    expect(stepTexts(overviewOf(exampleDetailBoard({ tickets: [waiting], ticketForecasts: [forecast] }), '004').nextSteps)).toEqual([
+      'It waits after the plan while its hooks run.',
+      'Test criteria could not run: it waits for you to run it again or move past it.',
+      'Staging smoke said no: it waits for you to run it again or move past it.',
+      'J50 runs Post to #storefront.',
+      'Architecture check runs.',
+      'hook-9 runs.',
+    ]);
   });
 
   test('is absent without a forecast for the ticket', () => {

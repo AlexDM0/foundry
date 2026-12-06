@@ -53,7 +53,7 @@ const EXAMPLE_ENTITIES = {
 };
 
 const EVERY_RECORD_REFERENCE: readonly RecordReference[] = (
-  ['progress', 'pipeline', 'pipeline-setup', 'gate-profiles', 'constitution-sources', 'log', 'unfinished-write'] as const
+  ['progress', 'pipeline', 'pipeline-setup', 'gate-profiles', 'log', 'unfinished-write'] as const
 ).map((record) => ({ record }));
 
 let repositoryRoot = '';
@@ -332,6 +332,6 @@ describe('the one pipeline reading', () => {
     expect(boardReading.verdict === 'readable' ? AppliedPipelineUtil.readingOf(boardReading.contents.pipelineRecords) : boardReading).toEqual(pipelineReading);
     const openedOn = await store.transactions.transact({ at: LATER_AT, mutate: (transaction) => transaction.unreadablePipeline });
     expect(openedOn.result).toMatchObject({ verdict: 'older' });
-    expect(store.reads.storedPipelineText()).toBe(pipelineWithEntities);
+    expect(readFileSync(pipelineLocation, 'utf8')).toBe(pipelineWithEntities);
   });
 });

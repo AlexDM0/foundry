@@ -7,6 +7,9 @@ export type TicketNumber = string;
 /** The hex SHA-256 of an artifact's bytes, computed by forge's side; the screens show its first four digits. */
 export type ArtifactVersion = string;
 
+/** The format `meta.json` is written in; a record of a lower format is older and its ticket is held. */
+export const TICKET_RECORD_FORMAT_VERSION = 2;
+
 export interface TicketRecord {
   formatVersion: number;
   ticketNumber:  TicketNumber;
@@ -18,7 +21,9 @@ export type TicketRecordEntry =
   | ArtifactVersionEntry
   | ArtifactWithdrawalEntry
   | SignOffEntry
-  | WaiverEntry;
+  | WaiverEntry
+  | CommitRecordedEntry
+  | ApprovalMovedPastEntry;
 
 export type TicketRecordEntryKind = TicketRecordEntry['entry'];
 
@@ -62,6 +67,61 @@ export interface WaiverEntry {
   at:             string;
 }
 
+/** User's move by hand past the approval of a spec or a plan, which stands for that approval of the file at the version it then held. */
+export interface ApprovalMovedPastEntry {
+  entry:         'approval-moved-past';
+  approvalRowId: string;
+  fileName:      string;
+  version:       ArtifactVersion;
+  reason:        string;
+  userId:        'USER';
+  at:            string;
+}
+
+export type CommitMoment = 'start' | 'end';
+
+/** A commit a round of a run started from or ended on; entries are only ever added. */
+export interface CommitRecordedEntry {
+  entry:      'commit-recorded';
+  moment:     CommitMoment;
+  madeBy:     CommitMaker;
+  /** The full object name of a commit, 40 or 64 hex digits; null only on an end that had no commit to read. */
+  commit:     string | null;
+  /** On a start: the row or check whose no returned the work; null on an end and on a start the flow or User made. */
+  returnedBy: ReturnedWorkSource | null;
+  at:         string;
+}
+
+export type CodeChangingStepRowId =
+  | 'builder'
+  | 'merge-main-into-the-tree-in-build'
+  | 'builder-fixes-the-merge'
+  | 'merge-main-into-the-tree-in-review'
+  | 'reviewer'
+  | 're-review';
+
+export type AirlockMergePart = 'merge-main-in' | 'agent-change' | 'conflict-re-review' | 'landing';
+
+export type ByHandMove = 'abandoned' | 'delivered-by-hand';
+
+/**
+ * Who made the change: a run carries its run identity and its round, which counts from 1; a person's run at an approval of the code carries
+ * its review's number, null at a hook done by User. A move by hand names a commit at an end only.
+ */
+export type CommitMaker =
+  | { kind: 'step'; rowId: CodeChangingStepRowId; runIdentity: string; round: number; jobId: string }
+  | { kind: 'hook'; rowId: string; runIdentity: string; round: number; jobId: string }
+  | { kind: 'bring-up'; rowId: 'approve-the-code'; runIdentity: string; round: number; jobId: string }
+  | { kind: 'airlock'; rowId: 'airlock-merge'; part: AirlockMergePart; runIdentity: string; round: number; jobId: string }
+  | { kind: 'person'; rowId: string; review: number | null; userId: 'USER' }
+  | { kind: 'by-hand'; move: ByHandMove; userId: 'USER' };
+
+export type CommitMakerKind = CommitMaker['kind'];
+
+export type RunCommitMaker = Extract<CommitMaker, { runIdentity: string }>;
+
+export type ReturnedWorkSource = { kind: 'row'; rowId: string } | { kind: 'customs' };
+
 /** Who made a version, and at which row's step: `rowId` is always the delivering row; `kept-by-forge` is a file no Delivers entry names. */
 export type ArtifactDeliverer =
   | { kind: 'agent'; rowId: string; runIdentity: string; jobId: string }
@@ -77,6 +137,7 @@ export type TicketRecordProblem =
   | StoredDocumentProblem
   | StoredRecordFieldProblem
   | { readonly code: 'not-a-version'; readonly field: string }
+  | { readonly code: 'not-a-commit'; readonly field: string }
   | { readonly code: 'seal-differs' }
   | { readonly code: 'names-another-ticket'; readonly storedTicketNumber: string };
 

@@ -5,17 +5,17 @@
 import { mkdirSync }               from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { unreadablePipelineGateOf }         from '../../adapters/gate-outcome/UnreadablePipelineGate.ts';
-import { HookReturnWordingUtil }            from '../../adapters/utils/HookReturnWordingUtil.ts';
-import type { Job }                         from '../../domain/tracker-model/@types/Job.ts';
-import type { Board }                       from '../../domain/tracker-model/Board.ts';
-import { FORCED_STOP_REFUSED_INTERRUPTION } from '../../domain/tracker-model/constants/JobStates.ts';
-import { LaunchSlotUtil }                   from '../../domain/tracker-model/utils/LaunchSlotUtil.ts';
-import { confinedLineOf }                   from '../../lib/gate-confinement/ConfinedLine.ts';
-import { GitProcess }                       from '../../lib/git/GitProcess.ts';
-import type { EffectReadingSource }         from '../../shared/@types/EffectReading.ts';
-import { WorktreesFolder }                  from '../../shared/WorktreesFolder.ts';
-import { AIRLOCK_LIMITS }                   from '../../shared/constants/AirlockLimits.ts';
+import { unreadablePipelineGateOf }                                   from '../../adapters/gate-outcome/UnreadablePipelineGate.ts';
+import { HookReturnWordingUtil }                                      from '../../adapters/utils/HookReturnWordingUtil.ts';
+import type { CodeBranchReading }                                     from '../../domain/tracker-model/@types/CodeApproval.ts';
+import type { Job }                                                   from '../../domain/tracker-model/@types/Job.ts';
+import type { Board }                                                 from '../../domain/tracker-model/Board.ts';
+import { FORCED_STOP_REFUSED_INTERRUPTION, HANDOFF_RED_INTERRUPTION } from '../../domain/tracker-model/constants/JobStates.ts';
+import { LaunchSlotUtil }                                             from '../../domain/tracker-model/utils/LaunchSlotUtil.ts';
+import { confinedLineOf }                                             from '../../lib/gate-confinement/ConfinedLine.ts';
+import { GitProcess }                                                 from '../../lib/git/GitProcess.ts';
+import { WorktreesFolder }                                            from '../../shared/WorktreesFolder.ts';
+import { AIRLOCK_LIMITS }                                             from '../../shared/constants/AirlockLimits.ts';
 import {
   GATE_RUNS_AT_ONCE,
   GATE_SLOT_RETRY_MILLISECONDS,
@@ -24,9 +24,11 @@ import {
 } from '../../shared/constants/HephaestusLimits.ts';
 import { LIFECYCLE_LIMITS }                                              from '../../shared/constants/LifecycleLimits.ts';
 import { AgentTools }                                                    from '../control/AgentTools.ts';
+import { CodeApprovalReadings }                                          from '../lifecycle/CodeApprovalReadings.ts';
 import type { ConfinedGateLine, GateConfinement }                        from '../lifecycle/GateRun.ts';
 import { Landing }                                                       from '../lifecycle/Landing.ts';
 import { MergeRun }                                                      from '../lifecycle/MergeRun.ts';
+import { mergeTargetRuleOf }                                             from '../lifecycle/MergeTargets.ts';
 import { ReviewOutcome }                                                 from '../lifecycle/ReviewOutcome.ts';
 import { lockTakerOf }                                                   from '../tracker/LockHolders.ts';
 import { projectLocationOf }                                             from '../tracker/ProjectLocation.ts';
@@ -50,12 +52,13 @@ import { ApiBillingStops }                                               from '.
 import { AssistantBoot }                                                 from './AssistantBoot.ts';
 import { AssistantSession }                                              from './AssistantSession.ts';
 import type { ChildLiveness }                                            from './BoardChildren.ts';
+import { BringUps }                                                      from './BringUps.ts';
 import { BuildJobCustoms }                                               from './BuildJobCustoms.ts';
+import { BuildJobHold }                                                  from './BuildJobHold.ts';
 import { BuildJobPass }                                                  from './BuildJobPass.ts';
 import { BuildJobSessions }                                              from './BuildJobSessions.ts';
 import { ChildEvents }                                                   from './ChildEvents.ts';
 import { DocumentAgentSessions }                                         from './DocumentAgentSessions.ts';
-import { EffectReadings }                                                from './EffectReadings.ts';
 import { EndedJobTokens }                                                from './EndedJobTokens.ts';
 import { GateProfiling }                                                 from './GateProfiling.ts';
 import { GateRunSlots }                                                  from './GateRunSlots.ts';
@@ -68,6 +71,7 @@ import { IntakeSessions }                                                from '.
 import { type EndedJobSession, JobControlDelivery }                      from './JobControlDelivery.ts';
 import { JobResumption }                                                 from './JobResumption.ts';
 import { JobSandbox }                                                    from './JobSandbox.ts';
+import { createKeptCommitSweep }                                         from './KeptCommitSweep.ts';
 import { LaunchAgentPrograms }                                           from './LaunchAgentPrograms.ts';
 import { LineSandbox }                                                   from './LineSandbox.ts';
 import { MachineAgentLimit }                                             from './MachineAgentLimit.ts';
@@ -84,9 +88,11 @@ import { REAL_PROCESS_STARTS }                                           from '.
 import { ReconcileCauses }                                               from './ReconcileCauses.ts';
 import { RefusedForcedStops }                                            from './RefusedForcedStops.ts';
 import { Regrouping, type RegroupingReport }                             from './Regrouping.ts';
+import { RunCommitEntries }                                              from './RunCommitEntries.ts';
 import { ScriptHookRuns, type ScriptHookRunsContext }                    from './ScriptHookRuns.ts';
 import { stopLiveLinesUnder as stopLiveLinesUnderAt }                    from './TalosLines.ts';
 import { thrownNamedOf }                                                 from './ThrownNaming.ts';
+import { TicketGatePipelines }                                           from './TicketGatePipelines.ts';
 import { TrackBranches }                                                 from './TrackBranches.ts';
 import { TrackWorktrees }                                                from './TrackWorktrees.ts';
 import { UnreadableJobFileIncident, type UnreadableJobFile }             from './UnreadableJobFileIncident.ts';
@@ -112,8 +118,6 @@ export interface DrivePass {
   /** The number of the pass running now, counted from 1 over this DrivePass's life; `null` between passes. */
   passInFlight:   () => number | null;
   state:          () => HephaestusStateDocument;
-  /** The effect readings this Hephaestus runs and keeps in memory, which User's effect read asks for and a client reads. */
-  effectReadings: EffectReadingSource;
   /** No pass starts after it; resolves once the one running, a landing in it included, has finished, and each gate profile run has ended. */
   stop:           () => Promise<void>;
 }
@@ -150,6 +154,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
   // A number, never a time: the lease renewal withholds itself while the same pass stays in flight.
   let passInFlight: number | null = null;
   const quietJobWatch = IncidentRouter.createQuietJobWatch(QUIET_JOB_SWEEPS);
+  const keptCommitSweep = createKeptCommitSweep(request.boardStore, request.workspace);
   const quietJobIdsDue: string[] = [];
   const forcedStopRetryJobIdsDue: string[] = [];
   let jobsAtTheLastPass: readonly Readonly<Job>[] = [];
@@ -305,17 +310,24 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     return await gateSlots.acquire(holder, stopSignal);
   }
 
-  const holdTracker: AirlockHoldRunner = async (mutate) => (await request.boardStore.transactions.transact({
-    at:     request.formatStamp(request.now()),
-    mutate: (change) => {
-      HephaestusLock.requireNewestGeneration(request.hephaestusDirectory, request.generation);
-      // A copy: ending a job splices it out of the Board's live list.
-      const jobsAtTheHoldStart = [...change.board.jobs()];
-      const result = mutate({ board: change.board, at: change.at });
-      EndedJobTokens.creditJobsEndedInTheHold(change.board, endedJobTokensContext, jobsAtTheHoldStart, change.at);
-      return result;
-    },
-  })).result;
+  const unreadLogStart = RunCommitEntries.createUnreadLogStart();
+
+  const holdTracker: AirlockHoldRunner = async (mutate) => {
+    const written = await request.boardStore.transactions.transact({
+      at:     request.formatStamp(request.now()),
+      mutate: (change) => {
+        HephaestusLock.requireNewestGeneration(request.hephaestusDirectory, request.generation);
+        // A copy: ending a job splices it out of the Board's live list.
+        const jobsAtTheHoldStart = [...change.board.jobs()];
+        const result = mutate({ board: change.board, at: change.at });
+        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, unreadLogStart.firstUnreadIndexOf(change));
+        EndedJobTokens.creditJobsEndedInTheHold(change.board, endedJobTokensContext, jobsAtTheHoldStart, change.at);
+        return result;
+      },
+    });
+    unreadLogStart.readThrough(written.board.logRecordsSoFar().length);
+    return written.result;
+  };
 
   const gateProfiling = GateProfiling.createGateProfiling({
     workspace:       request.workspace,
@@ -328,13 +340,14 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       const profileFolder = join(hephaestusFilesIn(request.workspace.trackerDirectory).hephaestusDirectory, GATE_PROFILE_SANDBOXES_FOLDER);
       return hephaestusGateLineOf(worktreePath, join(profileFolder, `${profileRunId}.sb`), commandArguments, confinement);
     },
-    hold:              holdTracker,
-    wake:              () => wake(true),
-    log:               request.log,
-    runGateLines:      processStarts.runGateLines,
-    runLine:           request.lineRunner,
+    hold:                  holdTracker,
+    wake:                  () => wake(true),
+    log:                   request.log,
+    runGateLines:          processStarts.runGateLines,
+    runLine:               request.lineRunner,
     stopLiveLinesUnder,
-    findingSentenceOf: request.findingSentenceOf,
+    findingSentenceOf:     request.findingSentenceOf,
+    setupMessageWordingOf: request.setupMessageWordingOf,
   });
 
   const pipelineChecking = PipelineChecking.createPipelineChecking({
@@ -360,8 +373,34 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
 
   const hatchFolderOfLaunchedJob = new Map<string, string>();
 
-  const effectReadings = EffectReadings.createEffectReadings({ wake: () => wake(true), nowMilliseconds: () => request.now().getTime() });
-  const relayedControlContext = HatchInbox.relayedContextWith(effectReadings);
+
+  /** Where a ticket at Approve the code lands. */
+  function codeApprovalTargetOf(board: Board, ticketId: string): string {
+    return mergeTargetRuleOf(request.mainLine, request.branchNames.trackBranchPrefix)(board.ticketLineOf(ticketId));
+  }
+
+  /**
+   * The branch of each ticket at Approve the code that no job works on, against its target, read in the repository root; git is asked for
+   * none other, since a ticket a job holds starts no review and launches no bring-up.
+   */
+  function codeBranchReadingsOf(board: Board): ReadonlyMap<string, CodeBranchReading> {
+    const ticketIdsOfJobs = new Set(board.jobs().flatMap((job) => job.ticketIds));
+    const ticketIds = board.tickets().map((ticket) => ticket.frontmatter.id)
+      .filter((ticketId) => !ticketIdsOfJobs.has(ticketId) && board.ticketIsAtApproveTheCode(ticketId));
+    return new Map(ticketIds.map((ticketId) => [ticketId, CodeApprovalReadings.branchReadingOf(
+      projectLocation.repositoryRoot, request.branchNames.ticketBranchOf(ticketId), codeApprovalTargetOf(board, ticketId),
+    )]));
+  }
+
+  /** The resumes each job interrupted on a red handoff allows, as its hold wrote them; one whose handoff cannot be read is left out. */
+  function redResumesAllowedByJobIdOf(board: Board): ReadonlyMap<string, number> {
+    return new Map(board.jobs()
+      .filter((job) => job.state === 'interrupted' && job.interruption === HANDOFF_RED_INTERRUPTION)
+      .flatMap((job) => {
+        const redHandoff = BuildJobHold.ownRedHandoffInTheHoldOf(jobLaunchContext, job);
+        return redHandoff === null ? [] : [[job.id, redHandoff.resumesAllowed] as const];
+      }));
+  }
 
   /** Talos is asked to stop the session, after the grace the session has to end by itself. */
   async function stopSession(jobId: string, childInstance: number): Promise<void> {
@@ -390,13 +429,14 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       return LineSandbox.refDeniesHoldUnder(platformPorts.gateConfinement);
     },
     hold:             holdTracker,
-    mergedTreeGateOf: (worktreePath, treeId, phase, ownerJobId) => {
-      // Read afresh at every ask, so a pipeline changed by hand or by a `gate` verb gates the next tree without a restart, and the stamp
-      // keys the run: a changed pipeline is another run, and its outcome names the gates it ran.
+    mergedTreeGateOf: (worktreePath, treeId, phase, ownerJobId, ticketId) => {
+      // Read afresh at every ask, so a ticket's version and the board settings changed meanwhile gate the next tree without a restart, and
+      // the stamp keys the run: another pipeline is another run, and its outcome names the gates it ran.
       const reading  = request.boardStore.reads.readAppliedPipeline();
       const unreadable = unreadablePipelineGateOf(reading);
       if (unreadable !== null) return unreadable;
-      const pipeline = reading.verdict === 'readable' ? reading.appliedPipeline : null;
+      const applied  = reading.verdict === 'readable' ? reading.appliedPipeline : null;
+      const pipeline = TicketGatePipelines.storedPipelineOfJobOf(request.boardStore.reads, applied)({ ticketIds: [ticketId] });
       return mergedTreeGateRuns.gateOf({
         worktreePath,
         treeId,
@@ -440,7 +480,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     keepAirlockFacts:        (mergeJob, facts) => AirlockFactsFile.keep(request.boardChildren.jobFolderOf(mergeJob.id), facts),
     jobFolderOf:             (job) => request.boardChildren.jobFolderOf(job.id),
     jobFolderOfId:           (jobId) => request.boardChildren.jobFolderOf(jobId),
-    redHandoffResumes:       LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
     dispatchIsStopped:       () => request.boardStore.reads.requireProgress().hephaestusState === 'paused',
     reportDeclinedCleanup:   (declined) => {
       request.log({
@@ -539,13 +578,14 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     const written = await request.boardStore.transactions.transact({
       at,
       mutate: (change) => {
+        RunCommitEntries.queueStartsOfRunningRounds(change, request.workspace);
         PassDecisions.openLeftoverWorktreeDecisions(change, request.decisionWordingOf, leftoverWorktrees.splice(0));
         const replies = HatchInbox.applyPendingRequests(change, request.workspace.rootDirectory, observation.pendingRequests);
         request.afterHoldPhase?.('relayed-commands', change.board);
         const billing = change.board.appliedPipeline()?.boardSettings.billing;
         const childEventFacts = { apiBilling: billing?.mode === 'api' ? billing : null, decisionWordingOf: request.decisionWordingOf };
         const {
-          usageLimitHits, usageWindowObservations, stoppedSessions, pipelineAgentTurnEnds, documentAgentTurnEnds, documentAgentSessionEnds, effectReadingResults, effectReadingEnds
+          usageLimitHits, usageWindowObservations, stoppedSessions, pipelineAgentTurnEnds, documentAgentTurnEnds, documentAgentSessionEnds
         } = ChildEvents.applyChildEvents(
           change,
           request.agentAdapter,
@@ -573,10 +613,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         const endedScriptHookRuns = ScriptHookRuns.settle(change, scriptHookRunsContext, scriptHookLines);
         PipelineAgentSessions.verifyTurnEnds(change, turnEndContext, pipelineAgentTurnEnds);
         PipelineAgentSessions.pinSnapshotCommit(change, request.mainLine);
-        replies.push(...DocumentAgentSessions.verifyTurnEnds(change, turnEndContext, documentAgentTurnEnds, observation.pendingRequests, relayedControlContext));
+        replies.push(...DocumentAgentSessions.verifyTurnEnds(change, turnEndContext, documentAgentTurnEnds, observation.pendingRequests, HatchInbox.RELAYED_COMMAND_CONTEXT));
         DocumentAgentSessions.settleEndedSessions(change.board, request.workspace.trackerDirectory, documentAgentSessionEnds, change.at);
-        for (const { jobId, report } of effectReadingResults) effectReadings.settle(change.board, jobId, report, change.at);
-        const failedEffectReaders = effectReadings.failOverdue(change.board, effectReadingEnds, change.at);
         request.afterHoldPhase?.('child-events', change.board);
         IncidentRouter.openQuietJobIncidents(change.board, quietJobIdsDue.splice(0), QUIET_JOB_SWEEPS, change.at);
         const { assistantReadings } = observation;
@@ -594,6 +632,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           ticketIdsTouchingAgentConfig: agentConfigHold.held,
           ...AssistantSession.turnObservationsOf(change.board, assistantReadings),
           assistantBootRetryDue,
+          codeBranchReadings:           codeBranchReadingsOf(change.board),
+          redResumesAllowedByJobId:     redResumesAllowedByJobIdOf(change.board),
         };
         const jobIdsBeforeTheLifecycle = new Set(change.board.jobs().map((job) => job.id));
         const agentSlots = agentSlotsOfThisPass();
@@ -607,7 +647,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         let steps: ReturnType<Board['followPlaybook']>['steps'];
         try {
           ({ steps } = change.board.followPlaybook(
-            { ...LIFECYCLE_LIMITS, now: at, usageResetsAt }, { ...observations, machineAgentSlotsFree }, request.decisionWordingOf, HookReturnWordingUtil.plannerMessageOf,
+            { ...LIFECYCLE_LIMITS, now: at, usageResetsAt }, { ...observations, machineAgentSlotsFree }, request.decisionWordingOf, HookReturnWordingUtil.documentAgentMessageOf,
           ));
         } catch (thrown) {
           // A refused hold writes no job, so its reservations would only keep other boards' tickets waiting until this board's next pass.
@@ -615,6 +655,10 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           throw thrown;
         }
         const waiverAnswersAwaitAPass = WaiverAnswers.actOnWaiverAnswers(change, steps, observation.answeredWaiverTrees, request.workspace.trackerDirectory);
+        for (const step of steps) {
+          if (step.kind !== 'launch-bring-up') continue;
+          change.board.launchJob(BringUps.bringUpLaunchOf(change.board, step.ticketId, codeApprovalTargetOf(change.board, step.ticketId)), change.at);
+        }
         const slotJobIdsAfter = LaunchSlotUtil.slotJobIdsOf(change.board.jobs());
         agentSlots.assignReservations(observation.trackerId, slotJobIdsAfter.filter((jobId) => !slotJobIdsBefore.includes(jobId)));
         agentSlots.keepOnly(observation.trackerId, slotJobIdsAfter);
@@ -623,8 +667,9 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         const resumedFromWaitingJobIds = waitingDocumentAgentIds.filter((jobId) => change.board.jobById(jobId)?.state === 'running');
         DocumentAgentSessions.deliverWhenIdle(change.board, observation.documentAgentReadings, request.workspace.trackerDirectory, resumedFromWaitingJobIds, change.at);
         PipelineAgentSessions.closeInputWhenIdle(change.board, observation.pipelineAgentReadings, request.workspace.trackerDirectory, change.at);
-        effectReadings.launchDue(change.board, change.at);
         if (usageResetsAt === null) AssistantSession.deliverIncidentsWhenIdle(change.board, assistantReadings, request.workspace.trackerDirectory);
+        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, unreadLogStart.firstUnreadIndexOf(change));
+        change.board.startPersonRunsAtSignOffHooks(change.at);
         request.afterHoldPhase?.('lifecycle', change.board);
         // Also credits every job this hold ended, since its `job-ended` record is already in the log the scan reads.
         const endedJobIdsExaminedThisPass = EndedJobTokens.creditJobsTheLogEndedUncredited(change.board, endedJobTokensContext, endedJobIdsExamined, change.at);
@@ -641,7 +686,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           nonConvergingTicketIds:       ReviewOutcome.nonConvergingTicketIdsOf(change.board.logRecordsSoFar(), change.board.appliedPipeline(), LIFECYCLE_LIMITS),
           ticketsWaitingForMachineSlot: steps.filter((step) => step.kind === 'await-machine-slot').length,
           waiverAnswersAwaitAPass,
-          failedEffectReaders,
           endedScriptHookRuns,
         };
       },
@@ -653,12 +697,13 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       request.onHephaestusLockTakenOver(refusal);
       return;
     }
+    unreadLogStart.readThrough(written.board.logRecordsSoFar().length);
     for (const jobId of written.result.endedJobIdsExaminedThisPass) endedJobIdsExamined.add(jobId);
+    await keptCommitSweep.sweepWhenDue(written.board);
     HatchInbox.writeReplies(written.result.replies);
     await stopLimitedJobs(written.board, observation.trackerId, written.result.usageLimitHits);
     UsageLimits.recordWindowObservations(request.monitorFolder, written.result.usageWindowObservations);
     for (const stoppedSession of written.result.stoppedSessions) await stopSession(stoppedSession.jobId, stoppedSession.childInstance);
-    for (const jobId of written.result.failedEffectReaders) await stopSession(jobId, observation.childObservations.find((child) => child.jobId === jobId)?.instance ?? 1);
     scheduleThePassAtTheReset(written.result.usageResetsAt);
     gateSlots.startRound();
     await BuildJobPass.runBuildJobEffects(jobLaunchContext, written.board, observation.buildJobs);
@@ -666,6 +711,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     PipelineAgentSessions.removeUnheldSnapshots(written.board, snapshotsContext, triedPipelineAgentSnapshots, request.log);
     DocumentAgentSessions.removeUnheldSnapshots(written.board, snapshotsContext, triedDocumentAgentSnapshots, request.log);
     await ScriptHookRuns.stopAndClearEndedRuns(scriptHookRunsContext, written.result.endedScriptHookRuns, scriptHookLines, stopLiveLinesUnder);
+    AgentHookSessions.restoreWorktreesAtHandedOverCode(written.board, request.workspace);
     for (const leftOver of AgentHookSessions.removeUnheldSnapshots(written.board, request.workspace, triedHookSnapshots)) {
       request.log({ kind: 'hook-agent-snapshot-left-over', snapshotPath: leftOver.snapshotPath, problem: leftOver.problem });
     }
@@ -708,7 +754,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       : AgentChildLaunch.jobsNeedingAChild(request.boardChildren, written.board, spawnedInstances, written.result.agentConfigHeldTicketIds);
     for (const job of jobsToLaunch) {
       hatchFolderOfLaunchedJob.set(job.id, HatchInbox.hatchDirectoryOf(request.workspace.rootDirectory, job.id));
-      const refusal = await AgentChildLaunch.launchAgentChild(request, jobLaunchContext, written.board, observation.trackerId, job, effectReadings);
+      const refusal = await AgentChildLaunch.launchAgentChild(request, jobLaunchContext, written.board, observation.trackerId, job);
       if (refusal === null) spawnedInstances.add(`${job.id}:${job.childInstance}`);
       else if ('apiBillingKeyMissingFor' in refusal) apiBillingKeyIsMissing = true;
       else if ('airlockConflictsUnknownFor' in refusal || 'talosDidNotLaunch' in refusal || 'sessionConfinementRefusedFor' in refusal) continue;
@@ -943,7 +989,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     passInFlight:   () => passInFlight,
     // An abandoned pass ends before the pass's own notices are derived, so its notice joins them here.
     state:          () => ({ ...state, notices: [...state.notices, ...passesAbandonedNotices()] }),
-    effectReadings,
     stop,
   };
 }

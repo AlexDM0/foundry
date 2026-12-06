@@ -8,6 +8,7 @@ import type { BoardTransaction }                                     from '../tr
 import { AGENT_CONTROLS }                                            from './AgentControls.ts';
 import { AIRLOCK_CONTROLS }                                          from './AirlockControls.ts';
 import { ARTIFACT_CONTROLS }                                         from './ArtifactControls.ts';
+import { ARTIFACT_SESSION_CONTROLS }                                 from './ArtifactSessionControls.ts';
 import { BOARD_LIFETIME_CONTROLS }                                   from './BoardLifetimeControls.ts';
 import { BY_HAND_BOARD_CONTROLS }                                    from './ByHandBoardControls.ts';
 import { DECISION_CONTROLS }                                         from './DecisionControls.ts';
@@ -17,9 +18,11 @@ import { FILING_CONTROLS }                                           from './Fil
 import { GATE_PROFILE_CONTROLS }                                     from './GateProfileControls.ts';
 import { HEPHAESTUS_CONTROLS }                                       from './HephaestusControls.ts';
 import { HOOK_CONTROLS }                                             from './HookControls.ts';
+import { HOOK_RED_ACCEPT_CONTROLS }                                  from './HookRedAcceptControls.ts';
 import { INCIDENT_CONTROLS }                                         from './IncidentControls.ts';
 import { JOB_CONTROLS }                                              from './JobControls.ts';
 import { PIPELINE_AGENT_CONTROLS }                                   from './PipelineAgentControls.ts';
+import { PIPELINE_DOCUMENT_AGENT_CONTROLS }                          from './PipelineDocumentAgentControls.ts';
 import { PIPELINE_DRAFT_CONTROLS }                                   from './PipelineDraftControls.ts';
 import { PIPELINE_SETUP_CONTROLS }                                   from './PipelineSetupControls.ts';
 import { REPAIR_CONTROLS }                                           from './RepairControls.ts';
@@ -28,12 +31,12 @@ import { SETTING_CONTROLS }                                          from './Set
 import { TASK_CONTROLS }                                             from './TaskControls.ts';
 import { TICKET_BY_HAND_CONTROLS }                                   from './TicketByHandControls.ts';
 import { TICKET_CONTROLS }                                           from './TicketControls.ts';
-import { TICKET_DOCUMENT_CONTROLS }                                  from './TicketDocumentControls.ts';
 import { TRACK_CONTROLS }                                            from './TrackControls.ts';
 
 const CONTROL_APPLIERS = {
   ...TICKET_CONTROLS,
   ...HOOK_CONTROLS,
+  ...HOOK_RED_ACCEPT_CONTROLS,
   ...ARTIFACT_CONTROLS,
   ...FILING_CONTROLS,
   ...INCIDENT_CONTROLS,
@@ -50,9 +53,10 @@ const CONTROL_APPLIERS = {
   ...PIPELINE_DRAFT_CONTROLS,
   ...GATE_PROFILE_CONTROLS,
   ...PIPELINE_AGENT_CONTROLS,
+  ...PIPELINE_DOCUMENT_AGENT_CONTROLS,
   ...BOARD_LIFETIME_CONTROLS,
   ...TASK_CONTROLS,
-  ...TICKET_DOCUMENT_CONTROLS,
+  ...ARTIFACT_SESSION_CONTROLS,
   ...DOCUMENT_AGENT_CONTROLS,
   ...BY_HAND_BOARD_CONTROLS,
   ...TICKET_BY_HAND_CONTROLS,

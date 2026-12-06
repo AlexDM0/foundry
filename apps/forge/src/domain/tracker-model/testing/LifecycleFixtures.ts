@@ -63,7 +63,7 @@ export const LIVE_ASSISTANT = jobFixture({
 
 export function ticketOf(id: string, status: TicketStatus, overrides: Partial<PlaybookTicket> = {}): PlaybookTicket {
   return {
-    id, status, line: { kind: 'main-line' }, ...overrides
+    id, status, line: { kind: 'main-line' }, reviewPhaseIsOn: true, ...overrides
   };
 }
 
@@ -79,7 +79,6 @@ export function factsWith(overrides: Partial<PlaybookFacts> = {}): PlaybookFacts
     hephaestusState:             'running',
     pipelineIsSet:               true,
     assistantIsOn:               true,
-    reviewIsSet:                 true,
     observations:                FIXTURE_OBSERVATIONS,
     ...overrides,
   };

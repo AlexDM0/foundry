@@ -11,6 +11,7 @@ import type { Board }                                           from '../../doma
 import { PipelineDefinitionUtil }                               from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                  from '../../shared/@types/ControlContext.ts';
+import { hookInstructionsPathOf }                               from '../../shared/constants/BoardDocuments.ts';
 import { boardWithAppliedVersions }                             from '../../testing/AppliedPipelineBoard.ts';
 import { pipelineVersionFixture, refusalDetailOf }              from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
@@ -18,7 +19,6 @@ import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../test
 import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
 import { workspacePathsFor }                                    from '../tracker/Workspace.ts';
 import { ControlService }                                       from './ControlService.ts';
-import { hookInstructionsPathOf }                               from './PipelineDraftControls.ts';
 
 const CHANGED_AT = '2026-12-04T10:00:00+01:00';
 

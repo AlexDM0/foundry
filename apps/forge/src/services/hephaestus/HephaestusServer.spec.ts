@@ -106,11 +106,11 @@ function streamRoutesOf(broker: EventBroker, profileOutputOf: HephaestusRoutes['
     token:              () => null,
     started:            () => true,
     command:            neverCalled,
-    ticketDocuments:    neverCalled,
     pipelineRecord:     neverCalled,
     ticketArtifacts:    neverCalled,
     ticketArtifactFile: neverCalled,
     artifactStorages:   neverCalled,
+    ticketCodeChange:   neverCalled,
     onNudge:            neverCalled,
     state:              neverCalled,
     board:              neverCalled,
@@ -232,13 +232,16 @@ const VERSIONED_ENDPOINTS = [
   'profiles/{profileRunId}/stream',
   'pictures',
   'pictures/{pictureId}',
-  'tickets/{ticketId}/documents',
   'pipeline/versions',
   'pipeline/versions/{versionNumber}',
   'pipeline/draft',
   'tickets/{ticketId}/artifacts',
   'tickets/{ticketId}/artifacts/{fileName}',
   'artifact-storages',
+  'pipeline/board-documents',
+  'pipeline/board-documents/{boardDocument}/versions',
+  'pipeline/board-documents/{boardDocument}/versions/{commit}',
+  'tickets/{ticketId}/code-change',
 ];
 const EXAMPLE_ARTIFACT_BYTES = Uint8Array.from([0x23, 0x20, 0x00, 0xff, 0x0a]);
 const EXAMPLE_ARTIFACT_VERSION = 'b'.repeat(64);
@@ -281,9 +284,6 @@ function versionedRoutesOf(started: () => boolean): HephaestusRoutes {
     profileOutputOf: (profileRunId, after) => (profileRunId === 'P1' ? () => [{ lineNumber: 1, text: `after ${after ?? 'nothing'}` }] : null),
     storePicture:    (upload) => ({ status: 200, body: { stored: upload.verdict === 'read' ? upload.bytes.length : null } }),
     picture:         (pictureId) => (pictureId === EXAMPLE_PICTURE_ID ? { mediaType: 'image/png', bytes: Uint8Array.from([1, 2, 3]) } : null),
-    ticketDocuments: (ticketReference) => Promise.resolve(ticketReference === '004'
-      ? { status: 200, body: { ticketId: '004', documents: [], effectReadings: [] } }
-      : { status: 404, body: { refusal: 'ticket-has-no-documents', fields: { ticketId: ticketReference }, text: `Example sentence for #${ticketReference}` } }),
     pipelineRecord:  (request) => ({ status: 200, body: request }),
     ticketArtifacts: (ticketReference) => Promise.resolve({
       status: 200,
@@ -296,6 +296,7 @@ function versionedRoutesOf(started: () => boolean): HephaestusRoutes {
       ? { verdict: 'read', content: EXAMPLE_ARTIFACT_BYTES }
       : { verdict: 'refused', answer: { status: 404, body: { refusal: 'artifact-not-served', verdict: 'not-delivered' } } }),
     artifactStorages: () => Promise.resolve({ status: 200, body: { storages: [], boardChoice: null } }),
+    ticketCodeChange: (ticketId) => Promise.resolve({ status: 200, body: { ticketId } }),
   } as Partial<HephaestusRoutes> as HephaestusRoutes;
 }
 
@@ -382,13 +383,16 @@ describe('the versioned paths', () => {
       { endpoint: 'profiles/{profileRunId}/stream', values: { profileRunId: 'P1' } },
       { endpoint: 'pictures', method: 'POST', body: [1, 2, 3] },
       { endpoint: 'pictures/{pictureId}', values: { pictureId: EXAMPLE_PICTURE_ID } },
-      { endpoint: 'tickets/{ticketId}/documents', values: { ticketId: '004' } },
       { endpoint: 'pipeline/versions' },
       { endpoint: 'pipeline/versions/{versionNumber}', values: { versionNumber: '2' } },
       { endpoint: 'pipeline/draft' },
       { endpoint: 'tickets/{ticketId}/artifacts', values: { ticketId: '004' } },
       { endpoint: 'tickets/{ticketId}/artifacts/{fileName}', values: { ticketId: '004', fileName: 'summary.md' } },
       { endpoint: 'artifact-storages' },
+      { endpoint: 'pipeline/board-documents' },
+      { endpoint: 'pipeline/board-documents/{boardDocument}/versions', values: { boardDocument: 'builder' } },
+      { endpoint: 'pipeline/board-documents/{boardDocument}/versions/{commit}', values: { boardDocument: 'hook-3', commit: 'a71f'.repeat(10) } },
+      { endpoint: 'tickets/{ticketId}/code-change', values: { ticketId: '004' } },
     ];
     for (const {
       endpoint, values = {}, method, body
@@ -400,6 +404,12 @@ describe('the versioned paths', () => {
       expect(versioned, endpoint).toEqual(unversioned);
       expect(unversioned[0], endpoint).toBe(200);
     }
+  });
+
+  test('names the board document and the commit its path holds to the pipeline record route', async () => {
+    const path = servedPathOf('pipeline/board-documents/{boardDocument}/versions/{commit}', { boardDocument: 'constitution', commit: 'c4d9'.repeat(10) });
+    const answer = await versionedHandlerOf().answer(requestTo(path), PORT);
+    expect(await answer.json()).toEqual({ kind: 'board-document-version', boardDocument: 'constitution', commit: 'c4d9'.repeat(10) });
   });
 
   test('keeps the unversioned route\'s guards: no token is a 401, and every answer carries the API\'s policy', async () => {
@@ -500,20 +510,9 @@ describe('the board document', () => {
 });
 
 describe('a ticket\'s documents', () => {
-  test('answer at /api/v1/tickets/<ticket>/documents with the token, the route\'s refusal passing through as it is', async () => {
+  test('are served at no version and no unversioned path: the edit session reads a ticket\'s artifacts', async () => {
     const handler = versionedHandlerOf();
-    const answered = await handler.answer(requestTo('/api/v1/tickets/004/documents'), PORT);
-    expect([answered.status, await answered.json()]).toEqual([200, { ticketId: '004', documents: [], effectReadings: [] }]);
-    const refused = await handler.answer(requestTo('/api/v1/tickets/007/documents'), PORT);
-    expect([refused.status, await refused.json()])
-      .toEqual([404, { refusal: 'ticket-has-no-documents', fields: { ticketId: '007' }, text: 'Example sentence for #007' }]);
-    const unauthorized = await handler.answer(requestTo('/api/v1/tickets/004/documents', { headers: HOST_HEADERS }), PORT);
-    expect(unauthorized.status).toBe(401);
-  });
-
-  test('a version the registry does not serve them at, or a path one segment longer, is a 404 not-found', async () => {
-    const handler = versionedHandlerOf();
-    for (const path of ['/api/v2/tickets/004/documents', '/api/v1/tickets/004/documents/spec', '/api/v1/tickets//documents']) {
+    for (const path of ['/api/v1/tickets/004/documents', '/api/v2/tickets/004/documents', '/api/tickets/004/documents']) {
       const answer = await handler.answer(requestTo(path), PORT);
       expect([answer.status, await answer.json()], path).toEqual([404, { refusal: 'not-found' }]);
     }
@@ -526,7 +525,7 @@ describe('the command body bound', () => {
     const answer = await versionedHandlerOf().answer(requestTo('/api/v3/commands', {
       method: 'POST',
       body:   {
-        kind: 'ticket-document-save', ticketReference: '004', document: 'spec', baseVersion: null, markdown
+        kind: 'artifact-session-save', ticketReference: '004', fileName: 'spec.md', baseVersion: null, markdown
       },
     }), PORT);
     const body = await answer.json() as Record<string, unknown>;
@@ -538,7 +537,7 @@ describe('the command body bound', () => {
   test('a body within the bound reaches the command route whole, and one that is no JSON answers 400 malformed-body', async () => {
     const markdown = 'a'.repeat(HephaestusServer.COMMAND_BODY_BOUND_BYTES / 2);
     const command = {
-      kind: 'ticket-document-save', ticketReference: '004', document: 'spec', baseVersion: null, markdown
+      kind: 'artifact-session-save', ticketReference: '004', fileName: 'spec.md', baseVersion: null, markdown
     };
     const answer = await versionedHandlerOf().answer(requestTo('/api/v3/commands', { method: 'POST', body: command }), PORT);
     expect([answer.status, await answer.json()]).toEqual([200, { controlVersion: 3, received: command }]);
@@ -592,10 +591,10 @@ const DATA_ROUTE_PATHS = [
   '/api/jobs/J1/files/report.json',
   '/api/profiles/P1/stream',
   `/api/pictures/${EXAMPLE_PICTURE_ID}`,
-  '/api/tickets/004/documents',
   '/api/tickets/004/artifacts',
   '/api/tickets/004/artifacts/summary.md',
   '/api/artifact-storages',
+  '/api/tickets/004/code-change',
 ];
 /** A cookie named as a browser session of this server once was. */
 const COOKIE_HEADERS = { ...HOST_HEADERS, cookie: `forge-session-${PORT}=example-secret` };

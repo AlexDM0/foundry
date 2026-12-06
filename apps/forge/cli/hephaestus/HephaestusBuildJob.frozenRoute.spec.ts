@@ -74,6 +74,9 @@ const CLOSED_FIELD_SHAPES: ReadonlySet<LogFieldShape> = new Set<LogFieldShape>([
   'hook-point',
   'hook-point-entry',
   'hook-point-leaving',
+  'code-review-start',
+  'bring-up-abandon-cause',
+  'code-asked-again-cause',
 ]);
 
 /** The `text` fields whose values have a closed meaning, by `<kind>.<field>`. */
@@ -224,12 +227,12 @@ function launchesOfTheTicket(kind: string): number {
     .filter((entry) => entry.fields['kind'] === kind && (entry.fields['ticketIds'] as readonly string[] | undefined)?.includes(TICKET_ID) === true).length;
 }
 
-/** With merge approval on: queued with a current green, no job on it, and not accepted yet. */
+/** With merge approval on: queued, no job on it, and the review of its code started. */
 function ticketWaitsForUsersMerge(): boolean {
   const progress = storedProgressOf(buildCase.repositoryDirectory);
   const row = progress.tasks.find((task) => task.ticket === TICKET_ID);
   const jobOnTheTicket = (progress.jobs ?? []).some((job) => job.ticketIds.includes(TICKET_ID));
-  return row?.mergeQueued === true && row.greenTree !== undefined && row.mergeAccepted !== true && !jobOnTheTicket;
+  return row?.mergeQueued === true && !jobOnTheTicket && drive.loggedEntries('code-review-started').length > 0;
 }
 
 async function fileTheTicket(capture: RouteCapture): Promise<void> {
@@ -247,7 +250,7 @@ async function landTheTicketAcceptingItsMerge(capture: RouteCapture): Promise<vo
   await fileTheTicket(capture);
   const drivePass = await drive.drivePassPlaying(drive.buildingSession());
   await capture.passUntilSettled(drivePass, ticketWaitsForUsersMerge, 'the wait for User\'s merge');
-  await capture.observedRun(['merge', 'accept', TICKET_ID]);
+  await capture.observedRun(['code', 'approve', TICKET_ID]);
   await capture.passUntilSettled(drivePass, ticketLanded, 'the landing');
 }
 
@@ -262,12 +265,13 @@ async function setUpMergeApproval(): Promise<void> {
   await run(['gate', 'approval', 'merge', 'on']);
 }
 
-async function updateTheWaitingTicketOnto(capture: RouteCapture, movedMainStage: 'main moved' | 'branch conflicting with main'): Promise<DrivePass> {
+/** The main line moves while User reviews the code, and User approves the branch as it is: the Airlock merges the main line in. */
+async function approveTheWaitingTicketOnto(capture: RouteCapture, movedMainStage: 'main moved' | 'branch conflicting with main'): Promise<DrivePass> {
   await fileTheTicket(capture);
   const drivePass = await drive.drivePassPlaying(drive.buildingSession());
   await capture.passUntilSettled(drivePass, ticketWaitsForUsersMerge, 'the wait for User\'s merge');
   recordedGit.enterFlowStage(movedMainStage, buildCase.repositoryDirectory);
-  await capture.observedRun(['merge', 'update', TICKET_ID]);
+  await capture.observedRun(['code', 'approve', TICKET_ID]);
   return drivePass;
 }
 
@@ -379,22 +383,19 @@ const ROUTE_VARIANTS: Readonly<Record<string, RouteVariant>> = {
       await capture.passUntilSettled(drivePass, ticketLanded, 'the landing');
     },
   },
-  'merge update': {
+  'code bring-up': {
     setUp: setUpMergeApproval,
     drive: async (capture) => {
-      const drivePass = await updateTheWaitingTicketOnto(capture, 'main moved');
-      await capture.passUntilSettled(drivePass, ticketWaitsForUsersMerge, 'the wait for User\'s merge after the update');
-      await capture.observedRun(['merge', 'accept', TICKET_ID]);
+      const drivePass = await approveTheWaitingTicketOnto(capture, 'main moved');
       await capture.passUntilSettled(drivePass, ticketLanded, 'the landing');
     },
   },
-  'merge update, conflicted': {
+  'code bring-up, conflicted': {
     setUp: setUpMergeApproval,
     drive: async (capture) => {
-      const drivePass = await updateTheWaitingTicketOnto(capture, 'branch conflicting with main');
-      const agentLaunchesBefore = launchesOfTheTicket('build') + launchesOfTheTicket('review');
-      const agentTookItBack = (): boolean => launchesOfTheTicket('build') + launchesOfTheTicket('review') > agentLaunchesBefore;
-      await capture.passUntilSettled(drivePass, () => true, 'the agent taking the ticket back, or a settled pass', agentTookItBack);
+      const drivePass = await approveTheWaitingTicketOnto(capture, 'branch conflicting with main');
+      const agentTookItBack = (): boolean => launchesOfTheTicket('merge-agent') > 0;
+      await capture.passUntilSettled(drivePass, () => true, 'the Airlock agent taking the ticket, or a settled pass', agentTookItBack);
     },
   },
 };
@@ -416,7 +417,8 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the frozen route of one ticke
     const variant = ROUTE_VARIANTS[variantName];
     if (variant === undefined) throw new Error(`no variant ${variantName}`);
     await variant.setUp();
-    const gitCallLog = startGitCallLog({ [buildCase.repositoryDirectory]: '<repository>', [buildCase.monitorFolder]: '<monitor>', [runScratchRoot()]: '<scratch root>' });
+    const folders = { [buildCase.repositoryDirectory]: '<repository>', [buildCase.monitorFolder]: '<monitor>', [runScratchRoot()]: '<scratch root>' };
+    const gitCallLog = startGitCallLog(folders, { [storedProgressOf(buildCase.repositoryDirectory).trackerId]: '<tracker id>' });
     const capture = createRouteCapture(gitCallLog);
     try {
       await variant.drive(capture);

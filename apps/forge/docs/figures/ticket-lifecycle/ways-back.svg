@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="374" viewBox="0 0 680 374" role="img" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+  <title>Three ways back, and none of them is a failure</title>
+  <desc>A strip of the main path: Build, Customs, Gates, Review, Queue, Airlock, Landed. A red gate or a fixable Customs fault goes back to Build in the same session and job, and a review job does the same with its reviewer, at most the gate step's count. A review that does not hold stays with its reviewer, which fixes its own findings in its own session under another job. A moved target goes from the Airlock back to the queue to merge again.</desc>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#73726C"/></marker></defs>
+  <rect x="1" y="1" width="678" height="372" rx="16" fill="#F9F8F5" stroke="#E6E4DD" stroke-width="2"/>
+  <text x="40" y="48" font-size="17" font-weight="600" fill="#3D3D3A">Three ways back, and none of them is a failure</text>
+  <text x="40" y="72" font-size="12" fill="#73726C">Each loop keeps the work and returns to the nearest step that can put it right, up to its count.</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="40" y="190" width="64" height="54" rx="8" fill="#FAECE7" stroke="#F0C9BA"/><text x="72" y="222" fill="#712B13">Build</text>
+    <rect x="127" y="190" width="64" height="54" rx="8" fill="#E6F1FB" stroke="#BDD7F2"/><text x="159" y="222" fill="#0C447C">Customs</text>
+    <rect x="214" y="190" width="64" height="54" rx="8" fill="#E6F1FB" stroke="#BDD7F2"/><text x="246" y="222" fill="#0C447C">Gates</text>
+    <rect x="301" y="190" width="64" height="54" rx="8" fill="#FAECE7" stroke="#F0C9BA"/><text x="333" y="222" fill="#712B13">Review</text>
+    <rect x="388" y="190" width="64" height="54" rx="8" fill="#F1EFE8" stroke="#D9D6CC"/><text x="420" y="222" fill="#444441">Queue</text>
+    <rect x="475" y="190" width="64" height="54" rx="8" fill="#E6F1FB" stroke="#BDD7F2"/><text x="507" y="222" fill="#0C447C">Airlock</text>
+    <rect x="562" y="190" width="64" height="54" rx="8" fill="#EAF3DE" stroke="#C6DDA8"/><text x="594" y="222" fill="#27500A">Landed</text>
+  </g>
+  <g stroke="#B4B2A9" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <path d="M106 217 H124"/><path d="M193 217 H211"/><path d="M280 217 H298"/><path d="M367 217 H385"/><path d="M454 217 H472"/><path d="M541 217 H559"/>
+  </g>
+  <g stroke="#C2C0B6" stroke-width="2" fill="none">
+    <path d="M127 178 V170 H278 V178"/>
+    <path d="M202 170 C 202 130, 72 130, 72 184" marker-end="url(#arrow)"/>
+    <path d="M507 188 C 507 140, 420 140, 420 184" marker-end="url(#arrow)"/>
+    <path d="M318 246 C 300 300, 366 300, 348 252" marker-end="url(#arrow)"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="172" y="102" font-size="13" font-weight="600" fill="#3D3D3A">Red gate or fixable Customs fault</text>
+    <text x="172" y="120" font-size="11" fill="#73726C">same session, same job, at most the gate step's count;</text>
+    <text x="172" y="135" font-size="11" fill="#73726C">a review job does the same with its reviewer</text>
+    <text x="470" y="108" font-size="13" font-weight="600" fill="#3D3D3A">Target moved</text>
+    <text x="470" y="126" font-size="11" fill="#73726C">merged again from the queue</text>
+    <text x="333" y="320" font-size="13" font-weight="600" fill="#3D3D3A">Review does not hold</text>
+    <text x="333" y="338" font-size="11" fill="#73726C">the reviewer fixes its own findings: same reviewer session, another job;</text>
+    <text x="333" y="353" font-size="11" fill="#73726C">no builder is resumed</text>
+  </g>
+</svg>

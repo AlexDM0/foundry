@@ -39,10 +39,11 @@ only once it is set:
 | key | written | value |
 |---|---|---|
 | `formatVersion`, `ticketNumber`, `title`, `request`, `type`, `status`, `filed`, `updated`, `started`, `finished`, `delivered`, `abandonedAt`, `task`, `pipelineVersion` | always; required, in this order | `ticketNumber` is the file's number; `request` is what the filer wrote, handed to the first step's agent, and edited only while the ticket is a draft or ready for review. `type`: ticket, bug, research. `status`: draft, ready-for-review, committed, in-progress, in-review, reviewed, delivered, abandoned. `task` is the row's id or `null`; `pipelineVersion` the version applied when the ticket was filed, or `null` when none was. |
-| `priority`, `size`, `model`, `effort`, `hold`, `trackProposal`, `trackMerge`, `branch`, `commit`, `reason`, `dependsOn`, `epics`, `network`, `introducedBy`, `foundInReview`, `filedByJob` | only once set, in this order after the required keys | the values the ticket's verbs set: `dependsOn`, `epics` and `network` as lists of text; `trackProposal` as `{ epicKey, title, kind, reason? }`. A `hold` holds the reason, empty without one. `filedByJob` is stamped by Hephaestus from the Hatch folder's job, never from the request. |
+| `priority`, `size`, `model`, `effort`, `hold`, `trackProposal`, `trackMerge`, `branch`, `reason`, `dependsOn`, `epics`, `network`, `introducedBy`, `foundInReview`, `filedByJob` | only once set, in this order after the required keys | the values the ticket's verbs set: `dependsOn`, `epics` and `network` as lists of text; `trackProposal` as `{ epicKey, title, kind, reason? }`. A `hold` holds the reason, empty without one. `filedByJob` is stamped by Hephaestus from the Hatch folder's job, never from the request. |
 
 A key the board does not know, a value outside its vocabulary, a number that is not the file's, or a `formatVersion`
-other than 1 makes the state unreadable: it is listed with its problem and its file, never read half. A board that still
+other than 1 makes the state unreadable: it is listed with its problem and its file, never read half. A stored `commit`,
+a key no board writes any more, is read past: a ticket's commits are in its record, `meta.json`. A board that still
 holds a ticket file of the format before the states (`<data>/tickets/<id>-<slug>.md`) or a kept content
 (`<data>/committed-content/<hash>.json`) is refused whole, with the advice to set it up again.
 
@@ -74,9 +75,8 @@ ticket that builds carries both.
 take the rest: the spec's approved version holds the numbered Acceptance, and the plan's approved version takes the
 place of the Brief. Such a ticket is readied by the approval that leaves both documents approved, and `ticket ready`
 judges `acceptance-unnumbered` from the spec, never `brief-missing`, and refuses a ticket whose spec is not approved
-(`spec-unapproved`), whose plan is not approved (`plan-unapproved`) or whose plan was approved on an older spec
-(`plan-out-of-date`). A ticket with documents is judged by them ever after; one whose documents cannot be read is
-never ready, and its build is held.
+(`spec-unapproved`) or whose plan is not approved (`plan-unapproved`). A ticket with documents is judged by them ever
+after; one whose documents cannot be read is never ready, and its build is held.
 
 ## The Brief template
 
@@ -117,7 +117,7 @@ skips it. **its row** is the status stored; **pill** is what that row then reads
 | a build job passes its gate | in-progress | in-review | `in-review` | `Awaiting review`; `Reviewing` while a review bar of the ticket is in progress | `finished` if null | `Ticket #003 in review` |
 | a review job launches | in-review | in-review, unchanged | `in-review`, plus an in-progress review row for the job's round | `Reviewing` | — | `Review row #18 started: <name>` |
 | a ticket on a track: its merge lands on the track branch | in-review | reviewed | `reviewed`, its `reviewed` stamp set if unset | `Awaiting merge with main` | `finished` if null | `Ticket #003 reviewed` |
-| a merge lands on the main line | in-review; reviewed for every ticket of a track whose Merge to main lands | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch`, `commit` | the reviewed and delivered lines, and one per review row closed |
+| a merge lands on the main line | in-review; reviewed for every ticket of a track whose Merge to main lands | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch` | the reviewed and delivered lines, and one per review row closed |
 | `ticket deliver --by-hand` | anything but draft, while no Hephaestus is live and no job of the ticket is; not a ticket that has landed on its track (`reviewed` there): it is delivered when the track merges to main; a track-merge ticket reaches reviewed or delivered only through its Airlock | delivered | `delivered` | `Done` | `delivered` if null | `Ticket #003 delivered` |
 | `ticket abandon` | anything but delivered, abandoned; not a ticket that has landed on its track (`reviewed` there) | abandoned | `abandoned`; none created for a ticket without one | `Abandoned` | `abandonedAt`, always; the row's end if it had started | `Ticket #003 abandoned: <reason>` |
 | `ticket reopen` | anything but draft and committed; a ticket on a track while its Merge to main runs is refused, and a closed track-merge ticket never reopens | committed | `committed`, its start, end, `reviewed` and `reviewRound` cleared | `To do` | all four cleared; `reason` dropped | `Ticket #003 reopened` |
@@ -145,10 +145,11 @@ stays where it was.
 **A job** is one agent session Hephaestus launched, kept on the board while it lives: a `build` or `review` job on a
 ticket, a `merge` job holding a target's Airlock (with a `merge-agent` job: the last worker of the ticket, resumed for a
 conflict or a red merged tree, or a conflict re-reviewer of a large resolution), a `product-owner` job running an
-intake, and the one `assistant` job, the Assistant. A conflict re-reviewer can also run under a `build` or `review` job
-in `merging-main`, when merge approval is on. `{{program}} jobs` lists them with their state (`launching`, `preparing`,
-`running`, `in-customs`, `gating`, `waiting-for-answer`, `stopping`, …); `job show` and `job attach` read one. A job is
-verified by code before anything it reports counts: its report, its commits and the gates run on its tree.
+intake, and the one `assistant` job, the Assistant. Where Merge is "You approve the code", a `bring-up` job, when User
+asks for it before the approval, has the agent that last had the code merge the main line into the branch. `{{program}}
+jobs` lists them with their state (`launching`, `preparing`, `running`, `in-customs`, `gating`, `waiting-for-answer`,
+`stopping`, …); `job show` and `job attach` read one. A job is verified by code before anything it reports counts: its
+report, its commits and the gates run on its tree.
 
 **A decision** is a question for User, kept on the board until answered: an agent's own question (`agent-question`),
 a parked ticket, a proposed waiver, a refused landing or merge, and the other kinds
@@ -200,28 +201,71 @@ file that matches the step's Delivers and ignores the other files. The answer na
 or too large; repair them and run the command again. A file that the step delivered before and that is not in the
 folder now is withdrawn. If the run ends and an expected file is missing or too large, the pass fails.
 
-The pipeline agent changes its setup record with five relayed commands. These commands are not in help. Under the
-job, do not name the setup record: Hephaestus adds it. Write the payload as JSON after `--`, or give it in a file or
-on standard input with `--file <path>` or `--file -`.
+The pipeline agent changes its setup record and the setup's draft with five relayed commands. These commands are not
+in help. Under the job, do not name the setup record: Hephaestus adds it. Write the payload as JSON after `--`, or give
+it in a file or on standard input with `--file <path>` or `--file -`.
 
 | Command | Payload |
 | --- | --- |
 | `{{program}} pipeline finding` | `{topic, label, value?, sourcePaths?, script?: {name, run, meaning, gateCandidate, needs?}}` |
 | `{{program}} pipeline ask` | `{step, subject?: {kind, reference}, question, context?, options, recommended, multiple?}` |
-| `{{program}} pipeline draft-constitution` | `{markdown, sources: [{lineText, occurrence, kind, path}]}` |
-| `{{program}} pipeline propose` | `{edits: [{field, value, summary}]}` |
-| `{{program}} pipeline ready <step>` | no payload; the step is `research`, `constitution` or `design` |
+| `{{program}} pipeline draft-constitution` | `{markdown}` |
+| `{{program}} pipeline propose` | `{edits: [<edit>]}` |
+| `{{program}} pipeline ready <step>` | no payload; the step is `research`, `constitution` or `pipeline` |
 
-- A question has two to four options. Recommend exactly one option, or one or more when `multiple` is true. Do not
-  give an "Other" option: User can always write a free answer.
-- Send the whole constitution each time. A source names one full line of the text, without its line ending, and
-  `occurrence` counts equal lines from 1. One line takes one source. A source path is relative to the repository.
-- A proposal edit names one field of the draft (`gate:<name>`, `phase-order:<phase>`, `prepare:<name>`,
-  `prepare-order`, `role:<role>`, `review`, `airlock`, `approval:<approval>`, `ticket-writing` or
-  `constitution`) and one summary sentence. The draft that the edits make must be a pipeline the board can store, so
-  send a gate and its phase order together.
+- A question's `step` is `research`, `constitution` or `pipeline`. A question has two to four options. Recommend
+  exactly one option, or one or more when `multiple` is true. Do not give an "Other" option: User can always write a
+  free answer. A subject's `kind` is `node`, `gate`, `rule` or `finding`.
+- Send the whole constitution each time. It becomes `forge/constitution.md` in the draft. It must not be empty or more
+  than 20,000 characters.
+- The edits of one proposal are one change of the draft, applied in their order. The draft that the edits make must
+  be a pipeline the board can run. Each edit is one of the kinds below. `{{program}} pipeline edit` takes these kinds
+  too. A field marked `?` can stay out: the draft keeps its value. Each new gate, prepare step and hook gets the next
+  id, `gate-<n>`, `prepare-<n>` or `hook-<n>`, in the order of the edits.
 - `pipeline ready` only tells User that the step can continue. It does not move a step.
-- The pipeline agent may also run `{{program}} question options`. It cannot run a ticket command.
+- The pipeline agent may also run `{{program}} question options` and `{{program}} pipeline write`. It cannot run a
+  ticket command, a gate profile or a pipeline check.
+
+| Edit `kind` | Its other fields |
+| --- | --- |
+| `set-ticket-route` | `route`: `single-ticket` or `spec-then-plan` |
+| `set-review-phase` | `enabled` |
+| `set-code-approver` | `codeApprover`: `airlock-only` or `you-approve-the-code` |
+| `set-step-switch` | `stepKey` (`approve-the-spec`, `approve-the-plan-and-test-criteria`, `approve-the-ticket`, `build-gates`, `review-gates` or `airlock-merge`), `enabled` |
+| `save-agent-step` | `stepKey` (`spec`, `plan`, `ticket`, `builder`, `reviewer` or `re-review`), `name`, `model?`, `effort?`, `thresholdLines?`, `context?`, `delivers?`, `turnsUntilFirstDelivery?`, `howThePlanIsMade?`, `boundTurns?`, `readsTheCode?` |
+| `save-gate-step` | `stepKey` (`build-gates`, `review-gates` or `airlock-merge`), `name`, `placedGateIds`, `reReviewAfterConflictThresholdLines?`, `whenAGateFails?` |
+| `save-approval-step` | `stepKey` (an approval's), `name`, `mustSignOff?`, `alsoSee?`, `showMe?`, `askedAgainAfterMergeThresholdLines?` |
+| `define-gate` | `gate`, `placeInGateStep` (a gate step's key, or `null`) |
+| `save-gate` | `gateId`, `gate` |
+| `remove-gate` | `gateId` |
+| `add-prepare-step` | `prepareStep` |
+| `save-prepare-step` | `prepareStepId`, `prepareStep` |
+| `remove-prepare-step` | `prepareStepId` |
+| `order-prepare-steps` | `prepareStepIds` |
+| `add-hook` | `hookPoint`, `hook` |
+| `save-hook` | `hookId`, `hook` |
+| `move-hook` | `hookId`, `toHookPoint` |
+| `remove-hook` | `hookId` |
+| `copy-instructions` | `agentStep` (`spec`, `ticket`, `plan`, `builder`, `reviewer` or `re-review`) |
+| `return-instructions-to-default` | `agentStep` |
+| `write-board-document` | `document`, `markdown` |
+
+- A `gate` is `{name, folder, command, fixCommand, network, writesOutsideWorktree, definedBy}`. `folder` is `null` for
+  the project's folder; a folder with a leading `/` is from the repository root. `network` is `{"kind":
+  "does-not-reach"}` or `{"kind": "reaches", "domains": [...]}`. A `prepareStep` is `{name, folder, command, network}`.
+- A Context entry is `{"kind": "delivered-file", "fileName": "<name>"}` or `{"kind": "constitution"}`. An approval's
+  `mustSignOff` and `alsoSee` take the same entries. A Delivers entry is `{fileName, expects}`, with `expects`
+  `{"kind": "exactly-one"}`, `{"kind": "at-least-one", "atMost": <n or null>}` or `{"kind": "any-number", "atMost":
+  <n or null>}`.
+- `whenAGateFails` is `{"kind": "returns-the-work", "atMostTimes": <n>}` or `{"kind": "halts-for-you"}`.
+- A `hook` has the fields of a hook in the draft but its `hookId`. A hook's `context` and `reads` also take `{"kind":
+  "kept-by-forge", "file": "meta.json"}`, or the same with the `file` `code-approval-notes`. When the `workDoneBy` of a
+  hook is `you`, its `mustSignOff` and `alsoSee` also take `{"kind": "the-code"}`. The hook points are
+  `after-the-spec-or-ticket-step`, `after-the-plan`, `after-the-ticket`, `after-the-build`, `after-the-review`,
+  `after-approve-the-code` and `after-the-merge`.
+- A `document` is `{"kind": "constitution"}`, `{"kind": "instructions-copy", "agentStep": "<step>"}` or `{"kind":
+  "hook-instructions", "hookId": "<hook id>"}`. `{{program}} pipeline write constitution|<step>|<hook id>` writes the
+  same documents with the text after `--`.
 
 ## Where a review bar is drawn
 

@@ -13,10 +13,9 @@ import { refuseUsage }                   from '../RecordedIncidentMove.ts';
 import type { ArgumentParser }           from '../arguments/ArgumentParser.ts';
 import { OutputUtil }                    from '../utils/OutputUtil.ts';
 
-/** A setup, question and edit id as the Board writes them; a command line upper-cases what it reads first. */
+/** A setup and question id as the Board writes them; a command line upper-cases what it reads first. */
 const SETUP_ID_PATTERN    = /^S[1-9][0-9]*$/;
 const QUESTION_ID_PATTERN = /^Q[1-9][0-9]*$/;
-const EDIT_ID_PATTERN     = /^E[1-9][0-9]*$/;
 
 const WHOLE_NUMBER_PATTERN = /^[0-9]+$/;
 
@@ -34,10 +33,6 @@ export function questionIdOf(written: string | undefined, usage: string): string
   return recordIdOf(written, QUESTION_ID_PATTERN, 'setup question, as Q2', usage);
 }
 
-export function editIdOf(written: string | undefined, usage: string): string {
-  return recordIdOf(written, EDIT_ID_PATTERN, 'draft edit, as E3', usage);
-}
-
 /** The revision User saw, which the Board compares, so an edit made on an older view is refused rather than written over a newer one. */
 export function revisionFrom(commandArguments: ArgumentParser, usage: string): number {
   const written = commandArguments.option('revision');
@@ -45,7 +40,10 @@ export function revisionFrom(commandArguments: ArgumentParser, usage: string): n
   return Number(written);
 }
 
-/** Relays under a job; otherwise applies in a hold and prints the record as left, or under `--json` the record and the log lines. */
+/**
+ * Relays under a job; otherwise applies in a hold and prints the record as left, or under `--json` the record and the log lines; a move of
+ * the setup's draft prints the draft as left.
+ */
 export async function applySetupCommand(
   commandArguments: ArgumentParser,
   context: CommandContext,
@@ -53,7 +51,8 @@ export async function applySetupCommand(
 ): Promise<void> {
   await hatchWhenUnderJob(context, command);
   const changed = (await applyCommandOfVerb(commandArguments, context, command)).result;
-  OutputUtil.printEntity(commandArguments, context, { setup: changed.setup, logged: changed.logged }, OutputUtil.loggedSentencesOf(changed.logged));
+  const entity = 'setup' in changed ? { setup: changed.setup, logged: changed.logged } : { draft: changed.draft, logged: changed.logged };
+  OutputUtil.printEntity(commandArguments, context, entity, OutputUtil.loggedSentencesOf(changed.logged));
 }
 
 /** As `applySetupCommand`, for a gate profile: prints the run as left, and the run's state when the move logged nothing. */

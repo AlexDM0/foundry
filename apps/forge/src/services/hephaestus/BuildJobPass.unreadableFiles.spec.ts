@@ -8,9 +8,10 @@ import { join }                     from 'node:path';
 import { afterEach, expect, test }  from 'bun:test';
 
 import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }                        from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                     from '../../domain/tracker-model/Board.ts';
 import { boardFixture, ticketFixture }                    from '../../testing/BoardFixtures.ts';
+import { definitionWithGatesInEveryPhase, exampleGateOf } from '../../testing/PipelineRecordsOfDefinition.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import type { BoardTransaction }                          from '../tracker/BoardTransaction.ts';
 import type { BuildJobObservation }                       from './@types/BuildJobObservation.ts';
@@ -25,12 +26,7 @@ const EXAMPLE_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const EXITED_CHILD: BuildJobObservation['agentEnd'] = {
   reason: 'exited', exitCode: 0, signal: null, detail: null, runMilliseconds: 0
 };
-const PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [],
-  gates:   [{ name: 'tests', run: 'true' }],
-  phases:  { build: ['tests'], review: ['tests'], merge: ['tests'] },
-};
+const PIPELINE: PipelineDefinition = definitionWithGatesInEveryPhase([exampleGateOf('gate-1', 'tests', 'true')]);
 
 const folders: string[] = [];
 
@@ -56,7 +52,7 @@ function sceneIn(state: keyof typeof STATES_TO, earlierFailedBuilds = 0): Unread
   const rootDirectory = createScratchDirectory('job-unreadable-files');
   folders.push(rootDirectory);
   const trackerDirectory = join(rootDirectory, '.example-tracker');
-  const { board } = boardFixture({ pipeline: PIPELINE, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
+  const { board } = boardFixture({ definition: PIPELINE, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
   const launch = {
     kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
   } as const;
@@ -80,18 +76,16 @@ function plantJobFile(scene: UnreadableFileScene, jobId: string, fileName: strin
 
 function observationOf(scene: UnreadableFileScene, reading: Partial<BuildJobObservation> = {}): BuildJobObservation {
   return {
-    jobId:            scene.job.id,
-    setup:            'installed',
-    installStepRuns:  [],
-    calls:            0,
-    report:           { headCommit: 'example-head-commit' },
-    agentEnd:         null,
-    gate:             { verdict: 'pending' },
-    sandboxRefusal:   null,
-    targetCatchUp:    { verdict: 'not-checked' },
-    lineMerge:        { verdict: 'not-started' },
-    mainMerge:        null,
-    conflictReReview: null,
+    jobId:           scene.job.id,
+    setup:           'installed',
+    installStepRuns: [],
+    calls:           0,
+    report:          { headCommit: 'example-head-commit' },
+    agentEnd:        null,
+    gate:            { verdict: 'pending' },
+    sandboxRefusal:  null,
+    targetCatchUp:   { verdict: 'not-checked' },
+    lineMerge:       { verdict: 'not-started' },
     ...reading,
   };
 }

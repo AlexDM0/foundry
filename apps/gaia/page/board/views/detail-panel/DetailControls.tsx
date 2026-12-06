@@ -1,6 +1,6 @@
 /**
- * The controls on a ticket the forge offers, in the panel's section style: Merge while the ticket waits for merge (Accept, Update branch),
- * then Controls (Ready, Hold or Unhold, Park, Set network). Each posts its board command and shows the forge's refusal verbatim.
+ * The controls on a ticket the forge offers, in the panel's section style: Merge while the ticket waits for merge (git's prediction, its
+ * conflicted files), then Controls (Ready, Hold or Unhold, Park, Set network). Each posts its board command and shows the forge's refusal verbatim.
  */
 import { useState } from 'react';
 
@@ -11,8 +11,8 @@ import { DetailControlsModelUtil, type DetailControlsModel, type MergeWaitModel 
 
 const COMMAND_VERSION = PAGE_CONTRACT_VERSIONS.gaiaBoardCommand;
 
-/** Accept and Update branch send only while the forge offers them. */
-function MergeWaitControls({ ticketId, mergeWait }: { readonly ticketId: string; readonly mergeWait: MergeWaitModel }) {
+/** What git predicts of the merge; the approval of the code is on the ticket's own page. */
+function MergeWaitFacts({ mergeWait }: { readonly mergeWait: MergeWaitModel }) {
   return (
     <TitledBlock title="Merge" rule="above">
       <p className="board-detail-note">{`Waiting for merge: ${mergeWait.predictionText}`}</p>
@@ -21,10 +21,6 @@ function MergeWaitControls({ ticketId, mergeWait }: { readonly ticketId: string;
           {mergeWait.conflictedFiles.map((file) => <li key={file}>{file}</li>)}
         </ul>
       )}
-      <div className="board-detail-controls" role="group" aria-label="Merge approval">
-        <CommandButton label="Accept" command={mergeWait.accepts ? { boardCommandVersion: COMMAND_VERSION, kind: 'merge-accept', ticketId } : null} primary />
-        <CommandButton label="Update branch" command={mergeWait.updates ? { boardCommandVersion: COMMAND_VERSION, kind: 'merge-update', ticketId } : null} />
-      </div>
     </TitledBlock>
   );
 }
@@ -71,7 +67,7 @@ function TicketControls({ ticketId, controls }: { readonly ticketId: string; rea
 export function DetailControls({ ticketId, controls }: { readonly ticketId: string; readonly controls: DetailControlsModel }) {
   return (
     <>
-      {controls.mergeWait === undefined ? null : <MergeWaitControls ticketId={ticketId} mergeWait={controls.mergeWait} />}
+      {controls.mergeWait === undefined ? null : <MergeWaitFacts mergeWait={controls.mergeWait} />}
       {DetailControlsModelUtil.offersAnyTicketControl(controls) ? <TicketControls key={ticketId} ticketId={ticketId} controls={controls} /> : null}
     </>
   );

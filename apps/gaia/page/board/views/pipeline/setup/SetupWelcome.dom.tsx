@@ -1,6 +1,6 @@
 /**
- * The welcome, the setup landing of a forge with no pipeline: only the onboarding, the steps the setup walks, Start with the agent sending nothing,
- * and the agent's program, an unreadable `pipeline.json` and waiting tickets.
+ * The welcome, the setup landing of a forge with no pipeline: only the onboarding, the steps the setup walks, Start with the agent opening it,
+ * and the agent's program, an applied version that cannot be read and waiting tickets.
  */
 import { cleanup, screen, within } from '@testing-library/react';
 import {
@@ -12,7 +12,7 @@ import {
 
 import type { BoardDocument }                                                     from '../../../../@types/board/BoardDocument.ts';
 import { EXAMPLE_AGENT_PROGRAM_PATH }                                             from '../../../testing/AgentFixture.ts';
-import { fakeControls }                                                           from '../../../testing/FakeControls.ts';
+import { clickSettled, fakeControls, SENT_COMMAND_VERSION }                       from '../../../testing/FakeControls.ts';
 import { onBoard }                                                                from '../../../testing/OnBoard.ts';
 import { pipelineBoardStateOf, pipelineViewServicesOf, type PipelineFixtureName } from '../../../testing/PipelineFixture.ts';
 import { PipelineView }                                                           from '../PipelineView.tsx';
@@ -43,19 +43,25 @@ describe('the welcome', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  test('lists the steps the setup walks, numbered, each with what it decides, the agent first and current', () => {
+  test('lists the steps the setup walks, numbered, each with what it decides, Billing with the agent first and current', () => {
     renderWelcome('landing-found');
     const steps = within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem');
-    expect(steps.map((step) => step.querySelector('.board-pipeline-welcome-step-number')?.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
-    expect(steps[0]?.textContent).toContain('AgentThe coding agent every job runs.');
-    expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual(['step', null, null, null, null, null]);
+    expect(steps.map((step) => step.querySelector('.board-pipeline-welcome-step-number')?.textContent)).toEqual(['1', '2', '3', '4', '5']);
+    expect(steps[0]?.textContent).toContain('BillingThe coding agent every job runs, and how its work is paid for.');
+    expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual(['step', null, null, null, null]);
   });
 
-  test('its one way in, Start with the agent, leads to the agent step that starts the setup and sends nothing', () => {
+  test('its one way in, Start with the agent, opens the setup with no agent named and shows Billing', async () => {
     const controls = renderWelcome('landing-found');
-    expect(screen.getByRole('link', { name: 'Start with the agent' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/agent');
-    expect(screen.queryByRole('button', { name: 'Continue to billing' })).toBeNull();
-    expect(controls.sent).toEqual([]);
+    await clickSettled(screen.getByRole('button', { name: 'Start with the agent' }));
+    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-start', replacesUnreadablePipeline: false }]);
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/billing');
+  });
+
+  test('over an unreadable pipeline the start says the setup replaces it', async () => {
+    const controls = renderWelcome('A0-unreadable');
+    await clickSettled(screen.getByRole('button', { name: 'Start with the agent' }));
+    expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-start', replacesUnreadablePipeline: true }]);
   });
 
   test('says where forge found the agent\'s program, or that it found none', () => {
@@ -64,10 +70,10 @@ describe('the welcome', () => {
     expect(screen.getByText(EXAMPLE_AGENT_PROGRAM_PATH)).toBeDefined();
     cleanup();
     renderWelcome('landing-nothing-found');
-    expect(screen.getByText('Forge found no Example Agent program yet. You choose it in the first step.')).toBeDefined();
+    expect(screen.getByText('Forge found no Example Agent program yet. You choose it at Billing.')).toBeDefined();
   });
 
-  test('names an unreadable pipeline.json with its reason', () => {
+  test('names an applied version that cannot be read with its reason', () => {
     renderWelcome('A0-unreadable');
     expect(screen.getByRole('status').textContent).toContain('gates[1] has no run line');
   });

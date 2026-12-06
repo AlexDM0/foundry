@@ -236,10 +236,15 @@ function runnableLineOf(
 /** Line ends that ran nothing to time: no Talos took the line, or its process never started. */
 const END_REASONS_OF_NO_RUN: ReadonlySet<GateProcessRun['endReason']> = new Set(['talos-unavailable', 'spawn-failed']);
 
-/** The step's run with its run time, as its `pipeline-step-ran` record keeps it; none for a line that never ran. */
-function stepRunsOf(stepKind: PipelineStepKind, stepName: string, run: Pick<GateProcessRun, 'endReason' | 'runMilliseconds'>, passed: boolean): PipelineStepRun[] {
+/**
+ * The step's run with its run time, as its `pipeline-step-ran` record keeps it, ending as `outcome` judged it unless Talos stopped it at
+ * its bound; none for a line that never ran.
+ */
+function stepRunsWithOutcome(
+  stepKind: PipelineStepKind, stepName: string, run: Pick<GateProcessRun, 'endReason' | 'runMilliseconds'>, outcome: GateOutcome,
+): PipelineStepRun[] {
   if (END_REASONS_OF_NO_RUN.has(run.endReason)) return [];
-  const ending = run.endReason === 'time-bound' ? 'time-bound' : passed ? 'passed' : 'failed';
+  const ending = run.endReason === 'time-bound' ? 'time-bound' : outcome;
   return [{
     stepKind, stepName, runMilliseconds: run.runMilliseconds, ending
   }];
@@ -314,14 +319,26 @@ function prepareFailureOutputOf(shellLine: ShellLine, run: ShellExitReport & { o
   return trackedChanges === '' ? null : trackedChanges;
 }
 
-/** What a gate's judgement reads of its run. */
-type JudgedRun = ShellExitReport & Pick<GateProcessRun, 'output'>;
+/** What a gate's judgement reads of its run; a run read without its end reason is judged by its exit alone. */
+type JudgedRun = ShellExitReport & Pick<GateProcessRun, 'output'> & { endReason?: GateProcessRun['endReason'] };
+
+/** A line Talos stopped at the run's own stop could not run, whatever its exit reads: it is never red and counts against nothing. */
+function lineRanPastTheStop(run: Pick<JudgedRun, 'endReason'>): boolean {
+  return run.endReason === 'time-bound';
+}
 
 /** A gate passes only when it exits 0 and leaves the tree unchanged. */
 function gateOutcomeOf(shellLine: ShellLine, run: JudgedRun, trackedChanges = ''): GateOutcome {
+  if (lineRanPastTheStop(run)) return 'cannot-run';
   const exitMeaning = shellLine.exitMeaningOf(run);
   if (exitMeaning === 'cannot-run') return 'cannot-run';
   return exitMeaning === 'passed' && trackedChanges === '' ? 'passed' : 'failed';
+}
+
+/** A prepare step that did not pass could not run when its exit says so, and otherwise failed, as a gate's exit is read. */
+function prepareOutcomeOf(shellLine: ShellLine, run: ShellExitReport, failureOutput: string | null): GateOutcome {
+  if (failureOutput === null) return 'passed';
+  return shellLine.exitMeaningOf(run) === 'cannot-run' ? 'cannot-run' : 'failed';
 }
 
 /** A gate that passed but changed the tree reports the diff; any other run its own output. */
@@ -349,8 +366,8 @@ function prepareConfinementOf(gates: readonly PipelineGate[]): GateConfinement {
 }
 
 /**
- * A prepare step that does not pass, or changes a tracked file, is a setup failure, never a red gate; Hephaestus never runs a gate's
- * `fix`. A phase with no gates passes at once: its prepare steps would prepare for nothing.
+ * A prepare step that does not pass, or changes a tracked file, is a setup failure, never a red gate, and one past the run's stop could
+ * not run; Hephaestus never runs a gate's `fix`. A phase with no gates passes at once: its prepare steps would prepare for nothing.
  */
 async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict> {
   if (request.gates.length === 0) return {
@@ -379,8 +396,14 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
       childFolder:       stepFolderOf(request.childFolder, 'prepare', stepIndex),
       ...listeners,
     });
+    if (lineRanPastTheStop(run)) {
+      stepRuns.push(...stepRunsWithOutcome('prepare', step.name, run, 'cannot-run'));
+      return {
+        outcome: 'cannot-run', gate: step.name, output: run.output, gatesRun: [], cacheReports: [], stepRuns
+      };
+    }
     const failureOutput = prepareFailureOutputOf(shellLine, run, request.directory);
-    stepRuns.push(...stepRunsOf('prepare', step.name, run, failureOutput === null));
+    stepRuns.push(...stepRunsWithOutcome('prepare', step.name, run, prepareOutcomeOf(shellLine, run, failureOutput)));
     if (failureOutput !== null) return {
       outcome: 'setup-failed', step: step.name, output: failureOutput, gatesRun: [], cacheReports: [], stepRuns
     };
@@ -416,7 +439,7 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
     cacheReports.push({ gateName: gate.name, cacheReport: run.cacheReport });
     const trackedChanges = trackedChangesOf(request.directory);
     const outcome = gateOutcomeOf(shellLine, run, trackedChanges);
-    stepRuns.push(...stepRunsOf('gate', gate.name, run, outcome === 'passed'));
+    stepRuns.push(...stepRunsWithOutcome('gate', gate.name, run, outcome));
     if (outcome !== 'passed') return {
       outcome, gate: gate.name, output: gateErrorOutputOf(shellLine, run, trackedChanges), gatesRun, cacheReports, stepRuns
     };
@@ -429,6 +452,7 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
 export const GateRun = Object.freeze({
   gateEnvironmentOf,
   gateOutcomeOf,
+  lineRanPastTheStop,
   gateErrorOutputOf,
   prepareFailureOutputOf,
   gateDirectoryOf,
@@ -441,7 +465,8 @@ export const GateRun = Object.freeze({
   takeCacheReport,
   recordedStatusOf,
   timeBoundLineOf,
-  stepRunsOf,
+  stepRunsWithOutcome,
+  prepareOutcomeOf,
   stepFolderOf,
   runnableLineOf,
   runGate,
