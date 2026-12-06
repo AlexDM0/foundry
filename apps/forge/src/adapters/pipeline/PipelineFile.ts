@@ -1,7 +1,7 @@
 /**
- * A setup record's draft, a pipeline in the shape it keeps: a document that cannot be mapped whole is `malformed` and one of an earlier
- * version, or one that still holds entities or proto-track gate sets, `older`, never a throw. Beside it, the validation of the record: a
- * stored definition with its issued identifiers, and the board settings.
+ * The validation of the pipeline record's stored parts: a definition with its issued identifiers, and the board settings with the billing
+ * and the agent a setup record also keeps. A part that cannot be mapped whole is `malformed`, board settings of an earlier format `older`,
+ * never a throw.
  */
 import { posix, win32 } from 'node:path';
 
