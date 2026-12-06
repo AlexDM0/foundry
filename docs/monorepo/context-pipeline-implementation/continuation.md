@@ -65,9 +65,12 @@ Stage 9 (`cut-stage-9.md`) has 17 packages. Two are left, in this order:
 
 Then stage 9's close: `bun run verify`, `verify:integration`, `stage-9-leftovers.md`, the README, and the run is done.
 
-**Why it was slow overnight.** 9.M's builder opened a local screenshot page with the in-app browser at 23:18 and that
-call waited until 06:29, most likely on a browser permission prompt nobody could answer. A painting agent should use the
-`verify-html-page` skill (headless Chrome, no prompt) or the visual specs, not the browser pane; tell 9.M and 9.P so.
+**Why it was slow overnight.** From 00:18 to 07:29 (local time) 9.M's builder waited on a permission prompt for access
+to the evidence folder, `.claude/.evidence/` of the main checkout, which lies outside the package's worktree; nobody
+was there to answer it. It cost time, not tokens: nothing else ran after 02:40. Before 9.M and 9.P paint again, User
+allows that folder (for example a permission rule for `/Users/alexdemulder/development/forge/.claude/.evidence/**` in
+the project's or User's Claude settings), or a painting agent is told to answer "the folder is not allowed" by keeping
+its probes in its own worktree's `.claude/.evidence/` (gitignored there too) and naming that path in its report.
 
 **To go on**, either:
 
@@ -169,6 +172,7 @@ section 4: build without questions, record readings in run-readings.md, run veri
 unasked at the stage's end, commits on the run's branch and its package branches only, never main, never a
 push. Finish stage 9: 9.M from its branch (continue, do not start again), its two fixing reviewers and its
 merge, then 9.P, then the stage's close, with the build, review and integrate steps of
-workflows/context-pipeline-stages.js. Painting agents use the verify-html-page skill or the visual specs,
-never the browser pane.
+workflows/context-pipeline-stages.js. First check that the main checkout's .claude/.evidence/ is allowed
+without a prompt (continuation.md section 3); a painting agent that is refused it keeps its probes in its own
+worktree's .claude/.evidence/ and names the path in its report.
 ```
