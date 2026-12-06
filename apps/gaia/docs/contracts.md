@@ -207,8 +207,8 @@ draft's edit, undo and discard and `pipeline-constitution-edit` (`gaiaBoardComma
 `prepareStepStatistics` and an Apply's reason `board-document-on-main` (`gaiaPipelineRecord` 2); and a board artifact committed outside
 a version names its commit's author and time (`gaiaBoardArtifacts` 2). No route version changes.
 
-Gaia 4.21 supports forge 7.9, whose one change is its answer to a `gate` command, which Gaia does not read: no route, no page
-contract and no Gaia version changes.
+Gaia 4.21 supports forge 7.9, whose one change is its answer to a command that changes the applied pipeline or the board settings,
+which Gaia does not read: no route, no page contract and no Gaia version changes.
 
 ## Versioned contracts
 

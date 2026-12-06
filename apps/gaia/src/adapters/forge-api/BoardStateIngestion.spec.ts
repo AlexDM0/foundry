@@ -251,6 +251,7 @@ describe('boardOf, on a board a run drove past a build and a review', () => {
     expect(movedPast?.codeApproval?.stage).toBe('moved-by-hand');
     expect(movedPast?.codeApproval?.summary?.commitsBehind).toBe(1);
     const branchCommit = movedPast?.codeApproval?.summary?.branchCommit;
+    expect(branchCommit).toEqual(expect.any(String));
     expect(movedPast?.movesByHand).toMatchObject([
       {
         move: 'move-past-approval', approval: 'approve-the-code', commit: branchCommit, by: 'USER', reason: 'Example: reviewed outside forge.'

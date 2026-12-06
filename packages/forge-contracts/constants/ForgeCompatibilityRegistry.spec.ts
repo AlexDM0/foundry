@@ -26,7 +26,7 @@ const BOARD_DOCUMENTS_FORGE: SystemVersion = { major: 7, minor: 5 };
 const TICKET_CODE_CHANGE_FORGE: SystemVersion = { major: 7, minor: 6 };
 const SETUP_STEPS_FORGE: SystemVersion = { major: 7, minor: 7 };
 
-/** Forge 7.9 answers a `gate` command with the pipeline the `gate` verbs print, so it keeps nothing for a client of an earlier minor. */
+/** Forge 7.9 answers each command that changes the applied pipeline with the pipeline the `gate` verbs print, and keeps no earlier minor's client. */
 const GATE_ANSWER_FORGE: SystemVersion = { major: 7, minor: 9 };
 const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 10 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
@@ -94,7 +94,7 @@ describe('forge\'s compatibility registry', () => {
     expect(CompatibilityRegistryUtil.inconsistenciesOf(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS)).toEqual([]);
   });
 
-  test('forge 7.9 is current, and its minimum supported: no client of an earlier minor reads its answer to a gate command', () => {
+  test('forge 7.9 is current, and its minimum supported: it changed the answer to a pipeline command and keeps no client of an earlier minor', () => {
     expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: GATE_ANSWER_FORGE, minimumSupported: GATE_ANSWER_FORGE });
   });
 
