@@ -32,6 +32,12 @@ branch `claude/forge-context-pipeline-eb2941-5-A` to `-5-O` is fully merged, and
 (`c7d123c32` to `544fa5c3c`), checked green (`stage-5-leftovers.md`, items 27 to 33); its three new forge and contract
 items go to stage 9's close. It changes nothing above: resume in stage 9 with 9.M.
 
+The same restart then cut stage 6 again. `cut-stage-6.md` is kept as it was made final (`5ca98df1b`, with decision 183
+and the dependency graph of its section 2), with its section 9 for this check: the draft cut's branch was merged before
+(`26269f9c0`), every branch `claude/forge-context-pipeline-eb2941-6-A` to `-6-P` is fully merged, the stage closed at
+`4ebbb84d7` (`stage-6-leftovers.md`), and stage 5's second pass sent no item to stage 6. A second pass of 6.A to 6.P
+reviews each package again in the cut's order. It changes nothing above: resume in stage 9 with 9.M.
+
 ## Status
 
 One line per package. "Open" is not started; "Waits" names the questions of the handoff's section 9 it waits for.
@@ -574,7 +580,8 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
 ### Stage 6. Forge's own steps, instructions and gates
 
 The cut of stage 6 into packages, with their worktrees, files, lines and dependencies, is
-[`cut-stage-6.md`](cut-stage-6.md). B5, A3, D20 and D12 are settled by decision 163.
+[`cut-stage-6.md`](cut-stage-6.md). B5, A3, D20 and D12 are settled by decision 163. Every package below is built and merged;
+the cut was kept at the restart of 6 December (its section 9), and a second pass reviews each package again.
 
 - 6.A Instructions: built on `claude/forge-context-pipeline-eb2941-6-A`, cut from C6, on its reviewed note
   [`6A-instructions.md`](6A-instructions.md). Every agent's instructions are one document, its role brief: a board's
