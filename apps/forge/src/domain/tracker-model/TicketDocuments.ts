@@ -527,8 +527,7 @@ export class TicketDocuments {
     const head = TicketDocumentVersionUtil.headOf(document);
     if (head === null) return { changed: false, logged: [] };
     const spec = EditedDocumentUtil.documentOfKind(documents, 'spec');
-    const approvedSpecHeadHash = spec === null ? null : TicketDocumentVersionUtil.approvedHeadHashOf(spec);
-    if (document.kind === 'plan' && approvedSpecHeadHash === null) throw new BoardRefusal({ reason: 'plan-before-approved-spec', ticketId: ticket.frontmatter.id });
+    this.refuseAPlanBeforeItsSpecIsApproved(inHand);
     this.refuseADocumentWithOpenQuestions(inHand);
     const signedOff: LogRecord[] = [];
     if (by === 'person') {
@@ -549,6 +548,20 @@ export class TicketDocuments {
       }
     }, at);
     return { changed: true, logged: [...signedOff, approved, ...this.readyWhenBothApproved(inHand, bodyGapsOf, at)] };
+  }
+
+  /**
+   * A sign-off at the approval of a spec or a plan, of any file of its list, is refused where User's approve of that document is: a spec
+   * whose head holds no numbered Acceptance, a plan before its spec is approved, and a document with open questions.
+   */
+  refuseASignOffAtTheApprovalOfADocument(ticketId: string, approvalRowId: string, bodyGapsOf: BodyGapsOf): void {
+    const document = TICKET_DOCUMENT_KINDS.find((kind) => EditedDocumentUtil.APPROVAL_ROW_OF_DOCUMENT[kind] === approvalRowId);
+    if (document === undefined) return;
+    const inHand = this.requireDocument(ticketId, document);
+    const head = TicketDocumentVersionUtil.headOf(inHand.document);
+    if (head !== null) this.refuseASpecWithoutNumberedAcceptance(inHand, head.contentHash, { bodyGapsOf });
+    this.refuseAPlanBeforeItsSpecIsApproved(inHand);
+    this.refuseADocumentWithOpenQuestions(inHand);
   }
 
   /**
@@ -847,7 +860,14 @@ export class TicketDocuments {
     });
   }
 
-  private refuseASpecWithoutNumberedAcceptance(inHand: DocumentInHand, contentHash: string, judges: DocumentMoveJudges): void {
+  private refuseAPlanBeforeItsSpecIsApproved(inHand: DocumentInHand): void {
+    if (inHand.document.kind !== 'plan') return;
+    const spec = EditedDocumentUtil.documentOfKind(inHand.documents, 'spec');
+    if (spec !== null && TicketDocumentVersionUtil.approvedHeadHashOf(spec) !== null) return;
+    throw new BoardRefusal({ reason: 'plan-before-approved-spec', ticketId: inHand.ticket.frontmatter.id });
+  }
+
+  private refuseASpecWithoutNumberedAcceptance(inHand: DocumentInHand, contentHash: string, judges: Pick<DocumentMoveJudges, 'bodyGapsOf'>): void {
     if (inHand.document.kind !== 'spec') return;
     if (!judges.bodyGapsOf(textOfContentHash(inHand.documents, contentHash)).includes('acceptance-unnumbered')) return;
     throw new BoardRefusal({ reason: 'spec-acceptance-unnumbered', ticketId: inHand.ticket.frontmatter.id });

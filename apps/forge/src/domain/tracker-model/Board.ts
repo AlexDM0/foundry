@@ -1456,12 +1456,15 @@ export class Board {
 
   /**
    * User's own `ticket ready`: a draft of the single ticket route enters the hook point after its ticket step, any other ticket commits. At
-   * ticket review it signs off the ticket's own document, and a ticket whose review still asks for another file waits for its sign-off.
+   * ticket review it signs off the ticket's own document, a held ticket is refused, and a ticket whose review still asks for another file
+   * waits for its sign-off.
    */
   readyTicketsOfUser(ticketIds: readonly string[], readinessGapsOf: (body: string) => readonly ReadinessGap[], at: string): TicketsReadied {
     const signedOff: LogRecord[] = [];
     const waiting = ticketIds.filter((ticketId) => {
       if (this.approvalSignOffs.approvalOfTicket(ticketId) !== 'approve-the-ticket') return false;
+      const reading = this.records.ticketRecordReadings.get(ticketId);
+      if (reading !== undefined && reading.verdict !== 'read') throw new BoardRefusal({ reason: 'ticket-record-unusable', ticketId, verdict: reading.verdict });
       const ownName = this.ticketArtifactMoves.ownDocumentNameOf(ticketId);
       const { files } = this.approvalSignOffs.waitOf(ticketId, 'approve-the-ticket');
       const own = ownName === null ? undefined : files.find((file) => ApprovalWaitUtil.subjectsAreOne(file.subject, { kind: 'artifact', fileName: ownName }));
@@ -1480,11 +1483,14 @@ export class Board {
 
   /**
    * User's sign-off of files at the approval the ticket waits at. The sign-off that passes the approval makes its move: a document of the
-   * Ticket phase is approved, ticket review readies the ticket; a hook done by User and Approve the code are left by the flow.
+   * Ticket phase is approved, ticket review readies the ticket; a hook done by User and Approve the code are left by the flow. At the approval
+   * of a spec or a plan it is refused where User's approve of that document is.
    */
   signOffAtApproval(
     ticketId: string, requested: readonly RequestedSignOff[] | 'every-open-file', bodyGapsOf: (body: string) => readonly ReadinessGap[], at: string,
   ): Logged & { changed: boolean } {
+    const waitingAt = this.approvalSignOffs.approvalOfTicket(ticketId);
+    if (waitingAt !== null) this.ticketDocumentRules.refuseASignOffAtTheApprovalOfADocument(ticketId, waitingAt, bodyGapsOf);
     const signed = this.approvalSignOffs.signOff(ticketId, requested, at);
     const changed = signed.logged.length > 0;
     if (!signed.passed) return { logged: signed.logged, changed };

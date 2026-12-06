@@ -166,6 +166,20 @@ describe('the approval while the question is open', () => {
     expect(refusalDetailOf(() => apply(fixture, { kind: 'ticket-document-agent-ready', jobId: 'J9', constitutionCommit: SNAPSHOT_COMMIT_FIXTURE })).reason)
       .toBe('document-has-open-questions');
   });
+
+  test('User\'s sign-off of the ready spec at its approval is refused too, and signs nothing', () => {
+    const fixture = boardFixture({
+      tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+      ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], readyAtNumber: 1 }])],
+      definition:      switchedDefinitionOf({ route: 'spec-then-plan' }),
+    });
+    fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
+    apply(fixture, QUESTION);
+    expect(fixture.board.approvalWaitOf('004')?.approvalRowId).toBe('approve-the-spec');
+    expect(refusalDetailOf(() => apply(fixture, { kind: 'ticket-sign-off', ticketReference: '004', signOffs: 'every-open-file' })).reason)
+      .toBe('document-has-open-questions');
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.approvals).toEqual([]);
+  });
 });
 
 describe('User\'s answer', () => {
