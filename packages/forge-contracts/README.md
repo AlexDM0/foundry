@@ -56,7 +56,7 @@ its own.
   version beside the old. An answer carries no per-endpoint version. The message protocols (the monitor stream and the board's
   streams) carry the system version in their handshake, and the monitor stream in every message.
 - **The compatibility registry** has one entry per thing forge keeps for clients of its versions: each versioned endpoint, and each
-  compatibility path that is no endpoint (none since forge 2.0; the minimum supported is 7.0). Each names
+  compatibility path that is no endpoint (none since forge 2.0; the minimum supported is 7.9). Each names
   the forge version that introduced it and the last whose clients still need it. An entry forge has not shipped yet is marked `authored`.
   A client calls, of each endpoint, the version the registry serves the forge version it is built for.
 - **The package version** (`package.json`) is this package's own semantic version. It says which types a build compiles against, never

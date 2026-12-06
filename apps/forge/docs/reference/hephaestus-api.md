@@ -851,11 +851,13 @@ commit waited; a board document's commit of no version with its `author` and `at
 released, so the minor rises; and no client built for an earlier minor is kept, so the minimum supported rises to 7.8. No endpoint
 changes its version, so the registry gains no entry.
 
-Forge 7.9 answers a `gate` command with the pipeline the `gate` verbs print (`docs/cli.md`, "The pipeline the `gate` verbs
-print"), where it answered the setup draft's old shape: `result.pipeline` holds `prepare`, `gates`, `phases`, `review` and
-`airlock` while the review phase is on, `approvals` with all four switches, `ticketWriting`, the board settings `billing`,
-`agent`, `tools` and `reach` where they are stored, and `assistant` as a boolean; no `version`, `constitution` or `agents`. A changed answer would raise the major; forge 7 is a
-major not yet released, so the minor rises, and no client built for an earlier minor is kept, so the minimum supported rises
+Forge 7.9 answers each command that changes the applied pipeline or the board settings, such as a `gate` write's
+`pipeline-gate-add` or `pipeline-assistant-set`, with the pipeline the `gate` verbs print (`docs/cli.md`, "The pipeline
+the `gate` verbs print"), where it answered the setup draft's old shape: `result.pipeline`
+holds `prepare`, `gates`, `phases`, `review` and `airlock` while the review phase is on, `approvals` with all four switches,
+`ticketWriting`, the board settings `billing`, `agent`, `tools` and `reach` where they are stored, and `assistant` as a
+boolean; no `version`, `constitution` or `agents`. A changed answer would raise the major; forge 7 is a major not yet
+released, so the minor rises, and no client built for an earlier minor is kept, so the minimum supported rises
 to 7.9. No endpoint changes its version, so the registry gains no entry.
 
 The system version is set by interoperability, never by a package's version:

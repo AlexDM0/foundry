@@ -2893,8 +2893,8 @@ Code's variables. A launch under a billing its vendor does not bill by starts no
 never the vendor's default: while that is `null`, it does not launch, and the next sweep tries again. With `billing`
 mode `api`,
 each session gets the key from that variable in Hephaestus's environment, and from nowhere else. The key must never
-go in a committed file, nor in `pipeline.json`, a ticket or any other file: set it at OS level, where Hephaestus
-starts.
+go in a committed file, nor in the board settings, a ticket's state or any other file: set it at OS level, where
+Hephaestus starts.
 
 - In every mode Hephaestus never passes its own `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` on to a session; in
   mode `api` it passes only `ANTHROPIC_API_KEY`, which Talos copies from its own environment as it starts the
@@ -3595,7 +3595,7 @@ The description, kept byte for byte.
 
 The frontmatter is a small YAML subset: a quoted value is a JSON string, an unquoted one is kept as text, and
 unknown keys, comments and blank lines are kept and written back after the CLI's own. Only the track's own moves write
-the track keys and `mergedToMainAt`; the branch name is never stored. Unlike a ticket's, every line
+the track keys and `mergedToMainAt`; the branch name is never stored. Every line
 starting with `#` is a comment, two or more hashes included. The closing fence is the first later `---` line, and a
 description edit leaves the frontmatter's bytes as they are.
 
