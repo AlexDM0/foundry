@@ -676,7 +676,9 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   [`run-readings.md`](run-readings.md), "6.M"; lines in `lines/6-M-to-6-K.md`, `6-M-to-6-C.md`, `6-M-to-6-G.md` and
   `6-M-unowned.md`. Open: the launch's reading of a copy committed while the main checkout is elsewhere, and one list
   of the copies' file names (6.G); the contract and Gaia (6.K); the rule file's sentences and the recording of a
-  removal (6.C); `docs/glossary.md` (unowned).
+  removal (6.C); `docs/glossary.md` (unowned). Reviewed again at `444c618d1` on the stage's merged work
+  (`reviews/6-M.md`, second pass): a spec now holds that an update of a written main line copy commits the copy alone
+  and leaves its origin; the opens above were since closed by 6.G, 6.K, 6.C and the stage 9 packages.
 - 6.G Agent steps at launch: built on `claude/forge-context-pipeline-eb2941-6-G`, cut after 6.D and 6.P. Each step's agent,
   the Ticket step's included, launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`): its model
   and effort, its Context (the files and the constitution it names, an entry only the route not taken delivers dormant)
