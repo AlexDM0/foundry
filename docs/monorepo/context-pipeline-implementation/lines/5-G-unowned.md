@@ -37,3 +37,12 @@ entry and why, and proposes the owner of the file's next change.
    it as stalled, against reading "User's stop and a session past its budget" (`run-readings.md`, 5.G). End a
    sessionless bring-up `bring-up-abandoned` with cause `stopped-by-user`, and decide whether its ticket is held, where
    the stop of a bring-up is wired. Proposed owner: 5.B.
+10. **The note review's late lines** (`lines/5-G-to-5-B.md` items 15 and 16, `lines/5-G-to-5-I.md` item 6) were
+    written after 5.B and 5.I were merged, so neither took them. Item 15 is settled otherwise: 5.B built "the code
+    last" (`code-approval-files-not-signed-off`, `run-readings.md`, 5.B), which [80] allows as well. Items 16 and 6
+    are built only in part [182]: `CodeApprovalMoves.approve` refuses a held ticket and the Playbook launches no
+    bring-up for it, but `reviewAsItIs`, `askBringUp` and `abandonStalledBringUp` do not refuse it, the Playbook's
+    `start-code-review` does not pass over it, `AirlockClaims.mergeCandidatesOf` does not leave it out, and the sweep
+    (`StaleGreenRegates.askAgainWhereTheBranchMoved`) asks its code again while it is held. Proposed owner: the close
+    of stage 9, for its leftovers, as 9.H and 9.A, which own `CodeApprovalMoves.ts`, `Playbook.ts`,
+    `AirlockClaims.ts` and the sweep after stage 5, are built.
