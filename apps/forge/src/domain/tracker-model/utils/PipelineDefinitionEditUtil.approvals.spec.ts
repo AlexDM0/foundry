@@ -17,8 +17,13 @@ const ISSUED: IssuedIdentifiers = { hooks: 0, gates: 2, prepareSteps: 1 };
 type EditedDefinition = ReturnType<typeof PipelineDefinitionEditUtil.definitionAfterEdit>;
 
 function editedBy(edits: readonly DraftEdit[]): EditedDefinition {
-  let edited: EditedDefinition = { definition: pipelineDefinitionFixture(), identifiersIssued: ISSUED, rows: [] };
-  for (const edit of edits) edited = PipelineDefinitionEditUtil.definitionAfterEdit(edited.definition, edited.identifiersIssued, edit);
+  let edited: EditedDefinition = {
+    definition: pipelineDefinitionFixture(), identifiersIssued: ISSUED, rows: [], problem: null
+  };
+  for (const edit of edits) {
+    edited = PipelineDefinitionEditUtil.definitionAfterEdit(edited.definition, edited.identifiersIssued, edit);
+    if (edited.problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem: edited.problem });
+  }
   return edited;
 }
 

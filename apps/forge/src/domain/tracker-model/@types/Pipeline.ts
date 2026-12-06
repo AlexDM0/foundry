@@ -1,15 +1,11 @@
 /**
- * The board's pipeline record: the applied versions of a definition, the one draft and the board settings. Beside it, the shape a setup
- * record's draft keeps, whose gates and steps are also the shape a gate run executes and records.
+ * The board's pipeline record: the applied versions of a definition, the one draft and the board settings; beside it, the shape a gate run
+ * executes and records a definition's gates and prepare steps in.
  */
-import type { TicketDocumentKind }      from './EditedDocument.ts';
 import type { GatePhase }               from './GatePhase.ts';
 import type { HookPointName }           from './HookPoint.ts';
 import type { AgentEffort, AgentModel } from './Ticket.ts';
 import type { StorageAdapterId }        from './TicketArtifact.ts';
-
-/** The format of a setup record's draft; a draft of any other is refused. */
-export const PIPELINE_FORMAT_VERSION = 5;
 
 export interface PipelineStep {
   name: string;
@@ -57,27 +53,6 @@ export const PIPELINE_AGENT_ROLES: readonly PipelineAgentRole[] = Object.freeze(
   'productOwner', 'specAgent', 'planAgent', 'builder', 'reviewer', 'reReviewer', 'conflictReReviewer', 'pipelineAgent', 'assistant',
 ]);
 
-export type InstructionEntry =
-  | { kind: 'constitution' }
-  | { kind: 'default-brief'; role: PipelineAgentRole }
-  /** A tracked path, or a path under the data folder. */
-  | { kind: 'file'; path: string };
-
-/**
- * Which version of a ticket document a role reads: `always` the approved head; `if-person-approved` the newest version a person approved,
- * only while it was approved on the spec version given; `never` none.
- */
-export type DocumentReadingRule = 'always' | 'if-person-approved' | 'never';
-
-export interface AgentStepSettings {
-  model?:        AgentModel;
-  effort?:       AgentEffort;
-  /** Read top to bottom; absent is the role's default list. */
-  instructions?: InstructionEntry[];
-  /** On the builder and the reviewer only; absent is the role's default (`DEFAULT_DOCUMENTS_OF_ROLE`). */
-  documents?:    Partial<Record<TicketDocumentKind, DocumentReadingRule>>;
-}
-
 /** Present means on: a re-review runs when the fixes change more than `thresholdLines` lines. */
 export interface ConditionalReReview {
   thresholdLines: number;
@@ -86,14 +61,6 @@ export interface ConditionalReReview {
 export interface PipelineReview {
   name:      string;
   reReview?: ConditionalReReview;
-}
-
-export interface PipelineAirlock {
-  reReview?: ConditionalReReview;
-}
-
-export interface PipelineConstitution {
-  path: string;
 }
 
 /**
@@ -130,43 +97,12 @@ export interface PipelineTool {
   path: string;
 }
 
-export interface Pipeline {
-  version:        typeof PIPELINE_FORMAT_VERSION;
-  prepare:        PipelineStep[];
-  /** Every gate, defined once; an empty list is no gates on purpose, which counts as set. */
-  gates:          PipelineGate[];
-  phases:         PipelinePhaseOrders;
-  /** Present: the review phase is on. */
-  review?:        PipelineReview;
-  /** The merge train. */
-  airlock?:       PipelineAirlock;
-  constitution?:  PipelineConstitution;
-  agents?:        Partial<Record<PipelineAgentRole, AgentStepSettings>>;
-  /** An absent `tickets`, `spec` or `plan` approval is on; an absent `merge` approval is off. */
-  approvals?:     Partial<Record<PipelineApproval, boolean>>;
-  /** Absent bills by subscription; not part of the pipeline hash, as `approvals` is not. */
-  billing?:       PipelineBilling;
-  /** The repository paths besides the project a ticket may change, each leading with `/`; absent reaches none. */
-  reach?:         string[];
-  /** Present: the board turned the Assistant on. Absent is off; not part of the pipeline hash, as `approvals` is not. */
-  assistant?:     true;
-  /** Absent: no agent is chosen, and no job launches. Not part of the pipeline hash, as `billing` is not. */
-  agent?:         PipelineAgent;
-  /**
-   * The programs whose folders an agent's search path holds; absent follows the pipeline, each program its gates, prepare steps and
-   * merge train run, found at each launch. Not part of the pipeline hash, as `billing` is not.
-   */
-  tools?:         PipelineTool[];
-  /** Absent is `one-ticket`. */
-  ticketWriting?: TicketWritingRoute;
-}
-
 /** The format of a pipeline version and of the definition a draft holds; a stored file of any other is refused. */
-export const PIPELINE_DEFINITION_FORMAT_VERSION = 9;
+export const PIPELINE_DEFINITION_FORMAT_VERSION = 10;
 
 export const BOARD_SETTINGS_FORMAT_VERSION = 1;
 
-export const PIPELINE_DRAFT_FORMAT_VERSION = 1;
+export const PIPELINE_DRAFT_FORMAT_VERSION = 3;
 
 /** The steps of forge, each a named field of its phase, keyed so that no rename moves it. */
 export type StepKey =
@@ -242,15 +178,49 @@ export interface TicketArtifactStorageChoice {
   adapterId: StorageAdapterId;
 }
 
+/** One entry of an agent step's Context: a file an earlier row delivers, by the exact text of its entry, or the constitution. */
+export type StepContextEntry =
+  | { kind: 'delivered-file'; fileName: string }
+  | { kind: 'constitution' };
+
+export const STEP_CONTEXT_ENTRY_KINDS: readonly StepContextEntry['kind'][] = Object.freeze(['delivered-file', 'constitution']);
+
 /** What every agent step holds; its kind is the step's, never chosen. */
 export interface AgentStep {
   name:     string;
   model:    AgentModel;
   effort:   AgentEffort;
+  context:  StepContextEntry[];
   delivers: DeliversEntry[];
 }
 
-export interface ReReviewStep extends AgentStep {
+/** Spec and Ticket: bound in turns only until their first delivery. */
+export interface DocumentAgentStep extends AgentStep {
+  turnsUntilFirstDelivery: number;
+}
+
+/** Whether the planner writes the plan alone, or in a conversation with User. */
+export type HowThePlanIsMade = 'the-planner-works-alone' | 'in-a-conversation-with-you';
+
+export const HOW_THE_PLAN_IS_MADE_CHOICES: readonly HowThePlanIsMade[] = Object.freeze(['the-planner-works-alone', 'in-a-conversation-with-you']);
+
+export interface PlanAgentStep extends DocumentAgentStep {
+  howThePlanIsMade: HowThePlanIsMade;
+}
+
+/** A bound over the turns of the builder's session; "Builder fixes the merge" is the same session, resumed. */
+export interface BuilderStep extends AgentStep {
+  boundTurns: number;
+}
+
+/** Without "A snapshot of the code" the reviewer makes no fix, and the builder takes the work it returns. */
+export interface ReviewerStep extends AgentStep {
+  boundTurns:   number;
+  readsTheCode: boolean;
+}
+
+/** Also the agent of the re-review after a conflict at Airlock merge. */
+export interface ReReviewStep extends ReviewerStep {
   /** A fix over this many lines is re-reviewed. */
   thresholdLines: number;
 }
@@ -302,14 +272,30 @@ export interface CodeApprovalStep extends ApprovalStep {
   askedAgainAfterMergeThresholdLines: number;
 }
 
-/** A step that only places gates, each by its id, in its own order. */
+/** What a gate step does at a red: returns the work to the last agent that worked on the code at most its count, or waits for User. */
+export type GateFailureAction =
+  | { kind: 'returns-the-work'; atMostTimes: number }
+  | { kind: 'halts-for-you' };
+
+export type GateFailureActionKind = GateFailureAction['kind'];
+
+export const GATE_FAILURE_ACTION_KINDS: readonly GateFailureActionKind[] = Object.freeze(['returns-the-work', 'halts-for-you']);
+
+/** A step that places gates, each by its id, in its own order. */
 export interface GateStep {
-  name:          string;
-  placedGateIds: GateId[];
+  name:           string;
+  placedGateIds:  GateId[];
+  whenAGateFails: GateFailureAction;
 }
 
-/** Never off: its gates are the merge train. */
+/** Build gates and Review gates: "Run build gates" and "Run review gates" switch the step. */
+export interface SwitchableGateStep extends GateStep {
+  enabled: boolean;
+}
+
+/** Never off: its gates are the merge train, which "Run merge gates" switches. */
 export interface AirlockMergeStep extends GateStep {
+  runMergeGates:                       boolean;
   /** Kept while the review phase is off, and then not run. */
   reReviewAfterConflictThresholdLines: number;
 }
@@ -317,23 +303,23 @@ export interface AirlockMergeStep extends GateStep {
 /** Both routes are kept at once, so a route switch loses nothing. */
 export interface TicketPhase {
   route:          TicketRoute;
-  spec:           AgentStep;
+  spec:           DocumentAgentStep;
   specApproval:   SwitchableApprovalStep;
-  plan:           AgentStep;
+  plan:           PlanAgentStep;
   planApproval:   SwitchableApprovalStep;
-  ticket:         AgentStep;
+  ticket:         DocumentAgentStep;
   ticketApproval: SwitchableApprovalStep;
 }
 
 export interface BuildPhase {
-  builder:    AgentStep;
-  buildGates: GateStep;
+  builder:    BuilderStep;
+  buildGates: SwitchableGateStep;
 }
 
 export interface ReviewPhase {
   enabled:     boolean;
-  reviewGates: GateStep;
-  reviewer:    AgentStep;
+  reviewGates: SwitchableGateStep;
+  reviewer:    ReviewerStep;
   reReview:    ReReviewStep;
 }
 
@@ -485,16 +471,18 @@ export const APPLIED_THROUGH_CHANNELS: readonly AppliedThrough[] = Object.freeze
 
 /** One applied version, written once and never rewritten; the applied version is the highest number. */
 export interface PipelineVersionRecord {
-  formatVersion:     typeof PIPELINE_DEFINITION_FORMAT_VERSION;
-  versionNumber:     number;
-  appliedAt:         string;
-  appliedBy:         UserId;
-  application:       PipelineApplicationKind;
-  appliedThrough:    AppliedThrough;
+  formatVersion:        typeof PIPELINE_DEFINITION_FORMAT_VERSION;
+  versionNumber:        number;
+  appliedAt:            string;
+  appliedBy:            UserId;
+  application:          PipelineApplicationKind;
+  appliedThrough:       AppliedThrough;
   /** Present on a rollback: the version whose definition this one copies. */
-  rolledBackTo?:     number;
-  identifiersIssued: IssuedIdentifiers;
-  definition:        PipelineDefinition;
+  rolledBackTo?:        number;
+  identifiersIssued:    IssuedIdentifiers;
+  definition:           PipelineDefinition;
+  /** The commit that brought the board documents the version changed to the main line; null where it changed none. */
+  boardDocumentsCommit: string | null;
 }
 
 /** The forge's settings that no version holds: set by their own commands, outside any draft. */
@@ -533,7 +521,10 @@ export type DraftEditKind =
   | 'add-hook'
   | 'save-hook'
   | 'move-hook'
-  | 'remove-hook';
+  | 'remove-hook'
+  | 'write-board-document'
+  | 'copy-instructions'
+  | 'return-instructions-to-default';
 
 export const DRAFT_EDIT_KINDS: readonly DraftEditKind[] = Object.freeze([
   'set-ticket-route',
@@ -555,16 +546,23 @@ export const DRAFT_EDIT_KINDS: readonly DraftEditKind[] = Object.freeze([
   'save-hook',
   'move-hook',
   'remove-hook',
+  'write-board-document',
+  'copy-instructions',
+  'return-instructions-to-default',
 ]);
 
 export type PhaseWithASwitch = 'ticket' | 'review' | 'merge';
 
-export type RowReference =
+/** A row of the definition: what a dialog and a reader name. */
+export type DefinitionRowReference =
   | { kind: 'step'; stepKey: StepKey }
   | { kind: 'hook'; hookId: HookId }
   | { kind: 'gate'; gateId: GateId }
   | { kind: 'prepare-step'; prepareStepId: PrepareStepId }
   | { kind: 'phase'; phase: PhaseWithASwitch };
+
+/** A row a change names: one of the definition, or a board document the draft changes. */
+export type RowReference = DefinitionRowReference | { kind: 'board-document'; document: BoardDocument };
 
 export type DraftAuthor = 'user' | 'pipeline-agent';
 
@@ -580,6 +578,104 @@ export interface DraftChange {
 
 export type PipelineDraftPurpose = 'edit' | 'setup';
 
+/** The step agents whose instructions a board may copy and change. */
+export type CopyableAgentStep = Extract<StepKey, 'spec' | 'ticket' | 'plan' | 'builder' | 'reviewer' | 're-review'>;
+
+export const COPYABLE_AGENT_STEPS: readonly CopyableAgentStep[] = Object.freeze(['spec', 'ticket', 'plan', 'builder', 'reviewer', 're-review']);
+
+/** A board document the draft may change: the constitution, a copy of a step agent's instructions, or an agent hook's own instructions. */
+export type BoardDocument =
+  | { kind: 'constitution' }
+  | { kind: 'instructions-copy'; agentStep: CopyableAgentStep }
+  | { kind: 'hook-instructions'; hookId: HookId };
+
+export type BoardDocumentKind = BoardDocument['kind'];
+
+export const BOARD_DOCUMENT_KINDS: readonly BoardDocumentKind[] = Object.freeze(['constitution', 'instructions-copy', 'hook-instructions']);
+
+/**
+ * What the draft does to a board document: its text written, a copy of forge's default with the default's text and hash it was copied from,
+ * or its removal.
+ */
+export type BoardDocumentChangeOfText =
+  | { kind: 'write'; markdown: string }
+  | { kind: 'copy-from-default'; markdown: string; copiedFromDefaultMarkdown: string; copiedFromDefaultHash: string }
+  | { kind: 'remove' };
+
+export type BoardDocumentChangeOfTextKind = BoardDocumentChangeOfText['kind'];
+
+export const BOARD_DOCUMENT_CHANGE_OF_TEXT_KINDS: readonly BoardDocumentChangeOfTextKind[] = Object.freeze(['write', 'copy-from-default', 'remove']);
+
+/** No version's content: it reaches the main line only with the version "Update pipeline" applies. */
+export interface BoardDocumentChange {
+  document:            BoardDocument;
+  change:              BoardDocumentChangeOfText;
+  /** The main line's blob of the document when the change started; null where the main line held none. */
+  mainBlobWhenStarted: string | null;
+}
+
+/** The dialog a left dialog was: a row's own, or one that adds a row and has none yet. */
+export type LeftDialogOrigin =
+  | { kind: 'row'; row: DefinitionRowReference }
+  | { kind: 'add-a-hook'; hookPoint: HookPointName; reservedHookId: HookId }
+  | { kind: 'new-gate'; placeInGateStep: Extract<StepKey, 'build-gates' | 'review-gates' | 'airlock-merge'> | null }
+  | { kind: 'add-a-prepare-step' };
+
+export type LeftDialogOriginKind = LeftDialogOrigin['kind'];
+
+export const LEFT_DIALOG_ORIGIN_KINDS: readonly LeftDialogOriginKind[] = Object.freeze(['row', 'add-a-hook', 'new-gate', 'add-a-prepare-step']);
+
+/**
+ * A dialog that led to another, kept with its unsaved values so coming back shows it as it was left: no change, never counted, never
+ * applied. The values are the edit its primary would send, unchecked until it is sent.
+ */
+export interface LeftDialog {
+  dialog:      LeftDialogOrigin;
+  unsavedEdit: Readonly<Record<string, unknown>>;
+}
+
+/** Why the main line holds the board documents' commit of an update, or refused it: stored codes, worded only for display. */
+export type BoardDocumentsCommitReason =
+  | 'not-on-target-branch'
+  | 'dirty-checkout'
+  | 'target-file-held'
+  | 'git-failed'
+  | 'constitution-commit-unsigned'
+  | 'constitution-commit-unexpected-paths'
+  | 'constitution-moved'
+  | 'board-document-on-main';
+
+export const BOARD_DOCUMENTS_COMMIT_REASONS: readonly BoardDocumentsCommitReason[] = Object.freeze([
+  'not-on-target-branch',
+  'dirty-checkout',
+  'target-file-held',
+  'git-failed',
+  'constitution-commit-unsigned',
+  'constitution-commit-unexpected-paths',
+  'constitution-moved',
+  'board-document-on-main',
+]);
+
+/** `waiting` for the main line's Airlock, `held` while the main checkout stops the commit's landing, `refused` once the commit could not be made. */
+export type PipelineUpdateRequestState = 'waiting' | 'held' | 'refused';
+
+export const PIPELINE_UPDATE_REQUEST_STATES: readonly PipelineUpdateRequestState[] = Object.freeze(['waiting', 'held', 'refused']);
+
+/**
+ * "Update pipeline" of a draft whose board documents differ from the main line: the version waits for their one commit, which the main
+ * line's Airlock makes and lands, and is written in the hold that lands it. A refused request stays to say why, until the next edit or update.
+ */
+export interface PipelineUpdateRequest {
+  through:       AppliedThrough;
+  state:         PipelineUpdateRequestState;
+  /** Null while waiting. */
+  reason:        BoardDocumentsCommitReason | null;
+  /** The main checkout's files that stop the landing while held; empty otherwise. */
+  blockingFiles: string[];
+  /** Git's own text of a refused commit; null otherwise. */
+  gitFailure:    string | null;
+}
+
 /** The one draft of edit mode, setup and the `gate` verbs; it holds a whole definition, so one of another definition format is refused. */
 export interface PipelineDraftRecord {
   formatVersion:           typeof PIPELINE_DRAFT_FORMAT_VERSION;
@@ -593,6 +689,31 @@ export interface PipelineDraftRecord {
   definition:              PipelineDefinition;
   /** Emptied whenever the draft no longer differs from its base. */
   changes:                 DraftChange[];
+  boardDocumentChanges:    BoardDocumentChange[];
+  leftDialogs:             LeftDialog[];
+  /** Written only while "Update pipeline" waits for the board documents' commit, or was refused it. */
+  updateRequest?:          PipelineUpdateRequest;
+  /** Written only once User started the pipeline agent beside a board document of the edit draft. */
+  documentAgent?:          PipelineDocumentAgent;
+}
+
+/** How the pipeline agent beside a board document writes it: each write held for User's word, or saved at once. */
+export type DocumentAgentWrites = 'ask-first' | 'auto-apply';
+
+export const DOCUMENT_AGENT_WRITES: readonly DocumentAgentWrites[] = Object.freeze(['ask-first', 'auto-apply']);
+
+/** The agent's write held under "Ask first", the whole text of its document, until User applies or discards it. */
+export interface ProposedDocumentEdit {
+  markdown: string;
+  at:       string;
+}
+
+/** The pipeline agent User started beside one board document of the edit draft, with how it writes and its held write. */
+export interface PipelineDocumentAgent {
+  jobId:        string;
+  document:     BoardDocument;
+  writes:       DocumentAgentWrites;
+  proposedEdit: ProposedDocumentEdit | null;
 }
 
 /** One row of the run order: a step, a fixed row, or the hook point between rows. */

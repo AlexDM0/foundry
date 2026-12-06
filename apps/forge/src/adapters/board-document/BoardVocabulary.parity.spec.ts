@@ -5,8 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import type { CommentView, DocumentMessageSender, FreshStartDocument } from 'forge-contracts/ArtifactSessionDocuments';
 import {
   AGENT_EFFORTS,
+  AGENT_MODELS,
   GATE_PHASES,
   JOB_STATES,
   PIPELINE_AGENT_ROLES,
@@ -22,10 +24,8 @@ import {
   type DisplayState,
   type DocumentMessageState,
   type DocumentProposalState,
-  type DocumentReadingRule,
   type DocumentStanding,
   type DraftState,
-  type EffectChange,
   type GatePhase,
   type JobState,
   type PipelineAgentRole,
@@ -38,27 +38,18 @@ import {
   type TicketType,
   type TicketWritingRoute
 } from 'forge-contracts/BoardVocabulary';
-import type {
-  CommentView,
-  DocumentApprover,
-  DocumentAuthor,
-  DocumentMessageSender,
-  EffectReadingState,
-  EffectUnresolvedReason
-} from 'forge-contracts/TicketDocumentsDocument';
 
 import type {
   CommentView as ModelCommentView,
   DocumentMessageSender as ModelDocumentMessageSender,
   DocumentMessageState as ModelDocumentMessageState,
   DocumentProposalState as ModelDocumentProposalState,
+  FreshStart as ModelFreshStart,
   ProposalMode as ModelProposalMode
 } from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DraftState as ModelDraftState }          from '../../domain/tracker-model/@types/Draft.ts';
 import {
   TICKET_DOCUMENT_KINDS as MODEL_TICKET_DOCUMENT_KINDS,
-  type DocumentApprover as ModelDocumentApprover,
-  type DocumentAuthor as ModelDocumentAuthor,
   type DocumentStanding as ModelDocumentStanding,
   type TicketDocumentKind as ModelTicketDocumentKind
 } from '../../domain/tracker-model/@types/EditedDocument.ts';
@@ -67,7 +58,6 @@ import type { JobState as ModelJobState }                                     fr
 import {
   PIPELINE_AGENT_ROLES as MODEL_PIPELINE_AGENT_ROLES,
   TICKET_WRITING_ROUTES as MODEL_TICKET_WRITING_ROUTES,
-  type DocumentReadingRule as ModelDocumentReadingRule,
   type PipelineAgentRole as ModelPipelineAgentRole,
   type TicketWritingRoute as ModelTicketWritingRoute
 } from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -80,7 +70,7 @@ import type {
   TicketStatus as ModelTicketStatus,
   TicketType as ModelTicketType
 } from '../../domain/tracker-model/@types/Ticket.ts';
-import { AGENT_EFFORTS as MODEL_AGENT_EFFORTS }                                           from '../../domain/tracker-model/constants/AgentSettings.ts';
+import { AGENT_EFFORTS as MODEL_AGENT_EFFORTS, AGENT_MODELS as MODEL_AGENT_MODELS }       from '../../domain/tracker-model/constants/AgentSettings.ts';
 import { JOB_STATES as MODEL_JOB_STATES }                                                 from '../../domain/tracker-model/constants/JobStates.ts';
 import { TASK_STATUSES as MODEL_TASK_STATUSES, TICKET_STATUSES as MODEL_TICKET_STATUSES } from '../../domain/tracker-model/constants/Statuses.ts';
 import {
@@ -88,71 +78,56 @@ import {
   TICKET_SIZES as MODEL_TICKET_SIZES,
   TICKET_TYPES as MODEL_TICKET_TYPES
 } from '../../domain/tracker-model/constants/TicketFields.ts';
-import type {
-  EffectChange as ModelEffectChange,
-  EffectReadingState as ModelEffectReadingState,
-  EffectUnresolvedReason as ModelEffectUnresolvedReason
-} from '../../shared/@types/EffectReading.ts';
 
 /** `true` only when each union is assignable to the other; the brackets keep a union from being compared member by member. */
 type MutuallyAssignable<First, Second> = [First] extends [Second] ? ([Second] extends [First] ? true : false) : false;
 
 interface UnionAgreements {
-  readonly TicketStatus:           MutuallyAssignable<TicketStatus, ModelTicketStatus>;
-  readonly TaskStatus:             MutuallyAssignable<TaskStatus, ModelTaskStatus>;
-  readonly DisplayState:           MutuallyAssignable<DisplayState, ModelDisplayState>;
-  readonly TicketPriority:         MutuallyAssignable<TicketPriority, ModelTicketPriority>;
-  readonly TicketType:             MutuallyAssignable<TicketType, ModelTicketType>;
-  readonly TicketSize:             MutuallyAssignable<TicketSize, ModelTicketSize>;
-  readonly DraftState:             MutuallyAssignable<DraftState, ModelDraftState>;
-  readonly JobState:               MutuallyAssignable<JobState, ModelJobState>;
-  readonly GatePhase:              MutuallyAssignable<GatePhase, ModelGatePhase>;
-  readonly PipelineAgentRole:      MutuallyAssignable<PipelineAgentRole, ModelPipelineAgentRole>;
-  readonly AgentEffort:            MutuallyAssignable<AgentEffort, ModelAgentEffort>;
-  readonly AgentModel:             MutuallyAssignable<AgentModel, ModelAgentModel>;
-  readonly TicketWritingRoute:     MutuallyAssignable<TicketWritingRoute, ModelTicketWritingRoute>;
-  readonly TicketDocumentKind:     MutuallyAssignable<TicketDocumentKind, ModelTicketDocumentKind>;
-  readonly DocumentReadingRule:    MutuallyAssignable<DocumentReadingRule, ModelDocumentReadingRule>;
-  readonly ProposalMode:           MutuallyAssignable<ProposalMode, ModelProposalMode>;
-  readonly DocumentStanding:       MutuallyAssignable<DocumentStanding, ModelDocumentStanding>;
-  readonly DocumentMessageState:   MutuallyAssignable<DocumentMessageState, ModelDocumentMessageState>;
-  readonly DocumentProposalState:  MutuallyAssignable<DocumentProposalState, ModelDocumentProposalState>;
-  readonly EffectChange:           MutuallyAssignable<EffectChange, ModelEffectChange>;
-  readonly DocumentAuthor:         MutuallyAssignable<DocumentAuthor, ModelDocumentAuthor>;
-  readonly DocumentApprover:       MutuallyAssignable<DocumentApprover, ModelDocumentApprover>;
-  readonly DocumentMessageSender:  MutuallyAssignable<DocumentMessageSender, ModelDocumentMessageSender>;
-  readonly CommentView:            MutuallyAssignable<CommentView, ModelCommentView>;
-  readonly EffectReadingState:     MutuallyAssignable<EffectReadingState, ModelEffectReadingState>;
-  readonly EffectUnresolvedReason: MutuallyAssignable<EffectUnresolvedReason, ModelEffectUnresolvedReason>;
+  readonly TicketStatus:          MutuallyAssignable<TicketStatus, ModelTicketStatus>;
+  readonly TaskStatus:            MutuallyAssignable<TaskStatus, ModelTaskStatus>;
+  readonly DisplayState:          MutuallyAssignable<DisplayState, ModelDisplayState>;
+  readonly TicketPriority:        MutuallyAssignable<TicketPriority, ModelTicketPriority>;
+  readonly TicketType:            MutuallyAssignable<TicketType, ModelTicketType>;
+  readonly TicketSize:            MutuallyAssignable<TicketSize, ModelTicketSize>;
+  readonly DraftState:            MutuallyAssignable<DraftState, ModelDraftState>;
+  readonly JobState:              MutuallyAssignable<JobState, ModelJobState>;
+  readonly GatePhase:             MutuallyAssignable<GatePhase, ModelGatePhase>;
+  readonly PipelineAgentRole:     MutuallyAssignable<PipelineAgentRole, ModelPipelineAgentRole>;
+  readonly AgentEffort:           MutuallyAssignable<AgentEffort, ModelAgentEffort>;
+  readonly AgentModel:            MutuallyAssignable<AgentModel, ModelAgentModel>;
+  readonly TicketWritingRoute:    MutuallyAssignable<TicketWritingRoute, ModelTicketWritingRoute>;
+  readonly TicketDocumentKind:    MutuallyAssignable<TicketDocumentKind, ModelTicketDocumentKind>;
+  readonly ProposalMode:          MutuallyAssignable<ProposalMode, ModelProposalMode>;
+  readonly DocumentStanding:      MutuallyAssignable<DocumentStanding, ModelDocumentStanding>;
+  readonly DocumentMessageState:  MutuallyAssignable<DocumentMessageState, ModelDocumentMessageState>;
+  readonly DocumentProposalState: MutuallyAssignable<DocumentProposalState, ModelDocumentProposalState>;
+  readonly DocumentMessageSender: MutuallyAssignable<DocumentMessageSender, ModelDocumentMessageSender>;
+  readonly CommentView:           MutuallyAssignable<CommentView, ModelCommentView>;
+  readonly FreshStart:            MutuallyAssignable<FreshStartDocument, ModelFreshStart>;
 }
 
 const UNION_AGREEMENTS: UnionAgreements = {
-  TicketStatus:           true,
-  TaskStatus:             true,
-  DisplayState:           true,
-  TicketPriority:         true,
-  TicketType:             true,
-  TicketSize:             true,
-  DraftState:             true,
-  JobState:               true,
-  GatePhase:              true,
-  PipelineAgentRole:      true,
-  AgentEffort:            true,
-  AgentModel:             true,
-  TicketWritingRoute:     true,
-  TicketDocumentKind:     true,
-  DocumentReadingRule:    true,
-  ProposalMode:           true,
-  DocumentStanding:       true,
-  DocumentMessageState:   true,
-  DocumentProposalState:  true,
-  EffectChange:           true,
-  DocumentAuthor:         true,
-  DocumentApprover:       true,
-  DocumentMessageSender:  true,
-  CommentView:            true,
-  EffectReadingState:     true,
-  EffectUnresolvedReason: true,
+  TicketStatus:          true,
+  TaskStatus:            true,
+  DisplayState:          true,
+  TicketPriority:        true,
+  TicketType:            true,
+  TicketSize:            true,
+  DraftState:            true,
+  JobState:              true,
+  GatePhase:             true,
+  PipelineAgentRole:     true,
+  AgentEffort:           true,
+  AgentModel:            true,
+  TicketWritingRoute:    true,
+  TicketDocumentKind:    true,
+  ProposalMode:          true,
+  DocumentStanding:      true,
+  DocumentMessageState:  true,
+  DocumentProposalState: true,
+  DocumentMessageSender: true,
+  CommentView:           true,
+  FreshStart:            true,
 };
 
 function valuesOf(list: readonly string[]): string[] {
@@ -186,6 +161,7 @@ describe('the contract\'s vocabulary is the tracker model\'s', () => {
     expect([...GATE_PHASES]).toEqual([...MODEL_GATE_PHASES]);
     expect([...PIPELINE_AGENT_ROLES]).toEqual([...MODEL_PIPELINE_AGENT_ROLES]);
     expect([...AGENT_EFFORTS]).toEqual([...MODEL_AGENT_EFFORTS]);
+    expect([...AGENT_MODELS]).toEqual([...MODEL_AGENT_MODELS]);
     expect([...TICKET_WRITING_ROUTES]).toEqual([...MODEL_TICKET_WRITING_ROUTES]);
     expect([...TICKET_DOCUMENT_KINDS]).toEqual([...MODEL_TICKET_DOCUMENT_KINDS]);
   });

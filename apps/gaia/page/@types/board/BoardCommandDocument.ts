@@ -2,20 +2,27 @@
  * The body of a command a view of a forge's board posts to Gaia (`POST /api/v1/forges/<trackerId>/commands`): each kind under the forge's
  * own kind name, so a view reads as the Bridge's, with Gaia's payload. No view applies a command before the forge answers.
  */
-import type { PAGE_CONTRACT_VERSIONS }                                                         from '../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardPipelineAgentDocument, BoardToolRequestDocument }                           from './BoardAgentDocuments.ts';
-import type { BoardBillingDocument, BoardConstitutionSourcesDocument, BoardDraftEditDocument } from './BoardPipelineDocuments.ts';
-import type { BoardPipelineRecordCommandDocument }                                             from './BoardPipelineRecordDocuments.ts';
+import type { PAGE_CONTRACT_VERSIONS }                                             from '../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardPipelineAgentDocument, BoardToolRequestDocument }               from './BoardAgentDocuments.ts';
+import type { BoardBillingDocument }                                               from './BoardPipelineDocuments.ts';
+import type { BoardArtifactReferenceDocument, BoardPipelineRecordCommandDocument } from './BoardPipelineRecordDocuments.ts';
 import type {
-  BoardGatePhase,
+  BoardBringUpAbandonConfirm,
+  BoardCodeApprovalConfirm,
+  BoardDocumentAgentWrites,
   BoardJobStopMode,
   BoardProposalMode,
   BoardSetupStep,
-  BoardTicketDocumentKind,
   BoardTicketPriority,
   BoardTrackKind,
 } from './BoardVocabulary.ts';
-import type { BoardCommentAnchorDocument } from './TicketDocumentsDocument.ts';
+import type { BoardCommentAnchorDocument } from './TicketArtifactsDocuments.ts';
+
+/** One file a sign-off names: its name, or `null` for the code, at the version User saw; `null` signs the current one. */
+export interface BoardTicketSignOffDocument {
+  readonly file:    string | null;
+  readonly version: string | null;
+}
 
 /** A chart axis: each bound a timestamp, `start`, `now` or a signed offset from now. */
 export type BoardChartRangeDocument =
@@ -65,14 +72,15 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
   | { readonly kind: 'concurrency-set'; readonly limit: number }
   | { readonly kind: 'interrupted-work-resume'; readonly target: BoardResumeTargetDocument }
   | { readonly kind: 'chart-range-set'; readonly range: BoardChartRangeDocument }
+  /**
+   * The user's moves at Approve the code: approve the code at the branch's commit with the review's notes as written, `confirmed` naming each
+   * fact the user confirmed; bring the branch up to date first, or run a stalled bring-up again; review it as it is; go back from a stall.
+   */
+  | { readonly kind: 'code-approve'; readonly ticketId: string; readonly notes: string; readonly confirmed: readonly BoardCodeApprovalConfirm[] }
+  | { readonly kind: 'code-bring-up'; readonly ticketId: string }
+  | { readonly kind: 'code-bring-up-abandon'; readonly ticketId: string; readonly confirmed: readonly BoardBringUpAbandonConfirm[] }
+  | { readonly kind: 'code-review-as-it-is'; readonly ticketId: string }
   | { readonly kind: 'decision-answer'; readonly decisionId: string; readonly answer: BoardAnswerFormDocument }
-  | {
-    readonly kind:     'gate-profile-start';
-    readonly setupId:  string | null;
-    readonly gateName: string;
-    readonly phase:    BoardGatePhase;
-  }
-  | { readonly kind: 'gate-profile-stop'; readonly profileRunId: string }
   | { readonly kind: 'intake-close'; readonly jobId: string | null; readonly proposedDraftSets: readonly (readonly string[])[] }
   | { readonly kind: 'intake-start'; readonly text: string; readonly pictures: readonly BoardPictureReferenceDocument[] }
   | { readonly kind: 'job-fresh'; readonly jobId: string; readonly incidentId: string | null }
@@ -84,45 +92,37 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
     readonly incidentId: string | null;
   }
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: BoardJobStopMode }
-  | { readonly kind: 'merge-accept'; readonly ticketId: string }
-  | { readonly kind: 'merge-update'; readonly ticketId: string }
-  | { readonly kind: 'pipeline-agent-advise' }
   | { readonly kind: 'pipeline-apply'; readonly setupId: string; readonly draftRevision: number; readonly resumesBoard: boolean }
   | { readonly kind: 'pipeline-apply-cancel'; readonly setupId: string }
   | { readonly kind: 'pipeline-assistant-set'; readonly on: boolean }
-  | { readonly kind: 'pipeline-check'; readonly setupId: string }
-  | {
-    readonly kind:        'pipeline-constitution-edit';
-    readonly setupId:     string;
-    readonly revision:    number;
-    readonly markdown:    string | null;
-    readonly draftedFrom: BoardConstitutionSourcesDocument | null;
-  }
-  | { readonly kind: 'pipeline-draft-discard'; readonly setupId: string }
-  | {
-    readonly kind:          'pipeline-draft-edit';
-    readonly setupId:       string;
-    readonly draftRevision: number;
-    readonly edits:         readonly BoardDraftEditDocument[];
-  }
-  | { readonly kind: 'pipeline-draft-undo'; readonly setupId: string; readonly editId: string }
   | { readonly kind: 'pipeline-setup-answer'; readonly setupId: string; readonly questionId: string; readonly answer: BoardAnswerFormDocument }
   | { readonly kind: 'pipeline-setup-billing'; readonly setupId: string; readonly billing: BoardBillingDocument }
   | { readonly kind: 'pipeline-setup-resume'; readonly setupId: string }
-  /** The chosen agent starts the setup: the record opens at its billing step. */
-  | { readonly kind: 'pipeline-setup-start'; readonly agent: BoardPipelineAgentDocument; readonly replacesUnreadablePipeline: boolean }
+  /** Starts the setup at Billing; with no agent the forge finds the machine's program, or opens the record with none and why. */
+  | { readonly kind: 'pipeline-setup-start'; readonly agent?: BoardPipelineAgentDocument; readonly replacesUnreadablePipeline: boolean }
   | { readonly kind: 'pipeline-setup-start-over'; readonly setupId: string }
-  | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: BoardSetupStep; readonly move: 'continue' }
-  | { readonly kind: 'pipeline-update-start' }
+  /** `continue` finishes the current step; `open` shows a step already reached, as "Back" and a finished step's link do. */
+  | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: BoardSetupStep; readonly move: 'continue' | 'open' }
+  /** The pipeline agent beside one board artifact of the edit draft: started, messaged, its way of writing switched, its held write decided. */
+  | { readonly kind: 'pipeline-document-agent-start'; readonly artifact: BoardArtifactReferenceDocument; readonly writes: BoardDocumentAgentWrites }
+  | { readonly kind: 'pipeline-document-agent-message'; readonly text: string }
+  | { readonly kind: 'pipeline-document-agent-writes'; readonly writes: BoardDocumentAgentWrites }
+  | { readonly kind: 'pipeline-document-agent-proposal'; readonly move: 'apply' | 'discard' }
+  /** The user's move by hand past the approval the ticket waits at, Approve the code included, with why. */
+  | { readonly kind: 'ticket-approval-move-past'; readonly ticketId: string; readonly reason: string }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketId: string; readonly branch: string | null; readonly commit: string | null }
   | { readonly kind: 'ticket-hold'; readonly ticketId: string; readonly reason: string }
   /** User's run again of a hook the ticket waits on, and User's move of the ticket past one, each with why. */
   | { readonly kind: 'ticket-hook-run-again'; readonly ticketId: string; readonly hookId: string; readonly reason: string }
+  /** The user's accept of the red of a hook whose no halts the ticket, with why; a no is passed only this way. */
+  | { readonly kind: 'ticket-hook-red-accept'; readonly ticketId: string; readonly hookId: string; readonly reason: string }
   | { readonly kind: 'ticket-hook-move-past'; readonly ticketId: string; readonly hookId: string; readonly reason: string }
   | { readonly kind: 'ticket-network'; readonly ticketId: string; readonly domains: readonly string[] }
   | { readonly kind: 'ticket-park'; readonly ticketId: string; readonly reason: string; readonly incidentId: string | null }
   | { readonly kind: 'ticket-priority'; readonly ticketId: string; readonly priority: BoardTicketPriority }
   | { readonly kind: 'ticket-ready'; readonly ticketIds: readonly string[] }
+  /** User's sign-off of files at the approval the ticket waits at: each by its name, `null` for the code; `null` signs every file still open. */
+  | { readonly kind: 'ticket-sign-off'; readonly ticketId: string; readonly signOffs: readonly BoardTicketSignOffDocument[] | null }
   | { readonly kind: 'ticket-track-set'; readonly ticketIds: readonly string[]; readonly line: BoardTicketLineChoiceDocument }
   | { readonly kind: 'ticket-unhold'; readonly ticketId: string }
   | { readonly kind: 'track-bring-main-in'; readonly epicKey: string }
@@ -134,34 +134,38 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
 
 export type BoardCommandDocumentKind = BoardCommandDocument['kind'];
 
-/** User's moves on a ticket's spec and plan, each under the forge's own kind name. */
+/**
+ * User's moves in the edit session of a ticket's markdown file, known by its file name, each under the forge's own kind name: Compact and
+ * Clear end the file's agent, and findings go to the agent that made the file.
+ */
 export type BoardTicketDocumentCommandDocument = { readonly boardCommandVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaBoardCommand } & (
   | {
-    readonly kind:        'ticket-document-save';
+    readonly kind:        'artifact-session-save';
     readonly ticketId:    string;
-    readonly document:    BoardTicketDocumentKind;
+    readonly fileName:    string;
     readonly baseVersion: number | null;
     readonly markdown:    string;
   }
   | {
-    readonly kind:     'ticket-document-comment';
+    readonly kind:     'artifact-session-comment';
     readonly ticketId: string;
-    readonly document: BoardTicketDocumentKind;
+    readonly fileName: string;
     readonly anchor:   BoardCommentAnchorDocument | null;
     readonly text:     string;
   }
-  | { readonly kind: 'ticket-document-comment-withdraw'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly messageId: string }
+  | { readonly kind: 'artifact-session-comment-withdraw'; readonly ticketId: string; readonly fileName: string; readonly messageId: string }
   | {
-    readonly kind:             'ticket-document-proposal-apply';
+    readonly kind:             'artifact-session-proposal-apply';
     readonly ticketId:         string;
-    readonly document:         BoardTicketDocumentKind;
+    readonly fileName:         string;
     readonly proposalId:       string;
     /** User's own replacement lines, one list per edit; `null` applies the agent's. */
     readonly replacementLines: readonly (readonly string[])[] | null;
   }
-  | { readonly kind: 'ticket-document-proposal-discard'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly proposalId: string }
-  | { readonly kind: 'ticket-document-mode-set'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly mode: BoardProposalMode }
-  | { readonly kind: 'ticket-document-approve'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly version: number }
-  | { readonly kind: 'ticket-document-effect-read'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly version: number }
-  | { readonly kind: 'ticket-document-turn-stop'; readonly ticketId: string; readonly document: BoardTicketDocumentKind }
+  | { readonly kind: 'artifact-session-proposal-discard'; readonly ticketId: string; readonly fileName: string; readonly proposalId: string }
+  | { readonly kind: 'artifact-session-mode-set'; readonly ticketId: string; readonly fileName: string; readonly mode: BoardProposalMode }
+  | { readonly kind: 'artifact-session-turn-stop'; readonly ticketId: string; readonly fileName: string }
+  | { readonly kind: 'artifact-session-compact'; readonly ticketId: string; readonly fileName: string }
+  | { readonly kind: 'artifact-session-clear'; readonly ticketId: string; readonly fileName: string }
+  | { readonly kind: 'artifact-findings-send'; readonly ticketId: string; readonly fileName: string; readonly text: string }
 );

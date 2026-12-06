@@ -22,7 +22,7 @@ interface BoundaryReport {
   readonly unusedAllowances: readonly string[];
 }
 
-const RECORD_FILE_NAMES = 'progress\\.json|pipeline\\.json|pipeline-setup\\.json|gate-profiles\\.json|constitution-sources\\.json|log\\.jsonl|hold-journal\\.json'
+const RECORD_FILE_NAMES = 'progress\\.json|pipeline\\.json|pipeline-setup\\.json|gate-profiles\\.json|log\\.jsonl|hold-journal\\.json'
   + '|filing-cabinet|pipeline-draft\\.json|board-settings\\.json';
 const RECORD_PATH_HELPER_NAMES = 'epicFilePathOf|draftFilePathOf|ticketStateFilePathOf|everyTicketStateFilePathIn|everyEpicFilePathIn'
   + '|artifactSessionFilePathOf|everyArtifactSessionFilePathIn|pipelineVersionFilePathOf|everyPipelineVersionFilePathIn';
@@ -47,7 +47,7 @@ const STORE_FORM_PATTERNS: Readonly<Record<StoreForm, readonly RegExp[]>> = {
   'store-internal-import': [new RegExp(`\\bfrom\\s+['"][^'"]*\\/(?:${STORE_MODULE_NAMES})\\.ts['"]`)],
   // The pure members of these adapters (`contentsOf`, `documentReadingOf`, `storedDocumentOf` and kin) stay usable.
   'stored-record-read':    [
-    /\b(?:PipelineFile|GateProfilesFile|PipelineSetupFile|ConstitutionSourcesFile)\.read\(/,
+    /\b(?:PipelineFile|GateProfilesFile|PipelineSetupFile)\.read\(/,
     /\bnew\s+(?:PipelineVersionFileIngestion|PipelineDraftFileIngestion|BoardSettingsFileIngestion)\(/,
   ],
 };

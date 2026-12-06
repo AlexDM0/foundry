@@ -175,13 +175,13 @@ function dotRoleOf(row: FleetDocumentFleetAgentRow): DotRole | null {
 
 function callsOf(row: FleetDocumentFleetAgentRow, dotRole: DotRole | null): AgentCalls | null {
   if (row.calls === null) return null;
-  if (row.callBudget === null) return { text: String(row.calls), meter: null };
+  if (row.boundTurns === null) return { text: String(row.calls), meter: null };
   return {
-    text:  `${row.calls} / ${row.callBudget}`,
+    text:  `${row.calls} / ${row.boundTurns}`,
     meter: {
       used:  row.calls,
-      whole: row.callBudget,
-      label: `${row.calls} of ${row.callBudget} calls`,
+      whole: row.boundTurns,
+      label: `${row.calls} of ${row.boundTurns} calls`,
       tone:  (dotRole === null ? undefined : METER_TONE_OF_DOT_ROLE[dotRole]) ?? 'neutral',
     },
   };
@@ -236,7 +236,7 @@ function subagentsTextOf(runningSubagents: number | null): string | null {
 }
 
 function factsOf(row: FleetDocumentFleetAgentRow): AgentFact[] {
-  const callsText = row.calls === null ? null : `${row.calls}${row.callBudget === null ? '' : ` of ${row.callBudget}`}`;
+  const callsText = row.calls === null ? null : `${row.calls}${row.boundTurns === null ? '' : ` of ${row.boundTurns}`}`;
   const facts: readonly (readonly [label: string, value: string | null])[] = [
     ['Turn', row.turn === null ? null : TURN_WORDS[row.turn]],
     ['Calls', callsText],

@@ -1,10 +1,9 @@
 /**
  * The lines Hephaestus writes to a document agent for each delivered message: one JSON object a comment hands the agent, its lines read at
  * the head the agent sees, and after it the head with line numbers when the head changed since the agent last saw it. The object is data
- * the agent reads, so it carries the record's values, never prose.
+ * the agent reads, so it carries the record's values, never prose. A spec or a plan is named by its kind, any other file by its name.
  */
 import type { DocumentMessage, LineRange } from '../../domain/tracker-model/@types/ArtifactSession.ts';
-import type { TicketDocumentKind }         from '../../domain/tracker-model/@types/EditedDocument.ts';
 
 /** The head the agent sees: its version number, and its text when the agent has not seen it yet. */
 export interface SeenHead {
@@ -30,7 +29,7 @@ function numberedTextOf(text: string): string {
  * comment names its comment, view, lines at the head, columns, section, quote, surrounding lines and diagram; an orphaned one keeps its
  * quote and names no lines. User's answer to the agent's question names that question, on its lines. A message from the board says so.
  */
-function messagePayloadOf(message: Readonly<DocumentMessage>, document: TicketDocumentKind, headNumber: number | null): Record<string, unknown> {
+function messagePayloadOf(message: Readonly<DocumentMessage>, document: string, headNumber: number | null): Record<string, unknown> {
   const { anchor } = message;
   const placement  = message.orphaned === true ? undefined : message.placement;
   return {
@@ -65,7 +64,7 @@ function aroundOf(surroundingLines: LineRange, sentLines: LineRange, placement: 
 }
 
 /** The line written to the agent's session for one message. */
-function messageLineOf(message: Readonly<DocumentMessage>, document: TicketDocumentKind, head: SeenHead): string {
+function messageLineOf(message: Readonly<DocumentMessage>, document: string, head: SeenHead): string {
   const payload = JSON.stringify(messagePayloadOf(message, document, head.versionNumber), null, 2);
   if (head.changedText === null) return payload;
   return `${payload}\n\nThe ${document} at version ${head.versionNumber ?? 0}:\n\n${numberedTextOf(head.changedText)}`;

@@ -166,8 +166,8 @@ export function exampleQuestionPanelBoard(fields: ExampleQuestionPanelBoardField
   ];
   return boardStateFixture({
     jobs: [
-      exampleAgentJob({ id: 'J4', live: { ...EXAMPLE_LIVE_FACTS, calls: 38, callBudget: 150 } }),
-      exampleAgentJob({ id: 'J2', live: { ...EXAMPLE_LIVE_FACTS, calls: 3, callBudget: null } }),
+      exampleAgentJob({ id: 'J4', live: { ...EXAMPLE_LIVE_FACTS, calls: 38, boundTurns: 150 } }),
+      exampleAgentJob({ id: 'J2', live: { ...EXAMPLE_LIVE_FACTS, calls: 3, boundTurns: null } }),
     ],
     decisions,
     openDecisionIds:      decisions.map((decision) => decision.id),

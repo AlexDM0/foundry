@@ -29,7 +29,6 @@ export const JOB_KINDS = [
   'product-owner',
   'pipeline-agent',
   'document-agent',
-  'effect-reading',
   'agent-hook',
   'script-hook',
   'bring-up',
@@ -48,7 +47,8 @@ export const JOB_ROLES = [
   'pipeline-agent',
   'spec-agent',
   'plan-agent',
-  'effect-reader',
+  'ticket-writer',
+  'editing-agent',
   'hook-agent',
 ] as const satisfies readonly JobRole[];
 
@@ -61,17 +61,10 @@ export const JOB_STATES = [
   'awaiting-answer',
   'in-customs',
   'gating',
-  'merging-main',
   'merging',
   'landing',
   'stopping',
 ] as const satisfies readonly JobState[];
-
-/** States the contract's list still holds that no job enters: a stored job in one is refused, and no step reads it. */
-export const RETIRED_JOB_STATES: readonly JobState[] = ['merging-main'];
-
-/** The states a job enters, the only ones a stored job may be in. */
-export const ENTERED_JOB_STATES: readonly JobState[] = JOB_STATES.filter((state) => !RETIRED_JOB_STATES.includes(state));
 
 export const JOB_OUTCOMES = [
   'built',
@@ -155,7 +148,7 @@ export const PIPELINE_STEP_KINDS = ['prepare', 'gate'] as const satisfies readon
 
 export const LOST_LINE_KINDS = ['gate', 'install'] as const satisfies readonly LostLineKind[];
 
-export const PIPELINE_STEP_ENDINGS = ['passed', 'failed', 'time-bound'] as const satisfies readonly PipelineStepEnding[];
+export const PIPELINE_STEP_ENDINGS = ['passed', 'failed', 'cannot-run', 'time-bound'] as const satisfies readonly PipelineStepEnding[];
 
 export const JOB_ID_PREFIX = 'J';
 
@@ -164,3 +157,9 @@ export const FIRST_JOB_NUMBER = 1;
 
 /** The child instance a job's first launch spawns; a resume spawns the next one. */
 export const FIRST_CHILD_INSTANCE = 1;
+
+/**
+ * The cause every review whose reviewer had no snapshot of the code ends with: such a reviewer never had the code, so it is never the agent
+ * that last had it, and its review that does not hold returns the work to the builder.
+ */
+export const REVIEWED_WITHOUT_THE_CODE_CAUSE = 'reviewed-without-the-code';

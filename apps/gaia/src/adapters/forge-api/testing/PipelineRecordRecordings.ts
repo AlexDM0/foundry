@@ -45,6 +45,27 @@ export function recordedPipelineCommandAnswerOf(situation: Exclude<PipelineRecor
   return answerOf(situation, (client) => client.sendBoardCommand(EXAMPLE_ACCESS, { kind: 'pipeline-update' }));
 }
 
+/** The copy the board documents' recording committed by hand, as the recording holds its commit, and a commit of no version. */
+export const RECORDED_HAND_COMMIT = 'c0de'.repeat(10);
+export const RECORDED_COMMIT_OF_NO_VERSION = 'a71f'.repeat(10);
+
+export function recordedBoardDocumentsAnswerOf(situation: Extract<PipelineRecordSituation, 'board-documents-read' | 'board-documents-copied'>): Promise<RecordedForgeAnswer> {
+  return answerOf(situation, (client) => client.boardDocumentsOf(EXAMPLE_ACCESS));
+}
+
+type VersionsSituation = Extract<PipelineRecordSituation, 'board-document-versions-read' | 'board-document-unknown'>;
+
+type VersionSituation = Extract<PipelineRecordSituation, 'board-document-version-read' | 'board-document-version-unknown'>;
+
+export function recordedBoardDocumentVersionsAnswerOf(situation: VersionsSituation): Promise<RecordedForgeAnswer> {
+  return answerOf(situation, (client) => client.boardDocumentVersionsOf(EXAMPLE_ACCESS, situation === 'board-document-unknown' ? 'planner' : 'reviewer'));
+}
+
+export function recordedBoardDocumentVersionAnswerOf(situation: VersionSituation): Promise<RecordedForgeAnswer> {
+  const commit = situation === 'board-document-version-read' ? RECORDED_HAND_COMMIT : RECORDED_COMMIT_OF_NO_VERSION;
+  return answerOf(situation, (client) => client.boardDocumentVersionOf(EXAMPLE_ACCESS, 'reviewer', commit));
+}
+
 /** The board the forge served once the draft was opened. */
 export async function recordedBoardWithADraftOf(): Promise<unknown> {
   const answer = await recordedPipelineRecordClientOf('pipeline-draft-edited').boardOf(EXAMPLE_ACCESS);

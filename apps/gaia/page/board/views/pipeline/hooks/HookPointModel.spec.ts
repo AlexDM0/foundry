@@ -1,6 +1,7 @@
 /**
  * The hook points' drawn set, the dialog's subtitle per hook point, and where a hook may land: by the forge's
- * offers, so a hook that reads the code never lands before the build and one that returns the work never after the merge.
+ * offers, so a hook that reads the code never lands before the build and one that returns the work never after the merge. A hook done
+ * by User never lands after the merge, and one whose lists name the code never before the build.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -11,6 +12,10 @@ import { HOOK_POINTS_IN_RUN_ORDER }                             from '../../../u
 import { HookPointModel }                                       from './HookPointModel.ts';
 
 const DEFINITION = exampleRecordDefinition();
+
+const SIGN_OFF_HOOK = {
+  hookId: 'hook-9', name: 'Look at it', workDoneBy: 'you', mustSignOff: [{ kind: 'delivered-file', fileName: 'plan.md' }], alsoSee: [], showMe: 'the-whole-artifact',
+} as const;
 
 const SINGLE_TICKET = exampleRecordDefinition({ ticketPhase: { ...DEFINITION.ticketPhase, route: 'single-ticket' } });
 
@@ -38,5 +43,15 @@ describe('where a hook may land', () => {
 
   test('a hook that never blocks and reads no code lands at every drawn hook point', () => {
     expect(HookPointModel.landingHookPointsOf(CHANGELOG_NOTE_HOOK, DEFINITION, EXAMPLE_HOOK_RULES)).toEqual([...HOOK_POINTS_IN_RUN_ORDER]);
+  });
+
+  test('a hook done by User lands at every drawn hook point but after the merge', () => {
+    const beforeTheMerge = HOOK_POINTS_IN_RUN_ORDER.filter((hookPoint) => hookPoint !== 'after-the-merge');
+    expect(HookPointModel.landingHookPointsOf(SIGN_OFF_HOOK, DEFINITION, EXAMPLE_HOOK_RULES)).toEqual(beforeTheMerge);
+  });
+
+  test('a hook done by User whose list names the code lands only where the code exists to sign off', () => {
+    const signingOffTheCode = { ...SIGN_OFF_HOOK, alsoSee: [{ kind: 'the-code' }] } as const;
+    expect(HookPointModel.landingHookPointsOf(signingOffTheCode, DEFINITION, EXAMPLE_HOOK_RULES)).toEqual(['after-the-build', 'after-the-review', 'after-approve-the-code']);
   });
 });

@@ -11,10 +11,11 @@ import {
   JOB_NOT_LAUNCHED_CAUSES,
   JOB_OUTCOMES,
   JOB_ROLES,
-  ENTERED_JOB_STATES,
+  JOB_STATES,
   JOB_STOP_MODES,
   AIRLOCK_PHASES
 }                          from '../../../domain/tracker-model/constants/JobStates.ts';
+import { DeliversMatchingUtil }                                                   from '../../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
 import { OptionConsequencesUtil }                                                 from '../../../domain/tracker-model/utils/OptionConsequencesUtil.ts';
 import { JsonRecordUtil }                                                         from '../../../lib/json-record/JsonRecordUtil.ts';
 import type { ProgressFieldExpectation, ProgressFileProblem, ProgressVocabulary } from '../../../shared/@types/ProgressFileProblem.ts';
@@ -134,6 +135,11 @@ function notLaunchedProblem(value: unknown, path: string): Problem {
     ?? (nullableText(programPath) ? null : neitherNorNull(`${path}.programPath`, 'a-path'));
 }
 
+/** A file's own name, never a pattern: it names the document agent's snapshot folder, so nothing in it may leave that folder. */
+function fileNameIsConcrete(value: unknown): boolean {
+  return typeof value === 'string' && DeliversMatchingUtil.fileNameIsWellFormed(value) && !DeliversMatchingUtil.nameHoldsAWildcard(value);
+}
+
 function jobOptionalFieldsProblem(job: Record<string, unknown>, path: string): Problem {
   const presentProblems: readonly [string, (value: unknown) => Problem][] = [
     ['interruption', (value) => vocabularyProblem(value, `${path}.interruption`, 'interruption-cause', INTERRUPTION_CAUSES)],
@@ -144,6 +150,7 @@ function jobOptionalFieldsProblem(job: Record<string, unknown>, path: string): P
     ['pendingOptionNotes', (value) => pendingOptionNotesProblem(value, `${path}.pendingOptionNotes`)],
     ['outcome', (value) => vocabularyProblem(value, `${path}.outcome`, 'job-outcome', JOB_OUTCOMES)],
     ['hookId', (value) => hookIdProblem(value, `${path}.hookId`)],
+    ['fileName', (value) => (fileNameIsConcrete(value) ? null : fieldIsNot(`${path}.fileName`, 'a-file-name'))],
   ];
   for (const [field, problemOf] of presentProblems) {
     const problem = job[field] === undefined ? null : problemOf(job[field]);
@@ -167,7 +174,7 @@ function jobProblem(value: unknown, index: number): Problem {
   if (!nullableText(value['parentJobId'])) return neitherNorNull(`${path}.parentJobId`, 'a-job-id');
   if (!StoredValueUtil.wholeNumberIsAtLeast(value['attempt'], FIRST_ATTEMPT)) return notAtLeast(`${path}.attempt`, FIRST_ATTEMPT);
   if (!nullableText(value['target'])) return neitherNorNull(`${path}.target`, 'a-branch');
-  const stateProblem = vocabularyProblem(value['state'], `${path}.state`, 'job-state', ENTERED_JOB_STATES);
+  const stateProblem = vocabularyProblem(value['state'], `${path}.state`, 'job-state', JOB_STATES);
   if (stateProblem !== null) return stateProblem;
   if (!StoredValueUtil.wholeNumberIsAtLeast(value['childInstance'], FIRST_CHILD_INSTANCE)) return notAtLeast(`${path}.childInstance`, FIRST_CHILD_INSTANCE);
   const cursorProblem = eventCursorProblem(value['eventCursor'], `${path}.eventCursor`);

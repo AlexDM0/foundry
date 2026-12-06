@@ -36,7 +36,7 @@ const BOARD: BoardDocument = intakeBoardOf({
   pictureLimits:   LIMITS,
 });
 
-const COMMAND_VERSION = { boardCommandVersion: 4 } as const;
+const COMMAND_VERSION = { boardCommandVersion: 6 } as const;
 
 function intakeViewOf(board: BoardDocument, selectedItem: string, followTranscript = fakeTranscripts().follow): ReactElement {
   return boardRouteSurroundings().wrap(<IntakeView board={board} followTranscript={followTranscript} selectedItem={selectedItem} />);

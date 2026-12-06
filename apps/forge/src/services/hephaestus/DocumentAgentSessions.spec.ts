@@ -22,9 +22,12 @@ import type { HephaestusLog, HephaestusLogRecord }                          from
 import { HatchFormatUtil }                                                  from '../../adapters/hatch/utils/HatchFormatUtil.ts';
 import { createSnapshotStartWriter }                                        from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
 import type { ChildInput }                                                  from '../../domain/talos/@types/TalosFrame.ts';
+import type { EventLogEntry }                                               from '../../domain/talos/EventLog.ts';
 import type { Job }                                                         from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                                                   from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { TicketStatus }                                                from '../../domain/tracker-model/@types/Ticket.ts';
 import type { BoardRefusalDetail }                                          from '../../domain/tracker-model/BoardRefusal.ts';
+import { DEFAULT_TURNS_UNTIL_FIRST_DELIVERY }                               from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import type { WorkerProfile }                                               from '../../lib/agent-launch/WorkerProfile.ts';
 import { REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import { boardWithAppliedVersions }                                         from '../../testing/AppliedPipelineBoard.ts';
@@ -35,7 +38,7 @@ import {
   type BoardFixture
 } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
-import { fakeAgentAdapter }                                     from '../../testing/FakeAgentAdapter.ts';
+import { fakeAgentAdapter, fakeAssistantTurnLine }              from '../../testing/FakeAgentAdapter.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
 import { detailsLoggerOf }                                      from '../../testing/LoggedDetails.ts';
 import { useRecordedGit }                                       from '../../testing/RecordedGit.ts';
@@ -57,6 +60,7 @@ import type { BoardChildren }             from './BoardChildren.ts';
 import { DocumentAgentSessions }          from './DocumentAgentSessions.ts';
 import { jobFolderIn }                    from './HephaestusFiles.ts';
 import { DOCUMENT_AGENT_SNAPSHOT_FOLDER } from './PipelineAgentSessions.ts';
+import { SessionBounds }                  from './SessionBounds.ts';
 
 const AT = '2026-11-24T12:00:00.000Z';
 
@@ -177,10 +181,11 @@ describe('the profile and the first message', () => {
       request:      'write',
       head:         null,
       approvedSpec: null,
+      conversation: null,
     });
   });
 
-  test('an out-of-date plan asks for an update for the newer approved spec its attempt names, whose text it carries', () => {
+  test('a plan written for an older spec only reads its head, carrying the approved spec its attempt names', () => {
     const record = ticketDocumentsFixture('004', [
       { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [1, 2] },
       {
@@ -193,7 +198,7 @@ describe('the profile and the first message', () => {
       },
     ]);
     const facts = DocumentAgentSessions.documentAgentFactsOf(sessionFixture(record, []).board, documentAgentJobFixture('004', 'plan', { attempt: 2 }));
-    expect(facts).toMatchObject({ request: 'update', head: { versionNumber: 1, text: PLAN_TEXT }, approvedSpec: { versionNumber: 2, text: NEWER_SPEC_TEXT } });
+    expect(facts).toMatchObject({ request: 'read', head: { versionNumber: 1, text: PLAN_TEXT }, approvedSpec: { versionNumber: 2, text: NEWER_SPEC_TEXT } });
   });
 
   test('a job of another kind has no document agent facts', () => {
@@ -208,8 +213,12 @@ describe('the messages', () => {
     const fixture = sessionFixture(structuredClone(SPEC_WITH_MESSAGES), [job]);
     launched(fixture, job);
 
-    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
-    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
     await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
 
     const messages = fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.messages ?? [];
@@ -222,7 +231,9 @@ describe('the messages', () => {
     const job     = documentAgentJobFixture('004', 'spec');
     const fixture = sessionFixture(structuredClone(SPEC_WITH_MESSAGES), [job]);
     launched(fixture, job);
-    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 0 }], fixture.trackerDirectory, [], AT);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 0, turns: 0
+    }], fixture.trackerDirectory, [], AT);
     expect(fixture.board.ticketDocuments().nextQueuedMessageOf('004', 'spec')?.messageId).toBe('M2');
     expect(fixture.board.jobById('J9')?.state).toBe('running');
   });
@@ -231,7 +242,9 @@ describe('the messages', () => {
     const job     = documentAgentJobFixture('004', 'spec');
     const fixture = sessionFixture(structuredClone(SPEC_WITH_MESSAGES), [job]);
     launched(fixture, job);
-    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
 
     await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
     await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
@@ -252,12 +265,30 @@ describe('the messages', () => {
     }]);
   });
 
+  test('an idle agent of a held ticket takes no queued message and has its input closed, so no turn starts while the ticket is held', async () => {
+    const job     = documentAgentJobFixture('004', 'spec');
+    const held    = { ...structuredClone(SPEC_WITH_MESSAGES), ticketRecordReading: { verdict: 'damaged', problem: { code: 'seal-differs' } } } as const;
+    const fixture = sessionFixture(held, [job]);
+    launched(fixture, job);
+
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
+    await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
+
+    expect(fixture.board.ticketDocuments().nextQueuedMessageOf('004', 'spec')?.messageId).toBe('M2');
+    expect(fixture.sentLines()).toEqual([]);
+    expect(fixture.board.jobById('J9')?.state).toBe('stopping');
+  });
+
   test('an idle agent with nothing queued has its input closed, then waits for its next message', () => {
     const job     = documentAgentJobFixture('004', 'spec');
     const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [job]);
     launched(fixture, job);
 
-    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
     expect(fixture.board.jobById('J9')?.state).toBe('stopping');
 
     DocumentAgentSessions.settleEndedSession(fixture.board, fixture.trackerDirectory, fixture.board.jobById('J9') ?? job, AT);
@@ -294,8 +325,12 @@ describe('the messages', () => {
     launched(fixture, job);
     writeFileSync(join(jobFolderIn(fixture.trackerDirectory, 'J9'), 'document-agent-launch.json'), '{"deliveryBase":0}\n');
 
-    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
-    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
     await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
 
     expect(fixture.board.incidents().map((incident) => [incident.kind, incident.ticketIds, incident.jobId, incident.facts])).toEqual([[
@@ -313,7 +348,9 @@ describe('the messages', () => {
     const fixture = sessionFixture(structuredClone(SPEC_WITH_MESSAGES), [job]);
     launched(fixture, job);
     writeFileSync(join(jobFolderIn(fixture.trackerDirectory, 'J9'), 'document-agent-launch.json'), '{"deliveryBase":0}\n');
-    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
 
     DocumentAgentSessions.settleEndedSessions(fixture.board, fixture.trackerDirectory, ['J9'], AT);
 
@@ -330,7 +367,9 @@ describe('the messages', () => {
     const seenHeadFilePath = join(jobFolderIn(fixture.trackerDirectory, 'J9'), 'document-agent-seen-head.json');
     const seenHeadAtLaunch = readFileSync(seenHeadFilePath, 'utf8');
     writeFileSync(seenHeadFilePath, '{');
-    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{ jobId: 'J9', instance: 1, results: 1 }], fixture.trackerDirectory, [], AT);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
 
     await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
 
@@ -455,7 +494,7 @@ describe('a turn end whose snapshot start cannot be read', () => {
 });
 
 describe('a stopping agent whose session ended', () => {
-  testWhenGitIsRecorded('settles only after its last turn\'s requests applied: a proposal on its approved spec keeps it waiting', () => {
+  testWhenGitIsRecorded('settles only after its last turn\'s requests applied: a proposal on its approved spec, past its step, is refused and it ends', () => {
     const job     = documentAgentJobFixture('004', 'spec', { state: 'stopping' });
     const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], approvals: [1] }]), [job]);
     untouchedSnapshotFor(fixture);
@@ -472,9 +511,9 @@ describe('a stopping agent whose session ended', () => {
     const replies = DocumentAgentSessions.verifyTurnEnds(transactionOf(fixture), turnEndContextOf(fixture, fixture.rootDirectory), ['J9'], [request], ECHOED_CONTROL_CONTEXT);
     DocumentAgentSessions.settleEndedSessions(fixture.board, fixture.trackerDirectory, ['J9'], AT);
 
-    expect(replies.map((reply) => reply.reply.outcome)).toEqual(['done']);
-    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.proposals.map((open) => open.state)).toEqual(['proposed']);
-    expect(fixture.board.jobById('J9')?.state).toBe('awaiting-answer');
+    expect(replies.map((reply) => reply.reply.outcome)).toEqual(['refused']);
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.proposals).toEqual([]);
+    expect(fixture.board.jobById('J9')).toBeUndefined();
   });
 });
 
@@ -564,5 +603,105 @@ describe('a document\'s snapshot', () => {
 
     expect(removed).toEqual([planSnapshot]);
     expect(existsSync(specSnapshot)).toBe(true);
+  });
+});
+
+describe('the bound in turns', () => {
+  test('stops an agent past its turns before its first delivery, and bounds none once it called a version ready', () => {
+    const undelivered = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [documentAgentJobFixture('004', 'spec')]);
+    const pastTheBound = {
+      jobId: 'J9', instance: 1, results: 0, turns: DEFAULT_TURNS_UNTIL_FIRST_DELIVERY + 1
+    };
+    DocumentAgentSessions.deliverWhenIdle(undelivered.board, [pastTheBound], undelivered.trackerDirectory, [], AT);
+    expect(undelivered.board.jobById('J9')?.state).toBe('stopping');
+
+    const delivered = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], readyAtNumber: 1 }]), [documentAgentJobFixture('004', 'spec')]);
+    DocumentAgentSessions.deliverWhenIdle(delivered.board, [pastTheBound], delivered.trackerDirectory, [], AT);
+    expect(delivered.board.jobById('J9')?.state).toBe('running');
+  });
+
+  test('stops an agent past its own step\'s turns, as its job\'s first launch recorded them, not the default', () => {
+    const undelivered = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [documentAgentJobFixture('004', 'spec')]);
+    SessionBounds.recordSessionBound(jobFolderIn(undelivered.trackerDirectory, 'J9'), 5);
+    const withinTheDefault = {
+      jobId: 'J9', instance: 1, results: 0, turns: 6
+    };
+    DocumentAgentSessions.deliverWhenIdle(undelivered.board, [withinTheDefault], undelivered.trackerDirectory, [], AT);
+    expect(undelivered.board.jobById('J9')?.state).toBe('stopping');
+  });
+
+  test('bounds none once a ready entered the document\'s hook point, also after a hook\'s return took that ready away', () => {
+    const enteredAtReady: LogRecord = {
+      at: AT, kind: 'hook-point-entered', ticketId: '004', fields: { hookPoint: 'after-the-spec-or-ticket-step', entry: 'document-ready', pipelineVersion: 1 },
+    };
+    const returned = boardFixture({
+      tickets:          [ticketFixture({ id: '004', status: 'draft', title: 'Show the basket total' })],
+      ticketDocuments:  [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }])],
+      storedLogRecords: [enteredAtReady],
+    });
+    returned.progress.jobs = [documentAgentJobFixture('004', 'spec')];
+    const rootDirectory = createScratchDirectory('document-agent-sessions');
+    scratchFolders.push(rootDirectory);
+    const pastTheBound = {
+      jobId: 'J9', instance: 1, results: 0, turns: DEFAULT_TURNS_UNTIL_FIRST_DELIVERY + 1
+    };
+    DocumentAgentSessions.deliverWhenIdle(returned.board, [pastTheBound], workspacePathsFor(rootDirectory).trackerDirectory, [], AT);
+    expect(returned.board.jobById('J9')?.state).toBe('running');
+  });
+
+  test('counts the top-level turns of the current instance only, so an agent stopped at its bound takes User\'s next message afresh', () => {
+    const entriesOf = (instance: number): EventLogEntry[] => (instance === 1
+      ? [{ sequence: 1, origin: 'agent', line: fakeAssistantTurnLine('m1') }, { sequence: 2, origin: 'agent', line: fakeAssistantTurnLine('m2') }]
+      : [{ sequence: 1, origin: 'agent', line: fakeAssistantTurnLine('m3') }]);
+    const children = { jobFolderOf: (jobId: string) => `/example/jobs/${jobId}`, eventsAfter: (_folder: string, instance: number) => entriesOf(instance) };
+    const resumed = documentAgentJobFixture('004', 'spec', { childInstance: 2 });
+    expect(DocumentAgentSessions.readingsOf(children as unknown as BoardChildren, fakeAgentAdapter(), [resumed])).toEqual([{
+      jobId: 'J9', instance: 2, results: 0, turns: 1
+    }]);
+  });
+});
+
+describe('Compact and Clear', () => {
+  test.each([['compact', 'compacted by User'], ['clear', 'cleared by User']] as const)(
+    'a %s ends the agent replaced once its session ended, and its mark on the session goes', (freshStart, cause) => {
+      const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [documentAgentJobFixture('004', 'spec')]);
+      fixture.board.startDocumentAgentAfresh('004', 'spec', freshStart, AT);
+      expect(fixture.board.jobById('J9')?.state).toBe('stopping');
+      DocumentAgentSessions.settleEndedSessions(fixture.board, fixture.trackerDirectory, ['J9'], AT);
+      expect(fixture.board.jobById('J9')).toBeUndefined();
+      expect(fixture.records.findLast((record) => record.kind === 'job-ended')).toMatchObject({ jobId: 'J9', fields: { outcome: 'replaced', cause } });
+      expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.freshStart).toBeUndefined();
+    }
+  );
+
+  test('an agent with no session ends at once; the next agent is given the conversation after a Compact, and none after a Clear', () => {
+    const conversationAfter = (freshStart: 'compact' | 'clear'): unknown => {
+      const record = structuredClone(SPEC_WITH_MESSAGES);
+      const sent = record.sessionRecord.files['spec.md']?.messages[1];
+      if (sent !== undefined) sent.state = 'sent';
+      const fixture = sessionFixture(record, []);
+      const { job } = fixture.board.launchJob({
+        kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], parentJobId: null, attempt: 1, target: null
+      }, AT);
+      fixture.board.startDocumentAgentAfresh('004', 'spec', freshStart, AT);
+      expect(fixture.board.jobById(job.id)).toBeUndefined();
+      return DocumentAgentSessions.documentAgentFactsOf(fixture.board, documentAgentJobFixture('004', 'spec', { id: 'J10' }))?.conversation;
+    };
+    expect(conversationAfter('clear')).toBeNull();
+    expect(conversationAfter('compact')).toEqual([{ from: 'person', text: 'Example comment M2' }]);
+  });
+
+  test('a Compact of one file\'s agent gives the next agent of another file of the same role no conversation', () => {
+    const record = structuredClone(SPEC_WITH_MESSAGES);
+    const sent = record.sessionRecord.files['spec.md']?.messages[1];
+    if (sent !== undefined) sent.state = 'sent';
+    const fixture = sessionFixture(record, []);
+    fixture.board.launchJob({
+      kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], parentJobId: null, attempt: 1, target: null, fileName: 'spec.md'
+    }, AT);
+    fixture.board.startDocumentAgentAfresh('004', 'spec', 'compact', AT);
+    const otherFile = documentAgentJobFixture('004', 'spec', { id: 'J10', fileName: 'notes-example.md' });
+    expect(fixture.records.findLast((record) => record.kind === 'job-launched')).toMatchObject({ fields: { fileName: 'spec.md' } });
+    expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, otherFile)?.conversation ?? null).toBeNull();
   });
 });

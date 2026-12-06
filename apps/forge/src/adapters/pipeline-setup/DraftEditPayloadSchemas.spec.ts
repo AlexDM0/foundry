@@ -4,8 +4,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { DraftEdit }          from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { DraftEditPayloadSchemas } from './DraftEditPayloadSchemas.ts';
+import type { DraftEdit, HookFields } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { DraftEditPayloadSchemas }    from './DraftEditPayloadSchemas.ts';
 
 const GATE_FIELDS = {
   name:                  'Example lint',
@@ -21,7 +21,7 @@ const PREPARE_STEP_FIELDS = {
   name: 'Example install', folder: '/', command: 'bun install', network: { kind: 'does-not-reach' }
 } as const;
 
-const AGENT_HOOK_FIELDS = {
+const AGENT_HOOK_FIELDS: HookFields = {
   name:         'Architecture check',
   workDoneBy:   'agent',
   model:        'sonnet',
@@ -32,9 +32,9 @@ const AGENT_HOOK_FIELDS = {
   network:      { kind: 'does-not-reach' },
   boundTurns:   20,
   whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 },
-} as const;
+};
 
-const SCRIPT_HOOK_FIELDS = {
+const SCRIPT_HOOK_FIELDS: HookFields = {
   name:         'Post to #storefront',
   workDoneBy:   'script',
   command:      'bun scripts/post-to-slack.ts',
@@ -45,7 +45,7 @@ const SCRIPT_HOOK_FIELDS = {
   boundMinutes: 1,
   secrets:      ['EXAMPLE_WEBHOOK_URL'],
   whenItSaysNo: { kind: 'never-blocks' },
-} as const;
+};
 
 const SIGN_OFF_HOOK_FIELDS = {
   name:        'Check the build',
@@ -54,6 +54,9 @@ const SIGN_OFF_HOOK_FIELDS = {
   alsoSee:     [{ kind: 'delivered-file', fileName: 'ticket.md' }, { kind: 'constitution' }],
   showMe:      'the-whole-artifact',
 } as const;
+
+/** The product owner is an agent of forge's own, whose instructions no board copies. */
+const COPY_OF_THE_PRODUCT_OWNER = { kind: 'instructions-copy', agentStep: 'product-owner' };
 
 const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'set-ticket-route', route: 'spec-then-plan' },
@@ -91,10 +94,13 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'remove-prepare-step', prepareStepId: 'prepare-1' },
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-2', 'prepare-1'] },
   { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
-  { kind: 'add-hook', hookPoint: 'after-the-build', hook: structuredClone(AGENT_HOOK_FIELDS) as never },
-  { kind: 'save-hook', hookId: 'hook-1', hook: structuredClone(SCRIPT_HOOK_FIELDS) as never },
+  { kind: 'add-hook', hookPoint: 'after-the-build', hook: structuredClone(AGENT_HOOK_FIELDS) },
+  { kind: 'save-hook', hookId: 'hook-1', hook: structuredClone(SCRIPT_HOOK_FIELDS) },
   { kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-review' },
   { kind: 'remove-hook', hookId: 'hook-1' },
+  { kind: 'write-board-document', document: { kind: 'hook-instructions', hookId: 'hook-1' }, markdown: '# Architecture check\n' },
+  { kind: 'copy-instructions', agentStep: 'builder' },
+  { kind: 'return-instructions-to-default', agentStep: 're-review' },
 ];
 
 describe('a draft edit read from JSON', () => {
@@ -119,12 +125,92 @@ describe('a draft edit read from JSON', () => {
       .toMatchObject({ verdict: 'read', value: { hook: { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 5 } } } });
   });
 
+  test('an agent step\'s Context, bounds, plan\'s way and snapshot of the code, and a gate step\'s switch and count read as themselves', () => {
+    const edits = [
+      {
+        kind:         'save-agent-step',
+        stepKey:      'reviewer',
+        name:         'Reviewer',
+        model:        'opus',
+        effort:       'low',
+        context:      [{ kind: 'delivered-file', fileName: 'ticket.md' }],
+        boundTurns:   90,
+        readsTheCode: false,
+      },
+      {
+        kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', model: 'opus', effort: 'high', turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone',
+      },
+      {
+        kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], whenAGateFails: { kind: 'halts-for-you' },
+      },
+      { kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false },
+    ];
+    for (const edit of edits) expect<unknown>(DraftEditPayloadSchemas.draftEditReadingOf(edit, 0)).toEqual({ verdict: 'read', value: edit });
+  });
+
+  test('a gate step that returns the work with no count sent returns it at most twice', () => {
+    const withoutCount = {
+      kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: [], whenAGateFails: { kind: 'returns-the-work' }
+    };
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(withoutCount, 0)).toMatchObject({ verdict: 'read', value: { whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } } });
+  });
+
+  test.each<[string, unknown, string]>([
+    ['a file forge keeps in a step\'s Context', {
+      kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', model: 'opus', effort: 'low', context: [{ kind: 'kept-by-forge', file: 'meta.json' }],
+    }, 'edits[0].context[0].file'],
+    ['a way of making the plan it does not know', {
+      kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', model: 'opus', effort: 'low', howThePlanIsMade: 'by-committee',
+    }, 'edits[0].howThePlanIsMade'],
+    ['a snapshot of the code that is no switch', {
+      kind: 'save-agent-step', stepKey: 'reviewer', name: 'Reviewer', model: 'opus', effort: 'low', readsTheCode: 'yes',
+    }, 'edits[0].readsTheCode'],
+    ['a halt with a count', {
+      kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], whenAGateFails: { kind: 'halts-for-you', atMostTimes: 2 },
+    }, 'edits[0].whenAGateFails.atMostTimes'],
+  ])('%s is malformed at its field', (_case, edit, field) => {
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field });
+  });
+
   test('every kind is sampled once', () => {
     expect(ONE_EDIT_OF_EVERY_KIND.map((edit) => edit.kind).sort()).toEqual([...DraftEditPayloadSchemas.DRAFT_EDIT_KINDS].sort());
   });
 
   test.each(ONE_EDIT_OF_EVERY_KIND.map((edit) => [edit.kind, edit] as const))('a well-formed %s reads as itself', (_kind, edit) => {
-    expect(DraftEditPayloadSchemas.draftEditReadingOf(JSON.parse(JSON.stringify(edit)), 0)).toEqual({ verdict: 'read', value: edit });
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(JSON.parse(JSON.stringify(edit)), 0)).toEqual({ verdict: 'read', value: edit });
+  });
+
+  test('reads a write of a board document only as any edit: the definition\'s edits alone refuse it at its kind', () => {
+    const write: DraftEdit = { kind: 'write-board-document', document: { kind: 'constitution' }, markdown: '# Example Agency\n' };
+
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(write, 0)).toEqual({ verdict: 'read', value: write });
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(write, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].kind' });
+  });
+
+  test.each<DraftEdit>([
+    { kind: 'copy-instructions', agentStep: 'plan' },
+    { kind: 'return-instructions-to-default', agentStep: 'plan' },
+  ])('reads a $kind only as any edit: the definition\'s edits alone refuse it at its kind', (edit) => {
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, 0)).toEqual({ verdict: 'read', value: edit });
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].kind' });
+  });
+
+  test.each<[string, unknown]>([
+    ['the product owner', { kind: 'copy-instructions', agentStep: 'product-owner' }],
+    ['the pipeline agent', { kind: 'return-instructions-to-default', agentStep: 'pipeline-agent' }],
+    ['a gate step', { kind: 'copy-instructions', agentStep: 'build-gates' }],
+  ])('a copy of %s, which no board may copy, is malformed at its step', (_case, edit) => {
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].agentStep' });
+  });
+
+  test.each<[string, unknown, string]>([
+    ['a document of no kind', { kind: 'write-board-document', document: { kind: 'brief' }, markdown: '' }, 'edits[0].document.kind'],
+    ['a copy of an agent no board may copy', { kind: 'write-board-document', document: COPY_OF_THE_PRODUCT_OWNER, markdown: '' }, 'edits[0].document.agentStep'],
+    ['a hook id not of its form', { kind: 'write-board-document', document: { kind: 'hook-instructions', hookId: 'gate-1' }, markdown: '' }, 'edits[0].document.hookId'],
+    ['a key beside the constitution', { kind: 'write-board-document', document: { kind: 'constitution', hookId: 'hook-1' }, markdown: '' }, 'edits[0].document.hookId'],
+    ['no text', { kind: 'write-board-document', document: { kind: 'constitution' } }, 'edits[0].markdown'],
+  ])('a write of %s is malformed at its field', (_case, edit, field) => {
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field });
   });
 
   test.each<[string, unknown, string]>([

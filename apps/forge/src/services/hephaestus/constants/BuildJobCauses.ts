@@ -10,5 +10,4 @@ export const BUILD_JOB_CAUSES = {
   sandboxUnavailable: 'sandbox-unavailable',
   targetConflict:     'target-conflict',
   targetGateRed:      'target-gate-red',
-  reReviewFailed:     're-review-failed',
 } as const;

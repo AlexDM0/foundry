@@ -87,7 +87,7 @@ import { HatchInbox }                                               from './Hatc
 import { hephaestusFilesIn, type HephaestusFiles }                  from './HephaestusFiles.ts';
 import { jobFolderIn }                                              from './HephaestusFiles.ts';
 import { HephaestusLock }                                           from './HephaestusLock.ts';
-import { CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf }      from './InstructionFiles.ts';
+import { CONSTITUTION_DEFAULT_PATH, defaultInstructionsPathOf }     from './InstructionFiles.ts';
 import { type LeaseRenewal, startLeaseRenewal }                     from './LeaseRenewal.ts';
 import { Presence }                                                 from './Presence.ts';
 import { Regrouping }                                               from './Regrouping.ts';
@@ -662,7 +662,7 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
     crashPathOutcomes  = [];
     mkdirSync(localStoreLayoutOf(sessionWorkspace).ticketStateRecordsFolder, { recursive: true });
     writeReadableTracker(sessionWorkspace);
-    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 'productOwner', 'assistant'] as const).map(defaultInstructionPathOf)];
+    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer'] as const).map(defaultInstructionsPathOf)];
     for (const path of instructionDefaults) {
       mkdirSync(join(repository, path, '..'), { recursive: true });
       writeFileSync(join(repository, path), 'Example instructions.\n');
@@ -1313,13 +1313,11 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
       mutate:    (change) => {
         change.board.setHephaestusState('paused', change.at);
         const opening = {
-          mode:                       'setup',
-          billing:                    { mode: 'subscription' },
           agent:                      EXAMPLE_PIPELINE_AGENT,
+          agentNotFound:              null,
+          billing:                    { mode: 'subscription' },
           offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
           replacesUnreadablePipeline: false,
-          mainConstitution:           null,
-          storedAnnotations:          [],
         } as const;
         openSetupId = change.board.openSetup(opening, change.at).setup.setupId;
       },

@@ -68,14 +68,8 @@ export interface CustomsSubject {
    */
   nextGates?:             readonly Readonly<PipelineGate>[];
   /**
-   * For `checksDefinitionUnchanged`: the tracked files, as repository paths, each role's resolved instruction list names
-   * (`InstructionFiles.trackedInstructionPathsOf`). The board's constitution among them is refused by `boardDocumentsUntouched` first,
-   * whatever the ticket names.
-   */
-  instructionFiles?:      readonly string[];
-  /**
-   * For `checksDefinitionUnchanged`: the line the branch lands on. When set, an instruction file counts as changed only where the branch
-   * changed it itself; a change that reached the branch through a merge of this line, such as a constitution commit, is not the worker's edit.
+   * The line the branch lands on, for the checks that judge only what the branch changed itself (the project's scope, the board's documents):
+   * a change that reached the branch through a merge of this line, such as a constitution commit, is not the worker's edit.
    */
   target?:                string;
   /** For `filedFindingsWereFiledByThisJob`: the job being verified, and the log as stored plus this hold's records. */

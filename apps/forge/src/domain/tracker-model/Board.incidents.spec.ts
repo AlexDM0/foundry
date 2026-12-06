@@ -38,7 +38,7 @@ const CLOSES: readonly (readonly [string, (board: Board) => unknown])[] = [
 ];
 
 describe('opening an incident', () => {
-  test('numbers it from I1, starts it undelivered and logs incident-opened with its tickets', () => {
+  test('numbers it from I1, starts it undelivered and logs incident-opened with its tickets and its job', () => {
     const { board, progress, records } = freshBoard();
     const { incident } = board.openIncident(SYSTEM_QUESTION, AT);
 
@@ -48,7 +48,7 @@ describe('opening an incident', () => {
     expect(progress.incidents).toHaveLength(1);
     expect(progress.nextIncidentId).toBe(2);
     expect(records).toEqual([{
-      at: AT, kind: 'incident-opened', incidentId: 'I1', fields: { kind: 'system-question', ticketIds: ['001'] }
+      at: AT, kind: 'incident-opened', incidentId: 'I1', fields: { kind: 'system-question', ticketIds: ['001'], jobId: 'J1' }
     }]);
   });
 
@@ -129,7 +129,7 @@ describe('closing an incident', () => {
     expect(progress.incidents).toEqual([]);
     expect(records).toEqual([
       {
-        at: AT, kind: 'decision-opened', decisionId: 'E1', fields: { kind: 'agent-question', ticketIds: ['001'] }
+        at: AT, kind: 'decision-opened', decisionId: 'E1', fields: { kind: 'agent-question', ticketIds: ['001'], jobId: 'J1' }
       },
       {
         at: AT, kind: 'incident-escalated', incidentId: 'I1', fields: { decisionId: 'E1' }

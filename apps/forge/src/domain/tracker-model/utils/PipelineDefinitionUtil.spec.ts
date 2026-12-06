@@ -1,6 +1,7 @@
 /**
  * A new board's definition is today's pipeline, field by field; a phase hash moves only with what changes a gate run (the prepare steps and
- * that phase's gates by content), never with an id, a name of a step or a switch; identifiers are issued once each.
+ * that phase's gates by content), never with an id, a name of a step or a switch of another step; a gate step's own switch empties the
+ * gates its run runs, so it moves that phase's hash alone; identifiers are issued once each.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -139,8 +140,42 @@ describe('the phase hash', () => {
     expect(PipelineDefinitionUtil.phaseHashOf(edited, 'merge')).not.toBe(PipelineDefinitionUtil.phaseHashOf(definition, 'merge'));
   });
 
+  test.each<[string, (definition: PipelineDefinition) => void, boolean[]]>([
+    ['"Run build gates"', (edited) => { edited.buildPhase.buildGates.enabled = false; }, [false, true, true]],
+    ['"Run review gates"', (edited) => { edited.reviewPhase.reviewGates.enabled = false; }, [true, false, true]],
+    ['"Run merge gates"', (edited) => { edited.mergePhase.airlockMerge.runMergeGates = false; }, [true, true, false]],
+  ])('moves only in its own phase with %s switched off, which then hashes as a phase that places no gate', (_switch, edit, unmoved) => {
+    const edited = editedDefinition(edit);
+    expect(GATE_PHASES.map((phase) => PipelineDefinitionUtil.phaseHashOf(edited, phase) === PipelineDefinitionUtil.phaseHashOf(definition, phase))).toEqual(unmoved);
+    const placingNone = editedDefinition((changed) => {
+      changed.buildPhase.buildGates.placedGateIds = [];
+      changed.reviewPhase.reviewGates.placedGateIds = [];
+      changed.mergePhase.airlockMerge.placedGateIds = [];
+    });
+    const switchedOffPhase = GATE_PHASES[unmoved.indexOf(false)] ?? 'build';
+    expect(PipelineDefinitionUtil.phaseHashOf(edited, switchedOffPhase)).toBe(PipelineDefinitionUtil.phaseHashOf(placingNone, switchedOffPhase));
+  });
+
   test('is stamped on a gate run with its phase', () => {
     expect(PipelineDefinitionUtil.gateRunStampOf(definition, 'review')).toEqual({ phase: 'review', phaseHash: PipelineDefinitionUtil.phaseHashOf(definition, 'review') });
+  });
+});
+
+describe('a gate step\'s switch and count', () => {
+  test('runs a step\'s placed gates only while its switch is on, Airlock merge\'s by "Run merge gates"', () => {
+    const definition = editedDefinition((edited) => {
+      edited.buildPhase.buildGates.enabled = false;
+      edited.mergePhase.airlockMerge.runMergeGates = false;
+    });
+    expect(GATE_PHASES.map((phase) => PipelineDefinitionUtil.gateStepRunsItsGates(definition, phase))).toEqual([false, true, false]);
+    expect(GATE_PHASES.map((phase) => PipelineDefinitionUtil.gatesRunInPhaseOf(definition, phase).map((gate) => gate.gateId))).toEqual([[], ['gate-1'], []]);
+    expect(PipelineDefinitionUtil.gatesOfPhase(definition, 'merge').map((gate) => gate.gateId)).toEqual(['gate-1', 'gate-2']);
+  });
+
+  test('returns the work at most its count, and not once where the step halts for User', () => {
+    expect(PipelineDefinitionUtil.redResumesAllowedOf(pipelineDefinitionFixture().buildPhase.buildGates.whenAGateFails)).toBe(2);
+    expect(PipelineDefinitionUtil.redResumesAllowedOf({ kind: 'returns-the-work', atMostTimes: 3 })).toBe(3);
+    expect(PipelineDefinitionUtil.redResumesAllowedOf({ kind: 'halts-for-you' })).toBe(0);
   });
 });
 
@@ -189,4 +224,49 @@ describe('the identifiers forge issues', () => {
       expect(PipelineDefinitionUtil.numberOfIdentifier(identifier, 'gates')).toBe(expectedNumber);
     },
   );
+});
+
+describe('the steps\' fields of the definition forge starts from', () => {
+  const constitution = { kind: 'constitution' };
+  const fileEntry = (fileName: string): unknown => ({ kind: 'delivered-file', fileName });
+
+  test('every agent step reads the constitution; Plan the spec; the builder and the reviewers both routes\' own documents and the plan', () => {
+    const { ticketPhase, buildPhase, reviewPhase } = PipelineDefinitionUtil.defaultDefinitionOf();
+    const codeReaders = [fileEntry('ticket.md'), fileEntry('spec.md'), fileEntry('plan.md'), constitution];
+    expect<unknown>(ticketPhase.spec.context).toEqual([constitution]);
+    expect<unknown>(ticketPhase.ticket.context).toEqual([constitution]);
+    expect<unknown>(ticketPhase.plan.context).toEqual([fileEntry('spec.md'), constitution]);
+    expect<unknown>([buildPhase.builder.context, reviewPhase.reviewer.context, reviewPhase.reReview.context]).toEqual([codeReaders, codeReaders, codeReaders]);
+  });
+
+  test('the bounds start at 150, 75 and 75, and 75 turns until the first delivery; Plan alone says how the plan is made', () => {
+    const { ticketPhase, buildPhase, reviewPhase } = PipelineDefinitionUtil.defaultDefinitionOf();
+    expect([buildPhase.builder.boundTurns, reviewPhase.reviewer.boundTurns, reviewPhase.reReview.boundTurns]).toEqual([150, 75, 75]);
+    expect([ticketPhase.spec.turnsUntilFirstDelivery, ticketPhase.ticket.turnsUntilFirstDelivery, ticketPhase.plan.turnsUntilFirstDelivery]).toEqual([75, 75, 75]);
+    expect(ticketPhase.plan.howThePlanIsMade).toBe('in-a-conversation-with-you');
+    expect(ticketPhase.spec).not.toHaveProperty('howThePlanIsMade');
+    expect([reviewPhase.reviewer.readsTheCode, reviewPhase.reReview.readsTheCode]).toEqual([true, true]);
+  });
+
+  test('every gate step runs, and a red returns the work at most twice', () => {
+    const { buildPhase, reviewPhase, mergePhase } = PipelineDefinitionUtil.defaultDefinitionOf();
+    const returnsTheWorkTwice = { kind: 'returns-the-work', atMostTimes: 2 };
+    expect([buildPhase.buildGates.enabled, reviewPhase.reviewGates.enabled, mergePhase.airlockMerge.runMergeGates]).toEqual([true, true, true]);
+    const failureActions: unknown[] = [buildPhase.buildGates, reviewPhase.reviewGates, mergePhase.airlockMerge].map((step) => step.whenAGateFails);
+    expect(failureActions).toEqual([returnsTheWorkTwice, returnsTheWorkTwice, returnsTheWorkTwice]);
+  });
+
+  test('two definitions that differ in a step\'s new field are not the same pipeline', () => {
+    const changes: ((definition: PipelineDefinition) => void)[] = [
+      (definition) => { definition.buildPhase.builder.boundTurns = 151; },
+      (definition) => { definition.reviewPhase.reviewer.readsTheCode = false; },
+      (definition) => { definition.ticketPhase.plan.howThePlanIsMade = 'the-planner-works-alone'; },
+      (definition) => { definition.ticketPhase.spec.turnsUntilFirstDelivery = 10; },
+      (definition) => { definition.reviewPhase.reReview.context = []; },
+      (definition) => { definition.buildPhase.buildGates.enabled = false; },
+      (definition) => { definition.mergePhase.airlockMerge.runMergeGates = false; },
+      (definition) => { definition.reviewPhase.reviewGates.whenAGateFails = { kind: 'halts-for-you' }; },
+    ];
+    for (const change of changes) expect(PipelineDefinitionUtil.definitionsAreEqual(pipelineDefinitionFixture(), editedDefinition(change))).toBe(false);
+  });
 });

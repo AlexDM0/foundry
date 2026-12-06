@@ -393,15 +393,6 @@ describeWhenGitIsPresent('the git scenarios of a branch that merged the main lin
     recordStateOf(GIT_SCENARIOS.OWN_INSTRUCTION_EDIT_AFTER_MERGE, directory, commits, CUSTOMS_MAIN_MERGE_SCENARIO_CALLS);
   });
 
-  test(GIT_SCENARIOS.INSTRUCTION_EDIT_IN_THE_MERGE, () => {
-    const { directory, commits } = branchBesideMain();
-    gitOutputIn(directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'merge', '-q', '--no-ff', '--no-commit', SCENARIO_MAIN_LINE]);
-    writeFileSync(join(directory, 'example-constitution.md'), '# Example rules, changed in the merge\n');
-    gitOutputIn(directory, ['add', '--', 'example-constitution.md']);
-    commitAll(directory, 'Merge the main line');
-    recordStateOf(GIT_SCENARIOS.INSTRUCTION_EDIT_IN_THE_MERGE, directory, commits, CUSTOMS_MAIN_MERGE_SCENARIO_CALLS);
-  });
-
   test(GIT_SCENARIOS.MAIN_BOARD_DOCUMENT_MERGED, () => {
     const { directory, commits } = branchBesideMain(BOARD_CONSTITUTION_FILE);
     gitOutputIn(directory, MERGE_MAIN);
@@ -562,7 +553,7 @@ describeWhenGitIsPresent('the git scenarios the Customs provenance spec replays'
     recordStateOf(GIT_SCENARIOS.TRACK_MERGE_LANDED, directory, { '<start>': startCommit, '<landed>': landed });
   });
 
-  test('a constitution commit worktree added, committed in and removed while a build job is live', () => {
+  test('a constitution commit worktree added and committed in while a build job is live', () => {
     const { directory, startCommit } = startedRepository();
     git(directory, ['checkout', '-q', '-b', 'ticket-020']);
     const commitWorktree = addWorktree(directory, 'constitution-commit-example');
@@ -572,7 +563,6 @@ describeWhenGitIsPresent('the git scenarios the Customs provenance spec replays'
     const moved = commitPath(commitWorktree, BOARD_CONSTITUTION_FILE, '# Example Agency\n');
     recordStateOf(GIT_SCENARIOS.COMMIT_WORKTREE_COMMITTED_IN, directory, { '<start>': startCommit, '<moved>': moved });
     git(directory, ['worktree', 'remove', '--force', commitWorktree]);
-    recordStateOf(GIT_SCENARIOS.COMMIT_WORKTREE_REMOVED, directory, { '<start>': startCommit, '<moved>': moved });
   });
 
   test('a ticket landing on the main line mid-build, its branch then made again and deleted', () => {

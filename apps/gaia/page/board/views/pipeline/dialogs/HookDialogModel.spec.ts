@@ -19,10 +19,39 @@ describe('a hook\'s form', () => {
     }
   });
 
-  test('a new hook starts from the forge\'s rules, its name empty, and done by you saves nothing', () => {
+  test('a new hook starts from the forge\'s rules, its name empty, and done by you saves its lists and "Show me" alone', () => {
     const form = HookDialogModel.formOf(null, EXAMPLE_HOOK_RULES);
     expect([form.name, form.workDoneBy, form.model, form.boundTurns, form.boundMinutes, form.returnCount]).toEqual(['', 'agent', 'sonnet', 20, 1, 2]);
-    expect(HookDialogModel.fieldsOf({ ...form, workDoneBy: 'you' })).toBeNull();
+    const lists = { mustSignOff: [{ kind: 'the-code' }], alsoSee: [{ kind: 'constitution' }] } as const;
+    expect(HookDialogModel.fieldsOf({
+      ...form, ...lists, name: ' Look at it ', workDoneBy: 'you'
+    })).toEqual({
+      name: 'Look at it', workDoneBy: 'you', ...lists, showMe: 'what-changed-since-signed-off',
+    });
+  });
+
+  test('a placed hook done by User opens as done by User, with its own lists', () => {
+    const placed = {
+      name: 'Look at it', workDoneBy: 'you', mustSignOff: [{ kind: 'delivered-file', fileName: 'plan.md' }], alsoSee: [], showMe: 'the-whole-artifact',
+    } as const;
+    const form = HookDialogModel.formOf(placed, EXAMPLE_HOOK_RULES);
+    expect([form.workDoneBy, form.mustSignOff, form.showMe]).toEqual(['you', placed.mustSignOff, 'the-whole-artifact']);
+  });
+
+  test('a hook done by User waits for a file to sign off, then for a name', () => {
+    const form = { ...HookDialogModel.formOf(null, EXAMPLE_HOOK_RULES), workDoneBy: 'you' } as const;
+    const local = { delivers: [] };
+    expect(HookDialogModel.primaryReasonOf(form, local, null)).toBe('Choose at least one file to sign off');
+    expect(HookDialogModel.primaryReasonOf({ ...form, mustSignOff: [{ kind: 'the-code' }] }, local, null)).toBe('Give it a name');
+  });
+
+  test('the files the forge keeps are picked as its own entries, by the names a menu shows them', () => {
+    expect(HookDialogModel.keptByForgeFilesOf(['meta.json', 'code-approval-notes']).map((file) => [file.fileName, file.source])).toEqual([
+      ['meta.json', 'Kept by forge'], ['code-approval-notes-*.md', 'Kept by forge'],
+    ]);
+    expect(HookDialogModel.contextEntryOf('code-approval-notes-*.md', ['meta.json', 'code-approval-notes'])).toEqual({ kind: 'kept-by-forge', file: 'code-approval-notes' });
+    expect(HookDialogModel.contextEntryOf('meta.json')).toEqual({ kind: 'delivered-file', fileName: 'meta.json' });
+    expect(HookDialogModel.fileNameOfEntry({ kind: 'kept-by-forge', file: 'code-approval-notes' })).toBe('code-approval-notes-*.md');
   });
 });
 

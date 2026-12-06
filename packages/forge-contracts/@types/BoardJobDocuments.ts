@@ -53,10 +53,10 @@ export interface BoardLostLineDocument {
 
 /** What the forge reads of a job's session as it runs. */
 export interface BoardJobLiveFactsDocument {
-  /** The session's API turns, the count its call budget is held against. */
+  /** The session's API turns, the count its bound in turns is held against. */
   readonly calls:                  number;
-  /** `null` for a job no budget holds. */
-  readonly callBudget:             number | null;
+  /** The job's bound in turns, recorded at its first launch; `null` for a job no bound holds. */
+  readonly boundTurns:             number | null;
   readonly tokens:                 number;
   readonly toolCalls:              number;
   readonly lastToolCall:           BoardLastToolCallDocument | null;
@@ -165,8 +165,11 @@ export type BoardHookStandingDocument = 'due' | 'running' | 'passed' | 'said-no'
 /** How a hook's run ended; any end that reached no verdict is `could-not-run`. From forge 6.3. */
 export type BoardHookRunOutcomeDocument = 'said-yes' | 'said-no' | 'could-not-run';
 
-/** The user's two moves on a hook a ticket waits on, each a command of its own. From forge 6.3. */
-export type BoardHookMoveKindDocument = 'ticket-hook-run-again' | 'ticket-hook-move-past';
+/**
+ * The user's moves on a hook a ticket waits on, each a command of its own: run again and move past from forge 6.3, and from forge 7.2 the
+ * accept of a red, the one way past a no.
+ */
+export type BoardHookMoveKindDocument = 'ticket-hook-run-again' | 'ticket-hook-move-past' | 'ticket-hook-red-accept';
 
 /** One run of a hook, a job of its own whose id is the run's identity. From forge 6.3. */
 export interface BoardHookRunDocument {
@@ -192,20 +195,34 @@ export interface BoardHookMoveByHandDocument {
   readonly at:     string;
 }
 
+/** The user's accept of a hook's red at this wait: the run whose no was let through, by whom and why, as the log keeps it. From forge 7.2. */
+export interface BoardHookRedAcceptDocument {
+  readonly jobId:  string;
+  readonly by:     string;
+  readonly reason: string;
+  /** Only ever shown. */
+  readonly at:     string;
+}
+
 /** A hook of a ticket's wait, as the version the ticket entered with holds it, with where it stands and what happened to it at this wait. */
 export interface BoardTicketHookDocument {
-  readonly hook:        HookDocument;
-  readonly standing:    BoardHookStandingDocument;
+  readonly hook:         HookDocument;
+  readonly standing:     BoardHookStandingDocument;
   /** Set with `could-not-run`: why, as the run's end named it; `null` otherwise, and for an end that named none. */
-  readonly cause:       string | null;
-  /** Set with `said-no`: the findings of the no that halts for the user; empty otherwise. */
-  readonly findings:    readonly string[];
+  readonly cause:        string | null;
+  /** Set with `said-no`: the findings of the no that halts for the user, from forge 7.2 a script's last lines of output; empty otherwise. */
+  readonly findings:     readonly string[];
   /** Its runs at this wait, oldest first. */
-  readonly runs:        readonly BoardHookRunDocument[];
+  readonly runs:         readonly BoardHookRunDocument[];
   /** The user's moves on it at this wait, oldest first. */
-  readonly movesByHand: readonly BoardHookMoveByHandDocument[];
-  /** The user's moves forge takes on it now: running a hook whose run ended with no yes again, moving the ticket past one not passed. */
-  readonly offers:      readonly BoardHookMoveKindDocument[];
+  readonly movesByHand:  readonly BoardHookMoveByHandDocument[];
+  /**
+   * The user's moves forge takes on it now: running a hook whose run ended with no yes again, moving the ticket past one that is due or could
+   * not run, and from forge 7.2 accepting the red of one whose no halts the ticket.
+   */
+  readonly offers:       readonly BoardHookMoveKindDocument[];
+  /** From forge 7.2, the reds the user accepted at this wait, oldest first. */
+  readonly redsAccepted: readonly BoardHookRedAcceptDocument[];
 }
 
 /** A ticket waiting at a hook point: which, since when, the version whose hooks it entered with, and those hooks in run order. From forge 6.3. */

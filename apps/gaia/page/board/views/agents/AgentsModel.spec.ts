@@ -93,12 +93,12 @@ describe('the launch slots', () => {
 describe('the calls against the budget', () => {
   test('calls read as a share of the budget, near it from the warning fraction, and unbounded without one', () => {
     const atWarning = Math.ceil(CALL_BUDGET_WARNING_FRACTION * 150);
-    expect(AgentsModel.budgetMeterOf({ live: { calls: 41, callBudget: 150 } })).toEqual({
+    expect(AgentsModel.budgetMeterOf({ live: { calls: 41, boundTurns: 150 } })).toEqual({
       used: 41, limit: 150, near: false, label: '41 of 150 calls'
     });
-    expect(AgentsModel.budgetMeterOf({ live: { calls: atWarning, callBudget: 150 } }).near).toBe(true);
-    expect(AgentsModel.budgetMeterOf({ live: { calls: atWarning - 1, callBudget: 150 } }).near).toBe(false);
-    expect(AgentsModel.budgetMeterOf({ live: { calls: 22, callBudget: null } })).toEqual({
+    expect(AgentsModel.budgetMeterOf({ live: { calls: atWarning, boundTurns: 150 } }).near).toBe(true);
+    expect(AgentsModel.budgetMeterOf({ live: { calls: atWarning - 1, boundTurns: 150 } }).near).toBe(false);
+    expect(AgentsModel.budgetMeterOf({ live: { calls: 22, boundTurns: null } })).toEqual({
       used: 22, limit: null, near: false, label: '22 calls, no budget'
     });
   });

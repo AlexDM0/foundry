@@ -56,7 +56,7 @@ function reReviewReport(result: 'holds' | 'does-not-hold'): Record<string, unkno
 
 /** A ticket whose reviewer ended its review, so it is the last worker, in a merge train that re-reviews a resolution. */
 function reviewedHarness(): AirlocksHarness {
-  const current = createRecordedAirlocksHarness([{ id: '001' }], {}, true, { reReview: { thresholdLines: EXAMPLE_THRESHOLD_LINES } });
+  const current = createRecordedAirlocksHarness([{ id: '001' }], {}, true, EXAMPLE_THRESHOLD_LINES);
   const review = current.board.launchJob({
     kind: 'review', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
   }, HARNESS_AT);

@@ -24,6 +24,7 @@ const VERSION_KEYS = [
   'rolledBackTo',
   'identifiersIssued',
   'definition',
+  'boardDocumentsCommit',
 ] as const satisfies readonly (keyof PipelineVersionRecord)[];
 
 const USER_IDS: readonly UserId[] = ['USER'];
@@ -58,21 +59,25 @@ function versionOf(document: Record<string, unknown>, versionNumberOfFileName: n
   if ('problem' in appliedThrough) return appliedThrough;
   const rolledBackTo = rolledBackToOf(document, application.value);
   if ('problem' in rolledBackTo) return rolledBackTo;
+  if (document['boardDocumentsCommit'] === undefined) return { problem: { code: 'missing', field: 'boardDocumentsCommit' } };
+  const boardDocumentsCommit = PipelineRecordFileUtil.gitObjectNameOrNullOf(document['boardDocumentsCommit'], 'boardDocumentsCommit');
+  if ('problem' in boardDocumentsCommit) return boardDocumentsCommit;
   const definition = PipelineFile.definitionReadingOf(document['definition'], 'definition');
   if (definition.verdict === 'malformed') return { problem: definition.problem };
   const identifiersIssued = PipelineFile.identifiersIssuedReadingOf(document['identifiersIssued'], 'identifiersIssued', definition.definition);
   if (identifiersIssued.verdict === 'malformed') return { problem: identifiersIssued.problem };
   return {
     value: {
-      formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
-      versionNumber:     versionNumber.value,
-      appliedAt:         appliedAt.value,
-      appliedBy:         appliedBy.value,
-      application:       application.value,
-      appliedThrough:    appliedThrough.value,
+      formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
+      versionNumber:        versionNumber.value,
+      appliedAt:            appliedAt.value,
+      appliedBy:            appliedBy.value,
+      application:          application.value,
+      appliedThrough:       appliedThrough.value,
       ...(rolledBackTo.value === undefined ? {} : { rolledBackTo: rolledBackTo.value }),
-      identifiersIssued: identifiersIssued.identifiersIssued,
-      definition:        definition.definition,
+      identifiersIssued:    identifiersIssued.identifiersIssued,
+      definition:           definition.definition,
+      boardDocumentsCommit: boardDocumentsCommit.value,
     },
   };
 }

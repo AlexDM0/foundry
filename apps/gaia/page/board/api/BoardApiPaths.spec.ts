@@ -20,7 +20,6 @@ describe('the relay\'s addresses', () => {
       BoardApiPaths.picturesPathOf('example-tracker'),
       BoardApiPaths.picturePathOf('example-tracker', 'a'.repeat(64)),
       BoardApiPaths.commandsPathOf('example-tracker'),
-      BoardApiPaths.ticketDocumentsPathOf('example-tracker', '004'),
       BoardApiPaths.pipelineVersionsPathOf('example-tracker'),
       BoardApiPaths.pipelineVersionPathOf('example-tracker', 2),
       BoardApiPaths.pipelineDraftPathOf('example-tracker'),
@@ -35,7 +34,6 @@ describe('the relay\'s addresses', () => {
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePictureUpload}/forges/example-tracker/pictures`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePicture}/forges/example-tracker/pictures/${'a'.repeat(64)}`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeCommands}/forges/example-tracker/commands`,
-      `/api/v${GAIA_ENDPOINT_VERSIONS.forgeTicketDocuments}/forges/example-tracker/tickets/004/documents`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePipelineVersions}/forges/example-tracker/pipeline/versions`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePipelineVersion}/forges/example-tracker/pipeline/versions/2`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePipelineDraft}/forges/example-tracker/pipeline/draft`,
@@ -59,9 +57,13 @@ describe('the relay\'s addresses', () => {
       { endpointName: 'forgePipelineVersions', path: BoardApiPaths.pipelineVersionsPathOf(trackerId), itemId: null },
       { endpointName: 'forgePipelineVersion', path: BoardApiPaths.pipelineVersionPathOf(trackerId, 2), itemId: '2' },
       { endpointName: 'forgePipelineDraft', path: BoardApiPaths.pipelineDraftPathOf(trackerId), itemId: null },
+      { endpointName: 'forgeBoardDocuments', path: BoardApiPaths.boardDocumentsPathOf(trackerId), itemId: null },
+      { endpointName: 'forgeBoardDocumentVersions', path: BoardApiPaths.boardDocumentVersionsPathOf(trackerId, 'hook-3'), itemId: 'hook-3' },
+      { endpointName: 'forgeBoardDocumentVersion', path: BoardApiPaths.boardDocumentVersionPathOf(trackerId, 'constitution', 'c0de'), itemId: 'constitution' },
       { endpointName: 'forgeTicketArtifacts', path: BoardApiPaths.ticketArtifactsPathOf(trackerId, '004'), itemId: '004' },
       { endpointName: 'forgeTicketArtifactFile', path: BoardApiPaths.ticketArtifactFilePathOf(trackerId, '004', 'notes-a.md', 'c'.repeat(64)), itemId: '004' },
       { endpointName: 'forgeArtifactStorages', path: BoardApiPaths.artifactStoragesPathOf(trackerId), itemId: null },
+      { endpointName: 'forgeTicketCodeChange', path: BoardApiPaths.ticketCodeChangePathOf(trackerId, '004'), itemId: '004' },
     ] as const;
     for (const { endpointName, path, itemId } of cases) {
       const values = BoardRelayEndpointUtil.valuesOf(endpointName, endpointOf(path));

@@ -28,12 +28,13 @@ import {
 
 /**
  * The state of a forge at the version Gaia supports that a set of answers was taken in. `serving` is Example Project, whose summary Gaia
- * polls; `serving-every-contract` is Example Storefront at work; `port-held-by-another-program`, `snapshot-unreadable` and
- * `stream-cut-inside-event` are programs that are no forge; the rest name the one outcome they hold.
+ * polls; `serving-every-contract` is Example Storefront at work at its setup's research, `not-set-up` before any setup; the three
+ * `port-held-by-another-program`, `snapshot-unreadable` and `stream-cut-inside-event` are programs that are no forge.
  */
 export const HEPHAESTUS_SITUATIONS = [
   'serving',
   'serving-every-contract',
+  'not-set-up',
   'stopped',
   'not-answering',
   'token-rejected',
@@ -52,9 +53,9 @@ export const HEPHAESTUS_SITUATIONS = [
 export type HephaestusSituation = typeof HEPHAESTUS_SITUATIONS[number];
 
 /**
- * Example Storefront's board as the relay reads it, each situation one outcome of a call whose shape another shares: the board and its stream, a
- * refused token, board commands and pictures applied or refused, a hook's run again and move past refused at a ticket at no hook point, an intake
- * conversation, a gate profile run, the Assistant switched off and on, a first setup record, and a job not launched.
+ * Example Storefront's board as the relay reads it, each situation one outcome of a call whose shape another shares: the board, its stream,
+ * a refused token, commands and pictures applied or refused, an intake, a profile run, the Assistant off and on, a setup at Billing, a step
+ * left, a job not launched; and Example Checkout's run to Approve the code, one ticket approved there and one moved past it by hand.
  */
 export const BOARD_SITUATIONS = [
   'board-at-work',
@@ -64,6 +65,11 @@ export const BOARD_SITUATIONS = [
   'board-command-unknown-kind',
   'board-hook-run-again-refused',
   'board-hook-move-past-refused',
+  'board-sign-off-refused',
+  'board-red-accept-refused',
+  'board-approval-move-past-refused',
+  'board-code-approve-refused',
+  'board-code-bring-up-refused',
   'board-install-held',
   'picture-accepted',
   'picture-too-large',
@@ -73,7 +79,11 @@ export const BOARD_SITUATIONS = [
   'assistant-switched-off',
   'assistant-switched-on',
   'setup-choosing-billing',
+  'setup-step-left',
   'job-not-launched',
+  'board-at-code-approval',
+  'board-code-approved',
+  'board-approval-moved-past',
 ] as const;
 
 export type BoardSituation = typeof BOARD_SITUATIONS[number];
@@ -87,8 +97,9 @@ export const PRESENCE_SITUATIONS = [
 export type PresenceSituation = typeof PRESENCE_SITUATIONS[number];
 
 /**
- * Example Bookshop's board in the spec-then-plan route: a draft's spec saved, which opens its documents; a ticket with no documents and an unknown
- * ticket; and the spec agent's question on a line of the spec, open with the spec's approval refused, then answered with an option and a note.
+ * Example Bookshop's board in the spec-then-plan route, read from a ticket's artifacts: a draft's spec saved, which opens its documents; a
+ * ticket with no documents and an unknown ticket; the spec agent's question on a line of the spec, open with the spec's approval refused, then
+ * answered; and the edit session's moves on the spec, a comment, a Compact and a Clear, and a comment on a file that is no markdown refused.
  */
 export const TICKET_DOCUMENTS_SITUATIONS = [
   'ticket-documents-saved',
@@ -96,14 +107,18 @@ export const TICKET_DOCUMENTS_SITUATIONS = [
   'ticket-documents-unknown-ticket',
   'ticket-documents-question-open',
   'ticket-documents-question-answered',
+  'ticket-documents-commented',
+  'ticket-documents-compacted',
+  'ticket-documents-cleared',
+  'ticket-documents-session-refused',
 ] as const;
 
 export type TicketDocumentsSituation = typeof TICKET_DOCUMENTS_SITUATIONS[number];
 
 /**
- * Example Catalogue's pipeline record, one recording per endpoint: its versions, none and then three, the last a rollback through the API;
- * one version, and a number with none; its draft, none, opened by an edit, checked, refused at a gate's row, a hook added and one refused at
- * its row, applied by Update, discarded, a rollback refused beside it and one that discards it.
+ * Example Catalogue's pipeline record, one recording per endpoint: its versions, one version, its draft edited and refused at its rows,
+ * Update refused and applied, discarded and rolled back; and Example Gallery's board documents, a copy committed by hand with its versions
+ * and text, a copy and a write in the draft with their refusals, a dialog left and dropped, and Update waiting for their commit.
  */
 export const PIPELINE_RECORD_SITUATIONS = [
   'pipeline-versions-absent',
@@ -116,17 +131,37 @@ export const PIPELINE_RECORD_SITUATIONS = [
   'pipeline-draft-refused',
   'pipeline-draft-hook-added',
   'pipeline-draft-hook-refused',
+  'pipeline-draft-approval-saved',
+  'pipeline-draft-approval-refused',
+  'pipeline-draft-sign-off-hook-added',
+  'pipeline-draft-steps-saved',
+  'pipeline-draft-steps-refused',
+  'pipeline-draft-refused-inside-an-edit',
+  'pipeline-update-refused',
   'pipeline-draft-updated',
   'pipeline-draft-discarded',
   'pipeline-rollback-refused',
   'pipeline-rolled-back',
+  'board-documents-read',
+  'board-document-versions-read',
+  'board-document-version-read',
+  'board-document-version-unknown',
+  'board-document-unknown',
+  'board-documents-copied',
+  'board-documents-copy-refused',
+  'board-documents-written',
+  'board-documents-return-refused',
+  'pipeline-dialog-left',
+  'pipeline-dialog-dropped',
+  'board-documents-update-waiting',
 ] as const;
 
 export type PipelineRecordSituation = typeof PIPELINE_RECORD_SITUATIONS[number];
 
 /**
  * Example Atelier's ticket artifacts and storages: Files before and after the first version is applied, a filed ticket's list, its own
- * document not delivered yet, an unknown ticket, and the ticket held once its `meta.json` is changed by hand.
+ * document not delivered yet, an unknown ticket, its code change before and after its branch has a commit, and the ticket held once its
+ * `meta.json` is changed by hand.
  */
 export const TICKET_ARTIFACTS_SITUATIONS = [
   'artifact-storages-before-apply',
@@ -137,6 +172,9 @@ export const TICKET_ARTIFACTS_SITUATIONS = [
   'ticket-artifacts-delivered',
   'ticket-artifact-file-served',
   'ticket-artifact-file-at-version',
+  'ticket-code-change-no-branch',
+  'ticket-code-change-read',
+  'ticket-code-change-unknown-ticket',
   'ticket-artifacts-held',
 ] as const;
 
@@ -205,6 +243,7 @@ export const HEPHAESTUS_RECORDING_NAMES = [
   'hephaestus-fetch-pipeline-versions',
   'hephaestus-fetch-pipeline-version',
   'hephaestus-fetch-pipeline-draft',
+  'hephaestus-fetch-board-documents',
   'hephaestus-fetch-ticket-artifacts',
   'hephaestus-fetch-other-programs',
 ] as const;

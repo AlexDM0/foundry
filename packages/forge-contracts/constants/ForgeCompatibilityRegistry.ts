@@ -18,12 +18,14 @@ const VERSIONED_STREAMS_AND_PICTURES_ADDED_IN: SystemVersion = { major: 1, minor
 const HEPHAESTUS_FORGE: SystemVersion = { major: 3, minor: 0 };
 /** The forge that restarts Hephaestus through a preflight: the state `restarting`, the warning kind restart-failed and the board's `restartWarning`. */
 const RESTARTING_FORGE: SystemVersion = { major: 4, minor: 0 };
-/** The forge that serves a ticket's spec and plan in the spec-then-plan route, and the pipeline's defaults in the board's limits. */
-const TICKET_DOCUMENTS_FORGE: SystemVersion = { major: 4, minor: 2 };
 /** The forge with one pipeline per board, kept as versions and one draft: the board names no entity, crossing stage or proto-track gate set. */
 const SINGLE_PIPELINE_FORGE: SystemVersion = { major: 6, minor: 0 };
 /** The forge that keeps a ticket's artifacts in a storage: the ticket's list of files, a file's bytes at a version and the installed storages. */
 const TICKET_ARTIFACTS_FORGE: SystemVersion = { major: 6, minor: 1 };
+/** The forge that serves the board's documents: the constitution, the instructions and their copies, each one's versions and their text. */
+const BOARD_DOCUMENTS_FORGE: SystemVersion = { major: 7, minor: 5 };
+/** The forge that serves a ticket's code change with the diff and who in its runs made each commit. */
+const TICKET_CODE_CHANGE_FORGE: SystemVersion = { major: 7, minor: 6 };
 
 function endpointAddedIn(endpoint: string, version: number, introducedIn: SystemVersion): ForgeCompatibilityEntry {
   return {
@@ -54,11 +56,14 @@ export const FORGE_COMPATIBILITY_REGISTRY: readonly ForgeCompatibilityEntry[] = 
   endpointAddedIn('profiles/{profileRunId}/stream', 1, VERSIONED_STREAMS_AND_PICTURES_ADDED_IN),
   endpointAddedIn('pictures', 1, VERSIONED_STREAMS_AND_PICTURES_ADDED_IN),
   endpointAddedIn('pictures/{pictureId}', 1, VERSIONED_STREAMS_AND_PICTURES_ADDED_IN),
-  endpointAddedIn('tickets/{ticketId}/documents', 1, TICKET_DOCUMENTS_FORGE),
   endpointAddedIn('pipeline/versions', 1, SINGLE_PIPELINE_FORGE),
   endpointAddedIn('pipeline/versions/{versionNumber}', 1, SINGLE_PIPELINE_FORGE),
   endpointAddedIn('pipeline/draft', 1, SINGLE_PIPELINE_FORGE),
   endpointAddedIn('tickets/{ticketId}/artifacts', 1, TICKET_ARTIFACTS_FORGE),
   endpointAddedIn('tickets/{ticketId}/artifacts/{fileName}', 1, TICKET_ARTIFACTS_FORGE),
   endpointAddedIn('artifact-storages', 1, TICKET_ARTIFACTS_FORGE),
+  endpointAddedIn('pipeline/board-documents', 1, BOARD_DOCUMENTS_FORGE),
+  endpointAddedIn('pipeline/board-documents/{boardDocument}/versions', 1, BOARD_DOCUMENTS_FORGE),
+  endpointAddedIn('pipeline/board-documents/{boardDocument}/versions/{commit}', 1, BOARD_DOCUMENTS_FORGE),
+  endpointAddedIn('tickets/{ticketId}/code-change', 1, TICKET_CODE_CHANGE_FORGE),
 ];

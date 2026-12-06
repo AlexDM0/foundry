@@ -53,13 +53,16 @@ sentence the command line prints, which may name a command. A bare verb such as 
 | `GET /api/monitor/events` | bearer token | Server-sent events, a `handshake` and then one `monitor` event per changed snapshot, see [The monitor stream](#the-monitor-stream) | 401 `unauthorized`; 404 `not-ready` until the first snapshot was published | a monitor |
 | `GET /api/events` | bearer token | Server-sent events, see [The event stream](#the-event-stream) | 401 `unauthorized`; 404 `not-ready` until the [event broker](#the-event-stream) exists | a monitor, `cli/testing/CutoverSmoke.ts` |
 | `POST /api/commands` | bearer token | `{controlVersion, outcome, result}`, see [Commands](#commands) | 400, 401, 409, 413, 423, 500 | a monitor, `stop`, `restart`, `update` |
-| `GET /api/tickets/<ticket>/documents` | bearer token | `ForgeTicketDocumentsDocument` of the ticket, read fresh for this request, from forge 4.2, see [A ticket's documents](#a-tickets-documents) | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `no-readable-ticket` for a reference that names no ticket, of `ticket-has-no-documents` for a ticket with no documents record, or of `unreadable-file-in-the-way` for a ticket whose documents record cannot be read; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/versions` | bearer token | `PipelineVersionsDocument`, every applied version without its definition, lowest number first, from forge 6.0, see [The pipeline record](#the-pipeline-record) | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/versions/<n>` | bearer token | `PipelineVersionReadingDocument`: `readable` with version `<n>` and its definition, or `older` or `malformed` for versions forge cannot read, as the two sibling routes answer them, from forge 6.0 | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `unknown-pipeline-version` for a number no readable list holds; 404 `not-found` for `<n>` that is no whole number from 1 | a monitor |
 | `GET /api/tickets/<ticket>/artifacts` | bearer token | `ForgeTicketArtifactsDocument` of the ticket, read fresh for this request through the storage port, from forge 6.1, see [A ticket's artifacts](#a-tickets-artifacts) | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `no-readable-ticket` for a reference that names no ticket; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/tickets/<ticket>/artifacts/<name>?version=<v>` | bearer token; `<name>` a file name of letters, digits, `.`, `-` and `_` | The file's bytes at `<v>`, at its current version without one, as `application/octet-stream` with `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store`, from forge 6.1 | 401 `unauthorized`; 404 `{refusal: 'artifact-not-served', verdict}` for a file not delivered, withdrawn (without a version), damaged, unreachable or of a record that cannot be used; 404 the refusal document of `no-readable-ticket`; 404 `not-found` for a version that is no SHA-256 | a monitor |
+| `GET /api/tickets/<ticket>/code-change` | bearer token | `ForgeTicketCodeChangeDocument`: the ticket's branch, the line it lands on, and the change since the branch left it, each commit with who in the ticket's runs made it, the files and git's diff, or `no-branch` or `unreadable`, read from git at the repository root for this request, from forge 7.6, see [A ticket's artifacts](#a-tickets-artifacts) | 401 `unauthorized`; 404 the refusal document of `no-readable-ticket`; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/artifact-storages` | bearer token | `ForgeArtifactStoragesDocument`: each storage installed on the machine with its reachability, and the applied version's choice, `null` while none is applied, from forge 6.1 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/draft` | bearer token | `PipelineDraftReadingDocument`, the one draft with its changes, their count and whether it differs from its base, from forge 6.0 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
+| `GET /api/pipeline/board-documents` | bearer token | `BoardDocumentsReadingDocument`: the board's documents on the main line and in the draft, each step's instructions with forge's default and the copy's origin, and the Board artifacts of the applied version and of the draft, or `main-line-unreadable` with the path git could not answer for, from forge 7.5, see [The board's documents](#the-boards-documents) | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
+| `GET /api/pipeline/board-documents/<document>/versions` | bearer token; `<document>` `constitution`, a copyable step's key or a hook's id | `BoardDocumentVersionsReadingDocument`: the commits of the main line that changed the document's file, newest first, from forge 7.5 | 401 `unauthorized`; 404 `not-found` for a segment that names no board document | a monitor |
+| `GET /api/pipeline/board-documents/<document>/versions/<commit>` | bearer token; `<commit>` hex digits | `BoardDocumentVersionReadingDocument`: the document's text at that commit, from forge 7.5 | 401 `unauthorized`; 404 `not-found` for a segment that names no board document, or a commit that is none of its versions or removed the file | a monitor |
 | `POST /api/pictures` | bearer token; a raw body, the picture's bytes | `{pictureId, bytes, mediaType}`: the picture stored owner-only as `<data>/pictures/<pictureId>.<extension>`, its id the sha256 of its bytes and its type read from its first bytes, never from `Content-Type` | 400 `malformed-body` for an empty body; 401 `unauthorized`; 413 `{refusal: 'picture-too-large', fields, text}` over `PICTURE_SIZE_LIMIT_BYTES`, the largest picture whose base64 fits the vendor's `PICTURE_ENCODED_SIZE_LIMIT_BYTES`, refused unread on a `Content-Length` over it and read no further than past it otherwise; 415 `{refusal: 'picture-type-unsupported', fields, text}` for a type outside `ACCEPTED_PICTURE_MEDIA_TYPES` | a monitor |
 | `GET /api/pictures/<id>` | bearer token; `<id>` 64 hex digits | The picture's bytes with its stored type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store` | 401 `unauthorized`; 404 `not-found` | a monitor |
 | `POST /api/nudge` | none | `{outcome: 'done'}`; schedules a [Pass](../glossary.md#pass), any body ignored | none | every CLI verb that wrote the tracker |
@@ -123,9 +126,8 @@ each does:
 
 | Kinds | CLI verbs |
 | --- | --- |
-| `pipeline-setup-start`, `pipeline-update-start`, `pipeline-setup-billing`, `pipeline-setup-step`, `pipeline-setup-answer`, `pipeline-constitution-edit`, `pipeline-draft-edit`, `pipeline-draft-undo`, `pipeline-draft-discard`, `pipeline-check`, `pipeline-setup-start-over`, `pipeline-setup-resume`, `pipeline-apply`, `pipeline-apply-cancel` | The `pipeline` verbs of [Pipeline setup](../cli.md#pipeline-setup) |
+| `pipeline-setup-start`, `pipeline-setup-billing`, `pipeline-setup-step`, `pipeline-setup-answer`, `pipeline-check`, `pipeline-setup-start-over`, `pipeline-setup-resume`, `pipeline-apply`, `pipeline-apply-cancel` | The `pipeline` verbs of [Pipeline setup](../cli.md#pipeline-setup) |
 | `gate-profile-start`, `gate-profile-stop` | `pipeline profile`, `pipeline profile-stop` ([Gate profiles](../cli.md#gate-profiles)) |
-| `pipeline-agent-advise` | `advise` |
 | `ticket-track-set`, `track-merge-to-main`, `track-bring-main-in`, `track-kind-set`, `track-kind-switch-cancel` | `ticket track`, `track merge`, `track bring-main-in`, `track kind`, `track cancel-switch` ([Tracks](../cli.md#tracks)) |
 | `interrupted-work-resume` | `resume` ([Jobs and sessions](../cli.md#resume)) |
 | `pipeline-prepare-step-set`, `pipeline-gate-add`, `pipeline-gate-order`, `pipeline-gates-none`, `pipeline-gate-remove`, `pipeline-approval-set` | The `gate` writes of [Concurrency and gates](../cli.md#concurrency-and-gates) |
@@ -214,21 +216,27 @@ client sends it only to a forge that new or newer.
 
 From forge 1.21 the contract also names the board's commands, the kinds a view sends: `ForgeBoardCommand` in
 `forge-contracts/BoardCommand`, listed as `BOARD_COMMAND_CONTRACT_KINDS` in `src/shared/constants/HephaestusApiContracts.ts`.
-They are part of the contract under `controlVersion` 3, with the answers of control contract 3. The 44 kinds are
+They are part of the contract under `controlVersion` 3, with the answers of control contract 3. The 51 kinds are
 `agent-look-again` (from forge 4.1: the forge runs its agent's program once again, so the views read whether it runs,
-and launches every job that stood not launched, the `gate look-again` verb), `chart-range-set`, `decision-answer`, `gate-profile-start`, `gate-profile-stop`, `intake-close`, `intake-start`,
-`job-fresh`, `job-message`, `job-stop`, `merge-accept`, `merge-update`, `pipeline-agent-advise`, `pipeline-agent-set`
+and launches every job that stood not launched, the `gate look-again` verb), `chart-range-set`, from forge 7.2 the moves at Approve the
+code `code-approve` (`{ ticketReference, notes, confirmed }`, `confirmed` a list of `uncommitted-changes` and
+`not-descending-from-the-review-start`, the `code approve` verb), `code-bring-up`, `code-review-as-it-is` (`{ ticketReference }`, the
+`code bring-up` and `code review-as-it-is` verbs) and `code-bring-up-abandon` (`{ ticketReference, confirmed }`, `confirmed` a list of
+`drops-uncommitted-changes`, the `code bring-up-abandon` verb), `decision-answer`, `gate-profile-start`, `gate-profile-stop`, `intake-close`, `intake-start`,
+`job-fresh`, `job-message`, `job-stop`, `pipeline-agent-set`
 (from forge 4.1, `{ agent }`, the forge's agent, the `gate agent` verb), `pipeline-apply`,
 `pipeline-apply-cancel`, `pipeline-assistant-set` (the Assistant's switch, `{ on }`, the `gate assistant` verb),
-`pipeline-check`, `pipeline-constitution-edit`, `pipeline-draft-discard`,
-`pipeline-draft-edit`, `pipeline-draft-undo`, `pipeline-setup-agent` (from forge 4.1, `{ setupId, agent }`, the
+`pipeline-check`, `pipeline-setup-agent` (from forge 4.1, `{ setupId, agent }`, the
 `pipeline agent` verb), `pipeline-setup-answer`, `pipeline-setup-billing`, `pipeline-setup-resume`,
 `pipeline-setup-start` (`{ agent, billing?, replacesUnreadablePipeline }`: the agent from forge 4.1, required and the
 billing optional from forge 4.3), `pipeline-setup-start-over`, `pipeline-setup-step`,
 `pipeline-tools-set` (from forge 4.1, `{ tools }`, each `{ name, path? }` or `null`, the `gate tools` verb),
-`pipeline-update-start`, `ticket-deliver-by-hand`, `ticket-hold`, `ticket-hook-run-again` and `ticket-hook-move-past` (from forge
-6.3, `{ ticketReference, hookId, reason }`, the `ticket rerun-hook` and `ticket move-past-hook` verbs), `ticket-network`, `ticket-park`, `ticket-priority`,
-`ticket-ready`, `ticket-track-set` (from forge 5.0, `{ ticketReferences, line }`, `line` the main line
+`ticket-approval-move-past` (from forge 7.2, `{ ticketReference, reason }`, the `ticket move-past-approval`
+verb), `ticket-deliver-by-hand`, `ticket-hold`, `ticket-hook-run-again` and `ticket-hook-move-past` (from forge
+6.3, `{ ticketReference, hookId, reason }`, the `ticket rerun-hook` and `ticket move-past-hook` verbs), `ticket-hook-red-accept` (from
+forge 7.2, `{ ticketReference, hookId, reason }`, the `ticket accept-red` verb), `ticket-network`, `ticket-park`, `ticket-priority`,
+`ticket-ready`, `ticket-sign-off` (from forge 7.1, `{ ticketReference, signOffs }`, `signOffs` a list of `{ file, version? }`, `file`
+a file's name or `null` for the code and `version` the one User saw, or `every-open-file`; the `ticket sign-off` verb), `ticket-track-set` (from forge 5.0, `{ ticketReferences, line }`, `line` the main line
 `{ kind: 'main-line' }`, a track `{ kind: 'track', epicKey }` or a new track `{ kind: 'new-track', epicKey, title,
 trackKind, reason? }`, the `ticket track` verb), `ticket-unhold`,
 `track-bring-main-in` and `track-merge-to-main` (from forge 5.0, `{ epicKey }`, the `track bring-main-in` and `track
@@ -238,17 +246,20 @@ the pipeline's one draft, `ForgePipelineRecordCommand` in `forge-contracts/Pipel
 record](#the-pipeline-record). A kind in neither list may change without raising the system
 version.
 
-From forge 4.2 the list also holds User's nine moves on a ticket's documents, `ForgeTicketDocumentCommand` in
-`forge-contracts/BoardCommand`, each naming `ticketReference` and `document` (`spec` or `plan`):
-`ticket-document-save` `{baseVersion, markdown}` (`baseVersion` the version the text was made on, `null` for the first),
-`ticket-document-comment` `{anchor, text}` (`anchor` a `CommentAnchorDocument`, or `null` for a message on no lines),
-`ticket-document-comment-withdraw` `{messageId}`, `ticket-document-proposal-apply` `{proposalId, replacementLines?}`
-(one list of lines per edit, when User changed them first), `ticket-document-proposal-discard` `{proposalId}`,
-`ticket-document-mode-set` `{mode}` (`ask-first` or `auto-apply`), `ticket-document-approve` `{version}`,
-`ticket-document-effect-read` `{version}` and `ticket-document-turn-stop`. No ticket's `offers` names them: a client
-reads where a ticket's documents stand from its `documents` summary and the documents endpoint. A key a comment's anchor,
-its ranges or its diagram do not name makes the body malformed, and so do a range that ends before it starts and a line
-number below 1.
+From forge 7.0 the list also holds User's ten moves in the edit
+session of a markdown file of a ticket, `ForgeArtifactSessionCommand`, each naming `ticketReference` and `fileName`:
+`artifact-session-save` `{baseVersion, markdown}` (`baseVersion` the version the text was made on, `null` for the first),
+`artifact-session-comment` `{anchor, text}` (`anchor` a `CommentAnchorDocument`, or `null` for a message on no lines),
+`artifact-session-comment-withdraw` `{messageId}`, `artifact-session-proposal-apply` `{proposalId, replacementLines?}`
+(one list of lines per edit, when User changed them first), `artifact-session-proposal-discard` `{proposalId}`,
+`artifact-session-mode-set` `{mode}` (`ask-first` or `auto-apply`), `artifact-session-turn-stop`, `artifact-session-compact`
+and `artifact-session-clear` (the file's agent ends, and the next starts with the conversation so far or with the file
+alone), and `artifact-findings-send` `{text}` (to the agent that made the file's current version). Each is refused
+`artifact-not-at-its-step` for a file past or before its step. The ticket document kinds of forge 4.2, `ticket-document-approve`
+the last of them, are gone from forge 7.8: a sign-off of a document's file is `ticket-sign-off`. No ticket's
+`offers` names them: a client reads where a ticket's files stand from [a ticket's artifacts](#a-tickets-artifacts). A key a
+comment's anchor, its ranges or its diagram do not name makes the body malformed, and so do a range that ends before it
+starts and a line number below 1.
 
 The route reads a body of a board kind field by field into its `ForgeBoardCommand`
 (`src/adapters/board-commands/utils/BoardCommandReadingUtil.ts`) and maps it into forge's own command
@@ -265,11 +276,6 @@ folder and the system's; a run that fails names the first line it printed. A too
 found nowhere answers 409 `tool-not-found`. One sent with its path that is no program there, or that lies inside a
 registered forge's repository or this forge's worktrees, answers 409 `tool-refused`.
 
-`pipeline-draft-edit` carries typed edits, `PipelineDraftEditDocument`, each addressed by its `target`: `gate`
-`{name, value}`, `phase-order` `{phase, names}`, `prepare` `{name, value}`, `prepare-order` `{names}`, `review`,
-`constitution`, `airlock` and, from forge 4.1, `tools` `{value}`, `role` `{role, value}` and `approval` `{approval, value}`. A
-`null` value removes what the edit names. An edit written as a field string, `{field, value}`, is no typed edit: the route
-answers 400. Only the pipeline agent's `pipeline-draft-propose` names fields.
 `cli/hephaestus/routes/CommandRoute.boardContract.spec.ts` pins the list against the package's union.
 
 ### A client and the token
@@ -306,8 +312,8 @@ Pass, at every [sweep](../glossary.md#sweep), and once at start. Each reads the 
 | `hephaestus` | `BoardState.hephaestus` | It changed |
 | `usage` | `BoardState.usage` | It changed |
 | `profile` | One `profileRuns` entry | That gate profile run appeared or changed |
-| `pipeline` | `{pipeline, pipelineSetup, pipelineFlow}` of the `BoardState` | The stored pipeline, the setup record, its draft or the flow changed; always directly before `board`, so the flow can animate its marks |
-| `documents` | `{ticketId}` | From forge 4.2: what the ticket's documents serve changed, its record or, beside it, the ticket's status, a document's review switch or its live agent, so a client that shows them reads [the ticket's documents](#a-tickets-documents) again; a publish that changed only a record sends it and then `board`. Its effect reading changed: sent at once, between publishes, with no `board` |
+| `pipeline` | `{boardSettings, pipelineRecord, pipelineSetup}` of the `BoardState` | The board settings, the pipeline's record or the setup record changed; always directly before `board` |
+| `documents` | `{ticketId}` | From forge 4.2: what the ticket's documents serve changed, its record or, beside it, the ticket's status, a document's review switch or its live agent, so a client that shows them reads [the ticket's artifacts](#a-tickets-artifacts) again; a publish that changed only a record sends it and then `board`. |
 | `board` | The whole `BoardState` | Anything changed; always last |
 
 On connect, before any other event, the stream sends one `handshake` event, `data: {"systemVersion": …}`, the `current`
@@ -401,15 +407,12 @@ names `state`. The contract's document is [the board document](#the-board-docume
 | `endedJobs` | `endedJobsOf` | The newest `ENDED_JOBS_SHOWN` (32) that left, oldest first. A reopened job keeps only its latest ending. |
 | `ticketForecasts` | `Board.ticketForecastsOf` | One per `committed`, `in-progress` or `in-review` ticket, none while no pipeline is set: its `steps` to the landing, its `currentStepIndex` and its `dependents`, below. Not in `status --json`. |
 | `launchSlots` | `Board.launchSlots` | `{limit, slotJobIds, inProgressTicketIdsWithoutJob}`: the jobs holding a launch slot in launch order, counted through `LaunchSlotUtil` as `concurrency.agentsInFlight` is, so there are always as many; and, in board order, the `in-progress` tickets that no live job names. A view joins on these ids and copies no rule. Not in `status --json`. |
-| `pipeline` | `pipelineFactsOf` | The stored pipeline as read: `readingVerdict` `absent`, `older` or `malformed` (with its `reason`), each but `absent` with `fileText`; or `readable` with the `pipeline`, its `contentHash`, its `fileText` and `application`. All of it is read from the applied version and the board settings, unreadable settings making it unreadable; `application` is the applied version's number as `appliedRevision`, its `appliedAt` and `appliedBy`, and `constitutionCommit`, the newest `pipeline-applied` record's only when an Apply wrote that version, else `null`. `application` is `null` only while no version is stored. Not in `status --json`. |
-| `pipelineRecord` | `pipelineFactsOf` | What every state carries of the pipeline record: `appliedVersion`, `absent`, `readable` with the `version`, or `older` or `malformed` with its `problem`; and `draft`, `absent`, `readable` with its `summary` (`purpose`, `baseVersionNumber`, `revision`, `changeCount`, `differs`), or `older` or `malformed`; from forge 6.2 its `hookRules` ([The pipeline record](#the-pipeline-record)). The version list and the draft's definition and changes are read only at their endpoints. Not in `status --json`. |
+| `boardSettings` | `pipelineFactsOf` | The board settings as stored, served as `{billing, assistantIsOn}`: the billing every job launches under, `null` while none is stored, and the Assistant's switch. Settings that cannot be read serve no billing and the switch off. Not in `status --json`. |
+| `pipelineRecord` | `pipelineFactsOf` | What every state carries of the pipeline record: `appliedVersion`, `absent`, `readable` with the `version`, or `older` or `malformed` with its `problem`; and `draft`, `absent`, `readable` with its `summary` (`purpose`, `baseVersionNumber`, `revision`, `changeCount`, `differs`), or `older` or `malformed`; from forge 6.2 its `hookRules`, from forge 7.4 its `gateStatistics` and `prepareStepsRun`, from forge 7.8 its `prepareStepStatistics` ([The pipeline record](#the-pipeline-record)). The version list and the draft's definition and changes are read only at their endpoints. Not in `status --json`. |
 | `pipelineSetup` | `pipelineFactsOf` | `null` with no readable setup record; else the `record` and what a client reads off it, below. Not in `status --json`. |
-| `pipelineFlow` | `pipelineFactsOf`, `pipelineFlowGraphOf` | The flow the Pipeline view draws: of the record's draft (`toolbarStage` `proposal` in a first setup, `editing` in an update or advise), or of the stored pipeline with no record (`live`); `null` when there is nothing to draw. Below. Not in `status --json`. |
-| `profileRuns` | `pipelineFactsOf` | The newest [gate profile](../cli.md#gate-profiles) run of each gate and phase: `profileRunId`, `gateName`, `phase`, `state`, `elapsedMilliseconds`, `cacheReport` (`hit`, `partial`, `miss` or `null`, the gate's [report](../cli.md#gate-reports)). Empty when `gate-profiles.json` holds none or cannot be read. Not in `status --json`. |
+| `profileRuns` | `pipelineFactsOf` | The newest [gate profile](../cli.md#gate-profiles) run of each gate and phase: `profileRunId`, from forge 7.4 `gateId` (the gate it is kept by, of the applied pipeline or the draft), `gateName` (the name the run executed it under), `phase`, `state`, `elapsedMilliseconds`, `cacheReport` (`hit`, `partial`, `miss` or `null`, the gate's [report](../cli.md#gate-reports)). Empty when `gate-profiles.json` holds none or cannot be read. Not in `status --json`. |
 | `gateCacheMarks` | `pipelineFactsOf` | `{gateName, phase, cacheReport}`, of each gate in each phase whose newest run, a job's `gate-ran` or a profile run, by log order, reported `hit`, `partial` or `miss`; the gates step's pills mark it. Not in `status --json`. |
-| `stepRunTimes` | `pipelineFactsOf` | `{stepKind, stepName, runMilliseconds, ending, at}`, with `phase` only on a step of a gate run: the newest `pipeline-step-ran` record of each step, kept by step kind, step name and phase, in the order each was first recorded, for the pipeline overview. Recorded and shown only. Not in `status --json`. |
-| `pipelineHistory` | `pipelineFactsOf` | The newest `PIPELINE_HISTORY_RECORDS_SHOWN` (32) records that change the pipeline or pause and resume the board, newest first, for the live flow's "Earlier" list. A setup's own steps, findings and questions stay out. Not in `status --json`. |
-| `pipelineChoices` | `pipelineFactsOf` | `{models, efforts}`: every model and effort in their order, so a client keeps no copy of the vocabulary. Not in `status --json`. |
+| `stepRunTimes` | `pipelineFactsOf` | `{stepKind, stepName, runMilliseconds, ending, at}`, with `phase` only on a step of a gate run: the newest `pipeline-step-ran` record of each step, kept by step kind, step name and phase, in the order each was first recorded, for the pipeline overview. `ending` is `passed`, `failed`, `time-bound` or, from forge 7.8, `cannot-run` (its exit says it could not run). Recorded and shown only. Not in `status --json`. |
 | `pipelineAgentDefaults` | `pipelineFactsOf`, from `LaunchSettings.defaultAgentPairOf` | `{model, effort}`: the pair a pipeline agent launches on where the pipeline names none, which the setup steps show until the draft names one, so a client keeps no copy. Not in `status --json`. |
 | `pictureLimits` | `boardStateOf`, from `HephaestusLimits.ts` | `{perMessage, sizeLimitBytes, mediaTypes}`, the bounds a picture is refused by, so a client refuses one before its upload and keeps no copy; `null` when the agent adapter's `capabilities.pictures` is false. Not in `status --json`. |
 
@@ -456,46 +459,27 @@ candidate's tip stay put, and never keeps a failed prediction.
 </details>
 
 <details>
-<summary><code>pipelineSetup</code> and <code>pipelineFlow</code> field by field</summary>
+<summary><code>pipelineSetup</code> field by field</summary>
 
-`pipelineFactsOf` in `src/services/render/PipelineFactsAssembly.ts` builds them. It runs no git: Hephaestus reads the
+`pipelineFactsOf` in `src/services/render/PipelineFactsAssembly.ts` builds it. It runs no git: Hephaestus reads the
 main line and passes the texts in.
 
 | Field | Holds |
 | --- | --- |
-| `pipelineSetup.summary` | Counts for the resume summary: `stackItemCount`, `scriptCount`, `answeredResearchQuestionCount` (research questions only), `prepareStepCount`, `gateCountByPhase`, and `userEditsKeptCount`, User's edits that are not undone |
+| `pipelineSetup.summary` | Counts for the resume summary: `stackItemCount`, `scriptCount`, `answeredResearchQuestionCount` (research questions only), `prepareStepCount` and `gateCountByPhase`, the setup's draft's prepare steps and the gates each phase's gate step places, and `userEditsKeptCount`, the changes of the setup's draft User made |
 | `pipelineSetup.openQuestionCount` | The questions with no answer |
 | `pipelineSetup.agentJobState` | The state of the record's agent job, `null` when no such job is on the board |
 | `pipelineSetup.mainMovedByCommits` | Main's commits past the record's `snapshotCommit`, read from git and never stored |
 | `pipelineSetup.constitutionMarkdown` | The constitution's Markdown as stored, `null` with no constitution |
 | `pipelineSetup.constitutionOutline` | `{sectionCount, ruleCount}`: the `##` lines and the top-level `-` items |
-| `pipelineSetup.annotations[]` | Each annotation with `lineIndex`, the zero-based index of the line it anchors to; one that anchors nowhere is left out |
-| `pipelineSetup.readByRoles` | The roles whose instruction lists, of the draft or else the stored pipeline, hold the constitution |
 | `pipelineSetup.applyState` | `null` with no Apply waiting; else the record's `applyRequest` plus `blockingFiles`, from the newest `pipeline-apply-held` record while `held`, and `ticketIdHoldingMain`, the ticket whose Airlock job holds the main line |
-| `pipelineFlow.nodes[]` | From `pipelineFlowGraphOf`, each instruction entry with its file name and its text on main cut at `INSTRUCTION_PREVIEW_LIMIT_CHARACTERS` (4000), and `questionIds`: the questions whose subject is the node (by id or kind) or, on a gates node, one of its gates |
-| `pipelineFlow.occupants[]` | Live only: `{occupantKind, occupantId, nodeId, jobId, since}`, below |
-| `pipelineFlow.changeList[]` | `{field, changeKind, editId}`: each field the draft changes against the stored pipeline, or the minimal one, `editId` the newest edit of that field that is not undone; a constitution whose text main does not hold is a `constitution` row. Empty live. |
-| `pipelineFlow.ticketIdsInFlight` | The `in-progress`, `in-review` and `reviewed` tickets, which take a new pipeline at their next gate run |
-
-Where an occupant stands, on the first of its nodes the flow draws:
-
-| Job or ticket | Node |
-| --- | --- |
-| A build job | `gates-build` while `gating`, else `builder` |
-| A review job | `merge-before-review` while `preparing`, when it catches up with main (Q5); `gates-review` while `gating`; `re-review` as a `re-reviewer`; else `review` |
-| A build or review job in `merging-main` | `re-review-before-human-code-review` while a conflict re-reviewer judges it, else `merge-before-human-code-review` |
-| A merge job in the Airlock | `re-review-in-airlock` (`re-reviewing`), `gates-merge` (`gating`), `fast-forward-main` (`landing`), else `merge-in-airlock` |
-| A claimed filing draft, and a draft ticket a live product owner filed | `ticket-creation`, as `draft` and `ticket` occupants |
-| A ticket queued for a merge that no job holds | `human-code-review` with merge approval on, else `ready-for-airlock` |
-
-A merge agent (its parent job stands for it), a session and the constitution commit job are no occupant: the
-constitution commit shows as `pipelineSetup.applyState`. `since` is the job's newest launch, the draft's claim or the
-ticket's newest `merge-queued` record; it is only shown.
-
-**Cost of a state read.** The tracked instruction texts and main's `forge/constitution.md` (one `git show` each) and
-`mainMovedByCommits` (a commit count) are git work. `MainLineReads` in `src/services/hephaestus/` keeps the texts by
-(main tip, path) and the count by (`snapshotCommit`, main tip) across reads, so a read whose main tip has not moved
-runs only the `rev-parse` of the tip. A data-folder file is read from disk.
+| `pipelineSetup.continueHold` | From forge 7.7: what holds back the current step's Continue now, the hold a press of it is refused `setup-continue-held` with: `agent-not-started`, `agent-reading`, `agent-writing`, `agent-proposing`, `questions-open` with its `count`, `agent-stopped`, or on Billing `no-agent-program`, `billing-not-chosen`, `api-key-not-set` with its `keyVariableName`, `cap-invalid`; `null` when nothing holds it, and on Apply |
+| `pipelineSetup.billingKey` | From forge 7.7: `{keyVariableName, isSet}`, the variable the record's billing's key is read from and whether Hephaestus's environment sets it, never its value; `null` with no agent or billing, or a billing that needs no key |
+| `pipelineSetup.apply` | From forge 7.7: `committedPaths`, each repository path Apply's one commit writes or removes, the setup draft's `boardDocumentChanges` in their order, and `ticketArtifactStorage`, the storage the setup's draft names (`null` with no draft), which `GET /api/v1/artifact-storages` describes; from forge 7.8 `versionNumber`, the version Apply stores the draft as: the applied one's own number where it already is the draft, else the next, 1 over versions that cannot be read (`null` with no draft) |
+**Cost of a state read.** Main's `forge/constitution.md` (one `git show`) and `mainMovedByCommits` (a commit count) are
+git work. `MainLineReads` in `src/services/hephaestus/` keeps the text by (main tip, path) and the count by
+(`snapshotCommit`, main tip) across reads, so a read whose main tip has not moved runs only the `rev-parse` of the tip. A
+data-folder file is read from disk.
 
 </details>
 
@@ -538,7 +522,7 @@ adapter's `sessionSubagentsOf`. A malformed log adds nothing and does not fail t
 | --- | --- | --- |
 | `jobId` | The job | The job |
 | `calls` | Distinct `messageId`s of the job's own assistant turns, across every [child instance](../glossary.md#child-instance). Cumulative, and shown only. | Event logs |
-| `callBudget` | The [role](../glossary.md#role)'s [call budget](../glossary.md#call-budget) from `BuildJobSessions.callBudgetOf`; `null` unless the job kind is `build` or `review` | The job |
+| `boundTurns` | From forge 7.8, once `callBudget`: the job's bound in turns, recorded at its first launch, or its step's default where none is recorded; `null` unless the job kind is `build` or `review` | The job |
 | `tokens` | Input, output and both cache figures, counted once per `messageId`, the job's own and its subagents' | Event logs, transcripts |
 | `toolCalls` | The job's own `tool-call` events | Event logs |
 | `lastToolCall` | `{toolName, startedAt, running}` of the job's newest call; `running` holds until a result names its id | Event logs |
@@ -556,7 +540,7 @@ adapter's `sessionSubagentsOf`. A malformed log adds nothing and does not fail t
 
 The count Hephaestus compares with a budget is not `live.calls`. It comes from `BuildJobSessions.sessionReadingOf` and
 restarts after a [red handoff](../glossary.md#red-handoff), when the session has `RED_HANDOFF_RESUME_CALL_BUDGET`. So
-during a red-handoff resume neither `live.calls` nor `live.callBudget` is the pair compared.
+during a red-handoff resume neither `live.calls` nor `live.boundTurns` is the pair compared.
 
 Subagents are grouped by `parentToolUseId`. An event log can lose one after a crash or reboot, so
 the adapter rebuilds it from the agent's own transcripts (`src/lib/claude-code/ClaudeSessionSubagents.ts`), see
@@ -644,7 +628,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `6.3` and `6.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `7.9` and `7.9`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -671,8 +655,8 @@ control command `machine-agent-program-set`. No endpoint changes its version. Th
 which can be chosen, then each vendor forge names before it can run it (Codex, GitHub Copilot), with `supported` false,
 for a view to show as coming later; the names come from forge, so a client names no vendor of its own.
 
-Forge 4.2 only adds, for a board whose pipeline writes a ticket as a spec, then a plan: the endpoint of [a ticket's
-documents](#a-tickets-documents), User's nine commands on them, the `documents` event, a ticket's `documents` summary on
+Forge 4.2 only adds, for a board whose pipeline writes a ticket as a spec, then a plan: the endpoint of a ticket's
+documents (gone in 7.0), User's nine commands on them, the `documents` event, a ticket's `documents` summary on
 the board document, the 413 of a command body over its bound, and the new members of the board's unions (job kinds and
 roles, the pipeline's route and documents, the readiness gaps). Most new members reach a client only once a board sets
 the route; the board's `limits.defaultInstructionsOfRole` names the defaults of the two new roles, `specAgent` and
@@ -781,6 +765,101 @@ names no `approval`, since forge refuses one there. No endpoint changes its vers
 new kind and steps are closed values a client checks, which would raise `monitor`, the board's path version and the major; they do not,
 for the reason 6.1 gives.
 
+Forge 6.4 puts the approvals' lists in the pipeline record, and only adds: on every approval of a definition `mustSignOff`, `alsoSee`
+and `showMe`, and on Approve the code `askedAgainAfterMergeThresholdLines`; a hook done by User (`workDoneBy: 'you'`, with the
+approval's lists, whose entries may also be `{kind: 'the-code'}`); a file forge keeps, `{kind: 'kept-by-forge', file}` with `file`
+`meta.json` or `code-approval-notes`, among a hook's `context` or `reads`; a `save-approval-step`'s lists, "Show me" and threshold;
+and in `pipelineRecord.hookRules` the new hook done by User (`newSignOffHook`) and, at each hook point, `doneByYou`,
+`signsOffTheCode` and `keptByForgeFiles`. No endpoint changes its version and no new one is served, so the registry gains no entry. The
+new kind of work and entry kinds are closed values a client checks, which would raise the major; they do not, for the reason 6.1
+gives.
+
+Forge 7.0 serves the edit session of any markdown file of a ticket with the ticket's artifacts, and breaks: the endpoint
+`tickets/{ticketId}/documents` is gone, and with it an approval's `constitutionCommit`, the effect readings and a plan's
+`outOfDate`; each artifact of `GET /api/v1/tickets/<ticket>/artifacts` gains its `session` and each version its `number`, and a
+file's `stepStanding` is where the session's moves judge it, a hook's file and one an approval still signs off included; the
+commands gain `ForgeArtifactSessionCommand`, and of `ForgeTicketDocumentCommand` only `ticket-document-approve` stays. No client
+of forge 6 is served, so the minimum supported is 7.0 and the registry drops the endpoint's entry; every other endpoint keeps its
+version.
+
+Forge 7.1 shows a ticket at an approval: a ticket of the board document carries `approval` while it waits at an approval or a hook
+done by User for User's sign-offs (the approval's step key or the hook's id, `waitingSince`, and each file it asks for with its current
+version, the version signed off and its standing), `waivers` (the granted waivers its `meta.json` keeps) and `answeredQuestions` (each
+question answered on it, with the asking job's kind while that job is on the board); what waits on User gains the kind `sign-off` and the
+stamp word `waiting since`; the board command `ticket-sign-off` signs off each named file, `null` for the code, or `every-open-file`,
+and `ticket-document-approve` signs off its document's file; `GET /api/v1/tickets/<ticket>/artifacts/meta.json` serves the record as
+stored. The board document's ticket loses `commit`, which the ticket's record keeps as its `commit-recorded` entries. No endpoint
+changes its version and no new one is served, so the registry gains no entry; a closed union gains a value and a key goes, which would
+raise the major and `monitor`; they do not, for the reason 6.1 gives, since forge 7 is not released.
+
+Forge 7.2 shows the approval of the code, its halts and the moves made by hand: a ticket at Approve the code carries `codeApproval`
+(its stage, the review's number N, the review under way with how and where it started, the ask again that started the pass with the
+agent's change at the merge, an abandoned bring-up with the commits taken off and the paths dropped, a stalled bring-up, the gates the
+code last passed, what git tells of its branch when the board is read, the notes of earlier reviews and the moves forge takes now), and
+every ticket `movesByHand`; an approval's `movePastOffered`; a hook of a ticket's wait its `redsAccepted` and the offer
+`ticket-hook-red-accept`; what waits on User gains the kinds `code-asked-again` and `bring-up-stalled`; the board commands gain
+`code-approve`, `code-bring-up`, `code-review-as-it-is`, `code-bring-up-abandon`, `ticket-approval-move-past` and
+`ticket-hook-red-accept`, and lose `merge-accept` and `merge-update`, which forge's command line still refuses with the verb that
+replaced them. Forge 7.2 declares the two attention kinds; the entries that name them are its next minor's. No endpoint changes its
+version and no new one is served, so the registry gains no entry; a closed union loses a value, which would raise the major; it does
+not, for the reason 6.1 gives.
+
+Forge 7.3 serves the agent steps' and gate steps' fields of the record and takes their edits: each agent step's `context`, Spec's, Ticket's
+and Plan's `turnsUntilFirstDelivery`, Plan's `howThePlanIsMade`, Builder's, Reviewer's and Re-review's `boundTurns`, the reviewers'
+`readsTheCode`, each gate step's `whenAGateFails`, Build gates' and Review gates' `enabled` and Airlock merge's `runMergeGates`; the
+edits `save-agent-step` and `save-gate-step` carry them and `set-step-switch` takes a gate step; a refusal raised inside an edit and a
+refused `pipeline-update` carry their place. No endpoint changes its version and no new one is served, so the registry gains no entry;
+the definition's required keys grow, which would raise the major; they do not, for the reason 6.1 gives.
+
+Forge 7.4 serves the gates' statistics and when the prepare steps run in the board document's `pipelineRecord` (`gateStatistics`,
+`prepareStepsRun`), and names each profile run's gate by its id (`profileRuns[].gateId`), the key `gate-profiles.json` keeps a run by.
+No endpoint changes its version and no new one is served, so the registry gains no entry.
+
+Forge 7.5 serves the board's documents: `GET /api/v1/pipeline/board-documents`, a document's versions and one version's text, three
+new endpoints with an entry each; the draft's `boardDocumentChanges`, `leftDialogs` and `updateRequest`, a version's
+`boardDocumentsCommit`; the edits `write-board-document`, `copy-instructions` and `return-instructions-to-default`, `add-hook`'s
+`reservedHookId`, and the commands `pipeline-dialog-leave` and `pipeline-dialog-drop`. A `pipeline-update` whose board documents wait for
+their commit answers the draft in place of a version. Every change adds, so the minor rises.
+
+Forge 7.6 serves a ticket's artifacts by its own version and its code change: the artifacts' `currentStep`, `pipeline` (the phases the
+ticket's runs read, `filedUnderVersion` and each hook point of its route with its standing, its version and its hooks), a hook's id as a
+file's `deliveringRowId` with its files not delivered yet listed, and each version's `madeFrom`; the board's Approve the code
+`bringUpGates`; and `GET /api/v1/tickets/{ticketId}/code-change`, a new endpoint with its entry. The monitor's `callBudget` reads the
+job's bound in turns recorded at its first launch. Every change adds, so the minor rises.
+
+Forge 7.7 serves a setup of five steps: the step value `pipeline` beside `agent` and `design`, which it no longer names as a step a setup
+stands at (its step states keep both keys for older clients: `agent` done once the record holds an agent, `design` the Pipeline step's);
+the record's `shownStep`, `leftAt` and `agentNotFound`; beside the record `continueHold`, `billingKey` and `apply` (`committedPaths` and
+`ticketArtifactStorage`); the monitor's `pipeline`; a draft change's row of a board document (`DraftChangeRowDocument`) and the draft's
+`documentAgent`; `pipeline-setup-start` with no agent, `pipeline-setup-step` with the move `open`, and the commands
+`pipeline-document-agent-start`, `-message`, `-writes` and `-proposal`. The retired kinds `pipeline-agent-advise`,
+`pipeline-update-start`, `pipeline-constitution-edit`, `pipeline-draft-edit`, `-undo` and `-discard` stay in the contract and are refused
+`setup-mode-retired`. No endpoint changes its version and no new one is served, so the registry gains no entry. Every change adds, so the
+minor rises.
+
+Forge 7.8 removes what only earlier clients read or sent, and adds the stage's facts. Removed: the board document's `pipeline` (the
+stored pipeline in its old shape, with every type only it held), `pipelineFlow`, `pipelineHistory` and `pipelineChoices`; the setup
+record's `mode`, `baseContentHash`, `constitution`, `draft` and `edits`, the step values `agent` and `design`, and beside the record
+`annotations` and `readByRoles`; the monitor's setup `mode`; the command kinds `pipeline-agent-advise` (with the verb `advise`),
+`pipeline-update-start`, `pipeline-constitution-edit`, `pipeline-draft-edit`, `-undo` and `-discard` and `ticket-document-approve`; the job
+state `merging-main`; the attention kind `merge-accept` with its stamp word `reviewed` and its action label `Accept`. Renamed: a job's live
+`callBudget`, in the board document and the monitor, is `boundTurns`, the job's bound in turns. Added: `boardSettings` (the board's
+billing and the Assistant's switch); the record's `prepareStepStatistics`; `cannot-run` as a step run's `ending`; `apply.versionNumber`
+beside the setup; `board-document-on-main` as the reason of an Apply or an update whose board document changed on the main line while its
+commit waited; a board document's commit of no version with its `author` and `at`; and the worded refusal
+`unknown-board-document-version` for a commit of no version of a board document, in place of the bare 404. Forge 7 is a major not yet
+released, so the minor rises; and no client built for an earlier minor is kept, so the minimum supported rises to 7.8. No endpoint
+changes its version, so the registry gains no entry.
+
+Forge 7.9 answers each command that changes the applied pipeline or the board settings, such as a `gate` write's
+`pipeline-gate-add` or `pipeline-assistant-set`, with the pipeline the `gate` verbs print (`docs/cli.md`, "The pipeline
+the `gate` verbs print"), where it answered the setup draft's old shape: `result.pipeline`
+holds `prepare`, `gates`, `phases`, `review` and `airlock` while the review phase is on, `approvals` with all four switches,
+`ticketWriting`, the board settings `billing`, `agent`, `tools` and `reach` where they are stored, and `assistant` as a
+boolean; no `version`, `constitution` or `agents`. A changed answer would raise the major; forge 7 is a major not yet
+released, so the minor rises, and no client built for an earlier minor is kept, so the minimum supported rises
+to 7.9. No endpoint changes its version, so the registry gains no entry.
+
 The system version is set by interoperability, never by a package's version:
 
 - A change that only adds, such as a key, a route, a command kind, a message kind or an event, raises the minor. Every
@@ -821,17 +900,20 @@ id check are the same. An answer carries no endpoint version. A version or an en
 | profiles/{profileRunId}/stream | `GET /api/v1/profiles/<P>/stream?after=<line>`, from 1.22 |
 | pictures | `POST /api/v1/pictures`, from 1.22 |
 | pictures/{pictureId} | `GET /api/v1/pictures/<id>`, from 1.22 |
-| tickets/{ticketId}/documents | `GET /api/v1/tickets/<ticket>/documents`, from 4.2 |
 | pipeline/versions | `GET /api/v1/pipeline/versions`, from 6.0 |
 | pipeline/versions/{versionNumber} | `GET /api/v1/pipeline/versions/<n>`, from 6.0 |
 | pipeline/draft | `GET /api/v1/pipeline/draft`, from 6.0 |
 | tickets/{ticketId}/artifacts | `GET /api/v1/tickets/<ticket>/artifacts`, from 6.1 |
 | tickets/{ticketId}/artifacts/{fileName} | `GET /api/v1/tickets/<ticket>/artifacts/<name>?version=<v>`, from 6.1 |
+| tickets/{ticketId}/code-change | `GET /api/v1/tickets/<ticket>/code-change`, from 7.6 |
 | artifact-storages | `GET /api/v1/artifact-storages`, from 6.1 |
+| pipeline/board-documents | `GET /api/v1/pipeline/board-documents`, from 7.5 |
+| pipeline/board-documents/{boardDocument}/versions | `GET /api/v1/pipeline/board-documents/<document>/versions`, from 7.5 |
+| pipeline/board-documents/{boardDocument}/versions/{commit} | `GET /api/v1/pipeline/board-documents/<document>/versions/<commit>`, from 7.5 |
 
 Forge 4.0 serves the summary, the monitor, its stream, the board and the board's event stream, whose `board` event
 carries the board's state, at their next version and the older one no more: `/api/v2/summary`, `/api/v4/monitor`,
-`/api/v3/board` and `/api/v3/events` are 404. Forge 5.0 serves the board at v5, and `/api/v4/board` is 404; forge 6.0 at v6, and `/api/v5/board` is 404. The unversioned paths are no compatibility path: they are the routes
+`/api/v3/board` and `/api/v3/events` are 404. Forge 5.0 serves the board at v5, and `/api/v4/board` is 404; forge 6.0 at v6, and `/api/v5/board` is 404. From forge 7.0 a ticket's documents have no route at any version: `/api/v1/tickets/<ticket>/documents` is 404. The unversioned paths are no compatibility path: they are the routes
 themselves, which a versioned path is turned into, and forge's own command line reaches its Hephaestus through them
 (`cli/HephaestusRemote.ts`, and the nudge after a write). `GET /api/state` is the command line's own reading and
 has no versioned path.
@@ -859,7 +941,7 @@ version. Forge 4.0 raised `summary` to 3 and `monitor` to 6.
 A major not yet released: a raised major whose minimum supported version is that major is read by no released client, since the system
 version refuses a client built for an older major before it reads any document. Until that major is released, a change that would raise
 a contract number, a path version or the major again raises only the minor, and no client built for an earlier minor of it is kept.
-Forge 6 is such a major: forge 5.0 is the newest release. The release fixes the numbers again. Each document forge sends extends the
+Forge 6 and forge 7 are such majors: forge 5.0 is the newest release. The release fixes the numbers again. Each document forge sends extends the
 package's type of it. A client reads a contract only at a number it knows.
 
 ## The monitor contract
@@ -890,13 +972,14 @@ warning of a failed restart `restart-failed`. `src/services/hephaestus/testing/f
 | `ticketCountByStatus` | Every status counted |
 | `readyTicketIds` | The ready tickets' ids, in dispatch order |
 | `openIncidents` | A count |
-| `attention[]` | What waits on User, the board document's Waiting on User list entry for entry: escalated questions first, then every other entry oldest first, a tie in key order. Each is `{key, kind, idText, ticketIds, subject, jobId, askedBy, decisionKind, escalatedFromIncidentId, metaText, stamp, stampWord, actionLabel, target}`; `kind` is `escalated-question`, `question`, `draft-ticket`, `filing-draft`, `review`, `merge-accept`, from forge 6.1 `ticket-held` (a ticket whose `meta.json` cannot be used, its `stampWord` `held since`, its `actionLabel` `Open`) or, from forge 6.3, `hook-wait` (a ticket whose hook could not run or whose hook's no halts for User, keyed `hook-wait:<ticket>`, its `stampWord` `held since`, its `actionLabel` `Open`); `stamp` is empty when the board does not hold it; `target` is the thing the entry opens, `{subject, id}` with the subject `decision`, `ticket`, `draft`, `job` or `incident`, such as `{subject: 'decision', id: 'E3'}`; a reader routes it to its own place for that subject. |
-| `jobs[]` | Each job on the board but a ticket document's agent and an effect reading, which version 6 has no kind for: `{id, kind, role, state, ticketIds, ticketTitle, attempt, startedAt, calls, callBudget, tokens, toolCalls, lastToolCall, runningSubagents, silentSweeps, quiet, turn, messagesWaiting, lastLine, waitingOnDecisionId, target}`. `startedAt` is the newest launch's stamp, empty when the log lost it; `lastToolCall` is the tool's name; `quiet` is true while a `quiet-job` incident is open for the job; `turn` is `between-turns`, `mid-turn` or `null`, as in [Job live facts](#job-live-facts); `lastLine` is an Assistant's or a product owner's newest line; `interruption` is why an `interrupted` job stands interrupted, one of `MONITOR_INTERRUPTION_CAUSES` (`child-lost`, `agent-crashed`, `reboot`, `answer-delivery`, `usage-limit`, `handoff-red`, `forced-stop-refused`, `authentication-failed`, `talos-paused`, `lease-ended`, `network-outage`, `forge-stopped`, `forge-crashed`; the stored `talos-lost` is served as `child-lost`), `null` otherwise, and absent from a forge before 1.19; `lease-ended`, `network-outage`, `forge-stopped` and `forge-crashed` wait for User's resume; `target` is `{subject: 'job', id: <J>}`. |
+| `attention[]` | What waits on User, the board document's Waiting on User list entry for entry: escalated questions first, then every other entry oldest first, a tie in key order. Each is `{key, kind, idText, ticketIds, subject, jobId, askedBy, decisionKind, escalatedFromIncidentId, metaText, stamp, stampWord, actionLabel, target}`; `kind` is `escalated-question`, `question`, `draft-ticket`, `filing-draft`, `review`, from forge 6.1 `ticket-held` (a ticket whose `meta.json` cannot be used, its `stampWord` `held since`, its `actionLabel` `Open`) or, from forge 6.3, `hook-wait` (a ticket whose hook could not run or whose hook's no halts for User, keyed `hook-wait:<ticket>`, its `stampWord` `held since`, its `actionLabel` `Open`), or, from forge 7.1, `sign-off` (a ticket at an approval that waits for User's sign-off of its files, its `stampWord` `waiting since`, its `actionLabel` `Open`; forge 7.1 declares it; a hook done by User that waits for its sign-off is one too, keyed `sign-off:<ticket>`), or, from forge 7.2, `code-asked-again` (a ticket whose code is put before User again) and `bring-up-stalled` (a ticket whose bring-up's agent could not run), which forge 7.2 declares and forge 7.8 words, each with the `stampWord` `waiting since` and the `actionLabel` `Open`, keyed `<kind>:<ticket>`; `merge-accept` is no longer sent from forge 7.8, and a ticket at Approve the code is the `sign-off` of its approval, its code asked again, or its stalled bring-up; `stamp` is empty when the board does not hold it; `target` is the thing the entry opens, `{subject, id}` with the subject `decision`, `ticket`, `draft`, `job` or `incident`, such as `{subject: 'decision', id: 'E3'}`; a reader routes it to its own place for that subject. |
+| `jobs[]` | Each job on the board but a ticket document's agent and a hook's run, which version 6 has no kind for: `{id, kind, role, state, ticketIds, ticketTitle, attempt, startedAt, calls, boundTurns, tokens, toolCalls, lastToolCall, runningSubagents, silentSweeps, quiet, turn, messagesWaiting, lastLine, waitingOnDecisionId, target}`. `startedAt` is the newest launch's stamp, empty when the log lost it; `lastToolCall` is the tool's name; `quiet` is true while a `quiet-job` incident is open for the job; `turn` is `between-turns`, `mid-turn` or `null`, as in [Job live facts](#job-live-facts); `lastLine` is an Assistant's or a product owner's newest line; `interruption` is why an `interrupted` job stands interrupted, one of `MONITOR_INTERRUPTION_CAUSES` (`child-lost`, `agent-crashed`, `reboot`, `answer-delivery`, `usage-limit`, `handoff-red`, `forced-stop-refused`, `authentication-failed`, `talos-paused`, `lease-ended`, `network-outage`, `forge-stopped`, `forge-crashed`; the stored `talos-lost` is served as `child-lost`), `null` otherwise, and absent from a forge before 1.19; `lease-ended`, `network-outage`, `forge-stopped` and `forge-crashed` wait for User's resume; `target` is `{subject: 'job', id: <J>}`. |
 | `notices[]` | Each open notice as `{kind, text}`, the sentence the board document carries for it, an incident default included |
 | `warnings[]` | Each of the header's warnings as `{kind, text}`, the sentence the board document carries for it: `kind` is `restart-failed` for a failed restart, `assistant-down` for an Assistant that cannot come up, or, from forge 4.5, `system-file-unreadable` for a board-wide file of forge's own that Hephaestus cannot read. Versions 1 and 2 held the sentences alone, as strings. |
 | `today` | `{deliveredTickets, tokens}`: the tickets delivered on Hephaestus's local date, and the tokens of the rows running or ended on it |
 | `usage` | `{resetsAt, window, currentWindow, currentWindowResetsAt}`. `resetsAt` and `window` are the [usage marker](../glossary.md#usage-marker)'s limit, both `null` when no limit was hit. `currentWindow` and `currentWindowResetsAt` are the newest `usageWindow` across the board's `jobs[].live`, as in [Job live facts](#job-live-facts): the window a session is in, also under the limit. The newest is the one whose `reportedAt` names the latest instant; a report with no stamp or an unreadable one counts as the oldest. Both are `null` when no job on the board reported one, so the window of a job that left the board is no longer shown. The reset is passed on as reported, also once it is past. |
 | `activity[]` | The newest 50 log entries a person cares about, oldest first: `{logPosition, at, category, text, target}`. `logPosition` is the record's index in the log, from 0; `category` is `needs-user`, `landed`, `agent` or `forge`; `text` is the sentence the board document carries for the entry; `target` is the record's subject, the first of its decision, job, ticket, draft or incident, or `null` for the board's own. |
+| `pipeline` | From forge 7.7: `{readingVerdict, setup}`. `readingVerdict` is the board's `pipelineRecord.appliedVersion.readingVerdict` (`absent`, `readable`, `older` or `malformed`); `setup` is `null` with no open setup record, else `{currentStep, stepCount}`, the step the setup stands at and the number of steps it walks, 5. |
 
 </details>
 
@@ -983,6 +1066,11 @@ The document serves as finished facts what a view would otherwise recompute with
 | From forge 4.2, on a ticket with a documents record only: each document's standing, its head's number and its newest approved number, and `buildHeld` while they keep a committed ticket from its build | `page.tickets[].documents` | a reader |
 | From forge 4.4, on a draft of the spec-then-plan route and a ticket in `ready-for-review` only: its stage, what of it waits on User, the live agent writing it with its tokens and launch, and when that wait began | `page.tickets[].draft` | a reader |
 | From forge 6.3, on a ticket waiting at a hook point only: the hook point, since when, the version it entered with, and each hook of its list with where it stands, its runs at this wait with their outcomes, User's moves with who and why, and the run again and move past it takes now | `page.tickets[].hookPoint` | a reader |
+| From forge 7.1, on a ticket at an approval or a hook done by User only: the approval's step key or the hook's id, since when it waits (a hook's since its hook point was entered, any other since the ticket's last change), and each file of "You must sign off" its record holds, or the code, with its current version, the version signed off at this approval in this pass and its standing, `to-sign-off`, `signed-off` or `asked-again`; what changed since is the difference of the two versions' bytes, which a ticket's artifacts serve | `page.tickets[].approval` | a reader |
+| From forge 7.1: the waivers of Acceptance items the ticket's `meta.json` keeps, each `{acceptanceItem, reason}` | `page.tickets[].waivers` | a reader |
+| From forge 7.1: each question answered on the ticket, `{askedIn, question, answer, askedByJobKind, answeredAt}`, from the log's `decision-answered` and `incident-answered` of an `agent-question` decision or a `system-question` or `malformed-ticket` incident whose opening named the ticket, forge's own decisions left out; the job kind only while the asking job is on the board | `page.tickets[].answeredQuestions` | a reader |
+| From forge 7.2, on a ticket at Approve the code only: its `stage` (`choosing`, `bringing-up`, `bring-up-stalled`, `in-review`, `signed-off` or `moved-by-hand`), the review's number `review`, `bringUpJobId` and `stall` while a bring-up runs or stalled, from forge 7.6 `bringUpGates` then (its phase and each gate in run order, `waiting`, `running`, `passed`, `failed` or `cannot-run`, read from the bring-up's job folder), `reviewStart` (`how`, `commit`, `startedAt`) while a review is under way, `askedAgain` (why, the commit signed off, the one put before User, the merge commit, the lines changed against the threshold, and `resolution`, the agent's change: the merge's resolution against git's automatic merge and every commit after it), `abandonedBringUp` (why, `resetTo`, `leftAt`, `commitsTakenOff`, `droppedPaths`), `signedCommit`, `movedByHandAt`, `gates` (the phase of the newest green run and whether it judged the branch's tree as it is), `summary` (the branch, its target, its commit, how far behind, the change since it left the target with its commits and each file's lines, the worktree's uncommitted paths, and whether the commit descends from the review's start), read from git only by `GET /api/v6/board` and `null` where it reads none, `earlierNotes` (each `code-approval-notes-<n>.md` with the sign-off that wrote it) and `offers` | `page.tickets[].codeApproval` | a reader |
+| From forge 7.2: every move User made by hand on the ticket, oldest first: `move-past-hook` with its hook, `accept-red` with its hook and the run whose no was accepted, `move-past-approval` with its approval and the branch's commit at Approve the code; each with `by`, `reason` and `at` | `page.tickets[].movesByHand` | a reader |
 | From forge 4.4, on a spec or plan agent's question only: the document, the anchor as asked and its lines on the head now | `decisions[].document`, `decisions[].anchor`, `decisions[].placement` | a reader |
 | The hold each stop mode leaves, and the stop modes, fresh agent and message each job takes | `jobs[].stopHolds`, `jobs[].offers` | forge (the holds); a reader (the offers) |
 | From forge 5.0, each track: its facts, its branch with the commits ahead of and behind main, and the four track commands each offered or refused with the refusal's reason and sentence | `page.epics[].track` | forge (the refusals); a reader |
@@ -1003,8 +1091,14 @@ From forge 6.0 the pipeline is kept as versions, each written once, and one draf
 `PipelineRecordDocuments`), mapped by `src/adapters/board-document/utils/PipelineRecordMappingUtil.ts`, which names every
 field. A definition holds the four phases with each step by its key, from forge 6.2 each hook point's hooks in run order
 (`hookPoints`, every one of the seven hook points, a dormant one's list kept; a hook by its `hookId`, done by an `agent` or
-a `script` with the fields of `HookDocument`), the gates defined once and placed by id, and the prepare steps in run
-order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or `rollback`, which
+a `script` with the fields of `HookDocument`, and from forge 6.4 by `you`), from forge 6.4 each approval's two lists, "You must sign
+off" (`mustSignOff`) and "You also see" (`alsoSee`), and `showMe`, with Approve the code's `askedAgainAfterMergeThresholdLines` (its
+fixed rows, the code of the ticket and the notes of earlier reviews, are in neither list), from forge 7.3 each agent step's Context
+(`context`, files an earlier row delivers by the exact text of their entry, or the constitution) and bounds (`turnsUntilFirstDelivery` on
+Spec, Ticket and Plan, `boundTurns` on Builder, Reviewer and Re-review, a bound over 200 stored as sent), Plan's `howThePlanIsMade`, the
+reviewers' `readsTheCode`, each gate step's `whenAGateFails` (`returns-the-work` with `atMostTimes`, or `halts-for-you`), Build gates' and
+Review gates' `enabled` and Airlock merge's `runMergeGates`, the gates defined once and placed by id, and
+the prepare steps in run order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or `rollback`, which
 names the version it copies) and through which channel (`command-line` or `api`, never a client's name). The applied
 version is the highest stored number.
 
@@ -1014,7 +1108,18 @@ version is the highest stored number.
   From forge 6.2 it also holds `hookRules`, so a hook dialog keeps no copy of forge's rules: `newAgentHook` and `newScriptHook`,
   a new hook's fields but its name; `returnCount`, the count "Returns the work" starts at; and `offersAtHookPoint`, for each hook point
   whether a new hook there may read the code, change it ("May change the code"), return the work or halt for User, judged by
-  forge's own placement rules.
+  forge's own placement rules. From forge 6.4 `newSignOffHook` is a new hook done by User, and each hook point's offers add
+  `doneByYou` (a hook done by User may stand there: not after the merge), `signsOffTheCode` (it may name the code) and
+  `keptByForgeFiles`, the files forge keeps that a hook there may read, in the order a menu ends with them: `meta.json` everywhere,
+  the notes of the reviews of the code once the code was approved.
+  From forge 7.4 it holds `gateStatistics`: `runsCountedAtMost` (30) and, for each gate of the applied version in its order, `gateId`,
+  `source`, `typicalMilliseconds`, `redCount` and `runsCounted`. With `source: 'runs'` the figures are read from the gate's newest
+  judged runs of the board's jobs, at most `runsCountedAtMost`, in any phase: `typicalMilliseconds` is their median and `redCount` the
+  reds among them; a run that could not run, and a profile run's own step run, count for nothing. Before any such run `source` is
+  `benchmark`, the time of the gate's newest profile run that ended by itself, with no red; with neither it is `none` and
+  `typicalMilliseconds` is `null`. With no version applied `gates` is empty. Beside it `prepareStepsRun`,
+  `once-per-worktree-and-after-each-merge-of-the-main-line`: forge runs each prepare step once in a worktree, and again after each merge
+  of the main line into it.
 - `GET /api/pipeline/versions` lists every version without its definition, `GET /api/pipeline/versions/<n>` serves one
   with its definition, and `GET /api/pipeline/draft` the draft with its definition and its changes, each change one
   saved dialog or one direct action with its edit kinds and rows.
@@ -1035,36 +1140,67 @@ client shows it at the row or in the dialog. From forge 6.2 the edits `add-hook`
 `hook-<n>`), `save-hook` `{hookId, hook}` (the whole hook, `hook` every field but `hookId`; its kind of work may change), `move-hook`
 `{hookId, toHookPoint}` (placed last there) and `remove-hook` `{hookId}` (its instructions stay under `forge/agents/`) change the
 draft's hooks. An agent hook's shape has no `secrets`, so a secret sent to one is a malformed body. A refusal of a hook is at the
-hook's row, with its field (`secrets`, `codeAccess`, `whenItSaysNo`, `boundTurns`, `context[<n>]`, `reads[<n>]`, `delivers[<n>]`) or
-none; `names-no-hook` is at the row of the id it names. `pipeline-edit-check` is answered on a read: it takes no hold, wakes no
-pass and is answered while launches are held.
+hook's row, with its field (`secrets`, `codeAccess`, `whenItSaysNo`, `boundTurns`, `context[<n>]`, `reads[<n>]`, `delivers[<n>]`, and
+from forge 6.4 `workDoneBy`, `mustSignOff[<n>]` and `alsoSee[<n>]`) or none; `names-no-hook` is at the row of the id it names. From
+forge 6.4 `save-approval-step` `{stepKey, name, mustSignOff?, alsoSee?, showMe?, askedAgainAfterMergeThresholdLines?}` keeps each
+stored value it leaves out, and moves an entry picked into one list out of the other, so a dialog may send both lists as they stand;
+the threshold on another approval is refused `draft-edit-field-not-of-its-step` at that field. An approval's refusal is at its step's
+row, at `mustSignOff`, `mustSignOff[<n>]`, `alsoSee[<n>]` or `askedAgainAfterMergeThresholdLines`. From forge 7.3 `save-agent-step`
+takes `context`, `turnsUntilFirstDelivery`, `howThePlanIsMade`, `boundTurns` and `readsTheCode`, and `save-gate-step` `whenAGateFails` (a
+`returns-the-work` with no count returns the work twice), each kept where it is left out and refused `draft-edit-field-not-of-its-step` on a
+step that does not hold it; `set-step-switch` also takes `build-gates`, `review-gates` and `airlock-merge`, whose switch is "Run merge
+gates". A step's refusal is at its row, at the field or at `context[<n>]`, a gate step's count at `whenAGateFails`. A refusal raised inside
+an edit, as `delivery-still-read` when a save takes away the one deliverer of a file a hook reads or a move places that hook before it, is
+placed in the definition the edits made up to it, so it falls at the hook's row; a refused `pipeline-update` is placed in the stored draft.
+`pipeline-edit-check` is answered on a read: it takes no hold, wakes no pass and is answered while launches are held.
 
-## A ticket's documents
+From forge 7.5 the draft names the board documents it changes (`boardDocumentChanges`, each `{document, change}`, the change `write`,
+`copy-from-default` or `remove`; the text is served by [the board's documents](#the-boards-documents)), the dialogs left for another
+(`leftDialogs`, each its origin and the unsaved values its primary would send), and the update that waits for its board documents'
+commit (`updateRequest`: `through`, `state` `waiting`, `held` or `refused`, `reason`, `blockingFiles`, `gitFailure`; `null` otherwise). A
+version names the commit of the board documents its update landed (`boardDocumentsCommit`). The edits `write-board-document`
+`{document, markdown}` (the constitution, a step's copy or an agent hook's own; only its first save counts as a change),
+`copy-instructions` `{agentStep}` ("Copy and change", refused `instructions-already-copied` for a step the board holds a copy of, and
+`default-instructions-unread` where the install lacks the default) and `return-instructions-to-default` `{agentStep}` ("Back to forge's
+default", refused `instructions-of-forge-default` for a step on the default) change the draft's board documents; a step outside the six is
+a malformed body. `add-hook` takes the `reservedHookId` a left "Add a hook" was given. `pipeline-dialog-leave` `{move: {kind: 'leave',
+dialog, unsavedEdit}}` keeps a dialog left for another (an "Add a hook" left the first time with no `reservedHookId`, which forge then
+issues) and `pipeline-dialog-drop` `{move: {kind: 'drop', dialog}}` forgets it; neither is a change, and each answers the draft. A
+`pipeline-update` of a draft whose board documents differ from the main line answers the draft, its `updateRequest` waiting, in place of
+the version, which is written once the main line's Airlock lands their commit.
 
-`GET /api/tickets/<ticket>/documents`, from forge 4.2 at `GET /api/v1/tickets/<ticket>/documents`, answers one
-`ForgeTicketDocumentsDocument` (`packages/forge-contracts`, `TicketDocumentsDocument`) for a ticket whose pipeline
-writes it as a spec, then a plan. `<ticket>` reads as a command's ticket reference without its `#`, which a URL keeps
-as its fragment: `4` and `004` name one ticket. A ticket whose documents record cannot be read answers 404 with the
-refusal document of `unreadable-file-in-the-way`, never `ticket-has-no-documents`.
-`TicketDocumentsAssembly.ticketDocumentsOf` in `src/services/hephaestus/TicketDocumentsAssembly.ts` builds it from one
-reading of the board, through `TicketDocumentsMappingUtil`, which names every field. It holds:
+From forge 7.7 a change that writes a board document, copies a step's instructions or returns them to forge's default names the
+document as its row, `{kind: 'board-document', document}`, so a change's `rows` are `DraftChangeRowDocument`s; a refusal's place and a
+left dialog's row stay a row of the definition. The draft names the pipeline agent beside one of its board documents (`documentAgent`:
+`jobId`, `document`, `writes` `ask-first` or `auto-apply`, and `proposedEdit`, the write it holds under "Ask first" as `{markdown, at}`,
+or `null`), `null` while none was started. The board commands `pipeline-document-agent-start` `{document, writes}`,
+`pipeline-document-agent-message` `{text}`, `pipeline-document-agent-writes` `{writes}` and `pipeline-document-agent-proposal` `{move:
+'apply' | 'discard'}` start it, message it, switch how it writes and decide its held write; forge refuses a start beside a document
+that cannot change, such as forge's default, `pipeline-agent-already-beside-a-document` beside a second, and
+`no-pipeline-agent-beside-a-document` or `no-proposed-document-edit` where there is nothing to move.
 
-- `documents[]`: the spec, then the plan, a document the record does not hold yet as `unwritten`. Each has its
-  `standing`, its `reviewer` (`person` while its review switch is on, else `pipeline`), `holdsAcceptance` (the spec),
-  `editable` (User's review on, and the ticket `draft`, `ready-for-review` or `committed`), its `proposalMode`, its
-  `head` and the head's `markdown`, its `versions` and `approvals`, its `messages` to the agent, the agent's
-  `proposals`, the live agent's `agentJobId`, and `outOfDate`.
-- A version or an approval names its `constitutionCommit` and `constitutionNumber`: how many commits changed the
-  constitution the ticket's pipeline names, up to that commit (`git rev-list --count`), counted once per commit; `null`
-  for the installed default constitution or a commit git cannot count.
-- An open proposal's `headLines` are the lines its edits stand on at the head, moved by what changed since its base;
-  an insert is the empty range just before where it goes. They are `null` once the head changed a line it edits, so it
-  can no longer apply as it stands, and for a settled proposal.
-- A plan approved on a spec version that is no longer the spec's approved head is `out-of-date`: `outOfDate` names the
-  spec version it was approved on, the spec's head, and the spec's lines changed between the two.
-- `effectReadings[]`: the newest effect reading of each document, held in memory only, so a restart forgets them.
+## The board's documents
 
-The Markdown is agent-written: a reader renders it with raw HTML as text. The `documents` event says when to read again.
+From forge 7.5 (`packages/forge-contracts`, `BoardDocumentsDocuments`, mapped by
+`src/adapters/board-document/utils/BoardDocumentsMappingUtil.ts` from `src/services/hephaestus/BoardDocumentsReading.ts`) the board's
+documents are read fresh for each request, at the main line's tip and from the install:
+
+- `GET /api/pipeline/board-documents` holds the constitution, each of the six steps' instructions (`stepInstructions`: forge's default
+  with its path under the data folder, the board's copy `forge/agents/<name>.md`, the default's text the copy was made from, `origin`,
+  the draft's while the draft makes the copy, else `copied-from/<name>.md` on the main line, and `defaultChangedSinceCopied`), and each
+  agent hook's own instructions of the applied version and the draft (`hookInstructions`). Each document is a `BoardDocumentStateDocument`:
+  its `path`, its text on the main line with who applied it (the version whose update commit last changed the file, else that commit, as a
+  pull brings one, from forge 7.8 with its `author` `{name, email}` and `at`, the time it was committed), and the draft's change with the
+  text it leaves. `applied` and `draft` are the Board artifacts of each definition:
+  `constitutionUsedBy`, each step and hook in use whose Context or Reads hold it, in run order, and `instructions`, each agent in run order,
+  then the other route's steps, with its name, whether it is in use, its source (`forge-default`, `board-copy`, `hook-own`), the path and
+  version of the document it reads, and the file names under its "What you deliver" (`null` with no such section). A main line git cannot
+  read answers `main-line-unreadable` with the path, never a document as absent.
+- `GET /api/pipeline/board-documents/<document>/versions` lists the commits of the main line that changed the file, newest first, each
+  with its text's version (`null` where it removed the file) and who applied it; `.../versions/<commit>` serves its text there, read only,
+  and from forge 7.8 a commit that changed no such file answers 404 `unknown-board-document-version` with its `path` and `commit`.
+  `<document>` is `constitution`, a copyable step's key (`builder`) or a hook's id (`hook-3`); `copied-from/` is forge's bookkeeping and
+  has no route.
 
 ## A ticket's artifacts
 
@@ -1076,11 +1212,32 @@ folder a person opens. `TicketArtifactsAssembly` in `src/services/hephaestus/Tic
 - `GET /api/tickets/<ticket>/artifacts` lists the ticket's files in the pipeline's order: its own document, `meta.json`, the files forge
   keeps, then each row's. Each names its `group`, the `deliveringRowId` and the Delivers entry it matched (`null` for a file forge
   keeps), its `standing` (`not-delivered-yet`, `delivered`, `withdrawn` or `damaged`), its current and earlier versions, each with who
-  delivered it and when, its sign-offs and its step's standing. A ticket whose `meta.json` cannot be used answers `held` with the
+  delivered it and when and, from forge 7.0, its `number`, its place among the file's versions, its sign-offs and its step's standing,
+  where the edit session's moves judge it: only a file `at-its-step` may change, and one `past-its-step` is read only. From forge 7.0 a
+  markdown file the session may take, not one forge keeps nor an entry no file matched, carries its `session`
+  (`forge-contracts/ArtifactSessionDocuments`, mapped by `ArtifactSessionMappingUtil.ts`): its `proposalMode`, the version its agent
+  called ready, the fresh start a Compact or a Clear left, the live agent's `agentJobId` (the spec's and the plan's), its `messages`
+  to the agent and the agent's `proposals`, a hook's `offer` among them. An open proposal's `headLines` are the lines its edits stand
+  on at the current version, moved by what changed since its base; an insert is the empty range just before where it goes; `null`
+  once that version changed a line it edits, and for a settled proposal. The text is agent-written: a reader renders it with raw HTML
+  as text. The `documents` event says when to read a ticket's spec and plan again. A ticket whose `meta.json` cannot be used answers `held` with the
   record's verdict, `damaged` with forge's sentence as `reason`, and its runs are held. The document also names the storage the
   ticket's version names, `storageAdapterId`, and its `folder`, `null` for a storage that offers none.
 - `GET /api/tickets/<ticket>/artifacts/<name>` serves a file's bytes as they were stored, checked against the version the record names;
-  `?version=<v>` serves an earlier version, a withdrawn file's among them.
+  `?version=<v>` serves an earlier version, a withdrawn file's among them. From forge 7.1 `meta.json` is served as stored, at no version,
+  as a run that names it is handed it; asked at a version it is `not-delivered`.
+- From forge 7.6 the document also names the ticket's `currentStep`, the row it stands at or the hook point it waits at, and the
+  `pipeline` it runs on: the phases its runs read (the Ticket phase from the version it was filed under, `filedUnderVersion`) and each
+  hook point of its route in run order, `passed`, `waiting-here` or `ahead`, with the version its list is read from and that version's
+  hooks; a hook point passed without waiting lists none. A file a hook delivers names the hook's id as its `deliveringRowId`, under its
+  hook point's phase, and a hook's Delivers entries no file matched yet are listed too. Each version a run made carries `madeFrom`, the
+  files with their versions the run read and the main line's commit it started from, as its hand-over logged them; `null` for a
+  person's and forge's.
+- `GET /api/tickets/<ticket>/code-change` (from forge 7.6, `TicketCodeChangeDocuments`, `TicketCodeChangeAssembly`) serves the change of
+  the ticket's branch since it left the line it lands on: its commits oldest first, each with `madeBy`, the run of the ticket's record
+  whose start and end hold it (a step's, a hook's, a bring-up's or the Airlock's job, or the person at a review of the code), `null` for
+  a commit no run made; the files with their counts; and git's `diffText`. A branch git does not hold reads `no-branch`, one git cannot
+  read `unreadable`.
 - `GET /api/artifact-storages` serves what "Stored in" offers: each installed storage with its name, description and reachability, and
   `boardChoice`, the applied version's storage.
 
@@ -1106,7 +1263,7 @@ the shape. A monitor's server calls it, since a page of another origin gets 403 
 | `hephaestus` | `{state, paused, url}` |
 | `ticketCountByStatus` | Every status counted |
 | `readyTicketIds` | The ready tickets' ids |
-| `jobs[]` | `{id, kind, ticketIds, state, role, tokens}`, a ticket document's agent and an effect reading left out |
+| `jobs[]` | `{id, kind, ticketIds, state, role, tokens}`, a ticket document's agent and a hook's run left out |
 | `openDecisions`, `openIncidents` | Counts |
 | `usage` | `{resetsAt, window}` |
 
@@ -1118,8 +1275,7 @@ the shape. A monitor's server calls it, since a page of another origin gets 403 
 2. No answer carries a CORS header, and no preflight is answered.
 3. No route hands out the token, the bearer token is the only credential, and no route trusts a cookie or
    `Sec-Fetch-Site`.
-4. Within a publish, `board` is the last event, and every publish that sends anything sends one. A `documents` event of
-   an effect reading is sent outside any publish.
+4. Within a publish, `board` is the last event, and every publish that sends anything sends one.
 5. A record that left a list has no slice event.
 6. A client replays or starts from a whole `board`, never from a partial state of another generation.
 7. Within one broker, after its first state, a job a publish first shows past `launching` is sent as `launching` first.
@@ -1149,13 +1305,14 @@ the shape. A monitor's server calls it, since a page of another origin gets 403 
 | Events and replay | `src/services/hephaestus/EventBroker.ts` | `EventBroker.createEventBroker`, `REPLAY_BUFFER_EVENTS` | `src/services/hephaestus/EventBroker.spec.ts` |
 | Board state | `src/services/hephaestus/BoardState.ts` | `BoardStateAssembly` | `src/services/hephaestus/BoardState.spec.ts`, `src/services/hephaestus/BoardState.mergeQueue.spec.ts` |
 | The board document | `src/services/hephaestus/BoardDocumentAssembly.ts` | `BoardDocumentAssembly.boardDocumentOf` | `src/services/hephaestus/BoardDocumentAssembly.spec.ts` |
-| A ticket's documents | `src/services/hephaestus/TicketDocumentsAssembly.ts`, `src/adapters/board-document/utils/TicketDocumentsMappingUtil.ts` | `TicketDocumentsAssembly.ticketDocumentsOf`, `TicketDocumentsMappingUtil` | the `.spec.ts` beside each, `src/services/hephaestus/HephaestusServer.spec.ts` |
+| A ticket's documents' summary and fingerprint | `src/services/hephaestus/TicketDocumentsAssembly.ts` | `TicketDocumentsAssembly.documentsSummaryOf`, `TicketDocumentsAssembly.fingerprintsOf` | its `.spec.ts` |
+| A markdown file's edit session | `src/adapters/board-document/utils/ArtifactSessionMappingUtil.ts` | `ArtifactSessionMappingUtil.sessionOf` | its `.spec.ts`, `cli/hephaestus/routes/HephaestusRoutes.ticketArtifacts.spec.ts` |
 | The board document's mappers | `src/adapters/board-document/utils/` | `BoardPageMappingUtil`, `BoardJobMappingUtil`, `BoardConversationMappingUtil`, `BoardPipelineMappingUtil`, `BoardMergeQueueMappingUtil`, `BoardReadingMappingUtil`, `BoardEntityRefusalMappingUtil` | the `.spec.ts` beside each, `src/adapters/board-document/BoardVocabulary.parity.spec.ts` |
 | Offered moves | `src/domain/tracker-model/MoveOffers.ts` | `Board.ticketOffersOf`, `Board.jobOffersOf` | `src/domain/tracker-model/Board.ticketMoves.spec.ts`, `src/services/hephaestus/BoardOffers.parity.spec.ts` |
 | Board commands | `src/adapters/board-commands/utils/`, `src/shared/constants/HephaestusApiContracts.ts` | `BoardCommandReadingUtil`, `BoardCommandMappingUtil.controlCommandOf`, `BOARD_COMMAND_CONTRACT_KINDS` | the `.spec.ts` beside each, `cli/hephaestus/routes/CommandRoute.boardContract.spec.ts` |
 | Every kind a client sends | `packages/forge-contracts/constants/ForgeControlCommandKinds.ts` | `FORGE_CONTROL_COMMAND_KINDS`, the control and the board kinds | `src/shared/constants/HephaestusApiContracts.parity.spec.ts`, `cli/hephaestus/routes/CommandRoute.clientKinds.spec.ts` |
 | Refusal documents | `src/adapters/utils/RefusalDocumentUtil.ts` | `RefusalDocumentUtil.refusalDocumentOf` | `src/adapters/utils/RefusalDocumentUtil.spec.ts` |
-| Pipeline facts | `src/services/render/PipelineFactsAssembly.ts`, `src/services/render/PipelineFlowGraph.ts` | `pipelineFactsOf`, `pipelineFlowGraphOf` | `src/services/render/PipelineFactsAssembly.spec.ts`, `src/services/render/PipelineFlowGraph.spec.ts` |
+| Pipeline facts | `src/services/render/PipelineFactsAssembly.ts` | `pipelineFactsOf` | `src/services/render/PipelineFactsAssembly.spec.ts` |
 | Main line reads of a state read | `src/services/hephaestus/MainLineReads.ts` | `MainLineReads`, `BoardStateAssembly.mainLineTextsOf` | `src/services/hephaestus/MainLineReads.spec.ts`, `src/services/hephaestus/BoardState.spec.ts` |
 | Ticket forecast | `src/domain/tracker-model/TicketForecasts.ts` | `TicketForecasts`, `Board.ticketForecastsOf` | `src/domain/tracker-model/TicketForecasts.spec.ts`, `src/domain/tracker-model/Playbook.forecast.spec.ts` |
 | Reading the board | `cli/hephaestus/routes/BoardStateReader.ts` | `readBoardState`, `createMergeForecastCache` | `cli/hephaestus/routes/BoardStateReader.mergeForecasts.spec.ts` |

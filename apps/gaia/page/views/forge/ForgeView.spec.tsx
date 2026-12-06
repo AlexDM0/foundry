@@ -279,9 +279,10 @@ describe('a forge whose board is in setup', () => {
     const markup = markupWithBoardAt(`#forge/${TRACKER_IDS.exampleStorefront}`, FLEET_FIVE_FORGES, pipelineBoardStateOf('A0b-recheck'));
     const bar = barIn(markup);
     expect(bar).toStartWith('<header class="gaia-forge-frame-bar" data-setup="">');
-    expect(bar).toContain('<h1 class="gaia-forge-frame-bar-name">Example Storefront</h1><span class="gaia-forge-frame-bar-setup"><div class="board-setup-step-bar">');
+    expect(bar).toContain('<h1 class="gaia-forge-frame-bar-name">Example Storefront</h1><span class="gaia-forge-frame-bar-setup">'
+      + '<nav class="board-setup-step-bar" aria-label="Setting up the pipeline">');
     expect(bar).toContain('aria-label="Setup steps"');
-    expect(bar).toContain('aria-label="Forge actions of Example Storefront"');
+    expect(bar).toContain('aria-label="More for this forge"');
     expect([bar.includes('gaia-forge-frame-bar-status'), bar.includes('>Pause<'), markup.includes('gaia-forge-frame-running')]).toEqual([false, false, false]);
     expect(markup).not.toContain('class="board-header"');
   });

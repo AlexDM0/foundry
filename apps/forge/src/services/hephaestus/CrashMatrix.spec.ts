@@ -55,6 +55,7 @@ import { GIT_CALL_SHAPES, useRecordedGit }                                  from
 import { RECORDED_FLOW_MAIN_LINE }                                          from '../../testing/RecordedGitFlow.ts';
 import { type RecordedTalosStages, useRecordedTalosStages }                 from '../../testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }                   from '../../testing/ScratchWorkspace.ts';
+import { constitutionWrittenInto }                                          from '../../testing/SetupDraftFixtures.ts';
 import { childFilesIn, talosChildReadingsWith }                             from '../../testing/TalosChildReadings.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }                from '../../testing/ToolGuard.ts';
 import { EXAMPLE_TICKET_FILE_NAME, writeReadableTracker }                   from '../../testing/TrackerFileFixtures.ts';
@@ -75,7 +76,7 @@ import type { BoardChildren }                                               from
 import type { DrivePass }                                                   from './DrivePass.ts';
 import { GATE_PROFILE_WORKTREES_FOLDER, GateProfiling }                     from './GateProfiling.ts';
 import { jobFolderIn }                                                      from './HephaestusFiles.ts';
-import { CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf }              from './InstructionFiles.ts';
+import { CONSTITUTION_DEFAULT_PATH, defaultInstructionsPathOf }             from './InstructionFiles.ts';
 import { IntakeSessions }                                                   from './IntakeSessions.ts';
 import { JobResumption }                                                    from './JobResumption.ts';
 import { RedHandoff }                                                       from './RedHandoff.ts';
@@ -207,10 +208,11 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a gate profile running when i
         now,
         mutate:    (change) => mutate({ board: change.board, at: change.at })
       })).result,
-      wake:              () => undefined,
-      log:               () => undefined,
-      findingSentenceOf: TurboConfigurationProblemWording.sentenceOf,
-      runGateLines:      (request) => {
+      wake:                  () => undefined,
+      log:                   () => undefined,
+      findingSentenceOf:     TurboConfigurationProblemWording.sentenceOf,
+      setupMessageWordingOf: ECHOED_CONTROL_CONTEXT.setupMessageWordingOf,
+      runGateLines:          (request) => {
         lineRequests.push(request);
         return Promise.resolve({ failedStep: null, prepareOutput: '', gates: [] });
       },
@@ -228,7 +230,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a gate profile running when i
       now,
       mutate:    (change) => {
         change.board.queueGateProfile({
-          setupId: null, phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
+          fromDraft: false, setupId: null, gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
         }, change.at);
         change.board.markGateProfileRunning('P1');
       },
@@ -384,7 +386,7 @@ describe('an Apply cut short', () => {
   const MAIN_CONSTITUTION = { path: 'CONSTITUTION.md', markdown: '# Example Agency\n\n- Keep the basket page fast.\n', blob: 'c'.repeat(40) };
   const MAIN_HOLDS_THE_TEXT = echoedControlContextWith({ verdict: 'read', constitution: MAIN_CONSTITUTION });
   const APPLY_COMMAND: ControlCommand = {
-    kind: 'pipeline-apply', setupId: 'S1', draftRevision: 0, resumesBoard: true
+    kind: 'pipeline-apply', setupId: 'S1', draftRevision: 1, resumesBoard: true
   };
 
   /** A first setup `S1` with its constitution drafted, at the apply step. */
@@ -396,21 +398,17 @@ describe('an Apply cut short', () => {
       now,
       mutate:    (change) => {
         const { setupId } = change.board.openSetup({
-          mode:                       'setup',
-          billing:                    { mode: 'subscription' },
           agent:                      EXAMPLE_PIPELINE_AGENT,
+          agentNotFound:              null,
+          billing:                    { mode: 'subscription' },
           offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
           replacesUnreadablePipeline: false,
-          mainConstitution:           null,
-          storedAnnotations:          [],
         }, change.at).setup;
-        change.board.setConstitution(setupId, {
-          markdown:    MAIN_CONSTITUTION.markdown,
-          annotations: [{
-            lineText: '- Keep the basket page fast.', occurrence: 1, kind: 'research', path: null
-          }]
-        }, change.at);
-        for (const step of ['research', 'constitution', 'design'] as const) change.board.continueSetupStep(setupId, step, change.at);
+        constitutionWrittenInto(change.board, MAIN_CONSTITUTION.markdown, change.at);
+        for (const step of ['research', 'constitution', 'pipeline'] as const) {
+          change.board.suggestSetupStepReady(setupId, step, change.at);
+          change.board.continueSetupStep(setupId, step, () => null, change.at);
+        }
       },
     });
   }
@@ -441,14 +439,13 @@ describe('an Apply cut short', () => {
     });
 
     expect(retried.result).toMatchObject({ outcome: 'committing', logged: [] });
-    expect(retried.board.pipelineSetup()?.applyRequest).toMatchObject({ state: 'committing', draftRevision: 0 });
+    expect(retried.board.pipelineSetup()?.applyRequest).toMatchObject({ state: 'committing', draftRevision: 1 });
     expect(loggedKinds().filter((kind) => kind === 'pipeline-apply-requested')).toHaveLength(1);
   });
 
   test.each([
     ['progress.json', () => localStoreLayoutOf(workspace).progressRecordPath],
     ['the first version', () => pipelineVersionFilePathOf(workspace, 1)],
-    ['the sources file', () => localStoreLayoutOf(workspace).constitutionSourcesRecordPath],
     ['the log', () => localStoreLayoutOf(workspace).logRecordPath],
   ])('after %s, a retried Apply finishes every missing write once and never refuses pipeline-moved', async (_cutPoint, cutFilePathOf) => {
     await openSetupAtApply();
@@ -465,7 +462,6 @@ describe('an Apply cut short', () => {
     expect(retried.result).toMatchObject({ outcome: 'already-applied' });
     expect(existsSync(localStoreLayoutOf(workspace).pipelineSetupRecordPath)).toBe(false);
     expect(JSON.parse(readFileSync(pipelineVersionFilePathOf(workspace, 1), 'utf8'))).toMatchObject({ versionNumber: 1, application: 'apply-pipeline' });
-    expect(JSON.parse(readFileSync(localStoreLayoutOf(workspace).constitutionSourcesRecordPath, 'utf8'))).toMatchObject({ blob: MAIN_CONSTITUTION.blob });
     expect(requireProgressFile(workspace).hephaestusState).toBe('running');
     expect(loggedKinds().filter((kind) => kind === 'pipeline-applied')).toHaveLength(1);
   });
@@ -746,7 +742,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the session rows behind the T
     hephaestusLog        = [];
     mkdirSync(localStoreLayoutOf(sessionWorkspace).ticketStateRecordsFolder, { recursive: true });
     writeReadableTracker(sessionWorkspace);
-    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 'conflictReReviewer', 'productOwner', 'assistant'] as const).map(defaultInstructionPathOf)];
+    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 're-review'] as const).map(defaultInstructionsPathOf)];
     for (const path of instructionDefaults) {
       mkdirSync(join(repository, path, '..'), { recursive: true });
       writeFileSync(join(repository, path), 'Example instructions.\n');
@@ -1241,7 +1237,6 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the session rows behind the T
       fullLogPath:         null,
       resume:              1,
       resumesAllowed:      2,
-      callBudget:          30,
       interruptedInstance: 0,
     }, 'expected 2, received 3');
     const { eventLogPath } = childFilesIn(sessionJobFolder(endedBuildJobId), 1);

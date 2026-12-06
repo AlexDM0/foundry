@@ -1,7 +1,7 @@
 /**
  * The real-system spec of hephaestus-fetch against a pipeline's draft and its commands, run only by `GAIA_RECORDING_FORGE_PROGRAM=<program> bun
- * run record hephaestus-fetch-pipeline-draft`: Example Catalogue's draft, none, opened by an edit with the board after it, checked, refused at
- * a gate's row, a hook added and one refused at its row, Update, Discard, a rollback refused beside a draft and one that discards it.
+ * run record hephaestus-fetch-pipeline-draft`: Example Catalogue's draft and its commands, each edit applied and refused where it falls
+ * (`PIPELINE_RECORD_SITUATIONS`), Update refused and applied, Discard, and a rollback refused beside a draft and one that discards it.
  */
 import { readFileSync } from 'node:fs';
 import {
@@ -81,6 +81,13 @@ function draftRevisionOf(answer: HephaestusAnswer): number {
   return Number(recordOf(recordOf(bodyOf(answer)['result'])['draft'])['revision']);
 }
 
+/** An edit kept out of the recording, which only sets the draft up for the next kept command; the revision it left. */
+async function unrecordedEdit(revisionAsRead: number, edits: readonly Record<string, unknown>[]): Promise<number> {
+  const command = { kind: 'pipeline-edit', revision: revisionAsRead, edits };
+  const answer = await realHephaestusFetch().request(requestOf('POST', forgeEndpointPathOf('commands', SUPPORTED_FORGE_VERSION), JSON.stringify(command)));
+  return draftRevisionOf(answer);
+}
+
 /** A draft opened on the applied version, which no draft is open on, with the review phase switched on. */
 async function openADraftWithOneChange(): Promise<void> {
   const edit = { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] };
@@ -96,6 +103,16 @@ const UNIT_GATE = {
   writesOutsideWorktree: [],
   definedBy:             [],
 } as const;
+
+/** What the builder reads in the pipeline forge proposes: the ticket's own document of both routes, the plan and the constitution. */
+const BUILDER_CONTEXT = [
+  { kind: 'delivered-file', fileName: 'ticket.md' },
+  { kind: 'delivered-file', fileName: 'spec.md' },
+  { kind: 'delivered-file', fileName: 'plan.md' },
+  { kind: 'constitution' },
+] as const;
+
+const BUILDER_PAIR = { model: 'sonnet', effort: 'medium' } as const;
 
 const SCAN_SCRIPT_HOOK = {
   name:         'Example scan',
@@ -196,6 +213,115 @@ describe('Example Catalogue\'s pipeline draft and its commands, read as the rela
     const addedBeforeTheCode = { kind: 'add-hook', hookPoint: 'after-the-plan', hook: SCAN_SCRIPT_HOOK };
     const refused = await keptCommand('pipeline-draft-hook-refused', { kind: 'pipeline-edit', revision, edits: [addedBeforeTheCode] });
     expect(bodyOf(refused)).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'hook', hookId: 'hook-2' }, field: 'codeAccess' } } });
+  });
+
+  test('saves Approve the code\'s lists, "Show me" and threshold, and refuses an approval with nothing to sign off at its field', async () => {
+    const codeApproval = {
+      kind:                               'save-approval-step',
+      stepKey:                            'approve-the-code',
+      name:                               'Approve the code',
+      mustSignOff:                        [],
+      alsoSee:                            [{ kind: 'delivered-file', fileName: 'ticket.md' }, { kind: 'delivered-file', fileName: 'spec.md' }],
+      showMe:                             'the-whole-artifact',
+      askedAgainAfterMergeThresholdLines: 300,
+    };
+    const saved = await keptCommand('pipeline-draft-approval-saved', { kind: 'pipeline-edit', revision, edits: [codeApproval] });
+    expect(bodyOf(saved)).toMatchObject({
+      outcome: 'done',
+      result:  { kind: 'pipeline-edit', draft: { definition: { mergePhase: { codeApproval: { showMe: 'the-whole-artifact', askedAgainAfterMergeThresholdLines: 300 } } } } },
+    });
+    revision = draftRevisionOf(saved);
+    const nothingToSignOff = {
+      kind: 'save-approval-step', stepKey: 'approve-the-ticket', name: 'Approve the ticket', mustSignOff: []
+    };
+    const refused = await keptCommand('pipeline-draft-approval-refused', { kind: 'pipeline-edit', revision, edits: [nothingToSignOff] });
+    expect(bodyOf(refused)).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'step', stepKey: 'approve-the-ticket' }, field: 'mustSignOff' } } });
+  });
+
+  test('adds a hook done by User that signs off the code, beside the script hook given meta.json, which forge keeps', async () => {
+    const signOffHook = {
+      name: 'Example staging sign-off', workDoneBy: 'you', mustSignOff: [{ kind: 'the-code' }], alsoSee: [{ kind: 'constitution' }], showMe: 'the-whole-artifact',
+    };
+    const readsMetaJson = { ...SCAN_SCRIPT_HOOK, reads: [{ kind: 'kept-by-forge', file: 'meta.json' }] };
+    const edits = [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: signOffHook }, { kind: 'save-hook', hookId: 'hook-1', hook: readsMetaJson }];
+    const added = await keptCommand('pipeline-draft-sign-off-hook-added', { kind: 'pipeline-edit', revision, edits });
+    expect(bodyOf(added)).toMatchObject({
+      outcome: 'done',
+      result:  { kind: 'pipeline-edit', draft: { definition: { hookPoints: { 'after-the-build': [readsMetaJson, { hookId: 'hook-2', ...signOffHook }] } } } },
+    });
+    revision = draftRevisionOf(added);
+    const offersAfterTheMerge = { doneByYou: false, keptByForgeFiles: ['meta.json', 'code-approval-notes'] };
+    const board = bodyOf(await keptBoard('pipeline-draft-sign-off-hook-added'));
+    expect(board).toMatchObject({ pipelineRecord: { hookRules: { offersAtHookPoint: { 'after-the-merge': offersAfterTheMerge } } } });
+  });
+
+  test('saves an agent step\'s Context and bounds, the plan\'s way, a gate step\'s count and the gate steps\' switches, Airlock merge\'s among them', async () => {
+    const reviewer = {
+      kind: 'save-agent-step', stepKey: 'reviewer', name: 'Reviewer', ...BUILDER_PAIR, context: [{ kind: 'constitution' }], boundTurns: 90, readsTheCode: false,
+    };
+    const plan = {
+      kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', ...BUILDER_PAIR, turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone',
+    };
+    const buildGates = {
+      kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: ['gate-1'], whenAGateFails: { kind: 'returns-the-work', atMostTimes: 3 },
+    };
+    const switches = [{ kind: 'set-step-switch', stepKey: 'review-gates', enabled: false }, { kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false }];
+    const saved = await keptCommand('pipeline-draft-steps-saved', { kind: 'pipeline-edit', revision, edits: [reviewer, plan, buildGates, ...switches] });
+    expect(bodyOf(saved)).toMatchObject({
+      outcome: 'done',
+      result:  {
+        kind:  'pipeline-edit',
+        draft: {
+          definition: {
+            ticketPhase: { plan: { turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone' } },
+            buildPhase:  { buildGates: { enabled: true, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 3 } } },
+            reviewPhase: { reviewer: { context: [{ kind: 'constitution' }], boundTurns: 90, readsTheCode: false }, reviewGates: { enabled: false } },
+            mergePhase:  { airlockMerge: { runMergeGates: false } },
+          },
+        },
+      },
+    });
+    revision = draftRevisionOf(saved);
+  });
+
+  test('refuses a builder bound under one turn at its field', async () => {
+    const noTurns = {
+      kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', ...BUILDER_PAIR, boundTurns: 0
+    };
+    const refused = await keptCommand('pipeline-draft-steps-refused', { kind: 'pipeline-edit', revision, edits: [noTurns] });
+    expect(bodyOf(refused)).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'step', stepKey: 'builder' }, field: 'boundTurns' } } });
+  });
+
+  test('places a refusal raised inside an edit at the hook whose file a later save no longer delivers', async () => {
+    const buildNotes = { fileName: 'build-notes.md', expects: { kind: 'exactly-one' } };
+    const readsTheBuildNotes = { ...SCAN_SCRIPT_HOOK, reads: [{ kind: 'delivered-file', fileName: 'build-notes.md' }] };
+    const edits = [
+      {
+        kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', ...BUILDER_PAIR, delivers: [buildNotes]
+      },
+      { kind: 'save-hook', hookId: 'hook-1', hook: readsTheBuildNotes },
+      {
+        kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', ...BUILDER_PAIR, delivers: []
+      },
+    ];
+    const refused = await keptCommand('pipeline-draft-refused-inside-an-edit', { kind: 'pipeline-edit', revision, edits });
+    expect(bodyOf(refused)).toMatchObject({
+      refusal: 'pipeline-draft-refused',
+      fields:  { problem: { code: 'delivery-still-read' }, place: { row: { kind: 'hook', hookId: 'hook-1' }, field: 'reads[0]' } },
+    });
+  });
+
+  test('refuses Update while the builder reads a file nothing before it delivers, at the builder\'s Context entry', async () => {
+    const readsTheDesign = [...BUILDER_CONTEXT, { kind: 'delivered-file', fileName: 'design.md' }];
+    revision = await unrecordedEdit(revision, [{
+      kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', ...BUILDER_PAIR, context: readsTheDesign
+    }]);
+    const refused = await keptCommand('pipeline-update-refused', { kind: 'pipeline-update' });
+    expect(refused).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(refused)).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'step', stepKey: 'builder' }, field: 'context[4]' } } });
+    revision = await unrecordedEdit(revision, [{
+      kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', ...BUILDER_PAIR, context: BUILDER_CONTEXT
+    }]);
   });
 
   test('applies the draft as the next version with Update', async () => {

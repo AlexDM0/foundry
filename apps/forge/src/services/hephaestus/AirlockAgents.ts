@@ -13,7 +13,10 @@ import type { AirlockAgents, AirlockRed, AirlockSlots }                  from '.
 import type { AirlockHold, AirlocksContext }                             from './@types/Airlocks.ts';
 import { AirlockAgentHistory }                                           from './AirlockAgentHistory.ts';
 import { AirlockReadings }                                               from './AirlockReadings.ts';
+import { BuildJobSessions }                                              from './BuildJobSessions.ts';
 import { RedHandoff }                                                    from './RedHandoff.ts';
+import { SessionBounds }                                                 from './SessionBounds.ts';
+import { TicketGatePipelines }                                           from './TicketGatePipelines.ts';
 import { MERGE_REFUSED_CAUSES, REQUEUE_CAUSES, RED_RESUMES_SPENT_CAUSE } from './constants/AirlockCauses.ts';
 
 function reportFieldOf(report: unknown, field: string): unknown {
@@ -63,7 +66,8 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     hold: AirlockHold, job: Readonly<Job>, agent: Readonly<Job> | undefined, red: AirlockRed
   ): boolean {
     const { resumes } = AirlockAgentHistory.airlockAgentHistoryOf(hold.board, job);
-    if (resumes >= context.redHandoffResumes) {
+    const resumesAllowed = hold.board.redResumesAllowedOf(AirlockReadings.ticketIdOf(job), 'merge');
+    if (resumes >= resumesAllowed) {
       if (agent !== undefined) hold.board.endJob(agent.id, { outcome: 'failed', cause: RED_RESUMES_SPENT_CAUSE }, hold.at);
       return true;
     }
@@ -73,15 +77,14 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
       RedHandoff.writeRedHandoff(folder, {
         kind:                'gate',
         name:                red.step,
-        command:             AirlockReadings.redGateOf(hold.board.appliedPipeline(), red.step)?.run ?? null,
+        command:             AirlockReadings.redGateOf(TicketGatePipelines.pipelineOfTicketOnBoard(hold.board, AirlockReadings.ticketIdOf(job)), red.step)?.run ?? null,
         fixCommand:          null,
         commit:              MergeRun.headOf(red.worktree) ?? '',
         exitCode:            null,
         gateFailureNotePath: RedHandoff.gateFailureNotePathOf(folder),
         fullLogPath:         null,
         resume:              resumes + 1,
-        resumesAllowed:      context.redHandoffResumes,
-        callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
+        resumesAllowed,
         interruptedInstance: agent?.childInstance ?? 0,
       }, red.output);
     }
@@ -228,11 +231,14 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     return true;
   }
 
-  /** A resumed session has the red handoff's short budget; a fresh agent has its role's full budget until its own first resume. */
+  /**
+   * A resumed session has the red handoff's short budget; a fresh agent has its step's bound in turns, as its launch recorded it, until its
+   * own first resume.
+   */
   function airlockAgentBudgetOf(board: Board, agent: Readonly<Job>, history: AirlockAgentHistory): number {
     const isFreshAndUnresumed = history.freshAgentIds.has(agent.id) && AirlockAgentHistory.redResumesOf(board, agent) === 0;
     if (!isFreshAndUnresumed) return RED_HANDOFF_RESUME_CALL_BUDGET;
-    return agent.role === 'builder' ? context.limits.FRESH_BUILDER_API_CALL_BUDGET : context.limits.FRESH_REVIEWER_API_CALL_BUDGET;
+    return SessionBounds.recordedBoundTurnsOf(context.jobFolderOf(agent)) ?? BuildJobSessions.boundTurnsOf(agent);
   }
 
   return { launchAirlockAgent, resumeOrSpendTheAgent, runAirlockAgent };

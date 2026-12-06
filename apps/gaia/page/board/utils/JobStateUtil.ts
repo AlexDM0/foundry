@@ -19,7 +19,6 @@ const DISPLAY_STATE_OF_JOB_STATE: Readonly<Record<BoardJobState, BoardDisplaySta
   'stopping':           'paused',
   'in-customs':         'in-review',
   'gating':             'in-review',
-  'merging-main':       'in-review',
   'merging':            'reviewed',
   'landing':            'reviewed',
 });

@@ -1,7 +1,7 @@
 /**
- * A ticket's artifacts, a file's bytes and the installed storages relayed over Example Atelier's recorded forge. What matters: each document
- * reaches the page at its version, uncached, with no token; a forge refusal reaches the page unchanged; a file's bytes pass unchanged,
- * sandboxed and never sniffed; an unserved file or a version that is none is `not-found`; a body that does not ingest is logged and refused.
+ * A ticket's artifacts, a file's bytes, its code change and the installed storages relayed over Example Atelier's recorded forge: each
+ * document reaches the page at its version, uncached, with no token; a forge refusal unchanged; a file's bytes unchanged, sandboxed, never
+ * sniffed; an unserved file or a version that is none is `not-found`; a body that does not ingest is logged and refused.
  */
 import {
   afterEach,
@@ -75,6 +75,19 @@ describe('a ticket\'s artifacts and the installed storages, over the recorded fo
     expect(await held.json()).toMatchObject({ listing: { verdict: 'held', record: { verdict: 'damaged', reason: expect.any(String) } } });
     const unknown = await routesOverSituation('ticket-artifacts-unknown-ticket').artifactsAnswerFor(STOREFRONT_TRACKER_ID, '999');
     expect([unknown.status, await unknown.json()]).toMatchObject([409, { refusedBy: 'forge', code: 'no-readable-ticket', fields: { reference: '999' } }]);
+  });
+
+  test('a ticket\'s code change reaches the page with its commit and diff, none before its branch exists, and an unknown ticket\'s refusal', async () => {
+    const noBranch = await routesOverSituation('ticket-code-change-no-branch').codeChangeAnswerFor(STOREFRONT_TRACKER_ID, '001');
+    const noBranchDocument = { ticketCodeChangeVersion: 1, ticketId: '001', reading: { verdict: 'no-branch' } };
+    expect([noBranch.status, await noBranch.json()]).toMatchObject([200, noBranchDocument]);
+    const read = await routesOverSituation('ticket-code-change-read').codeChangeAnswerFor(STOREFRONT_TRACKER_ID, '001');
+    const readText = await read.text();
+    const commits = [{ subject: 'Add the fitting rooms', madeBy: null }];
+    expect(JSON.parse(readText)).toMatchObject({ reading: { verdict: 'read', commits, diffText: expect.stringContaining('fittingRooms') } });
+    expect(readText).not.toContain(EXAMPLE_FORGE_TOKEN);
+    const unknown = await routesOverSituation('ticket-code-change-unknown-ticket').codeChangeAnswerFor(STOREFRONT_TRACKER_ID, '999');
+    expect([unknown.status, await unknown.json()]).toMatchObject([409, { refusedBy: 'forge', code: 'no-readable-ticket' }]);
   });
 
   test('a body that does not ingest is logged with its keys and refused', async () => {

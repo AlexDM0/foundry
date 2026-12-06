@@ -1,6 +1,7 @@
 /**
- * Hephaestus's side of a spec or plan agent's session. Each ticket document has one detached snapshot of the main line, so the spec's and
- * the plan's agents never move or dirty each other's; Customs runs at each turn end, before the turn's Hatch requests apply.
+ * Hephaestus's side of the session of a ticket's file with its agent: the spec's, the plan's, the Ticket step's on the ticket's own file and
+ * the editing agent of a hook's file. Each file has one detached snapshot of the main line, so two files' agents never move or dirty each
+ * other's; Customs runs at each turn end, before the turn's Hatch requests apply.
  */
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join }                               from 'node:path';
@@ -12,15 +13,19 @@ import { SeenHeadIngestion }                                                    
 import { createSeenHeadWriter }                                                           from '../../adapters/seen-head/SeenHeadWriter.ts';
 import { SnapshotStartIngestion, type SnapshotStart }                                     from '../../adapters/snapshot-start/SnapshotStartIngestion.ts';
 import { createSnapshotStartWriter }                                                      from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
-import type { DocumentMessage }                                                           from '../../domain/tracker-model/@types/ArtifactSession.ts';
-import type { EditedDocument, TicketDocumentKind }                                        from '../../domain/tracker-model/@types/EditedDocument.ts';
+import type { ArtifactSessionOfFile, DocumentMessage }                                    from '../../domain/tracker-model/@types/ArtifactSession.ts';
+import type { DocumentVersion, TicketDocumentKind }                                       from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { Job }                                                                       from '../../domain/tracker-model/@types/Job.ts';
+import type { HowThePlanIsMade }                                                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
+import { FRESH_START_CAUSES }                                                             from '../../domain/tracker-model/TicketDocuments.ts';
+import { DEFAULT_HOW_THE_PLAN_IS_MADE, DEFAULT_TURNS_UNTIL_FIRST_DELIVERY }               from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                                         from '../../domain/tracker-model/constants/Statuses.ts';
+import { DeliversMatchingUtil }                                                           from '../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
 import { DocumentAgentJobUtil }                                                           from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
 import { EditedDocumentUtil }                                                             from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
 import { ExpectedArtifactsUtil }                                                          from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
-import { TicketDocumentVersionUtil }                                                      from '../../domain/tracker-model/utils/TicketDocumentVersionUtil.ts';
+import { HookPointStateUtil }                                                             from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
 import { GitProcess }                                                                     from '../../lib/git/GitProcess.ts';
@@ -42,6 +47,7 @@ import {
   type SnapshotContext,
   type TurnEndContext
 } from './PipelineAgentSessions.ts';
+import { SessionBounds }             from './SessionBounds.ts';
 import { UnreadableJobFileIncident } from './UnreadableJobFileIncident.ts';
 
 const SNAPSHOT_START_FILE = 'document-agent-start.json';
@@ -63,35 +69,63 @@ const UNREADABLE_LAUNCH_FILE_CAUSE = 'system-file-unreadable';
 
 const SHORT_OF_FILES_CAUSE = 'expected-artifact-missing';
 
+/** One line of the conversation a compacted agent's successor is given: who said it, and what. */
+export interface ConversationLine {
+  from: 'person' | 'board' | 'agent';
+  text: string;
+}
+
 /** What the agent's session printed in its current instance, read from its event log. */
 export interface DocumentAgentReading {
   jobId:    string;
   instance: number;
   results:  number;
+  /** Top-level turns of its current instance, which the bound before the first delivery counts, so User's next message starts it anew. */
+  turns:    number;
 }
 
+/** The spec or the plan an agent writes, or, for the agent of any other file's session, that file. */
+export type DocumentAgentSubject = { document: TicketDocumentKind } | { document: null; fileName: string };
+
 /** What a document agent's first message is filled from. */
-export interface DocumentAgentFacts {
-  document:     TicketDocumentKind;
-  ticket:       { id: string; title: string; body: string };
-  /** `write` a first version, `update` the plan for the newer approved spec, `read` the head and wait for the messages after it. */
-  request:      'write' | 'update' | 'read';
-  head:         { versionNumber: number; text: string } | null;
-  /** For a plan: the spec version it is written for, the one approved at the spec's head; `null` for a spec or while none is. */
-  approvedSpec: { versionNumber: number; text: string } | null;
+export type DocumentAgentFacts = DocumentAgentSubject & DocumentAgentSessionFacts;
+
+interface DocumentAgentSessionFacts {
+  ticket:            { id: string; title: string; body: string };
+  /** `write` a first version, `read` the head and wait for the messages after it. */
+  request:           'write' | 'read';
+  /** For a file whose text the board does not hold, `text` is `null`. */
+  head:              { versionNumber: number; text: string | null } | null;
+  /**
+   * For a plan whose step's Context names the spec: the spec version it is written for, the one approved at the spec's head; `null` for a
+   * spec, a plan that does not read it, or while none is.
+   */
+  approvedSpec:      { versionNumber: number; text: string } | null;
+  /** The conversation so far, in order, when User compacted the agent before this one; `null` after a Clear or any other start. */
+  conversation:      readonly ConversationLine[] | null;
+  /** How the plan is made, as the pipeline the ticket runs on says; absent for any other file, whose step has no such choice. */
+  howThePlanIsMade?: HowThePlanIsMade;
 }
 
 function isDocumentAgentJob(job: Readonly<Job>): boolean {
-  return DocumentAgentJobUtil.documentOf(job) !== null;
+  return DocumentAgentJobUtil.isDocumentAgent(job);
 }
 
-function documentOfJob(job: Readonly<Job>): TicketDocumentKind {
-  return DocumentAgentJobUtil.documentOf(job) ?? 'spec';
+function ticketIdOf(job: Readonly<Job>): string {
+  return job.ticketIds[0] ?? '';
 }
 
-/** `<ticketId>-<document>`: each document's agent reads a snapshot of its own. */
+/** The file the job's session is on: the one its job names, else its document's, for an agent launched before its job named its file. */
+function fileNameOfJob(board: Board, job: Readonly<Job>): string | null {
+  if (job.fileName !== undefined) return job.fileName;
+  const document = DocumentAgentJobUtil.documentOf(job);
+  return document === null ? null : board.artifactSessions().documentFileNameOf(ticketIdOf(job), document);
+}
+
+/** `<ticketId>-<document>`, or `<ticketId>-<file>` for any other file: each file's agent reads a snapshot of its own. */
 function snapshotDirectoryOf(worktreesRoot: string, job: Readonly<Job>): string {
-  return join(worktreesRoot, DOCUMENT_AGENT_SNAPSHOT_FOLDER, `${job.ticketIds[0] ?? job.id}-${documentOfJob(job)}`);
+  const ownPart = DocumentAgentJobUtil.documentOf(job) ?? job.fileName ?? job.id;
+  return join(worktreesRoot, DOCUMENT_AGENT_SNAPSHOT_FOLDER, `${job.ticketIds[0] ?? job.id}-${ownPart}`);
 }
 
 /** Whether the snapshot holds a change or a file of its own; one git cannot read counts, so it is reset. */
@@ -100,12 +134,20 @@ function snapshotIsDirty(snapshot: string): boolean {
   return status === null || !GitProcess.succeeded(status) || status.standardOutput.trim() !== '';
 }
 
-function documentOf(board: Board, job: Readonly<Job>): Readonly<EditedDocument> | null {
-  return board.ticketDocuments().documentOf(job.ticketIds[0] ?? '', documentOfJob(job));
+/** The session the job's agent takes its messages from; `null` while its file has none. */
+function sessionOf(board: Board, job: Readonly<Job>): Readonly<ArtifactSessionOfFile> | null {
+  const fileName = fileNameOfJob(board, job);
+  return fileName === null ? null : board.artifactSessions().agentSessionOf(ticketIdOf(job), fileName);
 }
 
-function newestDeliveryNumberOf(document: Readonly<EditedDocument> | null): number {
-  return Math.max(0, ...(document?.session.messages ?? []).map((message) => message.deliveryNumber ?? 0));
+/** The newest version of the job's file; `null` while it has none. */
+function headOf(board: Board, job: Readonly<Job>): Readonly<DocumentVersion> | null {
+  const fileName = fileNameOfJob(board, job);
+  return fileName === null ? null : board.artifactSessions().versionsOf(ticketIdOf(job), fileName).at(-1) ?? null;
+}
+
+function newestDeliveryNumberOf(session: Readonly<ArtifactSessionOfFile> | null): number {
+  return Math.max(0, ...(session?.messages ?? []).map((message) => message.deliveryNumber ?? 0));
 }
 
 /**
@@ -141,13 +183,12 @@ function noteLaunch(trackerDirectory: string, board: Board, job: Readonly<Job>):
   const jobFolder = jobFolderIn(trackerDirectory, job.id);
   if (existsSync(join(jobFolder, LAUNCH_FILE))) return;
   mkdirSync(jobFolder, { recursive: true });
-  const document = documentOf(board, job);
-  createDeliveryBaseWriter(join(jobFolder, LAUNCH_FILE)).write(newestDeliveryNumberOf(document));
-  writeSeenHead(jobFolder, document);
+  createDeliveryBaseWriter(join(jobFolder, LAUNCH_FILE)).write(newestDeliveryNumberOf(sessionOf(board, job)));
+  writeSeenHead(jobFolder, headOf(board, job));
 }
 
-function writeSeenHead(jobFolder: string, document: Readonly<EditedDocument> | null): void {
-  createSeenHeadWriter(join(jobFolder, SEEN_HEAD_FILE)).write(document === null ? null : TicketDocumentVersionUtil.headOf(document)?.contentHash ?? null);
+function writeSeenHead(jobFolder: string, head: Readonly<DocumentVersion> | null): void {
+  createSeenHeadWriter(join(jobFolder, SEEN_HEAD_FILE)).write(head?.contentHash ?? null);
 }
 
 /** It reads the snapshot and writes only its Hatch folder: no network, no question, no skill. */
@@ -157,39 +198,85 @@ function documentAgentProfileOf(sessionProfile: WorkerProfile, hatchDirectory: s
   };
 }
 
-function versionTextOf(board: Board, ticketId: string, document: TicketDocumentKind, versionNumber: number | undefined): { versionNumber: number; text: string } | null {
-  if (versionNumber === undefined) return null;
-  const text = board.ticketDocuments().versionTextOf(ticketId, document, versionNumber);
-  return text === null ? null : { versionNumber, text };
+/** `null` for every other job, and for an agent whose file it cannot name. */
+function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFacts | null {
+  const fileName = fileNameOfJob(board, job);
+  if (!isDocumentAgentJob(job) || fileName === null) return null;
+  const ticketId = ticketIdOf(job);
+  const document = DocumentAgentJobUtil.documentOf(job);
+  const ticket   = board.tickets().find((candidate) => candidate.frontmatter.id === ticketId);
+  const session  = board.artifactSessions().agentSessionOf(ticketId, fileName);
+  const head     = headOf(board, job);
+  const specFile = document === 'plan' ? board.ticketDocuments().documentOf(ticketId, 'spec')?.fileName ?? null : null;
+  const planReadsTheSpec = specFile !== null && board.namesReadByRowOf(ticketId, 'plan').some((name) => DeliversMatchingUtil.patternMatches(name, specFile));
+  const approvedSpecText = specFile === null || !planReadsTheSpec ? null : board.artifactSessions().versionTextOf(ticketId, specFile, job.attempt);
+  return {
+    ...(document === null ? { document, fileName } : { document }),
+    ticket:       { id: ticketId, title: ticket?.frontmatter.title ?? '', body: ticket?.request ?? '' },
+    request:      head === null ? 'write' : 'read',
+    head:         head === null ? null : { versionNumber: head.number, text: board.artifactSessions().versionTextOf(ticketId, fileName, head.number) },
+    approvedSpec: approvedSpecText === null ? null : { versionNumber: job.attempt, text: approvedSpecText },
+    conversation: previousAgentWasCompacted(board, job) && session !== null ? conversationOf(session) : null,
+    ...(document === 'plan' ? { howThePlanIsMade: board.ticketPipelineViewOfJob(job)?.ticketPhase.plan.howThePlanIsMade ?? DEFAULT_HOW_THE_PLAN_IS_MADE } : {}),
+  };
 }
 
-/** `null` for every other job. */
-function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFacts | null {
-  if (!isDocumentAgentJob(job)) return null;
-  const ticketId = job.ticketIds[0] ?? '';
-  const document = documentOfJob(job);
-  const ticket   = board.tickets().find((candidate) => candidate.frontmatter.id === ticketId);
-  const held     = board.ticketDocuments().documentOf(ticketId, document);
-  const spec     = board.ticketDocuments().documentOf(ticketId, 'spec');
-  const head     = versionTextOf(board, ticketId, document, held === null ? undefined : TicketDocumentVersionUtil.headOf(held)?.number);
-  const approvedSpec = document === 'plan' && spec !== null ? versionTextOf(board, ticketId, 'spec', job.attempt) : null;
-  const outOfDate = document === 'plan' && board.ticketDocuments().standingOf(ticketId, 'plan') === 'out-of-date';
-  return {
-    document,
-    ticket:  { id: ticketId, title: ticket?.frontmatter.title ?? '', body: ticket?.request ?? '' },
-    request: head === null ? 'write' : outOfDate ? 'update' : 'read',
-    head,
-    approvedSpec,
-  };
+/** The newest agent of the same role and file on the ticket before this job ended as User's Compact ends it. */
+function previousAgentWasCompacted(board: Board, job: Readonly<Job>): boolean {
+  const records = board.logRecordsSoFar();
+  const earlierAgentIds = new Set(records.flatMap((record) => (
+    record.kind === 'job-launched' && record.jobId !== job.id && record.fields.kind === job.kind && record.fields.role === job.role
+      && record.fields.ticketIds[0] === job.ticketIds[0] && record.fields.fileName === job.fileName ? [record.jobId] : []
+  )));
+  const newestEnd = records.findLast((record) => record.kind === 'job-ended' && earlierAgentIds.has(record.jobId));
+  return newestEnd?.kind === 'job-ended' && newestEnd.fields.cause === FRESH_START_CAUSES.compact;
+}
+
+/** User's and the board's messages the agents took, and each proposal's summary, in the order they came. */
+function conversationOf(session: Readonly<ArtifactSessionOfFile>): ConversationLine[] {
+  const said = session.messages
+    .filter((message) => message.state === 'sent' || message.state === 'applied')
+    .map((message) => ({ at: message.queuedAt, line: { from: message.from, text: message.text } }));
+  const proposed = session.proposals.map((proposal) => ({ at: proposal.at, line: { from: 'agent' as const, text: proposal.summary } }));
+  return [...said, ...proposed].sort((a, b) => a.at.localeCompare(b.at)).map((entry) => entry.line);
 }
 
 function readingOf(children: BoardChildren, adapter: Pick<AgentAdapter, 'eventsOf'>, job: Readonly<Job>): DocumentAgentReading {
   const entries = children.eventsAfter(children.jobFolderOf(job.id), job.childInstance, 0);
   let results = 0;
+  const topLevelTurnIds = new Set<string>();
   for (const entry of entries === 'malformed' ? [] : entries.filter((logged) => logged.origin === 'agent')) {
-    for (const event of adapter.eventsOf(entry.line)) if (event.kind === 'result') results += 1;
+    for (const event of adapter.eventsOf(entry.line)) {
+      if (event.kind === 'result') results += 1;
+      if (event.kind === 'assistant-turn' && event.parentToolUseId === null) topLevelTurnIds.add(event.messageId);
+    }
   }
-  return { jobId: job.id, instance: job.childInstance, results };
+  return {
+    jobId: job.id, instance: job.childInstance, results, turns: topLevelTurnIds.size
+  };
+}
+
+/**
+ * The document's agent has delivered it once: it called a version ready, a version stands approved, or a ready entered the document's hook
+ * point, since a hook's return takes the ready away again. The agent of any other file counts as delivered once its file has a version.
+ */
+function documentWasDelivered(board: Board, job: Readonly<Job>): boolean {
+  const kind = DocumentAgentJobUtil.documentOf(job);
+  if (kind === null) return headOf(board, job) !== null;
+  const document = board.ticketDocuments().documentOf(ticketIdOf(job), kind);
+  if (document !== null && (document.session.readyAtNumber !== undefined || document.approvals.length > 0)) return true;
+  const hookPoint = HookPointStateUtil.hookPointOfDocument(kind);
+  return board.logRecordsSoFar().some((record) => (
+    record.kind === 'hook-point-entered' && record.ticketId === job.ticketIds[0] && record.fields.hookPoint === hookPoint && record.fields.entry === 'document-ready'
+  ));
+}
+
+/**
+ * The top-level turns an instance of the agent may take before its file's first delivery, its step's own as its job's first launch
+ * recorded it; after the delivery no bound holds. The editing agent of a hook's file is no step's: its file is delivered already.
+ */
+function turnsUntilFirstDeliveryOf(jobFolder: string): number {
+  return SessionBounds.recordedBoundTurnsOf(jobFolder) ?? DEFAULT_TURNS_UNTIL_FIRST_DELIVERY;
 }
 
 /** Outside the lock: each running agent's turns so far in its current instance. */
@@ -218,8 +305,8 @@ function takenDeliveriesOf(jobFolder: string): { deliveryNumber: number; instanc
 }
 
 /** The messages delivered to this job, in delivery order. */
-function deliveredMessagesOf(document: Readonly<EditedDocument> | null, deliveryBase: number): Readonly<DocumentMessage>[] {
-  return (document?.session.messages ?? [])
+function deliveredMessagesOf(session: Readonly<ArtifactSessionOfFile> | null, deliveryBase: number): Readonly<DocumentMessage>[] {
+  return (session?.messages ?? [])
     .filter((message) => message.deliveryNumber !== undefined && message.deliveryNumber > deliveryBase)
     .sort((a, b) => (a.deliveryNumber ?? 0) - (b.deliveryNumber ?? 0));
 }
@@ -230,7 +317,7 @@ function pendingMessagesOf(trackerDirectory: string, board: Board, job: Readonly
   const deliveryBase = deliveryBaseOf(jobFolder);
   if (deliveryBase === null) return [];
   const taken = new Set(takenDeliveriesOf(jobFolder).map((delivery) => delivery.deliveryNumber));
-  return deliveredMessagesOf(documentOf(board, job), deliveryBase).filter((message) => !taken.has(message.deliveryNumber ?? 0));
+  return deliveredMessagesOf(sessionOf(board, job), deliveryBase).filter((message) => !taken.has(message.deliveryNumber ?? 0));
 }
 
 /** The lines the instance took: its first message or resume line, and each message line. */
@@ -260,30 +347,42 @@ function isIdle(trackerDirectory: string, board: Board, job: Readonly<Job>, read
   return linesTaken > 0 && reading.results >= linesTaken && pendingMessagesOf(trackerDirectory, board, job).length === 0;
 }
 
-/** Its document needs it no more: the ticket was picked up or left the route, or the document is approved with no edit open. */
+/**
+ * Its file needs it no more: the ticket was picked up or left the route, or the document is approved with no edit open. The agent of any
+ * other file is done once its file is past its step; a ticket whose record cannot be used keeps it waiting.
+ */
 function documentIsDone(board: Board, job: Readonly<Job>): boolean {
-  const ticketId = job.ticketIds[0] ?? '';
+  const ticketId = ticketIdOf(job);
   const status   = board.tickets().find((ticket) => ticket.frontmatter.id === ticketId)?.frontmatter.status;
+  const kind     = DocumentAgentJobUtil.documentOf(job);
+  if (kind === null) return status === undefined || fileAgentIsDone(board, job);
   if (status === undefined || !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) return true;
-  const document = documentOf(board, job);
+  const document = board.ticketDocuments().documentOf(ticketId, kind);
   if (document === null) return false;
-  const standing = board.ticketDocuments().standingOf(ticketId, documentOfJob(job));
+  const standing = board.ticketDocuments().standingOf(ticketId, kind);
   return standing === 'approved' && !document.session.proposals.some((proposal) => proposal.state === 'proposed');
+}
+
+function fileAgentIsDone(board: Board, job: Readonly<Job>): boolean {
+  const ticketId = ticketIdOf(job);
+  const fileName = fileNameOfJob(board, job);
+  if (board.ticketIdsWithAnUnusableRecord().includes(ticketId)) return false;
+  return fileName === null || !board.artifactSessions().fileIsAtItsStep(ticketId, fileName);
 }
 
 /** The k-th message delivered to the job opens its turn k + 1: its first message is turn 1. */
 function nextAgentTurnOf(trackerDirectory: string, board: Board, job: Readonly<Job>): number {
   const deliveryBase = deliveryBaseOf(jobFolderIn(trackerDirectory, job.id)) ?? 0;
-  return deliveredMessagesOf(documentOf(board, job), deliveryBase).length + 2;
+  return deliveredMessagesOf(sessionOf(board, job), deliveryBase).length + 2;
 }
 
 function deliverNextMessage(trackerDirectory: string, board: Board, job: Readonly<Job>): boolean {
-  const ticketId = job.ticketIds[0] ?? '';
-  const document = documentOfJob(job);
-  const next     = board.ticketDocuments().nextQueuedMessageOf(ticketId, document);
-  if (next === null) return false;
-  const deliveryNumber = newestDeliveryNumberOf(documentOf(board, job)) + 1;
-  board.ticketDocuments().markMessageSent(ticketId, document, next.messageId, deliveryNumber, nextAgentTurnOf(trackerDirectory, board, job));
+  const ticketId = ticketIdOf(job);
+  const fileName = fileNameOfJob(board, job);
+  const next     = fileName === null ? null : board.artifactSessions().nextQueuedMessageOf(ticketId, fileName);
+  if (fileName === null || next === null) return false;
+  const deliveryNumber = newestDeliveryNumberOf(sessionOf(board, job)) + 1;
+  board.artifactSessions().markMessageSent(ticketId, fileName, next.messageId, deliveryNumber, nextAgentTurnOf(trackerDirectory, board, job));
   return true;
 }
 
@@ -300,9 +399,9 @@ function unreadableFileHoldsDeliveryOf(board: Board, jobFolder: string, job: Rea
 }
 
 /**
- * Run in the hold after the lifecycle. An idle agent takes the oldest queued message; an idle agent with none has its input closed, and an
- * instance resumed from waiting opens with the next message. A waiting agent whose document is done ends `closed`. A running agent with an
- * unreadable file of its own takes nothing, and one whose launch file cannot be read is retired.
+ * Run in the hold after the lifecycle. An idle agent takes the oldest queued message; an idle agent with none, or of a held ticket, which
+ * starts no turn, has its input closed, and an instance resumed from waiting opens with the next message. A waiting agent whose document is
+ * done ends `closed`. A running agent with an unreadable file of its own takes nothing, and one whose launch file cannot be read is retired.
  */
 function deliverWhenIdle(board: Board, readings: readonly DocumentAgentReading[], trackerDirectory: string, resumedFromWaitingJobIds: readonly string[], at: string): void {
   for (const job of board.jobs().filter(isDocumentAgentJob)) {
@@ -317,18 +416,29 @@ function deliverWhenIdle(board: Board, readings: readonly DocumentAgentReading[]
       continue;
     }
     const reading = readings.find((candidate) => candidate.jobId === job.id);
+    if ((reading?.turns ?? 0) > turnsUntilFirstDeliveryOf(jobFolder) && !documentWasDelivered(board, job)) {
+      board.moveJob(job.id, 'stopping', at);
+      continue;
+    }
     if (!isIdle(trackerDirectory, board, job, reading)) continue;
-    if (!deliverNextMessage(trackerDirectory, board, job)) board.moveJob(job.id, 'stopping', at);
+    const ticketIsHeld = board.ticketIdsWithAnUnusableRecord().includes(ticketIdOf(job));
+    if (ticketIsHeld || !deliverNextMessage(trackerDirectory, board, job)) board.moveJob(job.id, 'stopping', at);
   }
 }
 
 /**
- * Run in the hold where a stopping agent's session ended: it waits for its next message, or ends `closed` once its document is done. One
- * whose launch file cannot be read could take no message again: it ends `replaced`, and the next message launches a fresh agent.
+ * Run in the hold where a stopping agent's session ended: one User compacted or cleared ends `replaced`, so the next turn starts a fresh
+ * agent; else it waits for its next message, or ends `closed` once its document is done. One whose launch file cannot be read could take
+ * no message again: it ends `replaced`, and the next message launches a fresh agent.
  */
 function settleEndedSession(board: Board, trackerDirectory: string, job: Readonly<Job>, at: string): void {
   const launchFilePath = join(jobFolderIn(trackerDirectory, job.id), LAUNCH_FILE);
-  if (documentIsDone(board, job)) board.endJob(job.id, { outcome: 'closed' }, at);
+  const freshStart = sessionOf(board, job)?.freshStart;
+  const fileName   = fileNameOfJob(board, job);
+  if (freshStart !== undefined && fileName !== null) {
+    board.artifactSessions().markFreshStart(ticketIdOf(job), fileName, null);
+    board.endJob(job.id, { outcome: 'replaced', cause: FRESH_START_CAUSES[freshStart] }, at);
+  } else if (documentIsDone(board, job)) board.endJob(job.id, { outcome: 'closed' }, at);
   else if (new DeliveryBaseIngestion(launchFilePath).read().verdict === 'unreadable') board.endJob(job.id, { outcome: 'replaced', cause: UNREADABLE_LAUNCH_FILE_CAUSE }, at);
   else board.moveJob(job.id, 'awaiting-answer', at);
 }
@@ -362,17 +472,17 @@ async function sendDeliveries(
   for (const job of board.jobs().filter((candidate) => isDocumentAgentJob(candidate) && candidate.state === 'running')) {
     const jobFolder = children.jobFolderOf(job.id);
     if (children.livenessOf(jobFolder, job.childInstance).verdict !== 'live') continue;
-    const document = documentOfJob(job);
+    const fileName = fileNameOfJob(board, job) ?? '';
+    const named    = DocumentAgentJobUtil.documentOf(job) ?? fileName;
     for (const message of pendingMessagesOf(trackerDirectory, board, job)) {
-      const held       = documentOf(board, job);
-      const head       = held === null ? null : TicketDocumentVersionUtil.headOf(held);
+      const head       = headOf(board, job);
       const seenHash   = seenHeadHashOf(jobFolder, log);
-      const changedText = head === null || head.contentHash === seenHash ? null : board.ticketDocuments().versionTextOf(job.ticketIds[0] ?? '', document, head.number);
-      const line = DocumentAgentWording.messageLineOf(message, document, { versionNumber: head?.number ?? null, changedText });
+      const changedText = head === null || head.contentHash === seenHash ? null : board.artifactSessions().versionTextOf(ticketIdOf(job), fileName, head.number);
+      const line = DocumentAgentWording.messageLineOf(message, named, { versionNumber: head?.number ?? null, changedText });
       const marker = join(jobFolder, DELIVERY_MARKERS_FOLDER, `${message.deliveryNumber ?? 0}.${job.childInstance}`);
       mkdirSync(join(jobFolder, DELIVERY_MARKERS_FOLDER), { recursive: true });
       if (!await children.sendInputOnce(marker, jobFolder, job.childInstance, [{ act: 'write-line', line: adapter.chatLineOf(line) }])) return;
-      writeSeenHead(jobFolder, held);
+      writeSeenHead(jobFolder, head);
     }
   }
 }
@@ -414,12 +524,12 @@ function isReadyRequest(request: PendingHatchRequest): boolean {
  * judged, so its ready is refused as held and the job keeps running.
  */
 function applyVerifiedTurn(change: BoardTransaction, turn: VerifiedTurn, job: Readonly<Job>, requests: readonly PendingHatchRequest[]): HatchReplyToWrite[] {
-  const readies = requests.filter(isReadyRequest);
-  const others = requests.filter((request) => !isReadyRequest(request));
+  const document = DocumentAgentJobUtil.documentOf(job);
+  const readies = document === null ? [] : requests.filter(isReadyRequest);
+  const others = requests.filter((request) => !readies.includes(request));
   const replies = HatchInbox.applyTurnEndRequests(change, turn.repositoryRoot, others, turn.controlContext, turn.startCommit);
-  if (readies.length === 0) return replies;
-  const ticketId = job.ticketIds[0] ?? '';
-  const document = documentOfJob(job);
+  if (document === null || readies.length === 0) return replies;
+  const ticketId = ticketIdOf(job);
   const rowId = EditedDocumentUtil.ROW_OF_DOCUMENT[document];
   const folder = JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(turn.context.workspace.rootDirectory, job.id));
   const ticketIsHeld = change.board.ticketIdsWithAnUnusableRecord().includes(ticketId);
@@ -468,20 +578,25 @@ function verifyTurnEnds(
       }, job, requests));
       continue;
     }
-    const ticketId = job.ticketIds[0] ?? '';
-    const document = documentOfJob(job);
+    const ticketId = ticketIdOf(job);
+    const document = DocumentAgentJobUtil.documentOf(job);
+    const named    = document ?? fileNameOfJob(board, job) ?? '';
     const checks   = [verdict.check];
-    replies.push(...HatchInbox.refuseRequests(change, repositoryRoot, requests, {
-      reason: 'document-snapshot-touched', ticketId, document, jobId: job.id, checks
-    }));
-    board.recordDocumentSnapshotTouched(ticketId, { document, jobId: job.id, checks }, at);
+    replies.push(...HatchInbox.refuseRequests(change, repositoryRoot, requests, document === null
+      ? {
+        reason: 'file-snapshot-touched', ticketId, fileName: named, jobId: job.id, checks
+      }
+      : {
+        reason: 'document-snapshot-touched', ticketId, document, jobId: job.id, checks
+      }));
+    board.recordDocumentSnapshotTouched(ticketId, { document: named, jobId: job.id, checks }, at);
     if (!board.incidents().some((incident) => incident.kind === SNAPSHOT_TOUCHED_INCIDENT && incident.jobId === job.id)) {
       board.openIncident({
         kind:      SNAPSHOT_TOUCHED_INCIDENT,
         ticketIds: [ticketId],
         jobId:     job.id,
         facts:     {
-          document, check: verdict.check, reason: verdict.reason, paths: verdict.facts.join(', ')
+          document: named, check: verdict.check, reason: verdict.reason, paths: verdict.facts.join(', ')
         },
         defaultMove: 'incident-note',
       }, at);

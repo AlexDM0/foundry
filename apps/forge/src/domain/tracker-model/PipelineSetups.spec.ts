@@ -1,46 +1,41 @@
 /**
- * The setup record's moves on the Board: one open record at a time, a reopened step sending later done steps to `needs-recheck`, the
- * constitution kept byte for byte with its sources re-anchored on edit, Undo and Discard, and the refusals of a stale or empty edit.
+ * The setup record's walk on the Board: five steps; a step's Continue held until the agent finished its work there and none of its questions
+ * is open, Billing's until it has an agent, a billing, a valid cap and its key; the step shown moved by "Back" and a link; a change of an
+ * earlier step sending later done steps to `needs-recheck`; and the setup's draft, the one draft of purpose `setup`, beside it.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, refusalDetailOf }                      from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from '../../testing/ExamplePipelineAgent.ts';
-import { storedShapeOf }                                      from '../../testing/PipelineRecordsOfPipeline.ts';
-import type { Pipeline }                                      from './@types/Pipeline.ts';
 import type {
-  PipelineDraftEdit,
+  BillingKeyReadingOf,
   PipelineSetup,
   PipelineSetupOpening,
-  PipelineSetupReading
+  PipelineSetupReading,
+  SetupContinueHold
 } from './@types/PipelineSetup.ts';
 import type { Board }              from './Board.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
-import { PipelineUtil }            from './utils/PipelineUtil.ts';
 
 const AT = '2026-11-12T10:00:00+01:00';
 
+const LATER = '2026-11-13T09:30:00+01:00';
+
 const FIRST_SETUP: PipelineSetupOpening = {
-  mode:                       'setup',
-  billing:                    { mode: 'subscription' },
   agent:                      EXAMPLE_PIPELINE_AGENT,
+  agentNotFound:              null,
+  billing:                    { mode: 'subscription' },
   offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
   replacesUnreadablePipeline: false,
-  mainConstitution:           null,
-  storedAnnotations:          [],
 };
 
-const STORED_PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [{ name: 'install', run: 'bun install' }, { name: 'build', run: 'bun run build' }],
-  gates:   [{ name: 'types', run: 'bun run typecheck' }, { name: 'test', run: 'bun test' }],
-  phases:  { build: ['types', 'test'], review: ['test'], merge: ['types', 'test'] },
-};
+/** Every key reads as set. */
+const KEYS_SET: BillingKeyReadingOf = () => null;
 
-const CONSTITUTION_TEXT = '# Example constitution\n\n## Rules\n- Keep every change small.\n- Name things in full.\n- Keep every change small.\n';
+const KEY_NOT_SET: BillingKeyReadingOf = (_agent, billing) => (billing.mode === 'api' ? { keyVariableName: 'EXAMPLE_AGENT_KEY', isSet: false } : null);
 
-function openedBoard(opening: PipelineSetupOpening = FIRST_SETUP, pipeline?: Pipeline): { board: Board; setupId: string } {
-  const { board } = boardFixture(pipeline === undefined ? {} : { pipeline });
+function openedBoard(opening: PipelineSetupOpening = FIRST_SETUP): { board: Board; setupId: string } {
+  const { board } = boardFixture();
   return { board, setupId: board.openSetup(opening, AT).setup.setupId };
 }
 
@@ -50,78 +45,76 @@ function openSetupOf(board: Board): Readonly<PipelineSetup> {
   return setup;
 }
 
-function boardAtDesign(): { board: Board; setupId: string } {
-  const opened = openedBoard();
-  for (const step of ['research', 'constitution'] as const) opened.board.continueSetupStep(opened.setupId, step, AT);
-  return opened;
+/** The record's pipeline agent launched and attached, as a start with a billing launches it. */
+function withAnAgent(board: Board, setupId: string): string {
+  const { job } = board.startPipelineAgent(AT);
+  board.attachSetupAgent(setupId, job.id, null);
+  return job.id;
+}
+
+/** The agent's word on a step, then User's Continue of it. */
+function finished(board: Board, setupId: string, step: 'research' | 'constitution' | 'pipeline'): void {
+  board.suggestSetupStepReady(setupId, step, AT);
+  board.continueSetupStep(setupId, step, KEYS_SET, AT);
 }
 
 describe('opening a record', () => {
-  test('a first setup started with its agent and billing opens at the research, both steps done, and its id is never reused', () => {
-    const { board, progress } = boardFixture();
+  test('a setup started with its agent and billing opens at the research, shown, with its draft of purpose setup on forge\'s default', () => {
+    const { board, setupId } = openedBoard();
 
-    const { setup, logged } = board.openSetup(FIRST_SETUP, AT);
-
-    expect(setup.setupId).toBe('S1');
-    expect(setup.stepStates).toEqual({
-      agent: 'done', billing: 'done', research: 'in-progress', constitution: 'not-started', design: 'not-started', apply: 'not-started'
+    expect(openSetupOf(board)).toMatchObject({
+      formatVersion: 7,
+      setupId,
+      stepStates:    {
+        billing: 'done', research: 'in-progress', constitution: 'not-started', pipeline: 'not-started', apply: 'not-started'
+      },
+      currentStep:   'research',
+      shownStep:     'research',
+      leftAt:        AT,
+      agentNotFound: null,
     });
-    expect(setup.currentStep).toBe('research');
-    expect([setup.constitution, setup.draft, setup.baseContentHash]).toEqual([null, null, null]);
-    expect(logged).toEqual([{
-      at: AT, kind: 'pipeline-setup-opened', setupId: 'S1', fields: { mode: 'setup', replacesUnreadablePipeline: false }
-    }]);
-    board.startOverSetup('S1', AT);
-    expect(board.openSetup(FIRST_SETUP, AT).setup.setupId).toBe('S2');
-    expect(progress.nextSetupId).toBe(3);
-  });
-
-  test('a second start beside an open record refuses setup-in-progress', () => {
-    const { board } = openedBoard();
-
-    expect(refusalDetailOf(() => board.openSetup(FIRST_SETUP, AT))).toEqual({ reason: 'setup-in-progress', setupId: 'S1' });
-  });
-
-  test('an update starts from the stored pipeline with every step before Apply done, at the design step', () => {
-    const { board, setupId } = openedBoard({ ...FIRST_SETUP, mode: 'update' }, STORED_PIPELINE);
-    const setup = openSetupOf(board);
-
-    expect(setupId).toBe('S1');
-    expect(setup.stepStates).toEqual({
-      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'not-started'
+    expect(board.pipelineDraft()).toMatchObject({
+      purpose: 'setup', baseVersionNumber: null, revision: 0, changes: [], boardDocumentChanges: []
     });
-    expect(setup.currentStep).toBe('design');
-    expect(setup.draft).toEqual(storedShapeOf(STORED_PIPELINE));
-    expect(setup.baseContentHash).toBe(PipelineUtil.contentHashOf(storedShapeOf(STORED_PIPELINE)));
-    expect(setup.constitution).toEqual({
-      markdown: '', annotations: [], draftedFrom: { contributing: true, research: true, installedDefault: false }, baseBlob: null, revision: 0
-    });
+    expect(board.logRecordsSoFar().map((record) => [record.kind, record.fields])).toEqual([
+      ['pipeline-setup-opened', { mode: 'setup', replacesUnreadablePipeline: false }],
+    ]);
   });
 
-  test('an update or advise with no stored pipeline refuses no-pipeline-to-update', () => {
-    const { board } = boardFixture();
-
-    expect(refusalDetailOf(() => board.openSetup({ ...FIRST_SETUP, mode: 'advise' }, AT))).toEqual({ reason: 'no-pipeline-to-update', mode: 'advise' });
-  });
-
-  test('main\'s constitution opens the draft byte for byte, with the stored sources whose lines it still holds', () => {
+  test('with no agent found it opens at Billing with no agent and why, and a billing sent with it is refused before an id is taken', () => {
+    const agentNotFound = { cause: 'not-there', programPath: '/opt/example/bin/agent' };
     const { board } = openedBoard({
-      ...FIRST_SETUP,
-      mainConstitution:  { path: 'CONSTITUTION.md', markdown: CONSTITUTION_TEXT, blob: 'a1b2c3d4' },
-      storedAnnotations: [
-        {
-          lineText: '- Name things in full.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md'
-        },
-        {
-          lineText: '- A line main no longer holds.', occurrence: 1, kind: 'research', path: null
-        },
-      ],
+      ...FIRST_SETUP, agent: null, agentNotFound, billing: null
     });
-    const { constitution } = openSetupOf(board);
 
-    expect(constitution?.markdown).toBe(CONSTITUTION_TEXT);
-    expect(constitution?.baseBlob).toBe('a1b2c3d4');
-    expect(constitution?.annotations.map((annotation) => annotation.lineText)).toEqual(['- Name things in full.']);
+    expect(openSetupOf(board)).toMatchObject({
+      currentStep: 'billing', shownStep: 'billing', agent: null, agentNotFound
+    });
+
+    const fresh = boardFixture().board;
+    expect(refusalDetailOf(() => fresh.openSetup({ ...FIRST_SETUP, agent: null }, AT))).toEqual({ reason: 'setup-billing-before-agent', setupId: 'S1' });
+    expect(fresh.openSetup({ ...FIRST_SETUP, agent: null, billing: null }, AT).setup.setupId).toBe('S1');
+  });
+
+  test('an agent chosen behind Billing takes the place of the one not found', () => {
+    const { board, setupId } = openedBoard({
+      ...FIRST_SETUP, agent: null, agentNotFound: { cause: 'not-there', programPath: null }, billing: null
+    });
+
+    board.setSetupAgent(setupId, EXAMPLE_PIPELINE_AGENT, EVERY_BILLING_MODE_OFFERED, AT);
+
+    expect(openSetupOf(board)).toMatchObject({ agent: EXAMPLE_PIPELINE_AGENT, agentNotFound: null });
+  });
+
+  test('a second start beside an open record refuses setup-in-progress, and one beside an edit draft with changes pipeline-draft-open', () => {
+    const { board } = openedBoard();
+    expect(refusalDetailOf(() => board.openSetup(FIRST_SETUP, AT))).toEqual({ reason: 'setup-in-progress', setupId: 'S1' });
+
+    const edited = boardFixture().board;
+    edited.editPipelineDraft({
+      by: 'user', through: 'command-line', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }]
+    }, () => null, AT);
+    expect(refusalDetailOf(() => edited.openSetup(FIRST_SETUP, AT))).toEqual({ reason: 'pipeline-draft-open', changeCount: 1 });
   });
 });
 
@@ -131,7 +124,8 @@ describe('a record no move but a start over can change', () => {
   test.each<[string, (board: Board) => unknown]>([
     ['openSetup', (board) => board.openSetup(FIRST_SETUP, AT)],
     ['setSetupBilling', (board) => board.setSetupBilling('S1', { mode: 'subscription' }, EVERY_BILLING_MODE_OFFERED, AT)],
-    ['continueSetupStep', (board) => board.continueSetupStep('S1', 'billing', AT)],
+    ['continueSetupStep', (board) => board.continueSetupStep('S1', 'billing', KEYS_SET, AT)],
+    ['openSetupStep', (board) => board.openSetupStep('S1', 'billing', AT)],
   ])('an unreadable record refuses %s and is never written over', (_move, move) => {
     const { board, records } = boardFixture({ pipelineSetup: UNREADABLE });
 
@@ -151,135 +145,219 @@ describe('a record no move but a start over can change', () => {
   test('a move naming a record that is not the open one refuses no-setup-open', () => {
     const { board } = openedBoard();
 
-    expect(refusalDetailOf(() => board.discardDraft('S7', AT))).toEqual({ reason: 'no-setup-open', setupId: 'S7' });
+    expect(refusalDetailOf(() => board.openSetupStep('S7', 'research', AT))).toEqual({ reason: 'no-setup-open', setupId: 'S7' });
   });
 
   test.each(['committing', 'held'] as const)('while an Apply is %s, every move refuses pipeline-apply-pending', (state) => {
     const { board } = openedBoard();
     const setup = openSetupOf(board) as PipelineSetup;
     setup.applyRequest = {
-      draftRevision: 0, resumesBoard: false, commitJobId: null, state, reason: null
+      draftRevision: 0, resumesBoard: false, through: 'command-line', commitJobId: null, state, reason: null
     };
 
     for (const move of [
       () => board.setSetupBilling('S1', { mode: 'subscription' }, EVERY_BILLING_MODE_OFFERED, AT),
-      () => board.continueSetupStep('S1', 'billing', AT),
+      () => board.continueSetupStep('S1', 'research', KEYS_SET, AT),
+      () => board.openSetupStep('S1', 'billing', AT),
       () => board.answerSetupQuestion('S1', 'Q1', { text: 'Yes' }, AT),
-      () => board.editConstitution('S1', { revision: 0, markdown: 'x' }, AT),
-      () => board.discardDraft('S1', AT),
       () => board.startOverSetup('S1', AT),
     ]) expect(refusalDetailOf(move)).toEqual({ reason: 'pipeline-apply-pending', setupId: 'S1' });
   });
 
-  test('a cap that is not above zero refuses billing-cap-not-positive', () => {
+  test('a start over removes the record and its draft', () => {
     const { board, setupId } = openedBoard();
 
-    expect(refusalDetailOf(() => board.setSetupBilling(setupId, { mode: 'api', maxBudgetUsd: 0 }, EVERY_BILLING_MODE_OFFERED, AT)))
-      .toEqual({ reason: 'billing-cap-not-positive', maxBudgetUsd: 0 });
+    board.startOverSetup(setupId, AT);
+
+    expect([board.pipelineSetup(), board.pipelineDraft()]).toEqual([null, null]);
   });
 });
 
-describe('the steps', () => {
-  test('Continue sets the current step done and opens the next one', () => {
-    const { board, setupId } = openedBoard();
+describe('Continue and its hold', () => {
+  test('the walk passes billing, research, constitution and pipeline to apply, each step shown as it opens', () => {
+    const { board, setupId } = openedBoard({ ...FIRST_SETUP, billing: null });
+    board.setSetupBilling(setupId, { mode: 'subscription' }, EVERY_BILLING_MODE_OFFERED, AT);
+    board.continueSetupStep(setupId, 'billing', KEYS_SET, AT);
+    withAnAgent(board, setupId);
+    for (const step of ['research', 'constitution', 'pipeline'] as const) finished(board, setupId, step);
 
-    const { setup, logged } = board.continueSetupStep(setupId, 'research', AT);
-
-    expect([setup.stepStates.research, setup.stepStates.constitution, setup.currentStep]).toEqual(['done', 'in-progress', 'constitution']);
-    expect(logged.map((record) => record.fields)).toEqual([{
-      step: 'research', state: 'done', currentStep: 'constitution', needsRecheck: []
-    }]);
+    expect(openSetupOf(board)).toMatchObject({
+      stepStates: {
+        billing: 'done', research: 'done', constitution: 'done', pipeline: 'done', apply: 'in-progress'
+      },
+      currentStep: 'apply',
+      shownStep:   'apply',
+    });
+    expect(refusalDetailOf(() => board.continueSetupStep(setupId, 'apply', KEYS_SET, AT))).toEqual({ reason: 'setup-step-not-continued', setupId, step: 'apply' });
   });
 
-  test('Continue refuses a step that is not current, and the Apply step', () => {
+  test.each<[string, PipelineSetupOpening, BillingKeyReadingOf, SetupContinueHold]>([
+    ['no agent', { ...FIRST_SETUP, agent: null, billing: null }, KEYS_SET, { kind: 'no-agent-program' }],
+    ['no billing', { ...FIRST_SETUP, billing: null }, KEYS_SET, { kind: 'billing-not-chosen' }],
+  ])('Billing with %s holds its Continue with that hold', (_case, opening, keys, hold) => {
+    const { board, setupId } = openedBoard(opening);
+
+    expect(board.setupContinueHoldOf(openSetupOf(board), 'billing', keys)).toEqual(hold);
+    expect(refusalDetailOf(() => board.continueSetupStep(setupId, 'billing', keys, AT))).toEqual({
+      reason: 'setup-continue-held', setupId, step: 'billing', hold
+    });
+  });
+
+  test('Billing by API key holds its Continue while the key is not set, and lets it pass once it is', () => {
+    const { board, setupId } = openedBoard({ ...FIRST_SETUP, billing: null });
+    board.setSetupBilling(setupId, { mode: 'api', maxBudgetUsd: 5 }, EVERY_BILLING_MODE_OFFERED, AT);
+
+    expect(refusalDetailOf(() => board.continueSetupStep(setupId, 'billing', KEY_NOT_SET, AT))).toEqual({
+      reason: 'setup-continue-held', setupId, step: 'billing', hold: { kind: 'api-key-not-set', keyVariableName: 'EXAMPLE_AGENT_KEY' }
+    });
+    board.continueSetupStep(setupId, 'billing', KEYS_SET, AT);
+    expect(openSetupOf(board).currentStep).toBe('research');
+  });
+
+  test('a cap that is not above zero refuses billing-cap-not-positive, and a stored one that is not holds Billing with cap-invalid', () => {
+    const { board, setupId } = openedBoard({ ...FIRST_SETUP, billing: null });
+    expect(refusalDetailOf(() => board.setSetupBilling(setupId, { mode: 'api', maxBudgetUsd: 0 }, EVERY_BILLING_MODE_OFFERED, AT)))
+      .toEqual({ reason: 'billing-cap-not-positive', maxBudgetUsd: 0 });
+
+    const setup = openSetupOf(board) as PipelineSetup;
+    setup.billing = { mode: 'api', maxBudgetUsd: -1 };
+    expect(board.setupContinueHoldOf(setup, 'billing', KEYS_SET)).toEqual({ kind: 'cap-invalid' });
+  });
+
+  test('a step of the agent\'s is held while no agent started, while it works, and once it stopped, each by its step\'s work', () => {
+    const { board, setupId } = openedBoard();
+    const holdOf = (step: 'research' | 'constitution' | 'pipeline'): unknown => board.setupContinueHoldOf(openSetupOf(board), step, KEYS_SET);
+
+    expect(holdOf('research')).toEqual({ kind: 'agent-not-started' });
+    const agentJobId = withAnAgent(board, setupId);
+    expect([holdOf('research'), holdOf('constitution'), holdOf('pipeline')]).toEqual([
+      { kind: 'agent-reading' }, { kind: 'agent-writing' }, { kind: 'agent-proposing' },
+    ]);
+    board.endJob(agentJobId, { outcome: 'stopped' }, AT);
+    expect(holdOf('research')).toEqual({ kind: 'agent-stopped' });
+  });
+
+  test('an open question of the step holds its Continue with their count, and the agent\'s word lets it pass once every one is answered', () => {
+    const { board, setupId } = openedBoard();
+    withAnAgent(board, setupId);
+    for (const question of ['Is the type check a gate?', 'Is the lint a gate?']) {
+      board.askSetupQuestion(setupId, {
+        step: 'research', subject: null, question, context: '', optionTexts: ['Yes', 'No'], recommendedLetters: ['a'], multiple: false
+      }, AT);
+    }
+    board.suggestSetupStepReady(setupId, 'research', AT);
+
+    expect(refusalDetailOf(() => board.continueSetupStep(setupId, 'research', KEYS_SET, AT))).toEqual({
+      reason: 'setup-continue-held', setupId, step: 'research', hold: { kind: 'questions-open', count: 2 }
+    });
+    board.answerSetupQuestion(setupId, 'Q1', { letters: ['a'] }, AT);
+    board.answerSetupQuestion(setupId, 'Q2', { letters: ['b'] }, AT);
+    board.continueSetupStep(setupId, 'research', KEYS_SET, AT);
+    expect(openSetupOf(board).currentStep).toBe('constitution');
+  });
+
+  test('a later finding, question or change by the agent takes the agent\'s word on its step back', () => {
+    const { board, setupId } = openedBoard();
+    withAnAgent(board, setupId);
+    board.suggestSetupStepReady(setupId, 'research', AT);
+    board.recordFinding(setupId, {
+      topic: 'scripts', label: 'Tests', value: 'bun test', sourcePaths: ['package.json'], script: null
+    }, AT);
+    expect(board.setupContinueHoldOf(openSetupOf(board), 'research', KEYS_SET)).toEqual({ kind: 'agent-reading' });
+
+    board.suggestSetupStepReady(setupId, 'research', AT);
+    board.continueSetupStep(setupId, 'research', KEYS_SET, AT);
+    board.suggestSetupStepReady(setupId, 'constitution', AT);
+    board.editPipelineDraft({
+      by:                          'pipeline-agent',
+      through:                     'command-line',
+      revision:                    null,
+      edits:                       [{ kind: 'write-board-document', document: { kind: 'constitution' }, markdown: '# Example Agency\n' }],
+      boardDocumentsOnTheMainLine: [{ document: { kind: 'constitution' }, onMainLine: null }],
+    }, () => null, AT);
+    expect(openSetupOf(board).readyToContinue).toEqual([]);
+  });
+
+  test('Continue of a step that is not current refuses setup-step-not-current', () => {
     const { board, setupId } = openedBoard();
 
-    expect(refusalDetailOf(() => board.continueSetupStep(setupId, 'constitution', AT))).toEqual({
+    expect(refusalDetailOf(() => board.continueSetupStep(setupId, 'constitution', KEYS_SET, AT))).toEqual({
       reason: 'setup-step-not-current', setupId, step: 'constitution', currentStep: 'research'
     });
-    expect(refusalDetailOf(() => board.continueSetupStep(setupId, 'apply', AT))).toEqual({ reason: 'setup-step-not-continued', setupId, step: 'apply' });
   });
+});
 
-  test('reopening sends every later done step to needs-recheck, never to not-started, and leaves the current one in progress', () => {
-    const { board, setupId } = boardAtDesign();
-
-    const { setup, logged } = board.reopenSetupStep(setupId, 'research', AT);
-
-    expect(setup.stepStates).toEqual({
-      agent: 'done', billing: 'done', research: 'in-progress', constitution: 'needs-recheck', design: 'in-progress', apply: 'not-started'
-    });
-    expect(setup.currentStep).toBe('research');
-    expect(logged.map((record) => record.fields)).toEqual([{
-      step: 'research', state: 'in-progress', currentStep: 'research', needsRecheck: ['constitution']
-    }]);
-  });
-
-  test('a step never reached cannot be reopened', () => {
+describe('the step shown', () => {
+  test('Back and a finished step\'s link show a step already reached, as it was left, and change no step\'s state', () => {
     const { board, setupId } = openedBoard();
+    withAnAgent(board, setupId);
+    finished(board, setupId, 'research');
+    const statesBefore = structuredClone(openSetupOf(board).stepStates);
 
-    expect(refusalDetailOf(() => board.reopenSetupStep(setupId, 'design', AT))).toEqual({ reason: 'setup-step-not-reached', setupId, step: 'design' });
+    const { logged } = board.openSetupStep(setupId, 'billing', LATER);
+
+    expect(openSetupOf(board)).toMatchObject({
+      shownStep: 'billing', leftAt: LATER, currentStep: 'constitution', stepStates: statesBefore
+    });
+    expect(logged.map((record) => [record.kind, record.fields])).toEqual([['pipeline-setup-step-opened', { step: 'billing' }]]);
+    expect(refusalDetailOf(() => board.openSetupStep(setupId, 'pipeline', AT))).toEqual({ reason: 'setup-step-not-reached', setupId, step: 'pipeline' });
   });
 
-  test('a step after the current one cannot be reopened, so a later recheck still waits for its Continue', () => {
-    const { board, setupId } = boardAtDesign();
-    board.reopenSetupStep(setupId, 'research', AT);
+  test('Continue of a finished step shown before the current one shows the next, with no hold and no state moved', () => {
+    const { board, setupId } = openedBoard();
+    withAnAgent(board, setupId);
+    finished(board, setupId, 'research');
+    board.openSetupStep(setupId, 'research', AT);
 
-    expect(refusalDetailOf(() => board.reopenSetupStep(setupId, 'constitution', AT))).toEqual({ reason: 'setup-step-not-reached', setupId, step: 'constitution' });
-    const { setup, logged } = board.editConstitution(setupId, { revision: 0, markdown: CONSTITUTION_TEXT }, AT);
-    expect([setup.currentStep, setup.stepStates.constitution]).toEqual(['research', 'needs-recheck']);
-    expect(logged.map((record) => record.kind)).toEqual(['pipeline-constitution-set']);
+    board.continueSetupStep(setupId, 'research', KEYS_SET, LATER);
+
+    expect(openSetupOf(board)).toMatchObject({ shownStep: 'constitution', currentStep: 'constitution', leftAt: LATER });
   });
 
-  test('reopening a step that needs a recheck keeps the recheck', () => {
-    const { board, setupId } = boardAtDesign();
-    board.reopenSetupStep(setupId, 'research', AT);
-    board.continueSetupStep(setupId, 'research', AT);
+  test('User\'s answer on an earlier step reopens it: it is shown, later done steps need a recheck, and their drafts are kept', () => {
+    const { board, setupId } = openedBoard();
+    withAnAgent(board, setupId);
+    board.askSetupQuestion(setupId, {
+      step: 'research', subject: null, question: 'Is the type check a gate?', context: '', optionTexts: ['Yes', 'No'], recommendedLetters: ['a'], multiple: false
+    }, AT);
+    board.answerSetupQuestion(setupId, 'Q1', { letters: ['a'] }, AT);
+    finished(board, setupId, 'research');
+    finished(board, setupId, 'constitution');
 
-    const { setup } = board.reopenSetupStep(setupId, 'constitution', AT);
+    const { logged } = board.answerSetupQuestion(setupId, 'Q1', { letters: ['b'] }, LATER);
 
-    expect([setup.currentStep, setup.stepStates.constitution]).toEqual(['constitution', 'needs-recheck']);
+    expect(openSetupOf(board)).toMatchObject({
+      currentStep: 'research',
+      shownStep:   'research',
+      stepStates:  {
+        research: 'in-progress', constitution: 'needs-recheck', pipeline: 'in-progress', apply: 'not-started'
+      },
+    });
+    expect(logged.map((record) => record.kind)).toEqual(['pipeline-setup-step-moved', 'pipeline-question-answered']);
   });
 
-  test('Continue on a step that needs a recheck sets it done, the one way out of a recheck', () => {
-    const { board, setupId } = boardAtDesign();
-    board.reopenSetupStep(setupId, 'research', AT);
-    board.continueSetupStep(setupId, 'research', AT);
+  test('User\'s change of the setup\'s draft at Apply reopens the Pipeline step, to which the change belongs', () => {
+    const { board, setupId } = openedBoard();
+    withAnAgent(board, setupId);
+    for (const step of ['research', 'constitution', 'pipeline'] as const) finished(board, setupId, step);
 
-    expect(openSetupOf(board).stepStates.constitution).toBe('needs-recheck');
-    const { setup } = board.continueSetupStep(setupId, 'constitution', AT);
+    board.editPipelineDraft({
+      by: 'user', through: 'api', revision: null, edits: [{ kind: 'set-review-phase', enabled: true }]
+    }, () => null, AT);
 
-    expect([setup.stepStates.constitution, setup.currentStep]).toEqual(['done', 'design']);
-  });
-
-  test('User\'s edit of an earlier step of a first setup reopens it; the agent\'s never moves a step', () => {
-    const { board, setupId } = boardAtDesign();
-
-    board.setConstitution(setupId, { markdown: CONSTITUTION_TEXT, annotations: [] }, AT);
-    expect(openSetupOf(board).currentStep).toBe('design');
-
-    const { setup, logged } = board.editConstitution(setupId, { revision: 1, markdown: `${CONSTITUTION_TEXT}- One more rule.\n` }, AT);
-    expect([setup.currentStep, setup.stepStates.constitution]).toEqual(['constitution', 'in-progress']);
-    expect(logged.map((record) => record.kind)).toEqual(['pipeline-setup-step-moved', 'pipeline-constitution-set']);
-  });
-
-  test('an update record has no stepper, so User\'s constitution edit moves no step', () => {
-    const { board, setupId } = openedBoard({ ...FIRST_SETUP, mode: 'update' }, STORED_PIPELINE);
-
-    const { setup } = board.editConstitution(setupId, { revision: 0, markdown: CONSTITUTION_TEXT }, AT);
-
-    expect(setup.currentStep).toBe('design');
-    expect(setup.stepStates.design).toBe('done');
+    expect(openSetupOf(board)).toMatchObject({ currentStep: 'pipeline', shownStep: 'pipeline', stepStates: { constitution: 'done', pipeline: 'in-progress' } });
   });
 
   test('a resume moves the snapshot and asks for a recheck of research and of each finding naming a changed path', () => {
     const { board, setupId } = openedBoard();
+    withAnAgent(board, setupId);
     board.recordFinding(setupId, {
       topic: 'scripts', label: 'Tests', value: 'bun test', sourcePaths: ['package.json'], script: null
     }, AT);
     board.recordFinding(setupId, {
       topic: 'continuous-integration', label: 'CI', value: null, sourcePaths: ['.github/workflows/ci.yml'], script: null
     }, AT);
-    board.continueSetupStep(setupId, 'research', AT);
+    finished(board, setupId, 'research');
 
     const { setup } = board.resumeSetup(setupId, 'f0e1d2c3', ['package.json'], AT);
 
@@ -289,9 +367,29 @@ describe('the steps', () => {
   });
 });
 
+describe('the setup\'s draft beside the record', () => {
+  test('a gate verb during a setup edits the setup\'s draft and applies no version', () => {
+    const { board } = openedBoard();
+
+    board.addGate({ name: 'tests', run: 'bun test' }, AT, ['build']);
+
+    expect(board.pipelineVersions()).toEqual([]);
+    expect(board.pipelineDraft()).toMatchObject({ purpose: 'setup', changes: [{ by: 'user', through: 'command-line', editKinds: ['define-gate', 'save-gate-step'] }] });
+  });
+
+  test('an update, a discard and a rollback are refused while the setup is open', () => {
+    const { board } = openedBoard();
+
+    expect(refusalDetailOf(() => board.discardPipelineDraft(AT))).toEqual({ reason: 'setup-in-progress', setupId: 'S1' });
+    expect(refusalDetailOf(() => board.updatePipeline({ through: 'api', appliesUnchangedFirstDraft: false }, AT))).toEqual({ reason: 'setup-in-progress', setupId: 'S1' });
+    expect(refusalDetailOf(() => board.rollBackPipeline(1, { through: 'api', discardsDraft: true }, AT))).toEqual({ reason: 'setup-in-progress', setupId: 'S1' });
+  });
+
+});
+
 describe('questions', () => {
   const ASKING = {
-    step: 'design', subject: { kind: 'gate', reference: 'test' }, question: 'Run the tests on merge?', context: 'Example', multiple: false
+    step: 'pipeline', subject: { kind: 'gate', reference: 'test' }, question: 'Run the tests on merge?', context: 'Example', multiple: false
   } as const;
 
   test.each<[readonly string[], readonly string[], boolean, BoardRefusalDetail]>([
@@ -326,194 +424,6 @@ describe('questions', () => {
     for (const reply of [{ letters: [] }, { text: ' ' }]) {
       expect(refusalDetailOf(() => board.answerSetupQuestion(setupId, 'Q1', reply, AT))).toEqual({ reason: 'empty-setup-answer', setupId, questionId: 'Q1' });
     }
-  });
-});
-
-describe('the constitution', () => {
-  test('the agent\'s markdown is stored byte for byte, and its sources stay beside it, never in the text', () => {
-    const { board, setupId } = openedBoard();
-    const annotations = [{
-      lineText: '- Keep every change small.', occurrence: 2, kind: 'research', path: 'docs/conventions.md'
-    }] as const;
-
-    const { setup } = board.setConstitution(setupId, { markdown: CONSTITUTION_TEXT, annotations }, AT);
-
-    expect(setup.constitution?.markdown).toBe(CONSTITUTION_TEXT);
-    expect(setup.constitution?.annotations).toEqual([...annotations]);
-    expect(setup.constitution?.revision).toBe(1);
-  });
-
-  test.each<[string, string, number]>([
-    ['a line the text does not hold', '- Not in the text.', 1],
-    ['more occurrences than the text holds', '- Name things in full.', 2],
-    ['a line ending inside the line', '- Name things in full.\n', 1],
-    ['occurrence 0', '- Name things in full.', 0],
-  ])('a source naming %s refuses constitution-source-unanchored', (_case, lineText, occurrence) => {
-    const { board, setupId } = openedBoard();
-
-    expect(refusalDetailOf(() => board.setConstitution(setupId, {
-      markdown:    CONSTITUTION_TEXT,
-      annotations: [{
-        lineText, occurrence, kind: 'research', path: null
-      }]
-    }, AT))).toEqual({ reason: 'constitution-source-unanchored', lineText, occurrence });
-  });
-
-  test('a source of a kind the SOURCES ticks do not select refuses constitution-source-not-ticked, and a ticked kind is kept', () => {
-    const { board, setupId } = openedBoard();
-    const installedDefault = {
-      lineText: '- Name things in full.', occurrence: 1, kind: 'installed-default', path: null
-    } as const;
-
-    expect(refusalDetailOf(() => board.setConstitution(setupId, { markdown: CONSTITUTION_TEXT, annotations: [installedDefault] }, AT))).toEqual({
-      reason: 'constitution-source-not-ticked', lineText: installedDefault.lineText, occurrence: 1, kind: 'installed-default'
-    });
-    expect(board.pipelineSetup()?.constitution).toBeNull();
-
-    board.editConstitution(setupId, { revision: 0, draftedFrom: { contributing: false, research: false, installedDefault: true } }, AT);
-    board.setConstitution(setupId, { markdown: CONSTITUTION_TEXT, annotations: [installedDefault] }, AT);
-    expect(board.pipelineSetup()?.constitution?.annotations).toEqual([installedDefault]);
-    const research = { ...installedDefault, kind: 'research' } as const;
-    expect(refusalDetailOf(() => board.setConstitution(setupId, { markdown: CONSTITUTION_TEXT, annotations: [research] }, AT)))
-      .toMatchObject({ reason: 'constitution-source-not-ticked', kind: 'research' });
-  });
-
-  test('two sources on one line, an empty text and an overlong one are refused', () => {
-    const { board, setupId } = openedBoard();
-    const source = {
-      lineText: '- Name things in full.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md'
-    } as const;
-
-    const refusalOf = (markdown: string, annotations: readonly (typeof source)[]): unknown => refusalDetailOf(() => board.setConstitution(setupId, { markdown, annotations }, AT));
-
-    expect(refusalOf(CONSTITUTION_TEXT, [source, source])).toEqual({ reason: 'constitution-source-repeated', lineText: source.lineText, occurrence: 1 });
-    expect(refusalOf(' \n', [])).toEqual({ reason: 'constitution-empty' });
-    expect(refusalOf('x'.repeat(20_001), [])).toEqual({ reason: 'constitution-too-long', characterCount: 20_001, limit: 20_000 });
-  });
-
-  test('User\'s edit re-anchors the sources: the edited line loses its tag and every other tag stays', () => {
-    const { board, setupId } = openedBoard();
-    board.setConstitution(setupId, {
-      markdown:    CONSTITUTION_TEXT,
-      annotations: [
-        {
-          lineText: '- Keep every change small.', occurrence: 2, kind: 'research', path: null
-        },
-        {
-          lineText: '- Name things in full.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md'
-        },
-      ],
-    }, AT);
-    const editedText = CONSTITUTION_TEXT.replace('- Name things in full.', '- Name every file in full.');
-
-    const { setup } = board.editConstitution(setupId, { revision: 1, markdown: editedText }, AT);
-
-    expect(setup.constitution?.markdown).toBe(editedText);
-    expect(setup.constitution?.annotations.map((annotation) => annotation.lineText)).toEqual(['- Keep every change small.']);
-    expect(setup.constitution?.revision).toBe(2);
-  });
-
-  test('removing one of two equal lines drops the source on the second, since the text holds that line once', () => {
-    const { board, setupId } = openedBoard();
-    board.setConstitution(setupId, {
-      markdown:    CONSTITUTION_TEXT,
-      annotations: [{
-        lineText: '- Keep every change small.', occurrence: 2, kind: 'research', path: null
-      }]
-    }, AT);
-
-    const { setup } = board.editConstitution(setupId, { revision: 1, markdown: CONSTITUTION_TEXT.replace(/- Keep every change small\.\n$/u, '') }, AT);
-
-    expect(setup.constitution?.annotations).toEqual([]);
-  });
-
-  test('the SOURCES ticks change alone, and an edit at an old revision refuses constitution-draft-stale', () => {
-    const { board, setupId } = openedBoard();
-    board.setConstitution(setupId, { markdown: CONSTITUTION_TEXT, annotations: [] }, AT);
-
-    const { setup } = board.editConstitution(setupId, { revision: 1, draftedFrom: { contributing: false, research: true, installedDefault: true } }, AT);
-
-    expect(setup.constitution?.markdown).toBe(CONSTITUTION_TEXT);
-    expect(setup.constitution?.draftedFrom).toEqual({ contributing: false, research: true, installedDefault: true });
-    expect(refusalDetailOf(() => board.editConstitution(setupId, { revision: 1, markdown: 'x' }, AT))).toEqual({
-      reason: 'constitution-draft-stale', setupId, revision: 1, currentRevision: 2
-    });
-  });
-});
-
-describe('the draft', () => {
-  test('one move\'s edits land at the next revision, each kept with its author and sentence', () => {
-    const { board, setupId } = openedBoard();
-
-    const { setup, logged } = board.editDraft(setupId, {
-      by:       'agent',
-      revision: null,
-      edits:    [
-        { edit: { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } }, summary: 'Run the tests.' },
-        { edit: { target: 'phase-order', phase: 'merge', names: ['test'] }, summary: 'Run them on merge.' },
-      ],
-    }, AT);
-
-    expect(setup.draft?.gates).toEqual([{ name: 'test', run: 'bun test' }]);
-    expect(setup.draft?.phases.merge).toEqual(['test']);
-    expect(setup.draftRevision).toBe(1);
-    expect(setup.edits).toEqual([
-      {
-        editId: 'E1', by: 'agent', field: 'gate:test', summary: 'Run the tests.', undone: false
-      },
-      {
-        editId: 'E2', by: 'agent', field: 'phase-order:merge', summary: 'Run them on merge.', undone: false
-      },
-    ]);
-    expect(logged.map((record) => record.fields)).toEqual([{
-      by: 'agent', revision: 1, editIds: ['E1', 'E2'], fields: ['gate:test', 'phase-order:merge']
-    }]);
-  });
-
-  test('User\'s edit at an old revision refuses pipeline-draft-stale, and an empty edit no-draft-edits', () => {
-    const { board, setupId } = openedBoard();
-    board.editDraft(setupId, { by: 'agent', revision: null, edits: [{ edit: { target: 'review', value: { name: 'Review' } }, summary: 'Review.' }] }, AT);
-
-    expect(refusalDetailOf(() => board.editDraft(setupId, { by: 'user', revision: 0, edits: [{ edit: { target: 'review', value: null }, summary: 'No review.' }] }, AT)))
-      .toEqual({
-        reason: 'pipeline-draft-stale', setupId, revision: 0, currentRevision: 1
-      });
-    expect(refusalDetailOf(() => board.editDraft(setupId, { by: 'user', revision: 1, edits: [] }, AT))).toEqual({ reason: 'no-draft-edits', setupId });
-  });
-
-  test('a gate named apart from its field, and a prepare order that is not a reorder, are refused', () => {
-    const { board, setupId } = openedBoard({ ...FIRST_SETUP, mode: 'update' }, STORED_PIPELINE);
-
-    const refusalOf = (edit: PipelineDraftEdit): unknown => refusalDetailOf(() => board.editDraft(setupId, { by: 'user', revision: 0, edits: [{ edit, summary: 'x' }] }, AT));
-
-    const renamedGate = { name: 'lint', run: 'bun run lint' };
-    expect(refusalOf({ target: 'gate', name: 'test', value: renamedGate })).toEqual({ reason: 'draft-edit-name-mismatch', field: 'gate:test', name: 'lint' });
-    expect(refusalOf({ target: 'prepare-order', names: ['build'] })).toEqual({ reason: 'prepare-order-not-a-reorder', names: ['build'], prepareNames: ['install', 'build'] });
-  });
-
-  test('Undo writes the base value back, a removed gate back into the phases the base runs it in', () => {
-    const { board, setupId } = openedBoard({ ...FIRST_SETUP, mode: 'update' }, STORED_PIPELINE);
-    board.editDraft(setupId, { by: 'user', revision: 0, edits: [{ edit: { target: 'gate', name: 'types', value: null }, summary: 'Remove the type check.' }] }, AT);
-    expect(openSetupOf(board).draft?.phases).toEqual({ build: ['test'], review: ['test'], merge: ['test'] });
-
-    const { setup, logged } = board.undoDraftEdit(setupId, 'E1', AT);
-
-    expect(setup.draft).toEqual(storedShapeOf(STORED_PIPELINE));
-    expect(setup.edits[0]?.undone).toBe(true);
-    expect(logged.map((record) => record.fields)).toEqual([{ editId: 'E1', field: 'gate:types', revision: 2 }]);
-    expect(refusalDetailOf(() => board.undoDraftEdit(setupId, 'E1', AT))).toEqual({ reason: 'setup-edit-already-undone', setupId, editId: 'E1' });
-    expect(refusalDetailOf(() => board.undoDraftEdit(setupId, 'E9', AT))).toEqual({ reason: 'unknown-setup-edit', setupId, editId: 'E9' });
-  });
-
-  test('Discard drops every proposed change and marks every edit undone', () => {
-    const { board, setupId } = openedBoard({ ...FIRST_SETUP, mode: 'update' }, STORED_PIPELINE);
-    board.editDraft(setupId, { by: 'agent', revision: null, edits: [{ edit: { target: 'approval', approval: 'merge', value: true }, summary: 'Approve merges.' }] }, AT);
-
-    const { setup } = board.discardDraft(setupId, AT);
-
-    expect(setup.draft).toEqual(storedShapeOf(STORED_PIPELINE));
-    expect(setup.edits.every((edit) => edit.undone)).toBe(true);
-    expect(setup.draftRevision).toBe(2);
   });
 });
 

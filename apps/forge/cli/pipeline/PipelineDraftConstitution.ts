@@ -1,7 +1,4 @@
-/**
- * `pipeline draft-constitution`: the pipeline agent's whole constitution, `{markdown, sources}`, kept byte for byte. Each source names one
- * whole line of the text and how many equal lines come before it, plus one.
- */
+/** `pipeline draft-constitution`: the pipeline agent's whole constitution, `{markdown}`, kept byte for byte as the setup draft's text. */
 import { SetupPayloadSchemas }                from '../../src/adapters/pipeline-setup/SetupPayloadSchemas.ts';
 import type { CommandContext }                from '../CommandContext.ts';
 import type { ArgumentParser }                from '../arguments/ArgumentParser.ts';
@@ -16,7 +13,5 @@ export async function draftPipelineConstitution(commandArguments: ArgumentParser
   const { value } = await agentPayloadOf(commandArguments, context, {
     kind: 'pipeline-constitution-draft', consumed, usage, readingOf: SetupPayloadSchemas.constitutionReadingOf
   });
-  await applySetupCommand(commandArguments, context, {
-    kind: 'pipeline-constitution-draft', ...naming, markdown: value.markdown, sources: [...value.annotations]
-  });
+  await applySetupCommand(commandArguments, context, { kind: 'pipeline-constitution-draft', ...naming, markdown: value.markdown });
 }

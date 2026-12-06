@@ -4,12 +4,12 @@
  */
 import type { LogRecord }                                     from '../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                                         from '../domain/tracker-model/Board.ts';
-import { PipelineUtil }                                       from '../domain/tracker-model/utils/PipelineUtil.ts';
 import { TicketLineUtil }                                     from '../domain/tracker-model/utils/TicketLineUtil.ts';
 import { BOARD_CONSTITUTION_PATH }                            from '../shared/constants/BoardDocuments.ts';
 import { boardFixture, ticketFixture }                        from './BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from './ExamplePipelineAgent.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }            from './GreenQueue.ts';
+import { definitionWith, switchedDefinitionOf }               from './PipelineRecordsOfDefinition.ts';
 import { versionOfTextFixture }                               from './TicketDocumentFixtures.ts';
 
 /** The sha256 of an obviously synthetic picture: the Board stores the id as given and never reads the store. */
@@ -23,7 +23,7 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
   const draft = ticketFixture({ id: '004', status: 'draft' });
   const { board, records } = boardFixture({
     tickets:              [draft],
-    pipeline:             { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+    definition:           switchedDefinitionOf({ route: 'spec-then-plan' }),
     ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
   });
   const judges = {
@@ -63,7 +63,7 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
 function everyHookPointRecordOf(at: string): LogRecord[] {
   const { board, records } = boardFixture({
     tickets:        [ticketFixture({ id: '006', status: 'draft' })],
-    pipeline:       PipelineUtil.minimalPipelineOf(),
+    definition:     definitionWith(),
     hookPointHooks: { hooksAtHookPointOf: () => ['hook-1'], hooksPassedOf: () => [] },
   });
   board.submitDraftTickets(['006'], () => [], at);
@@ -71,7 +71,7 @@ function everyHookPointRecordOf(at: string): LogRecord[] {
   return [...records.filter((record) => record.kind === 'hook-point-entered' || record.kind === 'hook-point-left'), ...everyHookMoveByHandOf(at)];
 }
 
-/** User's run again and move past, built as they are stored: each needs a run of a hook that ended, which `HookRuns.spec.ts` drives. */
+/** User's moves by hand at a hook and an approval, built as they are stored: each needs a wait the specs of their moves drive. */
 function everyHookMoveByHandOf(at: string): LogRecord[] {
   const fields = {
     hookPoint: 'after-the-build', hookId: 'hook-1', by: 'USER', reason: 'Example reason'
@@ -82,6 +82,22 @@ function everyHookMoveByHandOf(at: string): LogRecord[] {
     },
     {
       at, kind: 'hook-moved-past', ticketId: '006', fields
+    },
+    {
+      at,
+      kind:     'hook-red-accepted',
+      ticketId: '006',
+      fields:   {
+        hookPoint: 'after-the-build', hookId: 'hook-1', jobId: 'J1', by: 'USER', reason: 'Example reason'
+      },
+    },
+    {
+      at,
+      kind:     'approval-moved-past',
+      ticketId: '006',
+      fields:   {
+        approval: 'approve-the-code', by: 'USER', reason: 'Example reason', commit: 'a1b2c3d'
+      }
     },
   ];
 }
@@ -101,20 +117,25 @@ function everyTicketRecordHoldOf(at: string): LogRecord[] {
   ];
 }
 
+/** Every billing's key reads as set, so no hold of Billing stands in the walk. */
+const NO_BILLING_KEY_READ = (): null => null;
+
+/** Accepts every definition, as a fixture needs no store's validation. */
+const ACCEPTS_EVERY_DEFINITION = (): null => null;
+
 /**
  * One setup record walked through every move, each logging its own kind once, its Apply request held, refused and cancelled before it is
  * started over; a second record, with no constitution, is applied at once.
  */
 function logEverySetupRecordKind(board: Board, at: string): void {
-  const { setup } = board.openSetup({
-    mode:                       'setup',
-    billing:                    { mode: 'subscription' },
+  const opening = {
     agent:                      EXAMPLE_PIPELINE_AGENT,
+    agentNotFound:              null,
+    billing:                    { mode: 'subscription' as const },
     offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
     replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
-  }, at);
+  };
+  const { setup } = board.openSetup(opening, at);
   const { setupId } = setup;
   board.setSetupBilling(setupId, { mode: 'api', maxBudgetUsd: 5 }, EVERY_BILLING_MODE_OFFERED, at);
   board.setSetupAgent(setupId, EXAMPLE_PIPELINE_AGENT, EVERY_BILLING_MODE_OFFERED, at);
@@ -134,41 +155,39 @@ function logEverySetupRecordKind(board: Board, at: string): void {
   board.recordSetupSnapshotTouched(setupId, { check: 'V4', reason: 'worktree-dirty' }, at);
   board.suggestSetupStepReady(setupId, 'research', at);
   board.resumeSetup(setupId, 'e5f60718293a4b5c6d7e8f9012345678901234ab', ['package.json'], at);
-  board.continueSetupStep(setupId, 'research', at);
-  board.setConstitution(setupId, { markdown: '# Example constitution\n\n- Keep every change small.\n', annotations: [] }, at);
-  board.editDraft(setupId, {
-    by:       'agent',
+  board.continueSetupStep(setupId, 'research', NO_BILLING_KEY_READ, at);
+  board.openSetupStep(setupId, 'research', at);
+  const { draft } = board.editPipelineDraft({
+    by:       'pipeline-agent',
+    through:  'command-line',
     revision: null,
-    edits:    [
-      { edit: { target: 'review', value: { name: 'Review' } }, summary: 'Review every ticket.' },
-      { edit: { target: 'gate', name: 'tests', value: { name: 'tests', run: 'bun test' } }, summary: 'Run the tests.' },
-    ],
-  }, at);
-  board.undoDraftEdit(setupId, 'E1', at);
+    edits:    [{
+      kind: 'define-gate',
+      gate: {
+        name: 'tests', folder: null, command: 'bun test', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+      },
+      placeInGateStep: 'build-gates',
+    }, { kind: 'write-board-document', document: { kind: 'constitution' }, markdown: '# Example constitution\n\n- Keep every change small.\n' }],
+    boardDocumentsOnTheMainLine: [{ document: { kind: 'constitution' }, onMainLine: null }],
+  }, ACCEPTS_EVERY_DEFINITION, at);
   board.requestPipelineCheck(setupId, at);
-  board.discardDraft(setupId, at);
-  // The edit, its Undo and the discard each took the draft one revision further.
-  board.requestApply(setupId, { draftRevision: 3, resumesBoard: false, mainConstitution: null }, at);
+  board.requestApply(setupId, {
+    draftRevision: draft?.revision ?? 0, resumesBoard: false, through: 'command-line', mainConstitution: null
+  }, ACCEPTS_EVERY_DEFINITION, at);
   board.holdApply(setupId, { reason: 'dirty-checkout', blockingFiles: [BOARD_CONSTITUTION_PATH] }, at);
   board.refuseApply(setupId, { reason: 'git-failed', gitFailure: 'fatal: example failure' }, at);
   board.cancelApply(setupId, at);
   board.startOverSetup(setupId, at);
-  const applied = board.openSetup({
-    mode:                       'setup',
-    billing:                    { mode: 'subscription' },
-    agent:                      EXAMPLE_PIPELINE_AGENT,
-    offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
-    replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
-  }, at);
-  board.requestApply(applied.setup.setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, at);
+  const applied = board.openSetup(opening, at);
+  board.requestApply(applied.setup.setupId, {
+    draftRevision: 0, resumesBoard: false, through: 'command-line', mainConstitution: null
+  }, ACCEPTS_EVERY_DEFINITION, at);
 }
 
 /** One gate profile that ends by itself, and one User stops while it waits, each logging its own kind once. */
 function logEveryGateProfileRecordKind(board: Board, at: string): void {
   const request = {
-    setupId: null, phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
+    fromDraft: false, setupId: null, gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
   } as const;
   const { run } = board.queueGateProfile(request, at);
   board.markGateProfileRunning(run.profileRunId);
@@ -187,8 +206,8 @@ const TRACK_RECORD_KINDS: readonly LogRecord['kind'][] = [
  */
 function everyTrackRecordOf(at: string): LogRecord[] {
   const { board, records } = boardFixture({
-    tickets:  [ticketFixture({ id: '010', title: 'Example track work', status: 'draft' })],
-    pipeline: PipelineUtil.minimalPipelineOf(),
+    tickets:    [ticketFixture({ id: '010', title: 'Example track work', status: 'draft' })],
+    definition: definitionWith(),
   });
   board.setTicketLine(['010'], {
     kind:     'new-track',
@@ -213,6 +232,12 @@ function everyTrackRecordOf(at: string): LogRecord[] {
 /** The records of a ticket at Approve the code, each built as it is stored: one review started, a bring-up asked and abandoned, an ask again. */
 function everyCodeApprovalRecordOf(at: string): LogRecord[] {
   return [
+    {
+      at,
+      kind:     'recorded-commit-not-kept',
+      ticketId: '001',
+      fields:   { commit: 'a'.repeat(40), gitMessage: 'fatal: example refusal' },
+    },
     {
       at,
       kind:     'code-review-started',
@@ -312,6 +337,10 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.setPrepareStep({ name: 'install', run: 'bun install --frozen-lockfile' }, at);
   board.addGate({ name: 'checks', run: 'bun run example-checks' }, at);
   board.orderPhaseGates('merge', ['checks'], at);
+  // A gate's run while the gate is applied, so its record names the gate's id.
+  board.recordPipelineStepsRan([{
+    stepKind: 'gate', stepName: 'checks', runMilliseconds: 4200, ending: 'passed'
+  }], 'build', at);
   board.removeGate('checks', at);
   board.setNoGates(at);
   board.setApproval('tickets', false, at);
@@ -324,9 +353,6 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   }, () => null, at);
   board.discardPipelineDraft(at);
   board.recordGateRan({ tree: '4b825dc642cb6eb9a060e54bf8d69288fbee4904', outcome: 'passed', cached: true }, at);
-  board.recordPipelineStepsRan([{
-    stepKind: 'gate', stepName: 'tests', runMilliseconds: 4200, ending: 'passed'
-  }], 'build', at);
   board.moveTicket('001', 'in-review', { checksLegality: true }, at);
   board.startReviewBar('001', { round: 1 }, at);
   board.recordReview('001', {
@@ -361,16 +387,14 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
     ],
   }, at);
   queueOnCurrentGreen(board, '001', 'main', at);
-  board.setApproval('merge', true, at);
-  board.setTicketMergeAccepted('001', true, at);
-  board.recordMergeUpdated('001', 'main', 'merged', at);
   const merge = board.claimAirlock({
     ticketId:               '001',
     target:                 'main',
     targetTip:              'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
     branchTip:              'c3d4e5f60718293a4b5c6d7e8f90123456789012',
     predictedConflictFiles: ['src/example/ExampleCheckout.ts'],
-  }, (line) => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' }), () => EXAMPLE_GREEN_TREE, at);
+  }, (line) => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' }), () => EXAMPLE_GREEN_TREE, () => null, at);
+  board.setApproval('merge', true, at);
   board.recordMergeLanded(merge.job.id, { target: 'main', commit: 'd4e5f60718293a4b5c6d7e8f9012345678901234', kind: 'landed' }, at);
   board.endJob(merge.job.id, { outcome: 'landed', commit: 'd4e5f60718293a4b5c6d7e8f9012345678901234' }, at);
   board.rereviewTicket('001', at);
@@ -431,7 +455,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
     options:     [{ label: 'CSV', description: 'Comma separated', isRecommended: false }, { label: 'JSON', description: 'One document', isRecommended: false }],
   };
   board.openDecision({
-    kind: 'agent-question', ticketIds: ['002'], jobId: null, askedBy: 'builder', requestId: 'request-1', questions: [question], context: 'Example cart',
+    kind: 'agent-question', ticketIds: ['002'], jobId: job.id, askedBy: 'builder', requestId: 'request-1', questions: [question], context: 'Example cart',
   }, at);
   board.answerDecision('E1', ['CSV'], at);
   board.openDecision({
@@ -439,7 +463,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   }, at);
   board.withdrawDecision('E2', 'job stopped', at);
   const incidentOpening = {
-    kind: 'system-question', ticketIds: ['002'], jobId: null, facts: { requestId: 'request-2' }, defaultMove: 'incident-escalate',
+    kind: 'system-question', ticketIds: ['002'], jobId: job.id, facts: { requestId: 'request-2' }, defaultMove: 'incident-escalate',
   } as const;
   board.openIncident(incidentOpening, at);
   board.answerIncident('I1', 'Use the example setup script', at);

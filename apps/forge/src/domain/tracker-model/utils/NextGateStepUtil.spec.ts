@@ -1,10 +1,11 @@
 /**
  * The next gate step after each run that may change the code, on both routes: the gates of that one step in its own order with their
- * command, folder and network, never a gate of a later step, and none while the step is off. Each gate step is placed differently, so a
- * gate of the wrong step shows.
+ * command, folder and network, never a gate of a later step, and none while the step is off by its phase or by its own switch. Each gate
+ * step is placed differently, so a gate of the wrong step shows, and two versions that place different gates each give their own.
  */
 import { describe, expect, test } from 'bun:test';
 
+import { gateMovingVersions }                                   from '../../../testing/GateMovingVersions.ts';
 import type { GateDefinition, PipelineDefinition, TicketRoute } from '../@types/Pipeline.ts';
 import { type CodeChangingRun, NextGateStepUtil }               from './NextGateStepUtil.ts';
 import { PipelineDefinitionUtil }                               from './PipelineDefinitionUtil.ts';
@@ -134,15 +135,55 @@ describe('a next gate step that is switched off', () => {
     expect(gateNamesOf(reviewPhaseOff, 'reviewer', true)).toEqual(['lint', 'end-to-end', 'test']);
   });
 
-  test('is never Build gates or Airlock merge, which no switch turns off', () => {
+  test('is never Build gates or Airlock merge while their own switches are on, whatever the review phase', () => {
     for (const run of CODE_CHANGING_RUNS.filter((candidate) => !['reviewer', 'merge-main-into-the-tree-in-review', 'hook-after-the-review'].includes(candidate))) {
       expect(NextGateStepUtil.nextGateStepOf(reviewPhaseOff, run, false).switchedOff).toBe(false);
     }
   });
 });
 
+describe('a next gate step whose own switch is off', () => {
+  test('names no gate where "Run build gates" is off, for the builder and for a bring-up of a ticket with no review', () => {
+    const definition = placedDefinitionOf('single-ticket', false);
+    definition.buildPhase.buildGates.enabled = false;
+    for (const run of ['builder', 'builder-fixes-the-merge', 'hook-after-the-build', 'bring-up'] as const) {
+      expect(NextGateStepUtil.nextGateStepOf(definition, run, false)).toEqual({ gateStep: 'build-gates', switchedOff: true, gates: [] });
+    }
+  });
+
+  test('names no gate where "Run review gates" is off, though the ticket runs a review', () => {
+    const definition = placedDefinitionOf('spec-then-plan', true);
+    definition.reviewPhase.reviewGates.enabled = false;
+    for (const run of ['reviewer', 'merge-main-into-the-tree-in-review', 'hook-after-the-review', 'bring-up'] as const) {
+      expect(NextGateStepUtil.nextGateStepOf(definition, run, true)).toEqual({ gateStep: 'review-gates', switchedOff: true, gates: [] });
+    }
+    expect(gateNamesOf(definition, 'builder', true)).toEqual(['test', 'lint', 'types']);
+  });
+
+  test('names no gate at the merge where "Run merge gates" is off', () => {
+    const definition = placedDefinitionOf('single-ticket', true);
+    definition.mergePhase.airlockMerge.runMergeGates = false;
+    expect(NextGateStepUtil.nextGateStepOf(definition, 'conflict-at-the-merge', true)).toEqual({ gateStep: 'airlock-merge', switchedOff: true, gates: [] });
+  });
+});
+
 describe('a next gate step that places no gate', () => {
   test('is on and names no gate', () => {
     expect(NextGateStepUtil.nextGateStepOf(PipelineDefinitionUtil.defaultDefinitionOf(), 'builder', false)).toEqual({ gateStep: 'build-gates', switchedOff: false, gates: [], });
+  });
+});
+
+describe('the next gate step of two versions that place different gates', () => {
+  const [firstVersion, secondVersion] = gateMovingVersions();
+
+  test('names each version\'s own Build gates after the builder', () => {
+    expect(firstVersion === undefined ? null : gateNamesOf(firstVersion.definition, 'builder', true)).toEqual(['Example lint']);
+    expect(secondVersion === undefined ? null : gateNamesOf(secondVersion.definition, 'builder', true)).toEqual(['Example tests']);
+  });
+
+  test('names the Review gates of the version that runs them, and none of the version that switched them off', () => {
+    expect(firstVersion === undefined ? null : NextGateStepUtil.nextGateStepOf(firstVersion.definition, 'reviewer', true).switchedOff).toBe(false);
+    expect(secondVersion === undefined ? null : NextGateStepUtil.nextGateStepOf(secondVersion.definition, 'reviewer', true))
+      .toEqual({ gateStep: 'review-gates', switchedOff: true, gates: [] });
   });
 });

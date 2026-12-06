@@ -2,7 +2,7 @@ import type { GateRunStamp }                                      from '../../..
 import type { GateOutcome, GateRunCacheReports, GateRunStepRuns } from '../../../domain/tracker-model/@types/Job.ts';
 import type { LineRefusal }                                       from '../../../shared/@types/LineRefusal.ts';
 
-/** The merged tree's gate: its outcome and what the checks line printed, whose tail a merge-gate fixer is given. */
+/** The merged tree's gate: its outcome and what the gate line printed, whose tail a merge-gate fixer is given. */
 export interface MergedTreeGate {
   /** `setup-failed` when a prepare step did not exit 0, `sandbox-unavailable` when a line was refused: no gate judged the tree. */
   outcome:       GateOutcome | 'setup-failed' | 'sandbox-unavailable';

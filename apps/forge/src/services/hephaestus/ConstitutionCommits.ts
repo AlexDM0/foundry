@@ -1,10 +1,10 @@
 /**
- * The one commit of a set of changed board documents, an Apply's constitution its one caller yet, made by Hephaestus in a detached worktree
- * of the main line's tip: main's blob of each file must still be the one the change read, each text is written byte for byte, and the
- * commit, hooks off and signed as the repository signs, changes only the listed paths. A refusal is a wordless verdict with git's message.
+ * The one commit of a set of changed board documents, of an Apply or an update of the draft, in a detached worktree of the main line's tip:
+ * main's blob of each file must be the one the change read, each text is written byte for byte or its file removed, and the commit, hooks
+ * off and signed as the repository signs, changes only the listed paths. A refusal is a wordless verdict with git's message.
  */
-import { mkdirSync }     from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, rmSync } from 'node:fs';
+import { dirname, join }     from 'node:path';
 
 import { writeFileAtomically }                             from '../../lib/atomic-file/AtomicFile.ts';
 import type { GitRunFailure, WorktreeRemovalProblem }      from '../../lib/git/@types/GitProblem.ts';
@@ -28,12 +28,15 @@ const SUBJECT_OF_A_CHANGED_FILE = 'Update the repository constitution';
 
 const SUBJECT_OF_SEVERAL_FILES = 'Update the board documents';
 
-/** One board document the commit writes: its project path, main's blob of it when the change read it, and its new text. */
+/** One board document the commit writes or removes: its project path, main's blob of it when the change read it, and its new text. */
 export interface BoardDocumentCommit {
-  path:     string;
+  path:            string;
   /** `null` when main held no such file. */
-  baseBlob: string | null;
-  markdown: string;
+  baseBlob:        string | null;
+  /** `null` removes the file. */
+  markdown:        string | null;
+  /** `false` for forge's bookkeeping beside a copy, written or removed whatever main holds: the copy's own blob guards the pair. */
+  baseIsCompared?: boolean;
 }
 
 export interface ConstitutionCommitRequest {
@@ -51,6 +54,7 @@ export interface ConstitutionCommitRequest {
 
 export type ConstitutionCommitRefusalReason =
   | 'constitution-moved'
+  | 'board-document-on-main'
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'git-failed';
@@ -120,9 +124,13 @@ function commitBoardDocuments(request: ConstitutionCommitRequest): ConstitutionC
   for (const document of boardDocuments) {
     const mainBlob = constitutionBlobOf(request.repositoryRoot, targetTip, document.path);
     if (mainBlob.verdict === 'unreadable') return refused('git-failed', mainBlob.problem);
-    if (mainBlob.blob !== document.baseBlob) return refused('constitution-moved');
+    if (document.baseIsCompared !== false && mainBlob.blob !== document.baseBlob) {
+      return refused(document.path === BOARD_CONSTITUTION_PATH ? 'constitution-moved' : 'board-document-on-main');
+    }
     mainBlobs.push(mainBlob.blob);
   }
+  // A removal of a file main does not hold has nothing to stage, and git refuses to stage a path it never knew.
+  const stagedPaths = files.filter(({ document }, index) => document.markdown !== null || mainBlobs[index] !== null).map(({ file }) => file.repositoryPath);
   const worktree = commitWorktreeOf(request.worktreesRoot, request.jobId);
   const addArguments = ['worktree', 'add', '--quiet', '--detach', worktree, targetTip];
   const added = GitProcess.run(repositoryRoot, addArguments);
@@ -130,11 +138,15 @@ function commitBoardDocuments(request: ConstitutionCommitRequest): ConstitutionC
   const ceiling = GitWorktrees.ceilingOf(worktree);
   for (const { document, file } of files) {
     const documentInWorktree = join(worktree, file.repositoryPath);
+    if (document.markdown === null) {
+      rmSync(documentInWorktree, { force: true });
+      continue;
+    }
     // A folder holding no tracked file yet is not in the checkout.
     mkdirSync(dirname(documentInWorktree), { recursive: true });
     writeFileAtomically(documentInWorktree, document.markdown);
   }
-  const stageArguments = ['add', '--', ...listedPaths];
+  const stageArguments = ['add', '--', ...stagedPaths];
   const staged = GitProcess.run(worktree, stageArguments, 'hooks-off', undefined, ceiling);
   if (!GitProcess.succeeded(staged)) return refused('git-failed', GitProcess.failureOf(staged, stageArguments));
   const commitArguments = ['commit', '--no-verify', '-q', '-m', subjectOfFiles(boardDocuments, mainBlobs)];

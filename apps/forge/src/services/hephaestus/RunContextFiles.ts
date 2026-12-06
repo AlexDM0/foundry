@@ -2,15 +2,15 @@
  * The ticket's files a run is given at its launch, read through the one call that serves a run: a file of text as labelled data in its
  * first message, any other as the path of a copy it can only read, and the names that matched nothing or whose file is damaged named.
  */
-import type { Job }              from '../../domain/tracker-model/@types/Job.ts';
-import type { StepKey }          from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { FileForRun }       from '../../domain/tracker-model/@types/TicketArtifact.ts';
-import type { Board }            from '../../domain/tracker-model/Board.ts';
-import { DocumentAgentJobUtil }  from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
-import { EditedDocumentUtil }    from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
-import { ExpectedArtifactsUtil } from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
-import { ReadCopyFolders }       from '../artifact-storage/ReadCopyFolders.ts';
-import type { TicketArtifacts }  from '../artifact-storage/TicketArtifacts.ts';
+import type { Job }                              from '../../domain/tracker-model/@types/Job.ts';
+import type { StepKey }                          from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { FileForRun, TicketRecordFileName } from '../../domain/tracker-model/@types/TicketArtifact.ts';
+import type { Board }                            from '../../domain/tracker-model/Board.ts';
+import { DocumentAgentJobUtil }                  from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
+import { EditedDocumentUtil }                    from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
+import { ExpectedArtifactsUtil }                 from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import { ReadCopyFolders }                       from '../artifact-storage/ReadCopyFolders.ts';
+import type { TicketArtifacts }                  from '../artifact-storage/TicketArtifacts.ts';
 
 /** What a run's first message names of the ticket's files beyond its text and its spec and plan, which it shows in their own places. */
 export interface RunContextFacts {
@@ -54,6 +54,8 @@ export interface RunContextSource {
   trackerDataFolder: string;
   /** A hook's Context, read in place of a row's: a hook is shown nothing elsewhere, so each file it names is in its section. */
   hookContext?:      readonly string[];
+  /** The ticket's record, when a hook's Context names it: served as it stands at the launch, with every entry written before it. */
+  hookKeptByForge?:  readonly TicketRecordFileName[];
 }
 
 /** The names the run reads and the files its first message shows in their own places; `null` for a run that reads none. */
@@ -78,8 +80,9 @@ async function runContextOf(source: RunContextSource): Promise<RunContextFacts |
   if (ticketId === undefined || named === null) return NO_RUN_CONTEXT;
   if (board.ticketIdsWithAnUnusableRecord().includes(ticketId)) return 'ticket-held';
   const { namedFiles, shownElsewhere } = named;
-  if (namedFiles.length === 0) return NO_RUN_CONTEXT;
-  const reading = await source.ticketArtifacts.readFilesForRun({ ticketNumber: ticketId, namedFiles: [...namedFiles] });
+  const keptByForge = source.hookKeptByForge ?? [];
+  if (namedFiles.length === 0 && keptByForge.length === 0) return NO_RUN_CONTEXT;
+  const reading = await source.ticketArtifacts.readFilesForRun({ ticketNumber: ticketId, namedFiles: [...namedFiles], ...(keptByForge.length === 0 ? {} : { keptByForge }) });
   if (reading.heldBy !== null) return 'ticket-held';
   const files = reading.files.filter((file) => !shownElsewhere.has(file.fileName));
   const textFiles = files.flatMap((file) => {

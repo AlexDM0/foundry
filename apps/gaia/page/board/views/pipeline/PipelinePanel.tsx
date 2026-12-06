@@ -15,9 +15,11 @@ import { Row, Text } from '../../../lib/design-system/DesignSystemInterface.ts';
 const FOLLOWED_END_SLACK_PIXELS = 24;
 
 
-/** `working` pulses in the signal colour, `ready` is the merge green, `idle` the quiet grey. */
-/** `failed` for an agent forge could not start, in the failure colour. */
-export type PanelStatusTone = 'working' | 'ready' | 'idle' | 'failed';
+/**
+ * `idle` a dashed graphite ring, `working` a pulsing graphite dot, `question` the still signal dot that sends out a ring with its words in
+ * the link colour, `ready` no mark, `failed` the crimson diamond with its words in crimson.
+ */
+export type PanelStatusTone = 'working' | 'question' | 'ready' | 'idle' | 'failed';
 
 /** The state the panel's head shows beside its name: "Researching", "Proposal ready", "Not started". */
 export interface PanelStatus {
@@ -41,10 +43,10 @@ export interface PipelinePanelProps {
 
 function StatusMark({ status }: { readonly status: PanelStatus }) {
   return (
-    <Row centerY gap="eight">
+    <span className="board-pipeline-panel-status" data-tone={status.tone}>
       <span className="board-pipeline-panel-status-dot" data-tone={status.tone} aria-hidden="true" />
-      <Text typeRole="tab" muted>{status.text}</Text>
-    </Row>
+      <span className="board-pipeline-panel-status-words">{status.text}</span>
+    </span>
   );
 }
 

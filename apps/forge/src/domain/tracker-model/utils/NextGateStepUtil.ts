@@ -10,10 +10,10 @@ import type {
   RunOrderRow,
   TicketRoute
 } from '../@types/Pipeline.ts';
-import type { GateStepKey }           from '../@types/PipelineDraftEdit.ts';
-import { PipelineDefinitionUtil }     from './PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil } from './PipelineFromDefinitionUtil.ts';
-import { PipelineRunOrderUtil }       from './PipelineRunOrderUtil.ts';
+import type { GateStepKey }       from '../@types/PipelineDraftEdit.ts';
+import { GateRunShapeUtil }       from './GateRunShapeUtil.ts';
+import { PipelineDefinitionUtil } from './PipelineDefinitionUtil.ts';
+import { PipelineRunOrderUtil }   from './PipelineRunOrderUtil.ts';
 
 /**
  * A run whose agent may change the code. `builder` is also each round of work returned to it before the review; `reviewer` is a reviewer,
@@ -78,16 +78,18 @@ function nextGateStepKeyOf(route: TicketRoute, run: CodeChangingRun, ticketRunsA
   return 'airlock-merge';
 }
 
-/** `ticketRunsAReview` stands for the review phase, since a track-merge ticket runs its merge review while the phase is off. */
+/**
+ * Off with its phase, or with its own switch: "Run build gates", "Run review gates" or "Run merge gates". `ticketRunsAReview` stands for the
+ * review phase, since a track-merge ticket runs its merge review while the phase is off.
+ */
 function gateStepIsSwitchedOff(definition: Readonly<PipelineDefinition>, gateStep: GateStepKey, ticketRunsAReview: boolean): boolean {
+  if (!PipelineDefinitionUtil.gateStepRunsItsGates(definition, GATE_PHASE_OF_GATE_STEP[gateStep])) return true;
   if (gateStep === 'review-gates') return !ticketRunsAReview;
   return PipelineRunOrderUtil.stepIsDormant(definition, gateStep);
 }
 
 function runGatesOfStep(definition: Readonly<PipelineDefinition>, gateStep: GateStepKey): PipelineGate[] {
-  const { gateNameOfId } = PipelineFromDefinitionUtil.runNamesOf(definition);
-  return PipelineDefinitionUtil.gatesOfPhase(definition, GATE_PHASE_OF_GATE_STEP[gateStep])
-    .map((gate) => PipelineFromDefinitionUtil.gateOf(gate, gateNameOfId.get(gate.gateId) ?? gate.name));
+  return GateRunShapeUtil.runGatesOf(definition, PipelineDefinitionUtil.gatesOfPhase(definition, GATE_PHASE_OF_GATE_STEP[gateStep]));
 }
 
 function nextGateStepOf(definition: Readonly<PipelineDefinition>, run: CodeChangingRun, ticketRunsAReview: boolean): NextGateStep {

@@ -1,7 +1,7 @@
 /**
  * The menu: the trigger toggles it in `aria-expanded`; Esc (caught before a side panel's), a pointer down or focus outside, and an item by its
  * `closing` close it, but a `stays-open` toggle does not; a caller may hold whether it is open; items show hints, checks, descriptions and
- * separators; and each kind of trigger draws and names itself as its kind does.
+ * separators; each trigger draws and names itself as its kind does; and a menu above or overlaying says so and stands at its trigger's edge.
  */
 import { readFileSync } from 'node:fs';
 
@@ -166,6 +166,47 @@ describe('the menu', () => {
       </>,
     );
     expect([...container.querySelectorAll('.design-system-menu-popover')].map((popover) => popover.hasAttribute('data-wide'))).toEqual([true, false]);
+  });
+
+  test('a menu above its trigger marks its popover, and one under it marks none', () => {
+    const { container } = render(
+      <>
+        <Menu label="Raised options" trigger="button" align="end" triggerContent="More" placement="above"><MenuItem label="Stop" closing="keep-focus" onChoose={NOTHING} /></Menu>
+        <Menu label="Plain options" trigger="button" align="end" triggerContent="Less"><MenuItem label="Hold" closing="keep-focus" onChoose={NOTHING} /></Menu>
+      </>,
+    );
+    expect([...container.querySelectorAll('.design-system-menu-popover')].map((popover) => popover.getAttribute('data-placement'))).toEqual(['above', null]);
+  });
+
+  test('an overlaying menu is a manual popover placed at its trigger\'s edge, under it or above it, and a menu in place is none', () => {
+    const { container } = render(
+      <>
+        <Menu label="Below options" trigger="button" align="start" triggerContent="Below" overlays><MenuItem label="One" closing="keep-focus" onChoose={NOTHING} /></Menu>
+        <Menu label="Above options" trigger="button" align="end" triggerContent="Above" placement="above" overlays>
+          <MenuItem label="Two" closing="keep-focus" onChoose={NOTHING} />
+        </Menu>
+        <Menu label="Plain options" trigger="button" align="start" triggerContent="Plain"><MenuItem label="Three" closing="keep-focus" onChoose={NOTHING} /></Menu>
+      </>,
+    );
+    const triggerEdges = {
+      top: 100, bottom: 130, left: 40, right: 140
+    };
+    const viewport = document.documentElement;
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 1000 });
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 700 });
+    for (const name of ['Below', 'Above']) {
+      const trigger = screen.getByRole('button', { name });
+      trigger.getBoundingClientRect = () => ({
+        ...triggerEdges, width: 100, height: 30, x: 40, y: 100, toJSON: () => triggerEdges
+      });
+      fireEvent.click(trigger);
+    }
+    const [below, above, plain] = [...container.querySelectorAll<HTMLElement>('.design-system-menu-popover')];
+    expect([below?.getAttribute('popover'), above?.getAttribute('popover'), plain?.getAttribute('popover')]).toEqual(['manual', 'manual', null]);
+    expect([below?.style.top, below?.style.left]).toEqual(['130px', '40px']);
+    expect([above?.style.bottom, above?.style.right]).toEqual(['600px', '860px']);
+    Reflect.deleteProperty(viewport, 'clientWidth');
+    Reflect.deleteProperty(viewport, 'clientHeight');
   });
 
   test('an item calls its choice', () => {

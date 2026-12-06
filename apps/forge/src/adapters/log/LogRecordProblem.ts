@@ -39,9 +39,9 @@ import {
 } from '../../domain/tracker-model/constants/LogRecordSchema.ts';
 import {
   PIPELINE_BILLING_MODES,
-  PIPELINE_SETUP_MODES,
+  LOGGED_SETUP_MODES,
   PIPELINE_SETUP_STEP_STATES,
-  PIPELINE_SETUP_STEPS
+  LOGGED_SETUP_STEPS
 } from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { FIRST_REPEAT_REVIEW_ROUND, FIRST_REVIEW_BAR_ROUND }         from '../../domain/tracker-model/constants/ReviewRounds.ts';
 import { TICKET_PRIORITIES, TICKET_SIZES }                           from '../../domain/tracker-model/constants/TicketFields.ts';
@@ -95,7 +95,7 @@ function earlierReleaseVocabularyProblem(value: unknown, path: string, vocabular
 }
 
 function setupStepsProblem(value: unknown, path: string): LogRecordProblem | null {
-  const steps: readonly unknown[] = PIPELINE_SETUP_STEPS;
+  const steps: readonly unknown[] = LOGGED_SETUP_STEPS;
   const isListOfSteps = Array.isArray(value) && value.every((item) => steps.includes(item));
   return isListOfSteps ? null : { code: 'field-not-setup-steps', field: path };
 }
@@ -239,9 +239,9 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'lost-line-kind':           (value, path) => vocabularyProblem(value, path, LOST_LINE_KINDS),
   'optional-gate-phase':      (value, path) => (value === undefined ? null : vocabularyProblem(value, path, GATE_PHASES)),
   'pipeline-step-ending':     (value, path) => vocabularyProblem(value, path, PIPELINE_STEP_ENDINGS),
-  'setup-mode':               (value, path) => vocabularyProblem(value, path, PIPELINE_SETUP_MODES),
+  'setup-mode':               (value, path) => vocabularyProblem(value, path, LOGGED_SETUP_MODES),
   'billing-mode':             (value, path) => vocabularyProblem(value, path, PIPELINE_BILLING_MODES),
-  'setup-step':               (value, path) => vocabularyProblem(value, path, PIPELINE_SETUP_STEPS),
+  'setup-step':               (value, path) => vocabularyProblem(value, path, LOGGED_SETUP_STEPS),
   'setup-step-state':         (value, path) => vocabularyProblem(value, path, PIPELINE_SETUP_STEP_STATES),
   'setup-steps':              setupStepsProblem,
   'setup-item-ids':           (value, path) => listOfTextProblem(value, path, 'setup-item-ids'),

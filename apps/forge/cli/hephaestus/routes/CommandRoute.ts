@@ -10,13 +10,16 @@ import { BoardCommandReadingUtil }                                            fr
 import { PipelineDraftRefusalMappingUtil }                                    from '../../../src/adapters/board-document/utils/PipelineDraftRefusalMappingUtil.ts';
 import { PipelineRecordMappingUtil, type PipelineRecordCommandOutcome }       from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
 import { MachineConfigFile }                                                  from '../../../src/adapters/machine-config/MachineConfigFile.ts';
+import { AppliedPipelineDocumentUtil }                                        from '../../../src/adapters/pipeline/utils/AppliedPipelineDocumentUtil.ts';
 import { RefusalDocumentUtil }                                                from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
 import type { PipelineChanged, PipelineDraftChanged, PipelineVersionApplied } from '../../../src/domain/tracker-model/@types/BoardChanges.ts';
-import type { PipelineDefinition }                                            from '../../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition, PipelineDraftRecord }                       from '../../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineDraftEditRequest }                                      from '../../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { StoredPipelineRecords }                                         from '../../../src/domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { refusalIsBoardRefusal }                                              from '../../../src/domain/tracker-model/BoardRefusal.ts';
-import { PipelineFromDefinitionUtil }                                         from '../../../src/domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
+import { NO_IDENTIFIERS_ISSUED }                                              from '../../../src/domain/tracker-model/constants/PipelineDefaults.ts';
+import { PipelineDefinitionEditUtil }                                         from '../../../src/domain/tracker-model/utils/PipelineDefinitionEditUtil.ts';
+import { PipelineDefinitionUtil }                                             from '../../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { type AgentCommandPreparationContext, AgentCommandPreparation }       from '../../../src/services/control/AgentCommandPreparation.ts';
 import { AgentPrograms }                                                      from '../../../src/services/control/AgentPrograms.ts';
 import { CONTROL_COMMAND_KINDS }                                              from '../../../src/services/control/ControlService.ts';
@@ -30,7 +33,6 @@ import { registeredRepositoryRootsIn }                                        fr
 import type { Workspace }                                                     from '../../../src/services/tracker/Workspace.ts';
 import type { ControlCommand, ControlCommandOf }                              from '../../../src/shared/@types/ControlCommand.ts';
 import type { ControlContext }                                                from '../../../src/shared/@types/ControlContext.ts';
-import type { EffectReadingSource }                                           from '../../../src/shared/@types/EffectReading.ts';
 import type { MachineConfigUnwritableProblem }                                from '../../../src/shared/@types/MachineConfigProblem.ts';
 import { OperationRefusal }                                                   from '../../../src/shared/OperationRefusal.ts';
 import { SERVED_CONTRACT_VERSIONS }                                           from '../../../src/shared/constants/HephaestusApiContracts.ts';
@@ -62,32 +64,36 @@ export interface CommandRouteRequest {
   wake:                 (forced?: boolean) => void;
   /** The CPU count the machine agent limit is capped at; the runtime's when not given. */
   machineAgentCeiling?: number;
-  /** The serving pass's effect readings, `null` before it runs; absent, an effect read is refused and a ticket's documents carry none. */
-  effectReadings?:      () => EffectReadingSource | null;
   /** Hephaestus's newest run of each agent program, which a command's own run of a program updates. */
   agentProgramChecks?:  AgentProgramChecks;
 }
 
 /** A command a client posts came through the API, which a pipeline version and a draft change record. */
 function controlContextOf(request: CommandRouteRequest): ControlContext {
-  const effectReadings = request.effectReadings?.() ?? null;
-  const fromTheApi: ControlContext = { ...insideHephaestusControlContextOf(request.context.agentAdapter), commandChannel: 'api' };
-  return effectReadings === null ? fromTheApi : { ...fromTheApi, effectReadings };
+  return { ...insideHephaestusControlContextOf(request.context.agentAdapter), commandChannel: 'api' };
 }
 
 const PIPELINE_RECORD_COMMAND_KINDS: readonly PipelineRecordCommandOutcome['kind'][] = [
-  'pipeline-edit', 'pipeline-edit-check', 'pipeline-update', 'pipeline-discard', 'pipeline-rollback'
+  'pipeline-edit', 'pipeline-edit-check', 'pipeline-update', 'pipeline-discard', 'pipeline-rollback', 'pipeline-dialog-leave', 'pipeline-dialog-drop'
 ];
 
 function isPipelineRecordCommandKind(kind: string): kind is PipelineRecordCommandOutcome['kind'] {
   return (PIPELINE_RECORD_COMMAND_KINDS as readonly string[]).includes(kind);
 }
 
-/** A `gate` verb answers the pipeline it leaves in the shape it always answered, the setup draft's. */
+/** A `gate` verb answers the pipeline it leaves as the `gate` verbs print it. */
 function gateVerbResultOf(result: unknown): unknown {
   if (typeof result !== 'object' || result === null || !('appliedPipeline' in result)) return result;
   const { appliedPipeline, ...rest } = result as PipelineChanged;
-  return { ...rest, pipeline: PipelineFromDefinitionUtil.setupShapeOf(appliedPipeline) };
+  return { ...rest, pipeline: AppliedPipelineDocumentUtil.documentOf(appliedPipeline) };
+}
+
+/** What a command of the one draft left; an update whose board documents wait for their commit leaves the draft, not a version. */
+function outcomeOf(kind: PipelineRecordCommandOutcome['kind'], result: PipelineVersionApplied | PipelineDraftChanged): PipelineRecordCommandOutcome {
+  if ('version' in result) return { kind: kind === 'pipeline-rollback' ? kind : 'pipeline-update', version: result.version };
+  // Only an update answers a draft in place of a version, and it keeps the draft it waits on.
+  if (kind === 'pipeline-update' || kind === 'pipeline-rollback') return { kind: 'pipeline-update', draft: result.draft as PipelineDraftRecord };
+  return { kind, draft: result.draft };
 }
 
 /** A command of the one draft answers the contract's draft or version; every other kind its applier's own result. */
@@ -95,10 +101,7 @@ function resultOf(command: ControlCommand, result: unknown, boardStore: BoardSto
   const { kind } = command;
   if (!isPipelineRecordCommandKind(kind)) return gateVerbResultOf(result);
   const board = readingBoardOfContents(boardStore.reads.requireBoard());
-  const outcome: PipelineRecordCommandOutcome = kind === 'pipeline-update' || kind === 'pipeline-rollback'
-    ? { kind, version: (result as PipelineVersionApplied).version }
-    : { kind, draft: (result as PipelineDraftChanged).draft };
-  return PipelineRecordMappingUtil.commandResultOf(outcome, (draft) => board.pipelineDraftDiffers(draft));
+  return PipelineRecordMappingUtil.commandResultOf(outcomeOf(kind, result as PipelineVersionApplied | PipelineDraftChanged), (draft) => board.pipelineDraftDiffers(draft));
 }
 
 const RUNTIME_COMMAND_KINDS: readonly RuntimeHephaestusCommand['kind'][] = ['hephaestus-stop', 'hephaestus-restart', 'talos-restart'];
@@ -183,21 +186,38 @@ function draftEditRequestOf(command: DraftEditCommand): PipelineDraftEditRequest
   };
 }
 
-/** The draft the edits leave unchecked, which a refusal's field path indexes into; `null` when the edits are refused before that. */
+/**
+ * The definition the edits make on the open draft, else on the applied version, else on forge's default, up to the first edit refused for
+ * what it made, so a refusal's field path indexes into it; `null` when an edit names a row that is not there.
+ */
 function editedDefinitionOf(command: DraftEditCommand, request: CommandRouteRequest): Readonly<PipelineDefinition> | null {
   try {
     const board = readingBoardOfContents(request.boardStore.reads.requireBoard());
-    return board.pipelineDraftAfterEdits(draftEditRequestOf(command), () => null, request.context.now().toISOString()).definition;
+    const draft = board.pipelineDraft();
+    const version = draft === null ? board.appliedPipelineVersion() : null;
+    const base = draft?.definition ?? version?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf();
+    const identifiersIssued = draft?.identifiersIssued ?? version?.identifiersIssued ?? NO_IDENTIFIERS_ISSUED;
+    return PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits(base, identifiersIssued, command.edits);
   } catch (thrown) {
     if (thrown instanceof OperationRefusal || refusalIsBoardRefusal(thrown)) return null;
     throw thrown;
   }
 }
 
-/** A refused edit of the draft names the row and the field it falls at, so a client shows it there. */
-function draftEditRefusedAnswerOf(refusal: OperationRefusal, command: DraftEditCommand, request: CommandRouteRequest): RouteAnswer {
+/** The stored draft "Update pipeline" judged, which its refusal's field path indexes into. */
+function storedDraftDefinitionOf(request: CommandRouteRequest): Readonly<PipelineDefinition> | null {
+  try {
+    return readingBoardOfContents(request.boardStore.reads.requireBoard()).pipelineDraft()?.definition ?? null;
+  } catch (thrown) {
+    if (thrown instanceof OperationRefusal || refusalIsBoardRefusal(thrown)) return null;
+    throw thrown;
+  }
+}
+
+/** A refused edit of the draft, or a refused "Update pipeline", names the row and the field it falls at, so a client shows it there. */
+function placedRefusalAnswerOf(refusal: OperationRefusal, refusedDefinitionOf: () => Readonly<PipelineDefinition> | null): RouteAnswer {
   const { detail } = refusal;
-  const place = detail?.kind === 'board-refusal' ? PipelineDraftRefusalMappingUtil.placeOf(detail.boardRefusal, () => editedDefinitionOf(command, request)) : null;
+  const place = detail?.kind === 'board-refusal' ? PipelineDraftRefusalMappingUtil.placeOf(detail.boardRefusal, refusedDefinitionOf) : null;
   if (place === null) return refusedAnswerOf(refusal);
   const document = RefusalDocumentUtil.refusalDocumentOf(refusal);
   return HephaestusServer.routeAnswerOf('refused', refusalBodyOf({ ...document, fields: { ...document.fields, place } }));
@@ -215,7 +235,7 @@ function draftEditCheckAnswerOf(command: ControlCommandOf<'pipeline-edit-check'>
     return appliedAnswerOf({ outcome: 'done', result });
   } catch (thrown) {
     const refusal = refusalIsBoardRefusal(thrown) ? new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: thrown.detail }) : thrown;
-    if (refusal instanceof OperationRefusal) return draftEditRefusedAnswerOf(refusal, command, request);
+    if (refusal instanceof OperationRefusal) return placedRefusalAnswerOf(refusal, () => editedDefinitionOf(command, request));
     throw thrown;
   }
 }
@@ -326,7 +346,8 @@ export async function answerControlCommand(body: unknown, request: CommandRouteR
     request.wake();
     return appliedAnswerOf({ outcome: written.outcome, result: resultOf(command, written.result, boardStore) });
   } catch (thrown) {
-    if (thrown instanceof OperationRefusal && command.kind === 'pipeline-edit') return draftEditRefusedAnswerOf(thrown, command, request);
+    if (thrown instanceof OperationRefusal && command.kind === 'pipeline-edit') return placedRefusalAnswerOf(thrown, () => editedDefinitionOf(command, request));
+    if (thrown instanceof OperationRefusal && command.kind === 'pipeline-update') return placedRefusalAnswerOf(thrown, () => storedDraftDefinitionOf(request));
     if (thrown instanceof OperationRefusal) return refusedAnswerOf(thrown);
     // An applier reading a field the body lacks fails on its shape, before anything was written.
     if (thrown instanceof TypeError) return MALFORMED;

@@ -17,6 +17,7 @@ import { createEventLogWriter }                           from '../../domain/tal
 import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
 import { FRESH_AGENT_CAUSE }                              from '../../domain/tracker-model/JobControls.ts';
+import { REVIEWED_WITHOUT_THE_CODE_CAUSE }                from '../../domain/tracker-model/constants/JobStates.ts';
 import { fakeAgentAdapter, fakeStartedLine }              from '../../testing/FakeAgentAdapter.ts';
 import { nativePlatformPorts }                            from '../../testing/NativePlatformPorts.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
@@ -113,7 +114,6 @@ function writeStaleGreenFacts(jobId: string): void {
     fullLogPath:         null,
     resume:              1,
     resumesAllowed:      2,
-    callBudget:          30,
     interruptedInstance: 0,
   }, 'expected 2, received 3');
 }
@@ -307,6 +307,37 @@ describe('the last worker of a ticket', () => {
       .toEqual({
         jobId: 'J3', kind: 'review', role: 're-reviewer', parentJobId: null
       });
+  });
+
+  test('is never a reviewer that had no snapshot of the code: the builder before it stays the last worker, and so gets the bring-up', () => {
+    const reviewedWithoutTheCode: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J2', fields: { outcome: 'reviewed', cause: REVIEWED_WITHOUT_THE_CODE_CAUSE, deniedPermissions: [] }
+    };
+    expect(JobResumption.lastWorkerOf([builderLaunch('J1'), ended('J1'), launched('J2'), reviewedWithoutTheCode], '001')).toMatchObject({ jobId: 'J1', kind: 'build' });
+  });
+
+  test('is never a reviewer without the code that ended at its bound before the review that held: the builder stays the last worker', () => {
+    const woundDown: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J2', fields: { outcome: 'wound-down', deniedPermissions: [] }
+    };
+    const reviewedWithoutTheCode: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J3', fields: { outcome: 'reviewed', cause: REVIEWED_WITHOUT_THE_CODE_CAUSE, deniedPermissions: [] }
+    };
+    const records = [builderLaunch('J1'), ended('J1'), launched('J2'), woundDown, launched('J3'), reviewedWithoutTheCode];
+
+    expect(JobResumption.lastWorkerOf(records, '001')).toMatchObject({ jobId: 'J1', kind: 'build' });
+  });
+
+  test('stays the reviewer that had the code when a re-reviewer without the code ends, at its bound and then as one without the code', () => {
+    const woundDown: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J3', fields: { outcome: 'wound-down', deniedPermissions: [] }
+    };
+    const reviewedWithoutTheCode: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J4', fields: { outcome: 'reviewed', cause: REVIEWED_WITHOUT_THE_CODE_CAUSE, deniedPermissions: [] }
+    };
+    const records = [builderLaunch('J1'), ended('J1'), launched('J2'), ended('J2'), reReviewerLaunch('J3'), woundDown, reReviewerLaunch('J4'), reviewedWithoutTheCode];
+
+    expect(JobResumption.lastWorkerOf(records, '001')).toMatchObject({ jobId: 'J2', kind: 'review', role: 'reviewer' });
   });
 
   test('is none while the ticket\'s workers still run, and for another ticket', () => {

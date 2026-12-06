@@ -10,11 +10,12 @@ import type { HeartbeatRecord }            from '../../adapters/heartbeat/@types
 import type { StartClassificationVerdict } from '../../adapters/presence/@types/StartClassificationVerdict.ts';
 import type { TalosRecord }                from '../../domain/talos/TalosRecord.ts';
 import type { InterruptionCause }          from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                   from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                      from '../../domain/tracker-model/Board.ts';
 import { INTERRUPTED_MERGE_HOLD }          from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
 import { LIFECYCLE_LIMITS }                from '../../shared/constants/LifecycleLimits.ts';
 import { boardFixture, ticketFixture }     from '../../testing/BoardFixtures.ts';
+import { verifiedDefinitionOf }            from '../../testing/PipelineRecordsOfDefinition.ts';
 import { CrashLog }                        from './CrashLog.ts';
 import {
   PresenceDocumentAssembly,
@@ -25,9 +26,7 @@ import {
 
 const AT = '2026-11-19T02:15:00+01:00';
 
-const VERIFIED_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-};
+const VERIFIED_PIPELINE: PipelineDefinition = verifiedDefinitionOf({ reviewPhaseIsOn: true });
 
 const SERVING_GENERATION = 5;
 
@@ -106,8 +105,8 @@ function crashLogRecordOf(overrides: Partial<CrashLogRecord> = {}): CrashLogReco
 
 function boardWithTickets(tickets: readonly { id: string; hold?: string }[]): Board {
   return boardFixture({
-    tickets:  tickets.map((ticket) => ticketFixture({ ...ticket, status: 'in-progress' })),
-    pipeline: VERIFIED_PIPELINE,
+    tickets:    tickets.map((ticket) => ticketFixture({ ...ticket, status: 'in-progress' })),
+    definition: VERIFIED_PIPELINE,
   }).board;
 }
 

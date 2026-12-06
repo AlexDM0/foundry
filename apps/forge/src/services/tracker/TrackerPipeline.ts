@@ -10,7 +10,6 @@ import type { JournaledFile }                                                   
 import { createLogFileWriter }                                                                     from '../../adapters/log/LogFileWriter.ts';
 import { createLogRecordCollector }                                                                from '../../adapters/log/LogRecordCollector.ts';
 import { BoardSettingsFileWriter }                                                                 from '../../adapters/pipeline/BoardSettingsFileWriter.ts';
-import { ConstitutionSourcesFile }                                                                 from '../../adapters/pipeline/ConstitutionSourcesFile.ts';
 import { GateProfilesFile }                                                                        from '../../adapters/pipeline/GateProfilesFile.ts';
 import { PipelineDraftFileWriter }                                                                 from '../../adapters/pipeline/PipelineDraftFileWriter.ts';
 import { PipelineSetupFile }                                                                       from '../../adapters/pipeline/PipelineSetupFile.ts';
@@ -148,8 +147,6 @@ function plannedHoldOf(
 
   const files: JournaledFile[] = [written(layout.progressRecordPath, createProgressFileWriter(layout.progressRecordPath).contentsOf(contents.progress))];
   files.push(...pipelineRecordFilesOf(workspace, movesPipelineRecordWrites));
-  const sourcesWrite = board.constitutionSourcesWrite();
-  if (sourcesWrite.write === 'sources') files.push(written(layout.constitutionSourcesRecordPath, ConstitutionSourcesFile.contentsOf(sourcesWrite.sources)));
   for (const ticket of board.changedTickets()) files.push(written(records.storedTicketLocationOf(ticket.frontmatter.id), TicketStateFile.contentsOf(ticket)));
   const epicFileWriter = createEpicFileWriter();
   for (const epic of board.changedEpics()) {
