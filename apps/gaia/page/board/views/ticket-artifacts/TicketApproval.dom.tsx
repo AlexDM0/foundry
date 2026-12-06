@@ -190,6 +190,20 @@ describe('a ticket at an approval', () => {
       boardCommandVersion: COMMAND_VERSION, kind: 'artifact-findings-send', ticketId: ARTIFACTS_TICKET_ID, fileName: 'plan.md', text: 'The cap should be 15 minutes.',
     }]);
   });
+
+  test('a refused "Send findings" shows forge\'s sentence beside it and keeps the findings', async () => {
+    const refusal = 'Ticket #142 waits at no approval, so the findings were not sent. Nothing was written.';
+    const { controls } = await renderApproval('waiting');
+    controls.answerWith({ verdict: 'refused', refusal });
+    await clickSettled(screen.getByRole('button', { name: 'Send findings to the planner' }));
+    const group = screen.getByRole('group', { name: 'Send findings to the planner' });
+    act(() => {
+      fireEvent.change(within(group).getByRole('textbox', { name: 'Findings' }), { target: { value: 'The cap should be 15 minutes.' } });
+    });
+    await clickSettled(within(group).getByRole('button', { name: 'Send findings' }));
+    expect(within(group).getByText(refusal)).toBeDefined();
+    expect((within(group).getByRole('textbox', { name: 'Findings' }) as HTMLTextAreaElement).value).toBe('The cap should be 15 minutes.');
+  });
 });
 
 describe('a file whose version changed while the page stood open', () => {

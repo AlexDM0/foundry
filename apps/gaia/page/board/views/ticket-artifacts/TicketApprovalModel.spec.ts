@@ -161,6 +161,18 @@ describe('a file whose version changed while the screen stood open', () => {
     expect(model.signOffAll?.map((signOff) => signOff.file)).toEqual(['illustration-1.html', 'illustration-2.html']);
   });
 
+  test('leaves "Sign off all" nothing to send, and says why, where each file still open changed', () => {
+    const approval = ticketApprovalOf('changed-while-open');
+    const othersSigned = {
+      ...approval,
+      files: approval.files.map((file) => (file.subject.kind === 'artifact' && file.subject.fileName === 'test-criteria.md'
+        ? file
+        : { ...file, standing: 'signed-off' as const, signedVersion: file.currentVersion })),
+    };
+    const model = modelOf('changed-while-open', { 'test-criteria.md': TICKET_APPROVAL_VERSIONS.criteriaAgain }, othersSigned);
+    expect([model?.signOffAll, model?.signOffAllReason]).toEqual([null, 'Each file still open changed: look at it and sign it off by itself']);
+  });
+
   test('says nothing of a version first shown as it is', () => {
     const criteria = rowOf(shownModelOf('changed-while-open', { 'test-criteria.md': TICKET_APPROVAL_VERSIONS.criteriaChangedWhileOpen }), 'test-criteria.md');
     expect(criteria.changedWhileOpen).toBe(false);
@@ -170,7 +182,9 @@ describe('a file whose version changed while the screen stood open', () => {
 describe('every file signed off', () => {
   test('goes on to Build, counts every file, offers no sign-off and leaves "Sign off all" nothing to send', () => {
     const model = shownModelOf('every-file-signed');
-    expect([model.tagText, model.signedCountText, model.everyFileSigned, model.signOffAll]).toEqual(['Going on to Build', '4 of 4 signed off', true, null]);
+    expect([model.tagText, model.signedCountText, model.everyFileSigned, model.signOffAll, model.signOffAllReason]).toEqual([
+      'Going on to Build', '4 of 4 signed off', true, null, 'Every file is signed off',
+    ]);
     expect(rowsOf(model.mustSignOff).map((row) => row.signOff)).toEqual([null, null, null, null]);
   });
 });
