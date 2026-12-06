@@ -17,3 +17,6 @@ at a hook point needed it; each item says why and proposes the owner of the file
    Proposed owner: none in stage 4; 6.E with the ticket's current step.
 5. `src/testing/BoardFixtures.ts`: `ticketPipelineViewFixture`, and `boardFixture` takes `hookPointHooks` and
    `storedLogRecords`. Proposed owner: the next package that changes it.
+6. `src/services/hephaestus/testing/AirlocksHarness.ts`: it takes the hook point lists a spec sets (`hookPointLists`),
+   so `StaleGreenRegates.spec.ts` can enter a hook point during a regate. Proposed owner: the next package that changes
+   the Airlocks.
