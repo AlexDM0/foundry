@@ -654,14 +654,15 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   each step's Details; "Used by" read from the steps' Context; PD4 to PD7, PD17 to PD20, PD30 and PE12 painted in both themes. Stage
   5's items 23 to 25: changes drawn in Code and Split, the editing agent's own Flint habitat, Staging smoke's no offering the red's
   accept. Readings in [`run-readings.md`](run-readings.md), "6.F"; lines in `lines/6-F-to-6-J.md`, `6-F-to-6-O.md` and
-  `6-F-unowned.md`; a step's "Instructions" came with 6.J.
+  `6-F-unowned.md`; a step's "Instructions" came with 6.J. Reviewed again at `8c1ac3688` on the stage's merged work
+  (`reviews/6-F.md`, second pass): no defect found; `bun run verify:gaia` green.
 - 6.L Contract and Gaia's server, the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-L`, cut after 6.E
   and 6.H. Forge 7.4 serves, in the board's `pipelineRecord`, each applied gate's typical time and red count over its newest 30
   runs, or its benchmark before any run (`gateStatistics`), and `prepareStepsRun`, that each prepare step runs once per worktree and
   again after each merge of the main line; each profile run names its gate by `gateId`. Gaia 4.17 reads them; contracts 7.4.0;
   Gaia's forge recordings retaken at 7.4, the board's with a benchmark in the statistics. Readings in
-  [`run-readings.md`](run-readings.md), "6.L"; lines in `lines/6-L-to-6-I.md` and `lines/6-L-unowned.md`. Open: no prepare step's
-  typical time is served (a line to 6.C).
+  [`run-readings.md`](run-readings.md), "6.L"; lines in `lines/6-L-to-6-I.md` and `lines/6-L-unowned.md`. Reviewed again after stage 8: the
+  contract's and the API reference's words on the gates' statistics name the setup draft's gates forge 7.7 serves (`reviews/6-L.md`, R2-1).
 - 6.M Copies of instructions in the draft: built on `claude/forge-context-pipeline-eb2941-6-M`, cut after 6.A and 6.D.
   `copy-instructions` and `return-instructions-to-default`, edits of `pipeline-edit` for the six `CopyableAgentStep`s
   only (any other step malformed at the command), each one change: a copy holds today's installed default and its

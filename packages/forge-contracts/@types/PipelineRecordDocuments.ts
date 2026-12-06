@@ -526,7 +526,7 @@ export interface HookRulesDocument {
 /** Where a gate's statistics come from: its runs, before any run its benchmark, or neither yet. From forge 7.4. */
 export type GateStatisticsSourceDocument = 'runs' | 'benchmark' | 'none';
 
-/** One gate of the applied version over its newest runs; a run that could not run counts for nothing. From forge 7.4. */
+/** One gate over its newest runs, or a gate of the setup's draft over its benchmark; a run that could not run counts for nothing. From forge 7.4. */
 export interface GateStatisticsDocument {
   readonly gateId:              GateIdDocument;
   readonly source:              GateStatisticsSourceDocument;
@@ -536,7 +536,10 @@ export interface GateStatisticsDocument {
   readonly runsCounted:         number;
 }
 
-/** Each gate of the applied version in its order, none with no version applied, and how many newest runs a gate's figures read. From forge 7.4. */
+/**
+ * Each gate of the applied version in its order, from forge 7.7 then each gate of the setup's draft the applied version lacks, and how many
+ * newest runs a gate's figures read. From forge 7.4.
+ */
 export interface GatesStatisticsDocument {
   readonly runsCountedAtMost: number;
   readonly gates:             readonly GateStatisticsDocument[];

@@ -194,7 +194,8 @@ setup walks five steps, `billing`, `research`, `constitution`, `pipeline` and `a
 `leftAt` and `agentNotFound`; beside it `continueHold`, the hold of the current step's Continue that the page words, `billingKey`, the
 billing key's variable and whether it is set, and `apply`, the paths Apply commits and the storage the setup's draft names; a draft
 change's row of a board artifact (`{kind: 'artifact', artifact}`) and the draft's `artifactAgent`, the pipeline agent beside a board
-artifact; each forge's `pipeline` on the fleet document, read from its monitor alone; and the commands `pipeline-setup-start` with no
+artifact; in `gateStatistics`, after the applied version's gates, each gate of the setup's draft that the applied version lacks; each
+forge's `pipeline` on the fleet document, read from its monitor alone; and the commands `pipeline-setup-start` with no
 agent, `pipeline-setup-step` with the move `open` and `pipeline-document-agent-start`, `-message`, `-writes` and `-proposal`, relayed as
 the forge's. No route and no page contract version changes. Gaia 4.21 reads forge 7.8, drops what it retired and raises its minimum
 supported to 4.21, after the raise to 4.16 that dropped the route of a ticket's spec and plan, whose page contract `gaiaTicketDocuments`
