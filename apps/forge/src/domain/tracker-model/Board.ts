@@ -492,7 +492,7 @@ export class Board {
     );
     this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves, this.hookPointMoves);
     this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.codeApprovalMoves, this.hookPointMoves);
-    this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules);
+    this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules, this.hookPointMoves);
     this.incidentMoves      = new IncidentMoves({
       records:        this.records,
       incidentRules:  this.incidentRules,

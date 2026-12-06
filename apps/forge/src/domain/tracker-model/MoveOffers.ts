@@ -8,6 +8,7 @@ import type { Job }                                     from './@types/Job.ts';
 import type { Ticket, TicketPriority }                  from './@types/Ticket.ts';
 import type { BoardRecords }                            from './BoardRecords.ts';
 import { APPROVE_THE_CODE_STEP_KEY }                    from './CodeApprovals.ts';
+import type { HookPointMoves }                          from './HookPointMoves.ts';
 import type { Jobs }                                    from './Jobs.ts';
 import type { TicketMoves }                             from './TicketMoves.ts';
 import type { JobStopHoldMode }                         from './constants/JobStopHolds.ts';
@@ -80,6 +81,7 @@ export class MoveOffers {
     private readonly records: BoardRecords,
     private readonly ticketMoves: TicketMoves,
     private readonly jobRules: Jobs,
+    private readonly hookPointMoves: HookPointMoves,
   ) {}
 
   /** The live job working on the ticket; delivering it by hand is refused while one is. */
@@ -92,10 +94,6 @@ export class MoveOffers {
     const priorityChoices = TicketSettingRuleUtil.priorityChoicesOf(ticket.frontmatter);
     const openKinds       = this.openTicketKindsOf(ticket, priorityChoices);
     return { kinds: TICKET_OFFER_KINDS.filter((kind) => openKinds[kind]), priorityChoices };
-  }
-
-  private ticketWaitsAtAHookPoint(ticketId: string): boolean {
-    return this.records.ticketRecordById(ticketId)?.frontmatter.hookPoint !== undefined;
   }
 
   /**
@@ -122,7 +120,7 @@ export class MoveOffers {
     const { id: ticketId, status } = ticket.frontmatter;
     const deliveryByHandIsOpen = this.liveJobOfTicket(ticketId) === undefined && TicketMoveUtil.moveVerdictOf(ticketId, status, 'delivered', false).verdict === 'open';
     return {
-      'ticket-ready':           this.ticketMoves.userReadyIsOpenTo(ticket) && !this.ticketWaitsAtAHookPoint(ticketId),
+      'ticket-ready':           this.ticketMoves.userReadyIsOpenTo(ticket) && !this.hookPointMoves.ticketIsAtAHookPoint(ticketId),
       'ticket-hold':            TicketSettingRuleUtil.holdRefusalOf(ticket.frontmatter, 'hold') === null,
       'ticket-unhold':          TicketSettingRuleUtil.holdRefusalOf(ticket.frontmatter, 'unhold') === null,
       // A park lifts any hold and holds the ticket parked, so it takes every ticket whose hold can change.
