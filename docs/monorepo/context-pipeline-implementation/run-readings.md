@@ -1784,6 +1784,12 @@ here: the package, the question, the options, the reading built, and why.
   cut names. Built: `RecordedGit.ts`, as part of the git recording 5.H owns first. Why: a step's `answeredAs` is typed by
   `GIT_CALL_SHAPES`, and a second list would be a second reference for one recording; the file goes to the git
   recording's next owners (`lines/5-H-unowned.md`).
+- **Where a hook done by User records User's run** (review 5.H-N0-12 of the note). Options: at every hook point; only
+  at the hook points that hold the ticket's code, after the build, after the review and after Approve the code; not
+  at all. Reading: the second. Why: B19 records each step that can change the code; before the build no branch exists,
+  and after the merge the code is on the main line [116], so a run there changes no code of the ticket and adds a start
+  and an end with no commit. Built so far: at every halt (5.I's reading "A hook done by User"); `lines/5-H-unowned.md`
+  item 3 hands the change.
 
 ## 5.E
 
