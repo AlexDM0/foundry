@@ -1,6 +1,6 @@
 /**
  * The gutter's signs of a change: an added and a changed line each carry their own sign, a changed line keeps what it was, and a removal
- * stands on the line it falls after, sharing a line that has a sign already.
+ * stands on the line it falls after, or on the first line as before it, sharing a line that has a sign already.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -18,6 +18,10 @@ describe('the gutter\'s signs of a change', () => {
 
   test('a removal stands on the line before it', () => {
     expect(signsBetween('a\nb\nc\n', 'a\nc\n')).toEqual([[1, '−', 'Removed after this line: b']]);
+  });
+
+  test('a removal of the file\'s first lines stands on the first line as before it', () => {
+    expect(signsBetween('a\nb\nc\n', 'b\nc\n')).toEqual([[1, '−', 'Removed before this line: a']]);
   });
 
   test('a removal on a changed line is told in that line\'s words', () => {
