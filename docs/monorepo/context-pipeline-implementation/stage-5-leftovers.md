@@ -118,3 +118,53 @@ the one that package proposed, or the stage that owns the files next.
   behaviour is covered by unit specs (5.D). Owner if wanted: **9.C**.
 - One recording run of 5.J saw `~/.gaia/browser-profile/.../Network Persistent State` change; that was a Gaia running
   on the machine, not a spec.
+
+## Stage 5 sent again on 6 December
+
+The restart that sent stages 3 and 4 again also sent every package of stage 5. Each took a second review of its
+decisions and its code (`reviews/5-A.md` to `reviews/5-O.md`) and was merged again in the cut's order, `c7d123c32`
+(5.E) to `544fa5c3c` (5.I); 5.A had no new commit. What changed: 5.D starts no turn of a held ticket's document agent
+from a queued message; 5.B refuses a sign-off at a document's approval where its approve is refused, and the ready of a
+held ticket at ticket review; 5.C refuses the accept of a red at any standing but a no; 5.K reads a ticket's file's
+approval and its maker's name from the ticket's own pipeline and pins the editor's Comments button; 5.L's removal of the
+event broker's documents announce was reverted, since 5.L does not own the broker; 5.M says why Sign off all is disabled
+where each open file changed and pins a refused Send findings; 5.F's dialog spec presses an approval's switch; 5.I's
+sweep passes over a held ticket when it asks the code again, and refuses a merged head git cannot read; 5.G and 5.H
+corrected their notes against the built code. 5.A, 5.E, 5.H, 5.J, 5.N and 5.O found no new defect in their code.
+
+The checks at this close, at `544fa5c3c`:
+
+- `bun install --frozen-lockfile`: no changes.
+- `bun run verify` at the root: green, 19 of 19.
+- `cd apps/forge && bun run verify:integration`: green, 895 pass, 1 skip (the network-outage session, the owner's gate G1), 0 fail, in 329
+  seconds. No fix was needed.
+
+What the packages' reports of this pass name as open, each with its owner:
+
+27. **A held ticket at the approval of the code** [182] (`lines/5-G-unowned.md` item 10, from `lines/5-G-to-5-B.md`
+    item 16): `code review-as-it-is`, `bring-up` and `bring-up-abandon` are not refused for a held ticket, the
+    Playbook's `start-code-review` does not pass over it, and `AirlockClaims.mergeCandidatesOf` does not leave it out.
+    The sweep's ask again of a held ticket (`lines/5-G-to-5-I.md` item 6) is closed: 5.I's second review built it.
+    `lines/5-G-to-5-B.md` item 15, one control that signs all open files at Approve the code [80], is open with it.
+    Owner: **stage 9's close**, as 5.G proposed, since the files' stage 9 owners (9.H, 9.Q, 9.J, 9.A) are merged.
+28. **User's run at a hook done by User only where it holds the code** (`lines/5-H-unowned.md` item 3):
+    `Board.startPersonRunsAtSignOffHooks` starts a `person` run at every halt, with a null commit before the build; the
+    reviewed reading records one only after the build, after the review and after Approve the code. 5.H proposed this
+    close; it is a change of `Board.ts` and its spec, which stage 9's owners of `Board.ts` have merged. Owner: **stage
+    9's close**, with item 27.
+29. **The board document's record of a ticket carries its recorded commits** (`lines/5-I-to-5-N.md` item 2): no field
+    carries the `commit-recorded` entries of `meta.json`, so Gaia cannot draw them where it draws the ticket's runs.
+    It is a field of the contract, whose stage 9 owner (9.E) is merged. Owner: **stage 9's close**, which builds it or
+    lists it as after the run.
+30. **5.D's README line** still named 5.B's two open items: corrected at this close; the effect reader is gone (closed
+    above) and a session of any markdown file is item 1.
+31. **The lines to other packages**: `lines/5-E-to-5-F.md`, `5-E-unowned.md`, `5-F-to-5-K.md`, `5-F-unowned.md`,
+    `5-J-unowned.md` (item 1 is item 2 above), `5-K-to-5-M.md` (item 2, the sign-off of the spec and the plan on
+    `ticket-sign-off`, built by 5.M), `5-K-unowned.md` (the interim documents route, item 17 above), `5-L-to-5-I.md`
+    (item 1, closed: forge sends `sign-off` since 5.I), `5-J-to-5-L.md` item 2, `5-M-to-5-O.md`, `5-M-unowned.md`,
+    `5-O-unowned.md`, `5-B-to-5-C.md` items 4 to 6 and `5-B-unowned.md` item 5 (item 8 above) keep the owners items 1
+    to 26 and `cut-stage-9.md` section 4 give them. This pass changed none of them.
+32. **The `5-A` to `5-O` worktrees and branches** are fully merged again. Owner: the run's clean-up, `continuation.md`
+    section 6.
+33. **The work that is left** is stage 9's, as `continuation.md` section 3 lists it: 9.M, then 9.P, then stage 9's
+    close with items 27 to 29. Owner: **stage 9**.

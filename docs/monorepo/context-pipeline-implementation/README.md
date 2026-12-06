@@ -28,7 +28,9 @@ changes nothing above: resume in stage 9 with 9.M.
 The same restart then cut stage 5 again. `cut-stage-5.md` is kept as it was committed (`d5c94202c`, with decision 183
 in 5.G and 5.I and the dependency graph of its section 2): the draft cut's branch was merged before (`1d40b41ae`), every
 branch `claude/forge-context-pipeline-eb2941-5-A` to `-5-O` is fully merged, and what stage 5 left has its owner in
-`stage-5-leftovers.md`. It changes nothing above: resume in stage 9 with 9.M.
+`stage-5-leftovers.md`. The second pass of 5.A to 5.O reviewed each package again and merged its small fixes
+(`c7d123c32` to `544fa5c3c`), checked green (`stage-5-leftovers.md`, items 27 to 33); its three new forge and contract
+items go to stage 9's close. It changes nothing above: resume in stage 9 with 9.M.
 
 ## Status
 
@@ -396,9 +398,9 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   again (`stage-4-leftovers.md` items 3, 7, 10). `INSTALL_VERSION` 56 with both frozen tables and the install recording
   retaken; `bun run verify:forge` green. Readings in [`run-readings.md`](run-readings.md), "5.D"; lines in
   [`lines/5-D-to-5-B.md`](lines/5-D-to-5-B.md), [`lines/5-D-to-5-J.md`](lines/5-D-to-5-J.md) and
-  [`lines/5-D-unowned.md`](lines/5-D-unowned.md). Open, 5.B's at S5-B: the job's type for a session of a file that is
-  no spec or plan and the Ticket step's agent's role, so their messages start a turn; the effect reader's service, job
-  kind, launch and role.
+  [`lines/5-D-unowned.md`](lines/5-D-unowned.md). 5.B removed the effect reader's service, job kind, launch and role;
+  the job's type for a session of a file that is no spec or plan, and the Ticket step's agent's role, are open with
+  their owner in `stage-5-leftovers.md` item 1.
 - 5.G The bring-up, and `merging-main` gone: built on `claude/forge-context-pipeline-eb2941-5-G`, on
   [`5G-approval-of-the-code.md`](5G-approval-of-the-code.md). A passing review and a gated build end their job and merge
   nothing unasked; no job enters `merging-main` (kept in `JOB_STATES` until 9.A, a stored job in it refused), and

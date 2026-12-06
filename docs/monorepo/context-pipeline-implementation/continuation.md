@@ -63,7 +63,8 @@ Stage 9 (`cut-stage-9.md`) has 17 packages. Two are left, in this order:
 2. **9.P, the by-eye pass closed** (`cut-stage-9.md`, 9.P), after 9.M is merged: the lines 9.D and 9.M wrote for each
    other's files, the complete deviations list in `apps/gaia/docs/design/pipeline.md`, each changed screen painted again.
 
-Then stage 9's close: `bun run verify`, `verify:integration`, `stage-9-leftovers.md`, the README, and the run is done.
+Then stage 9's close: `bun run verify`, `verify:integration`, `stage-9-leftovers.md` (with `stage-5-leftovers.md` items 27
+to 29, which stage 5's second pass gave it), the README, and the run is done.
 
 **Why it was slow overnight.** From 00:18 to 07:29 (local time) 9.M's builder waited on a permission prompt for access
 to the evidence folder, `.claude/.evidence/` of the main checkout, which lies outside the package's worktree; nobody
