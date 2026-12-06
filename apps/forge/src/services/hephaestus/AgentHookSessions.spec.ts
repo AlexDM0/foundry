@@ -3,8 +3,8 @@
  * verdict through its own Customs column; nothing a read-only hook writes reaches the ticket's worktree, and a hook that may change the
  * code works there instead, but only from the code handed over.
  */
-import { mkdirSync }  from 'node:fs';
-import path, { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path, { join }               from 'node:path';
 
 import {
   afterEach,
@@ -30,12 +30,17 @@ import { branchNamesOf }                                               from '../
 import { WorktreesFolder }                                             from '../../shared/WorktreesFolder.ts';
 import { boardFixture, ticketFixture, type BoardFixture }              from '../../testing/BoardFixtures.ts';
 import { fakeAgentAdapter, fakeAssistantTurnLine, fakeResultLine }     from '../../testing/FakeAgentAdapter.ts';
+import { useRecordedGit }                                              from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }              from '../../testing/ScratchWorkspace.ts';
 import { workspacePathsFor }                                           from '../tracker/Workspace.ts';
 import { AgentHookSessions, type AgentHookRun, type AgentHookReading } from './AgentHookSessions.ts';
+import { jobFolderIn }                                                 from './HephaestusFiles.ts';
 
 const AT = '2026-12-04T10:00:00+01:00';
 const TICKET_ID = '001';
+
+/** The start a run's launch records in its job folder, which Customs reads back. */
+const HOOK_AGENT_START_FILE = 'hook-agent-start.json';
 
 const NO_CODE_RUN: AgentHookRun = {
   hookId:            'hook-1',
@@ -352,5 +357,25 @@ describe('a hook that may change the code', () => {
     const onASnapshot = hookRunWorldOf({ version: versionWithHooks({ 'after-the-build': [snapshotHook] }), ticket: { status: 'in-progress' } });
     onASnapshot.board.enterHookPoint(TICKET_ID, { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(HANDED_OVER_COMMIT) }, HOOK_RUN_AT);
     expect(onASnapshot.board.waitMayChangeTheCode(TICKET_ID)).toBe(false);
+  });
+});
+
+describe('the worktree of a hook that may change the code, after a pass', () => {
+  useRecordedGit();
+
+  test('is left alone once the first launch recorded its start, though its start event has not moved the run out of launching yet', () => {
+    const world = hookRunWorldOf({ version: versionWithHooks({ 'after-the-build': [agentHookOf('hook-1', { codeAccess: 'worktree' })] }), ticket: { status: 'in-progress' } });
+    world.board.enterHookPoint(TICKET_ID, { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(HANDED_OVER_COMMIT) }, HOOK_RUN_AT);
+    world.follow();
+    const run = world.board.jobs().find((job) => job.kind === 'agent-hook');
+    expect(run).toMatchObject({ state: 'launching', childInstance: 1 });
+    const workspace = workspacePathsFor(scratchRoot());
+    mkdirSync(WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, TICKET_ID), { recursive: true });
+    const jobFolder = jobFolderIn(workspace.trackerDirectory, run?.id ?? '');
+    mkdirSync(jobFolder, { recursive: true });
+    writeFileSync(join(jobFolder, HOOK_AGENT_START_FILE), '{}');
+
+    // Any git call has no recorded answer and fails the case: the worktree is neither read nor put back.
+    AgentHookSessions.restoreWorktreesAtHandedOverCode(world.board, workspace);
   });
 });
