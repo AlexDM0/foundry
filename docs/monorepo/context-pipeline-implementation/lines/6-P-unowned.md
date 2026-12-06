@@ -19,3 +19,13 @@ Paths are from `apps/forge/`. Each item names the owner it proposes.
    owner: 9.A.
 4. **`src/services/hephaestus/RunContextFiles.ts`** (`readingRowOf`, 6.G's): the agent of a file that is no spec or plan
    reads no row's files; the editing agent of a hook's file could read the files its hook read. Proposed owner: 6.G.
+5. **`src/services/control/Bouncer.ts`** (`DOCUMENT_AGENT_ROLES`, 9.H's): a second list of the four document agents'
+   roles beside `DOCUMENT_AGENT_ROLES` in `utils/DocumentAgentJobUtil.ts`. Read the role through `DocumentAgentJobUtil`
+   (for example an exported `roleIsADocumentAgentRole`), so a new file agent's role is named once. Proposed owner:
+   stage 9's close, since 9.A, the file's last look, is merged with the list still there.
+6. **`src/services/hephaestus/LaunchFacts.ts`** with **`DocumentAgentSessions.ts`** (`conversationOf`): after User's
+   Clear, a later Compact gives the next agent every message and proposal of the file's session, also those from before
+   the Clear, which the cleared agent's successor never had. Give it only what the agents since the newest Clear took:
+   the messages after the delivery base of the first agent launched after it (its job folder's launch file, so
+   `documentAgentFactsOf` needs the tracker directory from `LaunchFacts.ts`) and the proposals of those agents' jobs.
+   Proposed owner: stage 9's close.

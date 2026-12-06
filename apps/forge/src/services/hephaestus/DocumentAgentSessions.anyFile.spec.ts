@@ -1,7 +1,7 @@
 /**
  * The session of a file that is no spec or plan, as Hephaestus runs its agent: the first message's facts name the file, an idle agent takes
  * the file's oldest queued message as its next turn and its line names the file, it waits while the file stands at its step and ends closed
- * once the file is past it, and Compact and Clear end it replaced. A hook's offer, told to User, is never delivered.
+ * once the file is past it, and Compact and Clear end it replaced. A hook's offer, told to User, is never delivered, nor given to a successor.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { join }                      from 'node:path';
@@ -185,4 +185,21 @@ describe('the end of a file\'s agent', () => {
       expect(session.world.board.artifactSessions().agentSessionOf('001', 'ticket.md')?.freshStart).toBeUndefined();
     }
   );
+
+  test('after a Compact of a hook\'s file\'s agent, its successor is given what the agent took, and neither the hook\'s offer nor its notice to User', async () => {
+    const session = hookFileSession();
+    const sessions = session.world.board.artifactSessions();
+    sessions.comment('001', HOOK_FILE, null, 'Name the owner.', HOOK_RUN_AT);
+    const agent = runningAgentOf(session);
+    DocumentAgentSessions.deliverWhenIdle(session.world.board, idleReadingOf(agent), session.trackerDirectory, [], HOOK_RUN_AT);
+    const offer = { version: 'hook two', byteCount: 5, deliveredBy: { kind: 'script' as const, rowId: 'hook-1', runIdentity: 'J8' } };
+    sessions.offerHookVersion('001', HOOK_FILE, { offer, summary: 'hook-1 made it anew', notice: 'Example notice' }, HOOK_RUN_AT);
+    session.world.board.startAgentOfFileAfresh('001', HOOK_FILE, 'compact', HOOK_RUN_AT);
+    DocumentAgentSessions.settleEndedSessions(session.world.board, session.trackerDirectory, [agent.id], HOOK_RUN_AT);
+
+    const { job: successor } = session.world.board.launchJob({
+      kind: 'document-agent', role: 'editing-agent', ticketIds: ['001'], parentJobId: null, attempt: 1, target: null, fileName: HOOK_FILE
+    }, HOOK_RUN_AT);
+    expect(DocumentAgentSessions.documentAgentFactsOf(session.world.board, successor)?.conversation).toEqual([{ from: 'person', text: 'Name the owner.' }]);
+  });
 });

@@ -647,7 +647,11 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   [`run-readings.md`](run-readings.md), "6.P"; lines to 6.G, 6.N, 6.C and
   [`lines/6-P-unowned.md`](lines/6-P-unowned.md). `bun run verify:forge` and `verify:gaia` green; the frozen route spec
   held in twenty separate runs. Open: a file agent that is no spec's or plan's changes nothing of its file yet (unowned
-  items 1 and 2); its DrivePass end to end waits for 6.C's git shape (`lines/6-P-to-6-C.md` item 1).
+  items 1 and 2); its DrivePass end to end waits for 6.C's git shape (`lines/6-P-to-6-C.md` item 1). Reviewed again
+  after the stage's close ([`reviews/6-P.md`](reviews/6-P.md), 6.P-R2-1 and 6.P-R2-2): every line of 6.P is taken (the
+  file agent's moves by 9.H, its DrivePass turn on `ticket.md` by 9.N); a compacted file agent's successor no longer gets a
+  hook's offer as its own nor the notice to User; `Bouncer.ts`'s second list of the roles is unowned item 5, and a
+  Compact after a Clear giving the pre-Clear conversation is item 6, both for stage 9's close (6.P-D7, 6.P-D8).
 - 6.F Gaia, the steps: built on `claude/forge-context-pipeline-eb2941-6-F`, cut after 6.E. "Edit step" for Spec, Ticket, Plan, Builder,
   Reviewer and Re-review (`dialogs/steps/`): Context with "Add context" offering files delivered before the step, the bound with its
   warning over 200 turns, "A snapshot of the code" on the reviewers, Re-review's threshold, "How the plan is made" on Plan alone;
@@ -677,7 +681,9 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   [`run-readings.md`](run-readings.md), "6.M"; lines in `lines/6-M-to-6-K.md`, `6-M-to-6-C.md`, `6-M-to-6-G.md` and
   `6-M-unowned.md`. Open: the launch's reading of a copy committed while the main checkout is elsewhere, and one list
   of the copies' file names (6.G); the contract and Gaia (6.K); the rule file's sentences and the recording of a
-  removal (6.C); `docs/glossary.md` (unowned).
+  removal (6.C); `docs/glossary.md` (unowned). Reviewed again at `444c618d1` on the stage's merged work
+  (`reviews/6-M.md`, second pass): a spec now holds that an update of a written main line copy commits the copy alone
+  and leaves its origin; the opens above were since closed by 6.G, 6.K, 6.C and the stage 9 packages.
 - 6.G Agent steps at launch: built on `claude/forge-context-pipeline-eb2941-6-G`, cut after 6.D and 6.P. Each step's agent,
   the Ticket step's included, launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`): its model
   and effort, its Context (the files and the constitution it names, an entry only the route not taken delivers dormant)
