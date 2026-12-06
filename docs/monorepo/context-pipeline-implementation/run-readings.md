@@ -1758,8 +1758,17 @@ here: the package, the question, the options, the reading built, and why.
   `dropKeptCommitsOf`. Why: every filing starts a record, so the first runs git at every filing and `clear`, in flows
   whose recorded git 5.H does not own; dropping before the record goes leaves, after any crash, either the record
   (whose next `clear` or refiling drops its refs) or neither, and a drop git refuses keeps the record as a leftover
-  the next filing of its number drops and removes, so no ref outlives its record. A refiled leftover's refs go before
-  the hold, as its record does (2.A); a drop refused there cannot keep the record, which the filing replaces.
+  the next filing of its number drops and removes, so no ref outlives its record but in the next reading's case. A
+  refiled leftover's refs go before the hold, as its record does (2.A); a drop refused there cannot keep the record,
+  which the filing replaces (the next reading).
+- **A drop git refuses at a refiling** (review 5.H-D8). The leftover's record goes and the new one replaces it, so its
+  refs stay under the number's prefix; the next drop of that number's record takes them only where that record names a
+  commit, since a record read whole that names none is removed without asking git. Options: go on with the filing and
+  leave those refs until a later drop of the number or the person; refuse the filing until git drops them; ask git at
+  every removal whatever the record names. Built: the first. Why: it needs git to refuse a ref's delete twice for one
+  number, which is a broken repository the person mends; refusing would stop `ticket add` over a local ref that holds
+  only objects and is never pushed, and asking git at every removal adds a call to every `clear` and filing in flows
+  whose recorded git and frozen route 5.H does not own.
 - **A commit that is no full object name, handed to `recordCommit`.** Options: refuse the change; write it as given;
   write `null`. Built: `null`. Why: the ingestion refuses anything but 40 or 64 lower-case hex digits, so a written
   `''` or short name would hold the ticket; a refusal would refuse the whole hold over a fact for later analysis; the
@@ -1784,6 +1793,12 @@ here: the package, the question, the options, the reading built, and why.
   cut names. Built: `RecordedGit.ts`, as part of the git recording 5.H owns first. Why: a step's `answeredAs` is typed by
   `GIT_CALL_SHAPES`, and a second list would be a second reference for one recording; the file goes to the git
   recording's next owners (`lines/5-H-unowned.md`).
+- **Where a hook done by User records User's run** (review 5.H-N0-12 of the note). Options: at every hook point; only
+  at the hook points that hold the ticket's code, after the build, after the review and after Approve the code; not
+  at all. Reading: the second. Why: B19 records each step that can change the code; before the build no branch exists,
+  and after the merge the code is on the main line [116], so a run there changes no code of the ticket and adds a start
+  and an end with no commit. Built so far: at every halt (5.I's reading "A hook done by User"); `lines/5-H-unowned.md`
+  item 3 hands the change.
 
 ## 5.E
 

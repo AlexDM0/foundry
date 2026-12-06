@@ -424,6 +424,10 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   keep, the listing and the drop that `KeptCommitRefs.integration.spec.ts` records (taken whole, so the scenarios'
   commit names change with the time they were made). Its sites are 5.I's
   ([`lines/5-H-to-5-I.md`](lines/5-H-to-5-I.md)); lines to 5.L and [`lines/5-H-unowned.md`](lines/5-H-unowned.md).
+  Second pass, 6 December: the note reviewed again against its decisions and against the built code, and corrected to
+  describe what was built; no code changed. A hook done by User that records User's run where the ticket holds no code
+  goes to the close of stage 5's second pass (`lines/5-H-unowned.md` item 3; `run-readings.md`, 5.H). `bun run
+  verify:forge` green.
 - 5.E Contract and Gaia's server, approvals in the record: built on `claude/forge-context-pipeline-eb2941-5-E`, cut after
   5.A. An approval's two lists and "Show me", Approve the code's threshold for asking again after the merge, a hook done by
   User with its lists, and `meta.json` and the notes of the reviews of the code as `kept-by-forge` entries of a hook's
