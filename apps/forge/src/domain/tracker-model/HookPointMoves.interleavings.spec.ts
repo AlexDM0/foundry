@@ -212,7 +212,7 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
     waitingCase.enter(world.board);
     const { board } = world;
     const statusBefore = world.tickets[0]?.frontmatter.status;
-    const refusals = [
+    const choked = [
       refusalOf(() => board.launchJob({
         kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
       }, AT)),
@@ -224,12 +224,12 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
       refusalOf(() => board.readyDraftTickets(['001'], NO_BODY_GAPS, AT)),
       refusalOf(() => board.submitDraftTickets(['001'], NO_BODY_GAPS, AT)),
       refusalOf(() => board.readyTicketsOfUser(['001'], NO_BODY_GAPS, AT)),
-      refusalOf(() => board.claimTickets(['001'], {}, AT)),
       refusalOf(() => board.refuseAMergeUpdateOfATicketNotWaiting('001')),
       refusalOf(() => board.enterHookPoint('001', arrivalOf('after-the-ticket', 'reopened'), AT)),
     ];
-    expect(refusals.every((reason) => reason !== null)).toBe(true);
-    expect(refusals.filter((reason) => reason === 'ticket-at-a-hook-point').length).toBeGreaterThanOrEqual(8);
+    expect(choked).toEqual(choked.map(() => 'ticket-at-a-hook-point'));
+    // A claim judges the status before the state, so a ticket no builder may take is refused for its status.
+    expect(refusalOf(() => board.claimTickets(['001'], {}, AT))).toBeOneOf(['ticket-at-a-hook-point', 'unclaimable-status']);
     expect(board.launchJob({
       kind: 'effect-reading', role: 'effect-reader', ticketIds: ['001'], parentJobId: null, attempt: 1, target: null
     }, AT).job.kind).toBe('effect-reading');
@@ -242,11 +242,15 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
     expect(board.hookPointOfTicket('001')?.hookPoint).toBe(waitingCase.hookPoint);
   });
 
-  test('a held ticket keeps its hook point until it is released, its hooks passed or not', () => {
+  test('a held ticket keeps its hook point until it is released, its hooks passed or not; a delivered one is never held', () => {
     const world = worldOf(waitingCase);
     waitingCase.enter(world.board);
     world.passed.add('hook-1');
-    if (world.tickets[0]?.frontmatter.status === 'delivered') return;
+    if (world.tickets[0]?.frontmatter.status === 'delivered') {
+      expect(refusalOf(() => world.board.holdTicket('001', 'Example hold', AT))).toBe('hold-of-a-settled-ticket');
+      expect(world.board.hookPointOfTicket('001')?.hookPoint).toBe(waitingCase.hookPoint);
+      return;
+    }
     world.board.holdTicket('001', 'Example hold', AT);
     expect(stepsNamingTheTicket(followPlaybookOnce(world.board))).toEqual([]);
     expect(world.board.hookPointOfTicket('001')).not.toBeNull();
