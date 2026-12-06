@@ -183,7 +183,10 @@ export type HephaestusLogRecord =
   | { readonly kind: 'worktree-creation-failed'; readonly jobId: string; readonly failure: WorktreeCreationFailure }
   | { readonly kind: 'seen-head-unreadable'; readonly seenHeadFilePath: string; readonly problem: SeenHeadProblem }
   | { readonly kind: 'document-agent-snapshot-left-over'; readonly snapshotPath: string; readonly problem: WorktreeRemovalProblem }
-  | { readonly kind: 'pipeline-agent-snapshot-left-over'; readonly snapshotPath: string; readonly problem: WorktreeRemovalProblem };
+  | { readonly kind: 'pipeline-agent-snapshot-left-over'; readonly snapshotPath: string; readonly problem: WorktreeRemovalProblem }
+  | { readonly kind: 'hook-agent-snapshot-left-over'; readonly snapshotPath: string; readonly problem: WorktreeRemovalProblem }
+  /** A script hook's run started without the files of its Reads that were damaged or matched nothing. */
+  | { readonly kind: 'script-hook-reads-left-out'; readonly jobId: string; readonly damaged: readonly string[]; readonly unmatched: readonly string[] };
 
 export type HephaestusLogKind = HephaestusLogRecord['kind'];
 

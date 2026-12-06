@@ -3,7 +3,7 @@
  * incident or session job left in the log.
  */
 import type { BoardTicketDocumentKind }                            from './BoardVocabulary.ts';
-import type { BoardCommentAnchorDocument, BoardLineRangeDocument } from './TicketDocumentsDocument.ts';
+import type { BoardCommentAnchorDocument, BoardLineRangeDocument } from './TicketArtifactsDocuments.ts';
 
 /** An option as asked: its label carries no mark of the recommendation, which `recommended` carries. */
 export interface BoardDecisionOptionDocument {

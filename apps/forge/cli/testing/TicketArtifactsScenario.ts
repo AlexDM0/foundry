@@ -1,6 +1,6 @@
 /**
  * The stage's end to end scenario of a ticket's artifacts, shared by the drive pass spec and its twin on the real Talos: a board whose
- * builder delivers `summary.md` and `risks.md`, each exactly one, and any number of `notes-*.md`; User's `ticket.md` at the Ticket step;
+ * builder delivers `summary.md` and `risks.md`, each exactly one, and any number of `build-notes-*.md`; User's `ticket.md` at the Ticket step;
  * and two hand-overs from the builder's job folder, run as the session runs the verb, under its job.
  */
 import { rmSync, writeFileSync } from 'node:fs';
@@ -48,7 +48,7 @@ export function builderDeliversEdits(repositoryDirectory: string): DraftEdit[] {
     delivers: [
       { fileName: 'summary.md', expects: { kind: 'exactly-one' } },
       { fileName: 'risks.md', expects: { kind: 'exactly-one' } },
-      { fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: null } },
+      { fileName: 'build-notes-*.md', expects: { kind: 'any-number', atMost: null } },
     ],
   }];
 }
@@ -95,12 +95,12 @@ export async function expectTheDeliveredArtifacts(repositoryDirectory: string, n
   const summaryVersion = { version: ArtifactVersionUtil.versionOfText(HANDED_OVER_TEXTS.summary), deliveredBy: { kind: 'agent', rowId: 'builder' } };
   expect(fileOf('summary.md')).toMatchObject({ standing: 'delivered', deliveringRowId: 'builder', currentVersion: summaryVersion });
   expect(fileOf('risks.md')).toMatchObject({ standing: 'delivered', currentVersion: { version: ArtifactVersionUtil.versionOfText(HANDED_OVER_TEXTS.risks) } });
-  expect(fileOf('notes-a.md')).toMatchObject({ standing: 'withdrawn', currentVersion: null });
-  expect(fileOf('notes-a.md')?.earlierVersions.map((version) => version.version)).toEqual([ArtifactVersionUtil.versionOfText(HANDED_OVER_TEXTS.notes)]);
+  expect(fileOf('build-notes-a.md')).toMatchObject({ standing: 'withdrawn', currentVersion: null });
+  expect(fileOf('build-notes-a.md')?.earlierVersions.map((version) => version.version)).toEqual([ArtifactVersionUtil.versionOfText(HANDED_OVER_TEXTS.notes)]);
   expect(fileOf('scratch.txt')).toBeUndefined();
 
   const store = createLocalFilesBoardStore({ workspace: requireWorkspace(repositoryDirectory), now, lockTaker: LIVE_HOLDERS_LOCK_TAKER });
   const notesVersion = ArtifactVersionUtil.versionOfText(HANDED_OVER_TEXTS.notes);
-  const withdrawnReading = await TicketArtifactsAssembly.ticketArtifactFileOf(store.reads, SCENARIO_TICKET_ID, 'notes-a.md', notesVersion);
+  const withdrawnReading = await TicketArtifactsAssembly.ticketArtifactFileOf(store.reads, SCENARIO_TICKET_ID, 'build-notes-a.md', notesVersion);
   expect(withdrawnReading.verdict === 'read' ? new TextDecoder().decode(withdrawnReading.content) : withdrawnReading.verdict).toBe(HANDED_OVER_TEXTS.notes);
 }

@@ -53,7 +53,7 @@ const AGENTS_MOVED: BoardTabViewTable = stubTabViewsWith({
   agents: ({ route }) => (
     <section aria-label={MOVED_VIEW_TEXT}>
       <span>{`${MOVED_VIEW_TEXT} at ${route.item ?? 'no item'}`}</span>
-      <CommandButton label="Pause" command={{ boardCommandVersion: 4, kind: 'hephaestus-pause' }} />
+      <CommandButton label="Pause" command={{ boardCommandVersion: 6, kind: 'hephaestus-pause' }} />
     </section>
   ),
 });
@@ -147,7 +147,7 @@ const TRACK_BOARD = exampleTicketsBoard({
 
 /** The fixture board with a readable pipeline, so it shows every tab but those its tickets and epics leave out. */
 function servingBoard(changes: Partial<BoardDocument> = {}): BoardDocument {
-  return boardStateFixture({ pipeline: pipelineBoardStateOf('A5').pipeline, ...changes });
+  return boardStateFixture({ pipeline: pipelineBoardStateOf('view-mode').pipeline, ...changes });
 }
 
 /** The page's own head as a forge view draws it over the board: where the setup stands, then the step bar it is handed. */
@@ -159,6 +159,7 @@ function PageHeadOverTheBoard() {
     <div role="banner" aria-label="Page head">
       {progress.stage === 'setting-up' ? `Step ${progress.stepNumber} of ${progress.stepCount}` : 'Not started'}
       {setupHead.stepBar}
+      {setupHead.menuItems === undefined ? null : <div role="menu" aria-label="More for this forge">{setupHead.menuItems}</div>}
     </div>
   );
 }
@@ -315,9 +316,9 @@ describe('the connection', () => {
     expect(fake.reads()).toBe(1);
     await fake.answerReads(servingBoard({ project: 'Example Agency at first' }));
     liveWith(fake);
-    act(() => fake.stream().onEvent({ boardVersion: 5, kind: 'part-changed', part: 'job' }));
+    act(() => fake.stream().onEvent({ boardVersion: 6, kind: 'part-changed', part: 'job' }));
     expect(fake.reads()).toBe(1);
-    act(() => fake.stream().onEvent({ boardVersion: 5, kind: 'board-changed' }));
+    act(() => fake.stream().onEvent({ boardVersion: 6, kind: 'board-changed' }));
     expect(fake.reads()).toBe(2);
     await fake.answerReads(servingBoard({ project: 'Example Agency renamed' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Example Agency renamed');
@@ -418,11 +419,11 @@ describe('the Kanban', () => {
 });
 
 describe('the pipeline', () => {
-  test('a readable pipeline\'s Pipeline tab is drawn by its view, the live flow in its main area', async () => {
+  test('a readable applied version\'s Pipeline tab is drawn by its view, in view mode', async () => {
     const fake = fakeBoardOf();
     renderedBoard(fake, { tab: 'pipeline', item: null }, BOARD_TAB_VIEWS);
     await fake.answerReads(servingBoard());
-    expect(screen.getByRole('region', { name: 'Pipeline' }).getAttribute('data-screen')).toBe('flow');
+    expect(screen.getByRole('region', { name: 'Pipeline' }).getAttribute('data-screen')).toBe('view');
   });
 
   test('a board in setup shows the Pipeline tab alone and no header, the page\'s head holding the setup steps', async () => {
@@ -430,11 +431,20 @@ describe('the pipeline', () => {
     renderedBoard(fake, null, BOARD_TAB_VIEWS);
     await fake.answerReads(pipelineBoardStateOf('A0b-recheck'));
     expect(document.querySelector('.board-header')).toBeNull();
-    expect(pageHead().textContent).toStartWith('Step 3 of 6');
+    expect(pageHead().textContent).toStartWith('Step 2 of 5');
     expect(within(within(pageHead()).getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((step) => step.textContent))
       .toEqual(expect.arrayContaining([expect.stringContaining('Research')]));
     expect(screen.queryByRole('link', { name: 'Agents' })).toBeNull();
-    expect(document.querySelector('.board-pipeline')?.getAttribute('data-screen')).toBe('setup-resume');
+    expect(document.querySelector('.board-pipeline')?.getAttribute('data-screen')).toBe('setup-step');
+    expect(document.querySelector('[data-setup-frame-step]')?.getAttribute('data-setup-frame-step')).toBe('research');
+  });
+
+  test('while a setup walks its steps the page\'s head is handed the setup\'s items of "More for this forge"', async () => {
+    const fake = fakeBoardOf();
+    renderedBoard(fake, null, BOARD_TAB_VIEWS);
+    await fake.answerReads(pipelineBoardStateOf('A0b-recheck'));
+    const menu = within(pageHead()).getByRole('menu', { name: 'More for this forge' });
+    expect(within(menu).getAllByRole('button').map((item) => item.textContent)).toEqual(['Stop the setup', 'Start over']);
   });
 
   test('before a setup record opens the page\'s head is told the setup has not started, and holds no step bar', async () => {
@@ -442,16 +452,7 @@ describe('the pipeline', () => {
     renderedBoard(fake, null, BOARD_TAB_VIEWS);
     await fake.answerReads(pipelineBoardStateOf('A0'));
     expect([pageHead().textContent, within(pageHead()).queryByRole('list', { name: 'Setup steps' })]).toEqual(['Not started', null]);
-  });
-
-  test('on the agent step that starts a setup, before a record opens, the page\'s head holds the setup steps with Agent current', async () => {
-    const fake = fakeBoardOf();
-    renderedBoard(fake, { tab: 'pipeline', item: 'setup/agent' }, BOARD_TAB_VIEWS);
-    await fake.answerReads(pipelineBoardStateOf('A0'));
-    expect(pageHead().textContent).toStartWith('Step 1 of 6');
-    const steps = within(within(pageHead()).getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem');
-    expect(steps.findIndex((step) => step.getAttribute('aria-current') === 'step' || step.querySelector('[aria-current="step"]') !== null)).toBe(0);
-    expect(document.querySelector('.board-pipeline')?.getAttribute('data-screen')).toBe('setup-start');
+    expect(within(pageHead()).queryByRole('menu')).toBeNull();
   });
 
   test('out of setup the page\'s head heads the board, told nothing of a setup, over the board\'s own header', async () => {

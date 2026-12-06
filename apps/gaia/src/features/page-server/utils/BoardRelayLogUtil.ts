@@ -24,12 +24,12 @@ function lineOf(entry: BoardRelayLogEntry): string {
       return `Gaia could not read what ${entry.trackerId}'s waiting work waits for: ${entry.invalidKeys.join(', ')}.\n`;
     case 'crash-log-unreadable':
       return `Gaia could not read a crash log of ${entry.trackerId}: ${entry.invalidKeys.join(', ')}.\n`;
-    case 'ticket-documents-unreadable':
-      return `Gaia could not read the documents of ${entry.trackerId}'s ticket ${entry.ticketId}: ${entry.invalidKeys.join(', ')}.\n`;
     case 'pipeline-record-unreadable':
       return `Gaia could not read the pipeline ${entry.part} of ${entry.trackerId}: ${entry.invalidKeys.join(', ')}.\n`;
     case 'ticket-artifacts-unreadable':
       return `Gaia could not read the artifacts of ${entry.trackerId}'s ticket ${entry.ticketId}: ${entry.invalidKeys.join(', ')}.\n`;
+    case 'ticket-code-change-unreadable':
+      return `Gaia could not read the code change of ${entry.trackerId}'s ticket ${entry.ticketId}: ${entry.invalidKeys.join(', ')}.\n`;
     case 'artifact-storages-unreadable':
       return `Gaia could not read the storages installed for ${entry.trackerId}: ${entry.invalidKeys.join(', ')}.\n`;
   }

@@ -23,7 +23,8 @@ export interface WorkerProfile {
   readonly writeRoot?:               string;
   /**
    * The main checkout's folders above a checkout nested in it, whose instruction files and rules would reach the session beside the
-   * checkout's own copies; absent when the session reads them as a session at its repository's root always has.
+   * checkout's own copies; absent when the session reads them as a session at its repository's root always has. A folder ending in
+   * `**` keeps them away from every folder below it too.
    */
   readonly nestedCheckoutAncestors?: readonly string[];
   /** The `core.hooksPath` the session's git runs with, whose `commit-msg` refuses an attribution trailer. */

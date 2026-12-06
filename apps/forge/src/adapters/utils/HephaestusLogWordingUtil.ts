@@ -89,6 +89,11 @@ function mergedTreeGateRunOf(run: { readonly worktreePath: string; readonly tree
   return `${basename(run.worktreePath)} at tree ${run.treeId.slice(0, SHORT_TREE_CHARACTERS)} in phase ${run.phase}`;
 }
 
+/** A list of names, or `none`. */
+function namesOrNone(names: readonly string[]): string {
+  return names.length === 0 ? 'none' : names.join(', ');
+}
+
 /** One case per kind, so a kind with no words fails the typecheck. */
 function detailsOf(record: HephaestusLogRecord): string {
   switch (record.kind) {
@@ -237,6 +242,9 @@ function detailsOf(record: HephaestusLogRecord): string {
         + SeenHeadProblemWording.sentenceOf(record.problem);
     case 'document-agent-snapshot-left-over': return `The document agent snapshot ${record.snapshotPath} is a leftover: ${GitProblemWording.sentenceOf(record.problem)}`;
     case 'pipeline-agent-snapshot-left-over': return `The pipeline agent snapshot ${record.snapshotPath} is a leftover: ${GitProblemWording.sentenceOf(record.problem)}`;
+    case 'hook-agent-snapshot-left-over':     return `The hook agent snapshot ${record.snapshotPath} is a leftover: ${GitProblemWording.sentenceOf(record.problem)}`;
+    case 'script-hook-reads-left-out':        return `Job ${record.jobId}, a script hook's run, started without the damaged files ${namesOrNone(record.damaged)} `
+      + `and the names that matched nothing ${namesOrNone(record.unmatched)}`;
   }
 }
 

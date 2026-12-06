@@ -5,15 +5,32 @@
 import type { SystemVersion } from 'system-versions/VersionsDocument';
 
 import type { MONITOR_INTERRUPTION_CAUSES } from '../constants/MonitorInterruptionCauses.ts';
+import type { PipelineSetupStep }           from './BoardPipelineDocuments.ts';
 import type { BoardTarget }                 from './BoardReadingDocuments.ts';
+import type { BoardPipelineRecordDocument } from './PipelineRecordDocuments.ts';
 
 
-/** `ticket-held` from forge 6.1. */
-export type MonitorAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held';
+/**
+ * `ticket-held` from forge 6.1; `hook-wait`, a ticket that waits on User at a hook of its hook point, from forge 6.3; `sign-off`, a ticket
+ * at an approval that waits for User's sign-off of its files, from forge 7.1; `code-asked-again`, a ticket whose code is put before User
+ * again, and `bring-up-stalled`, a ticket whose bring-up's agent could not run, from forge 7.2.
+ */
+export type MonitorAttentionKind =
+  | 'escalated-question'
+  | 'question'
+  | 'draft-ticket'
+  | 'filing-draft'
+  | 'review'
+  | 'ticket-held'
+  | 'hook-wait'
+  | 'sign-off'
+  | 'code-asked-again'
+  | 'bring-up-stalled';
 
-export type MonitorAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
+/** `waiting since` from forge 7.1. */
+export type MonitorAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since';
 
-export type MonitorAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
+export type MonitorAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Open';
 
 export type MonitorJobTurn = 'between-turns' | 'mid-turn';
 
@@ -69,7 +86,7 @@ export interface MonitorJobDocument {
   /** `''` when the forge lost the job's launch stamp. */
   readonly startedAt:           string;
   readonly calls:               number;
-  readonly callBudget:          number | null;
+  readonly boundTurns:          number | null;
   readonly tokens:              number;
   readonly toolCalls:           number;
   readonly lastToolCall:        string | null;
@@ -117,6 +134,20 @@ export interface MonitorUsageDocument extends UsageLimitDocument {
   readonly currentWindowResetsAt: string | null;
 }
 
+/** An open setup as the monitor names it: the step it stands at and how many steps it walks, 5 from forge 7.7. */
+export interface MonitorPipelineSetupDocument {
+  readonly currentStep: PipelineSetupStep;
+  readonly stepCount:   number;
+}
+
+/** Where the board's pipeline stands, so a reader of every forge words one with no pipeline without its board. From forge 7.7. */
+export interface MonitorPipelineDocument {
+  /** The applied version's reading, as the board's `pipelineRecord.appliedVersion.readingVerdict`. */
+  readonly readingVerdict: BoardPipelineRecordDocument['appliedVersion']['readingVerdict'];
+  /** `null` while no setup record is open. */
+  readonly setup:          MonitorPipelineSetupDocument | null;
+}
+
 export interface MonitorSnapshotDocument {
   readonly monitorVersion: number;
   readonly trackerId:      string;
@@ -134,6 +165,8 @@ export interface MonitorSnapshotDocument {
   readonly today:          MonitorTodayDocument;
   readonly usage:          MonitorUsageDocument;
   readonly activity:       readonly MonitorActivityEntryDocument[];
+  /** From forge 7.7. */
+  readonly pipeline:       MonitorPipelineDocument;
 }
 
 /** The first event of `GET /api/v5/monitor/events`, `event: handshake`, sent before any `monitor` event. */

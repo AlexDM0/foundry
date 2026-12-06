@@ -56,23 +56,34 @@ export const ATTENTION_KIND_WORDING: Readonly<Record<BoardAttentionKind, Attenti
   'draft-ticket':       { text: 'Draft', state: 'draft', isFailure: false },
   'filing-draft':       { text: 'Draft', state: 'draft', isFailure: false },
   'review':             { text: 'Review', state: 'ready-for-review', isFailure: false },
-  'merge-accept':       { text: 'Accept', state: 'ready-for-review', isFailure: false },
   'ticket-held':        { text: 'Held', state: 'paused', isFailure: true },
+  'hook-wait':          { text: 'Hook', state: 'paused', isFailure: true },
+  'sign-off':           { text: 'Sign off', state: 'ready-for-review', isFailure: false },
+  'code-asked-again':   { text: 'Asked again', state: 'ready-for-review', isFailure: false },
+  'bring-up-stalled':   { text: 'Stalled', state: 'paused', isFailure: true },
 };
 
 export const NOTHING_WAITING: WaitingOnUser = {
   escalated: [], byAge: [], total: 0, escalatedCount: 0
 };
 
-/** The drafts, the tickets for User's review and a held ticket, which live in Tickets only. */
-const DRAFT_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['draft-ticket', 'filing-draft', 'review', 'ticket-held']);
+/**
+ * The drafts, the tickets for User's review or sign-off, a held ticket, one that waits at a hook, and one whose code is asked again or whose
+ * bring-up stalled, which live in Tickets only.
+ */
+const DRAFT_KINDS: ReadonlySet<BoardAttentionKind> = new Set([
+  'draft-ticket', 'filing-draft', 'review', 'ticket-held', 'hook-wait', 'sign-off', 'code-asked-again', 'bring-up-stalled',
+]);
 
-/** What waits on User in a Progress view: a merge to accept in the Kanban's Merge queue. */
-const PROGRESS_COUNTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['merge-accept']);
+/**
+ * A held ticket and one whose hook could not run open on its artifacts, where the alert says why and offers what to do; a ticket at an
+ * approval opens there too, where User signs off its files.
+ */
+const ARTIFACTS_ROUTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['ticket-held', 'hook-wait', 'sign-off']);
 
-/** A held ticket opens on its artifacts, where the alert says why it is held; every other entry on its served target. */
+/** A ticket's failure and its approval open on its artifacts; every other entry on its served target. */
 function routeOfEntry(entry: BoardAttentionEntryDocument): BoardRoute {
-  return entry.kind === 'ticket-held' ? BoardRouter.artifactsRouteOf(entry.target.id) : BoardRouter.routeOfTarget(entry.target);
+  return ARTIFACTS_ROUTED_KINDS.has(entry.kind) ? BoardRouter.artifactsRouteOf(entry.target.id) : BoardRouter.routeOfTarget(entry.target);
 }
 
 function itemOf(entry: BoardAttentionEntryDocument): AttentionItem {
@@ -127,17 +138,15 @@ function assistantTabCountOf(board: WaitingOnUserBoard): TabCount | null {
 }
 
 /**
- * Tickets, Progress, Questions and the Assistant, each only while its count is above zero; Intake never, since its drafts and questions
- * count elsewhere.
+ * Tickets, Questions and the Assistant, each only while its count is above zero; Progress and Intake never, since what they show waits
+ * elsewhere.
  */
 function tabCountsOf(board: WaitingOnUserBoard, waiting: WaitingOnUser): TabCounts {
   const tickets = waitingTabCountOf('Tickets', draftsWaitingCountOf(waiting));
-  const progress = waitingTabCountOf('Progress', waitingCountOf(waiting, PROGRESS_COUNTED_KINDS));
   const questions = questionsTabCountOf(board, waiting);
   const assistant = assistantTabCountOf(board);
   return {
     ...(tickets === null ? {} : { tickets }),
-    ...(progress === null ? {} : { progress }),
     ...(questions === null ? {} : { questions }),
     ...(assistant === null ? {} : { assistant }),
   };

@@ -4,8 +4,8 @@
  */
 
 import type { TicketDocumentKind }                       from '../constants/BoardVocabulary.ts';
+import type { CommentAnchorDocument, LineRangeDocument } from './ArtifactSessionDocuments.ts';
 import type { ForgeJsonValue }                           from './ForgeRefusalDocument.ts';
-import type { CommentAnchorDocument, LineRangeDocument } from './TicketDocumentsDocument.ts';
 
 /** An option of a question; what it touches, trades off and does to the Acceptance only once the asking agent noted them. */
 export interface BoardDecisionOptionDocument {

@@ -10,6 +10,7 @@ import type {
   DocumentAnswer,
   DocumentMessage,
   DocumentProposal,
+  OfferedVersion,
   LineEdit,
   LineRange
 } from '../../domain/tracker-model/@types/ArtifactSession.ts';
@@ -137,6 +138,21 @@ function editAt(value: unknown, where: string): LineEdit {
   };
 }
 
+function offerAt(value: unknown, where: string): OfferedVersion {
+  const fields = objectAt(value, where);
+  const delivered = objectAt(fields['deliveredBy'], `${where}.deliveredBy`);
+  const kind = oneOf(delivered['kind'], ['agent', 'script'], `${where}.deliveredBy.kind`);
+  const rowId = textAt(delivered['rowId'], `${where}.deliveredBy.rowId`);
+  const runIdentity = textAt(delivered['runIdentity'], `${where}.deliveredBy.runIdentity`);
+  return {
+    version:     textAt(fields['version'], `${where}.version`),
+    byteCount:   countAt(fields['byteCount'], `${where}.byteCount`),
+    deliveredBy: kind === 'agent' ? {
+      kind, rowId, runIdentity, jobId: textAt(delivered['jobId'], `${where}.deliveredBy.jobId`)
+    } : { kind, rowId, runIdentity },
+  };
+}
+
 function proposalAt(value: unknown, where: string): DocumentProposal {
   const fields = objectAt(value, where);
   return {
@@ -149,6 +165,7 @@ function proposalAt(value: unknown, where: string): DocumentProposal {
     ...optional(fields, 'forSpecNumber', (number) => countAt(number, `${where}.forSpecNumber`)),
     state:      oneOf(fields['state'], ['proposed', 'applied', 'discarded', 'conflicted'], `${where}.state`),
     ...optional(fields, 'appliedNumber', (number) => countAt(number, `${where}.appliedNumber`)),
+    ...optional(fields, 'offer', (offer) => offerAt(offer, `${where}.offer`)),
     at:         textAt(fields['at'], `${where}.at`),
   };
 }
@@ -162,6 +179,7 @@ function sessionOfFileAt(value: unknown, where: string): ArtifactSessionOfFile {
     proposals:          listOf('proposals', proposalAt),
     proposalMode:       oneOf(fields['proposalMode'], ['ask-first', 'auto-apply'], `${where}.proposalMode`),
     ...optional(fields, 'readyAtNumber', (number) => countAt(number, `${where}.readyAtNumber`)),
+    ...optional(fields, 'freshStart', (start) => oneOf(start, ['compact', 'clear'], `${where}.freshStart`)),
     nextMessageNumber:  countAt(fields['nextMessageNumber'], `${where}.nextMessageNumber`),
     nextCommentNumber:  countAt(fields['nextCommentNumber'], `${where}.nextCommentNumber`),
     nextProposalNumber: countAt(fields['nextProposalNumber'], `${where}.nextProposalNumber`),
@@ -180,7 +198,10 @@ function recordOf(value: unknown, numberInFileName: string): ArtifactSessionReco
   const storedFiles = objectAt(fields['files'], 'files');
   // Built from entries, so a file name such as `__proto__` stays an own key.
   const files = Object.fromEntries(Object.entries(storedFiles).map(([fileName, session]) => [fileName, sessionOfFileAt(session, `files[${JSON.stringify(fileName)}]`)]));
-  return { formatVersion: ARTIFACT_SESSION_FORMAT_VERSION, ticketNumber, files };
+  const documentsOpened = optional(fields, 'documentsOpened', (opened) => (opened === false ? false as const : problem({ code: 'field-not-false', field: 'documentsOpened' })));
+  return {
+    formatVersion: ARTIFACT_SESSION_FORMAT_VERSION, ticketNumber, ...documentsOpened, files
+  };
 }
 
 function parsedRecordOf(text: string, numberInFileName: string): ArtifactSessionReading {

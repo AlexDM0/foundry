@@ -1,7 +1,6 @@
 /**
  * The pipeline part of the board model mapped out to the page's contract, on the recorded board's pipeline: every value reaches its page
- * field, a refusal's sentence under `text` unchanged and its fix with its typed draft edits; a spec-then-plan pipeline carries its route and
- * each agent's document reading rules, a pipeline in the single-ticket route its route and no reading rules.
+ * field, a refusal's sentence under `text` unchanged and its fix with its typed draft edits, and an API billing with its budget.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -36,32 +35,10 @@ describe('refusalOut', () => {
   });
 });
 
-/** The recorded pipeline facts with the applied pipeline in the spec-then-plan route and the reviewer's document reading rules set. */
-function pipelineInTheDocumentsRoute(pipeline: BoardPipelineFacts): BoardPipelineFacts {
-  if (pipeline.applied.readingVerdict !== 'readable') throw new Error('The recorded board applied a readable pipeline.');
-  const { applied } = pipeline;
-  const reviewer = {
-    model: null, effort: null, instructions: null, documents: { spec: 'always', plan: 'never' }
-  } as const;
-  const definition = { ...applied.pipeline, ticketWriting: 'spec-then-plan', agents: { ...applied.pipeline.agents, reviewer } } as const;
-  return { ...pipeline, applied: { ...applied, pipeline: definition } };
-}
-
-describe('pipelineFactsOut, in the spec-then-plan route', () => {
-  test('carries the route and an agent\'s document reading rules, as every other value, to its page field', async () => {
-    const pipeline = pipelineInTheDocumentsRoute((await recordedBoardModel()).pipeline);
+describe('pipelineFactsOut, with a stored API billing', () => {
+  test('carries the billing and its budget, as every other value, to its page field', async () => {
+    const pipeline: BoardPipelineFacts = { ...(await recordedBoardModel()).pipeline, storedBilling: { mode: 'api', maximumBudgetDollars: 2.5 } };
     expect(Object.fromEntries(pageLeavesOf(PipelineDocumentMapUtil.pipelineFactsOut(pipeline, markdownLeftAsWritten)))).toEqual(Object.fromEntries(modelLeavesOf(pipeline)));
-    const { applied } = PipelineDocumentMapUtil.pipelineFactsOut(pipeline, markdownLeftAsWritten);
-    expect(applied.readingVerdict === 'readable' ? [applied.pipeline.ticketWriting, applied.pipeline.agents.reviewer?.documents] : null).toEqual([
-      'spec-then-plan',
-      { spec: 'always', plan: 'never' },
-    ]);
-  });
-
-  test('carries the one-ticket route and no reading rules for a pipeline in the single-ticket route, which names none', async () => {
-    const { applied } = PipelineDocumentMapUtil.pipelineFactsOut((await recordedBoardModel()).pipeline, markdownLeftAsWritten);
-    if (applied.readingVerdict !== 'readable') throw new Error('The recorded board applied a readable pipeline.');
-    expect(applied.pipeline.ticketWriting).toBe('one-ticket');
-    expect(Object.values(applied.pipeline.agents).filter((settings) => settings !== undefined && 'documents' in settings)).toEqual([]);
+    expect(PipelineDocumentMapUtil.pipelineFactsOut(pipeline, markdownLeftAsWritten).storedBilling).toEqual({ mode: 'api', maximumBudgetDollars: 2.5 });
   });
 });

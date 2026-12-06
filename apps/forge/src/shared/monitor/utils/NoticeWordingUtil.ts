@@ -89,7 +89,8 @@ function noticeTextOf(notice: NoticeFacts): string {
     case 'cleanup-declined':
       return `git declined the ${factOf(notice, 'cleanup')} cleanup of ${factOf(notice, 'trackBranch')}: ${factOf(notice, 'reason')}`;
     case 'instructions-missing':
-      return `job ${factOf(notice, 'jobId')} is not launched: the instruction file ${factOf(notice, 'path')} its pipeline names is missing`;
+      return `job ${factOf(notice, 'jobId')} is not launched: its instructions document or constitution ${factOf(notice, 'path')} is missing, `
+        + 'or git cannot read the main line that holds it';
     case 'agent-program-refused':
       return `job ${factOf(notice, 'jobId')} is not launched: ${factOf(notice, 'reason')}${repairClauseOf(notice)}`;
     case 'passes-abandoned':

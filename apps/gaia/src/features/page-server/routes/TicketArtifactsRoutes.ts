@@ -1,10 +1,11 @@
 /**
- * `GET /api/v1/forges/<trackerId>/tickets/<ticketId>/artifacts`, `.../artifacts/<fileName>?version=<version>` and `.../artifact-storages`: a
- * ticket's artifacts and the installed storages read afresh from the forge on each ask, never held, mapped to the page's documents; and a
- * file's bytes passed on unchanged, never sniffed, sandboxed and never stored. A forge's refusal reaches the page as its own sentence.
+ * A ticket's artifacts, a file's bytes, its code change and the installed storages, read afresh from the forge at each ask and never held:
+ * each document mapped to the page's, a file's bytes passed on unchanged, never sniffed, sandboxed and never stored. A forge's refusal
+ * reaches the page as its own sentence.
  */
 import { TicketArtifactsIngestion, type TicketArtifactsReading } from '../../../adapters/forge-api/TicketArtifactsIngestion.ts';
 import { TicketArtifactsDocumentMapUtil }                        from '../../../adapters/page-api/TicketArtifactsDocumentMapUtil.ts';
+import { TicketCodeChangeDocumentMapUtil }                       from '../../../adapters/page-api/TicketCodeChangeDocumentMapUtil.ts';
 import type { ForgeTicketArtifactsAnswer, HephaestusAccess }     from '../../../lib/forge-client/@types/ForgeClientAnswer.ts';
 import type { BoardRefusal }                                     from '../../../shared/@types/board/BoardRefusal.ts';
 import type { BoardRelayRefusal }                                from '../../../shared/@types/board/BoardRelayVerdict.ts';
@@ -18,10 +19,11 @@ export type TicketArtifactsRead =
   | { readonly verdict: 'refused-by-gaia'; readonly refusal: BoardRelayRefusal };
 
 export interface TicketArtifactsRoutes {
-  readonly artifactsAnswerFor: (trackerId: string, ticketId: string) => Promise<Response>;
+  readonly artifactsAnswerFor:  (trackerId: string, ticketId: string) => Promise<Response>;
   /** `version` as the query names it; one that is no SHA-256 is Gaia's `not-found`, never asked of the forge. */
-  readonly fileAnswerFor:      (trackerId: string, ticketId: string, fileName: string, version: string | null) => Promise<Response>;
-  readonly storagesAnswerFor:  (trackerId: string) => Promise<Response>;
+  readonly fileAnswerFor:       (trackerId: string, ticketId: string, fileName: string, version: string | null) => Promise<Response>;
+  readonly storagesAnswerFor:   (trackerId: string) => Promise<Response>;
+  readonly codeChangeAnswerFor: (trackerId: string, ticketId: string) => Promise<Response>;
 }
 
 const ANSWER_HEADERS = { 'content-type': 'application/json;charset=utf-8', ...BoardRelayAnswers.NO_STORE } as const;
@@ -97,6 +99,17 @@ export function createTicketArtifactsRoutes(sources: ForgeAccessSources, log: Bo
     }));
   }
 
+  async function codeChangeAnswerFor(trackerId: string, ticketId: string): Promise<Response> {
+    return answerOf(await readOf(trackerId, {
+      fetch:           (access) => sources.forgeClient.ticketCodeChangeOf(access, ticketId),
+      ingest:          (status, body) => ingestion.ticketCodeChangeOf(status, body),
+      answerOf:        TicketCodeChangeDocumentMapUtil.ticketCodeChangeDocumentOf,
+      unreadableLogOf: (invalidKeys) => ({
+        kind: 'ticket-code-change-unreadable', trackerId, ticketId, invalidKeys
+      }),
+    }));
+  }
+
   async function storagesAnswerFor(trackerId: string): Promise<Response> {
     return answerOf(await readOf(trackerId, {
       fetch:           (access) => sources.forgeClient.artifactStoragesOf(access),
@@ -126,5 +139,7 @@ export function createTicketArtifactsRoutes(sources: ForgeAccessSources, log: Bo
     }
   }
 
-  return { artifactsAnswerFor, fileAnswerFor, storagesAnswerFor };
+  return {
+    artifactsAnswerFor, fileAnswerFor, storagesAnswerFor, codeChangeAnswerFor
+  };
 }

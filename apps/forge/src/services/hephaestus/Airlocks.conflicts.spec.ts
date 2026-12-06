@@ -6,7 +6,6 @@
 import { afterEach, expect, test } from 'bun:test';
 
 
-import type { PipelineAirlock }           from '../../domain/tracker-model/@types/Pipeline.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET } from '../../shared/constants/HephaestusLimits.ts';
 import {
   ancestryAsked,
@@ -148,9 +147,9 @@ describeWhenGitIsRecorded('a conflict of a tracker in a project folder', () => {
   }
 
   /** Ticket `001`'s merge-in stopped on its conflict, beside its siblings; its resolution committed as the recorded scenario left it. */
-  async function resolvedInAFolder(reach: readonly string[], airlock: PipelineAirlock | null = null): Promise<AirlocksHarness> {
+  async function resolvedInAFolder(reach: readonly string[], conflictReReviewThresholdLines: number | null = null): Promise<AirlocksHarness> {
     const projectScope: ProjectScope = { projectPrefix: PROJECT_PREFIX, reach };
-    const current = createRecordedAirlocksHarness([{ id: '001' }], {}, true, airlock, true, projectScope);
+    const current = createRecordedAirlocksHarness([{ id: '001' }], {}, true, conflictReReviewThresholdLines, true, projectScope);
     recordedGit.answerFrom(AirlockAnswerSets.conflictingMergeIn('001'));
     await current.slots.sweep();
     enterResolutionScenario(current, GIT_SCENARIOS.CONFLICT_RESOLVED_ELSEWHERE);
@@ -210,7 +209,7 @@ describeWhenGitIsRecorded('a conflict of a tracker in a project folder', () => {
   });
 
   test('a conflict re-review whose fix added .claude/ inside the folder is refused by V13 though its claims hold', async () => {
-    harness = await resolvedInAFolder([`/${RESOLVED_FILE}`], { reReview: { thresholdLines: RE_REVIEW_THRESHOLD_LINES } });
+    harness = await resolvedInAFolder([`/${RESOLVED_FILE}`], RE_REVIEW_THRESHOLD_LINES);
     harness.settings.resolutionLines = RE_REVIEW_THRESHOLD_LINES + 1;
     recordedGit.answerFrom(AirlockAnswerSets.resolvedAndMerged());
     await harness.slots.sweep();
@@ -244,7 +243,7 @@ describeWhenGitIsRecorded('slot recovery', () => {
     const current = createRecordedAirlocksHarness([{ id: '001' }]);
     current.board.claimAirlock({
       ticketId: '001', target: 'main', targetTip: current.tipOf('main'), branchTip: current.tipOf('ticket-001'), predictedConflictFiles: ['shared.txt'],
-    }, () => 'main', current.branchTreeOf, HARNESS_AT);
+    }, () => 'main', current.branchTreeOf, () => null, HARNESS_AT);
     return current;
   }
 

@@ -62,12 +62,30 @@ describe('commandOf, on a valid body', () => {
     expect(readingOf({ ...toolsSet, tools: null })).toEqual({ verdict: 'readable', command: { kind: 'pipeline-tools-set', tools: null } });
   });
 
-  test('passes over a key the kind does not name, at the top and inside a draft edit', () => {
+  test('passes over a key the kind does not name', () => {
     const hold = EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-hold'];
     expect(readingOf({ ...hold, exampleExtraKey: true })).toEqual({ verdict: 'readable', command: exampleBoardCommandOf(hold) });
-    const edit = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-draft-edit'];
-    const editsWithExtraKeys = edit.edits.map((draftEdit) => ({ ...draftEdit, exampleExtraKey: 1 }));
-    expect(readingOf({ ...edit, edits: editsWithExtraKeys })).toEqual({ verdict: 'readable', command: exampleBoardCommandOf(edit) });
+  });
+});
+
+describe('commandOf, on the setup\'s commands', () => {
+  test('reads a setup start with no agent, which forge finds on the machine, and a step shown again with open', () => {
+    const { agent: _agent, ...setupStartWithoutAgent } = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-setup-start'];
+    expect(readingOf(setupStartWithoutAgent)).toEqual({ verdict: 'readable', command: { kind: 'pipeline-setup-start', replacesUnreadablePipeline: false } });
+    expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-setup-step'], step: 'research', move: 'open' }))
+      .toEqual({
+        verdict: 'readable',
+        command: {
+          kind: 'pipeline-setup-step', setupId: 'S2', step: 'research', move: 'open'
+        }
+      });
+  });
+
+  test('refuses a step of an earlier forge and the agent beside an artifact of no known kind', () => {
+    expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-setup-step'], step: 'design' }))
+      .toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['step'] });
+    expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-document-agent-start'], artifact: { kind: 'readme' } }))
+      .toMatchObject({ verdict: 'refused', refusal: 'malformed-body' });
   });
 });
 
@@ -86,16 +104,6 @@ describe('commandOf, on a body it refuses', () => {
     expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-assistant-set'], on: 'on' })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['on'] });
   });
 
-  test('names a draft edit no typed edit fits, and a retired edit within an entity or a track', () => {
-    const edit = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-draft-edit'];
-    const gateWithoutItsRun = { target: 'gate', name: 'unit', value: { name: 'unit' } };
-    expect(readingOf({ ...edit, edits: [gateWithoutItsRun] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
-    const roleInAnEntity = { target: 'within-entity', entityKey: 'web', edit: { target: 'role', role: 'builder', value: null } };
-    expect(readingOf({ ...edit, edits: [roleInAnEntity] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
-    const gateOnATrack = { target: 'within-track', epicKey: 'example-track', edit: { target: 'gate', name: 'unit', value: null } };
-    expect(readingOf({ ...edit, edits: [gateOnATrack] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
-  });
-
   test('names a line choice no form fits and a track kind outside its union', () => {
     const trackSet = EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-track-set'];
     expect(readingOf({ ...trackSet, line: { kind: 'track' } })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['line'] });
@@ -110,8 +118,6 @@ describe('commandOf, on a body it refuses', () => {
     const followingTheForge = { ...agentSet, agent: { vendor: 'example-agent', program: { follows: 'forge' } } };
     expect(readingOf(followingTheForge)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['agent.program'] });
     expect(readingOf({ ...agentSet, billing: { mode: 'credit' } })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['billing'] });
-    const { agent: _agent, ...setupStartWithoutAgent } = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-setup-start'];
-    expect(readingOf(setupStartWithoutAgent)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['agent'] });
     const toolWithoutPath = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-tools-set'], tools: [{ name: 'gh' }] };
     expect(readingOf(toolWithoutPath)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['tools[0].path'] });
   });
@@ -143,13 +149,13 @@ describe('commandOf, on a body it refuses', () => {
   });
 });
 
-describe('commandOf, on a ticket document\'s commands', () => {
+describe('commandOf, on the edit session\'s commands and a document\'s approval', () => {
   test('reads a comment with no anchor, a save with no base version and an apply of the agent\'s own lines', () => {
-    const comment = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-document-comment'], anchor: null };
+    const comment = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-session-comment'], anchor: null };
     expect(readingOf(comment)).toEqual({ verdict: 'readable', command: exampleBoardCommandOf(comment) });
-    const firstSave = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-document-save'], baseVersion: null };
+    const firstSave = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-session-save'], baseVersion: null };
     expect(readingOf(firstSave)).toEqual({ verdict: 'readable', command: exampleBoardCommandOf(firstSave) });
-    const apply = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-document-proposal-apply'], replacementLines: null };
+    const apply = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-session-proposal-apply'], replacementLines: null };
     expect(readingOf(apply)).toEqual({ verdict: 'readable', command: exampleBoardCommandOf(apply) });
   });
 
@@ -157,7 +163,7 @@ describe('commandOf, on a ticket document\'s commands', () => {
     const anchor = {
       ...EXAMPLE_COMMENT_ANCHOR, view: 'code' as const, columns: null, quote: null, diagram: null
     };
-    const comment = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-document-comment'], anchor };
+    const comment = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-session-comment'], anchor };
     expect(readingOf(comment)).toEqual({ verdict: 'readable', command: exampleBoardCommandOf(comment) });
   });
 
@@ -169,44 +175,38 @@ describe('commandOf, on a ticket document\'s commands', () => {
       diagram: { ...EXAMPLE_COMMENT_ANCHOR.diagram, nodeId: 7 },
     };
     const invalidKeys = ['anchor.view', 'anchor.lines.to', 'anchor.diagram.nodeId'];
-    expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-document-comment'], anchor })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys });
+    expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-session-comment'], anchor })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys });
   });
 
-  test('names a document, a mode, a version and replacement lines outside their shapes', () => {
+  test('names a file name, a mode and replacement lines outside their shapes', () => {
     const examples = EXAMPLE_BOARD_COMMAND_DOCUMENTS;
-    expect(readingOf({ ...examples['ticket-document-turn-stop'], document: 'brief' })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['document'] });
-    expect(readingOf({ ...examples['ticket-document-mode-set'], mode: 'auto' })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['mode'] });
-    expect(readingOf({ ...examples['ticket-document-approve'], version: -1 })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['version'] });
-    const apply = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-document-proposal-apply'], replacementLines: ['one line'] };
+    expect(readingOf({ ...examples['artifact-session-turn-stop'], fileName: 7 })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['fileName'] });
+    expect(readingOf({ ...examples['artifact-session-mode-set'], mode: 'auto' })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['mode'] });
+    const apply = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-session-proposal-apply'], replacementLines: ['one line'] };
     expect(readingOf(apply)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['replacementLines[0]'] });
   });
 
   test('reads a save, an edited proposal and a comment quoting a long selection larger than every other command may be', () => {
     const documentOverTheCommandBound = 'x'.repeat(BOARD_COMMAND_BODY_BOUND_BYTES);
-    const save = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-document-save'], markdown: documentOverTheCommandBound };
-    const apply = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-document-proposal-apply'], replacementLines: [[documentOverTheCommandBound], []] };
-    const comment = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-document-comment'], anchor: { ...EXAMPLE_COMMENT_ANCHOR, quote: documentOverTheCommandBound } };
+    const save = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-session-save'], markdown: documentOverTheCommandBound };
+    const apply = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-session-proposal-apply'], replacementLines: [[documentOverTheCommandBound], []] };
+    const comment = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-session-comment'], anchor: { ...EXAMPLE_COMMENT_ANCHOR, quote: documentOverTheCommandBound } };
     const commands: readonly BoardCommandDocument[] = [save, apply, comment];
     for (const command of commands) expect(readingOf(command)).toEqual({ verdict: 'readable', command: exampleBoardCommandOf(command) });
+  });
+
+  test('reads findings larger than every other command may be, and refuses an approval of a ticket document forge no longer takes as an unknown kind', () => {
+    const findings = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['artifact-findings-send'], text: 'x'.repeat(BOARD_COMMAND_BODY_BOUND_BYTES) };
+    expect(readingOf(findings)).toEqual({ verdict: 'readable', command: exampleBoardCommandOf(findings) });
+    const approval = {
+      boardCommandVersion: findings.boardCommandVersion, kind: 'ticket-document-approve', ticketId: '004', document: 'spec', version: 2
+    };
+    expect(readingOf(approval)).toMatchObject({ verdict: 'refused', refusal: 'unknown-kind' });
   });
 
   test('refuses another kind of that size as too large', () => {
     const message = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['job-message'], text: 'x'.repeat(BOARD_COMMAND_BODY_BOUND_BYTES) };
     expect(readingOf(message)).toEqual({ verdict: 'refused', refusal: 'too-large' });
-  });
-});
-
-describe('commandOf, on an agent step\'s documents', () => {
-  test('names a reading rule outside its union', () => {
-    const edit = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-draft-edit'];
-    const reviewerEdit = {
-      target: 'role',
-      role:   'reviewer',
-      value:  {
-        model: null, effort: null, instructions: null, documents: { plan: 'sometimes' }
-      }
-    };
-    expect(readingOf({ ...edit, edits: [reviewerEdit] })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['edits[0]'] });
   });
 });
 

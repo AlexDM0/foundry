@@ -1,5 +1,5 @@
 /**
- * The controls on a ticket's detail: the moves the forge offers the ticket now, and the merge wait a ticket waiting for merge shows. Which
+ * The controls on a ticket's detail: the moves the forge offers the ticket now, and git's prediction a ticket waiting for merge shows. Which
  * move is open is the forge's, served in the ticket's offers; nothing here reads the ticket's status to decide it.
  */
 import type { BoardDocument }                                from '../../../@types/board/BoardDocument.ts';
@@ -24,19 +24,15 @@ export interface DetailControlsModel {
   readonly deliversByHand:  boolean;
   /** `ticket-track-set` is offered: no agent has picked the ticket up, so User still chooses where it lands. */
   readonly setsLine:        boolean;
-  /** Written only while the ticket waits for merge: `merge-accept` and `merge-update`. */
+  /** Written only while the ticket waits for merge. */
   readonly mergeWait?:      MergeWaitModel;
 }
 
-/** Git's prediction of the waiting ticket's merge into its target's current tip, and which of its moves the forge offers. */
+/** Git's prediction of the waiting ticket's merge into its target's current tip; the approval of the code is on the ticket's page. */
 export interface MergeWaitModel {
   readonly target:          string;
   readonly predictionText:  string;
   readonly conflictedFiles: readonly string[];
-  /** `merge-accept` is offered: only for a clean prediction with merge approval on. */
-  readonly accepts:         boolean;
-  /** `merge-update` is offered: refused while a job works on the ticket. */
-  readonly updates:         boolean;
 }
 
 function offers(ticket: BoardTicketDocument, kind: BoardOfferedCommandKind): boolean {
@@ -55,8 +51,6 @@ function mergeWaitOf(mergeQueue: BoardDocument['mergeQueue'], ticket: BoardTicke
         target:          facts.target,
         predictionText,
         conflictedFiles: entry.conflictedFiles ?? [],
-        accepts:         offers(ticket, 'merge-accept'),
-        updates:         offers(ticket, 'merge-update'),
       },
     };
   }

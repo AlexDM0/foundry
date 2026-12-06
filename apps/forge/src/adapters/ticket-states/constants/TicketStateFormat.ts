@@ -26,7 +26,6 @@ export const TICKET_STATE_FORMAT = Object.freeze({
     'trackProposal',
     'trackMerge',
     'branch',
-    'commit',
     'reason',
     'dependsOn',
     'epics',
@@ -36,6 +35,8 @@ export const TICKET_STATE_FORMAT = Object.freeze({
     'filedByJob',
     'hookPoint',
   ],
+  /** Keys an earlier build of this format wrote: a read passes over them, and the next write leaves them out. */
+  RETIRED_KEYS:     ['commit'],
   /** The keys of a stored `hookPoint`, in the order the writer writes them; `handedOver` is `null` or the three keys after it. */
   HOOK_POINT_KEYS:  ['hookPoint', 'entry', 'pipelineVersion', 'enteredAt', 'handedOver'],
   HANDED_OVER_KEYS: ['commit', 'tree', 'target'],

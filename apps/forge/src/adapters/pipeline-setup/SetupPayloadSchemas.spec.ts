@@ -1,14 +1,15 @@
 /**
  * The closed shapes of the setup payloads: a well-formed payload reads to the typed value the Board takes, every missing, misshapen or
- * unknown field is named, never thrown, paths stay inside the repository, and the constitution's markdown is kept byte for byte.
+ * unknown field is named, never thrown, paths stay inside the repository, the constitution's markdown is kept byte for byte, and a
+ * proposal is the draft's closed edit kinds.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { PipelineDraftEdit, ResearchScript } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import { SetupPayloadSchemas }                    from './SetupPayloadSchemas.ts';
+import type { ResearchScript } from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import { SetupPayloadSchemas } from './SetupPayloadSchemas.ts';
 
 const QUESTION = {
-  step:        'design',
+  step:        'pipeline',
   subject:     { kind: 'gate', reference: 'test' },
   question:    'Run the tests before each review?',
   context:     'Example Agency runs them in CI.',
@@ -63,7 +64,7 @@ describe('a question', () => {
     expect(SetupPayloadSchemas.questionReadingOf(QUESTION)).toEqual({
       verdict: 'read',
       value:   {
-        step:               'design',
+        step:               'pipeline',
         subject:            { kind: 'gate', reference: 'test' },
         question:           QUESTION.question,
         context:            QUESTION.context,
@@ -97,181 +98,40 @@ describe('a question', () => {
 describe('the constitution', () => {
   const markdown = '# Example Agency\r\n\r\n- Keep it small.\r\n';
 
-  test('keeps the markdown byte for byte and reads its sources', () => {
-    const sources = [{
-      lineText: '- Keep it small.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md'
-    }] as const;
-    expect(SetupPayloadSchemas.constitutionReadingOf({ markdown, sources })).toEqual({ verdict: 'read', value: { markdown, annotations: sources } });
+  test('keeps the markdown byte for byte, with no source beside it', () => {
+    expect(SetupPayloadSchemas.constitutionReadingOf({ markdown })).toEqual({ verdict: 'read', value: { markdown } });
   });
 
   test.each([
-    ['markdown', { sources: [] }],
-    ['sources', { markdown, sources: 'CONTRIBUTING.md' }],
-    ['sources[0].occurrence', {
-      markdown,
-      sources: [{
-        lineText: '- Keep it small.', occurrence: 1.5, kind: 'research', path: null
-      }]
-    }],
-    ['sources[0].kind', {
-      markdown,
-      sources: [{
-        lineText: '- Keep it small.', occurrence: 1, kind: 'rumour', path: null
-      }]
-    }],
-    ['sources[0].path', {
-      markdown,
-      sources: [{
-        lineText: '- Keep it small.', occurrence: 1, kind: 'research', path: '~/notes.md'
-      }]
-    }],
-    ['sources[0].path', {
-      markdown,
-      sources: [{
-        lineText: '- Keep it small.', occurrence: 1, kind: 'research', path: 'docs\\notes.md'
-      }]
-    }],
-    ['sources[0].rule', {
-      markdown,
-      sources: [{
-        lineText: '- Keep it small.', occurrence: 1, kind: 'research', rule: 'R1'
-      }]
-    }],
+    ['markdown', {}],
+    ['sources', { markdown, sources: [] }],
   ])('names %s', (field, payload) => {
     expect(SetupPayloadSchemas.constitutionReadingOf(payload)).toEqual({ verdict: 'malformed', field });
   });
 });
 
 describe('a proposal', () => {
-  test('reads each edit of the closed field union with its summary', () => {
-    expect(SetupPayloadSchemas.proposalReadingOf({
-      edits: [
-        { field: 'gate:test', value: { name: 'test', run: 'bun test' }, summary: 'Run the tests.' },
-        { field: 'phase-order:build', value: ['test'], summary: 'Run them while building.' },
-        { field: 'approval:merge', value: true, summary: 'User accepts each merge.' },
-      ],
-    })).toEqual({
-      verdict: 'read',
-      value:   [
-        { edit: { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } }, summary: 'Run the tests.' },
-        { edit: { target: 'phase-order', phase: 'build', names: ['test'] }, summary: 'Run them while building.' },
-        { edit: { target: 'approval', approval: 'merge', value: true }, summary: 'User accepts each merge.' },
-      ],
-    });
+  test('reads each edit of the draft\'s closed kinds, a board document\'s among them', () => {
+    const edits = [
+      { kind: 'set-review-phase', enabled: true },
+      { kind: 'write-board-document', document: { kind: 'constitution' }, markdown: '# Example Agency\n' },
+    ];
+    expect<unknown>(SetupPayloadSchemas.proposalReadingOf({ edits })).toEqual({ verdict: 'read', value: edits });
   });
 
   test.each([
     ['edits', { edits: [] }],
-    ['edits[0].field', { edits: [{ field: 'gates', value: null, summary: 'All gates.' }] }],
-    ['edits[0].field', { edits: [{ field: 'role:janitor', value: null, summary: 'Tidy up.' }] }],
-    ['edits[0].field', { edits: [{ field: '/phases/build', value: [], summary: 'A pointer.' }] }],
-    ['edits[0].value', { edits: [{ field: 'gate:test', value: 'bun test', summary: 'Run the tests.' }] }],
-    ['edits[0].summary', { edits: [{ field: 'review', value: null }] }],
-    ['edits[0].by', {
-      edits: [{
-        field: 'review', value: null, summary: 'No review.', by: 'user'
-      }]
-    }],
+    ['edits[0].kind', { edits: [{ field: 'review', value: null, summary: 'Review every ticket.' }] }],
+    ['summary', { edits: [{ kind: 'set-review-phase', enabled: true }], summary: 'Review every ticket.' }],
   ])('names %s', (field, payload) => {
     expect(SetupPayloadSchemas.proposalReadingOf(payload)).toEqual({ verdict: 'malformed', field });
   });
 });
 
-describe('the ticket writing fields', () => {
-  test('the route, the spec and plan approvals and the two document agents read from a proposal', () => {
-    expect(SetupPayloadSchemas.proposalReadingOf({
-      edits: [
-        { field: 'ticket-writing', value: 'spec-then-plan', summary: 'Write a spec, then a plan.' },
-        { field: 'approval:spec', value: false, summary: 'The pipeline approves the spec.' },
-        { field: 'approval:plan', value: null, summary: 'User approves the plan.' },
-        { field: 'role:planAgent', value: { model: 'opus', effort: 'high' }, summary: 'Plan with Opus.' },
-        { field: 'ticket-writing', value: null, summary: 'One ticket.' },
-      ],
-    })).toEqual({
-      verdict: 'read',
-      value:   [
-        { edit: { target: 'ticket-writing', value: 'spec-then-plan' }, summary: 'Write a spec, then a plan.' },
-        { edit: { target: 'approval', approval: 'spec', value: false }, summary: 'The pipeline approves the spec.' },
-        { edit: { target: 'approval', approval: 'plan', value: null }, summary: 'User approves the plan.' },
-        { edit: { target: 'role', role: 'planAgent', value: { model: 'opus', effort: 'high' } }, summary: 'Plan with Opus.' },
-        { edit: { target: 'ticket-writing', value: null }, summary: 'One ticket.' },
-      ],
-    });
-  });
-
-  test('a route outside the two, or an approval that is not a switch, names the value', () => {
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'ticket-writing', value: 'spec-only' }, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].value' });
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'ticket-writing', value: true }, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].value' });
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'approval:plan', value: 'on' }, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].value' });
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'approval:release', value: true }, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].field' });
-  });
-
-  test('a field naming an entity or a track is malformed, as no draft holds one', () => {
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'entity:api/ticket-writing', value: 'spec-then-plan' }, 0))
-      .toEqual({ verdict: 'malformed', field: 'edits[0].field' });
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'entity:api/role:specAgent', value: null }, 0))
-      .toEqual({ verdict: 'malformed', field: 'edits[0].field' });
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'track:checkout-redesign/gate:test', value: null }, 0))
-      .toEqual({ verdict: 'malformed', field: 'edits[0].field' });
-  });
-});
-
-describe('a ready step and a User field edit', () => {
-  test('a ready step is one the agent works on', () => {
-    expect(SetupPayloadSchemas.readyStepReadingOf({ step: 'constitution' })).toEqual({ verdict: 'read', value: 'constitution' });
+describe('a ready step', () => {
+  test('is one the agent works on', () => {
+    expect(SetupPayloadSchemas.readyStepReadingOf({ step: 'pipeline' })).toEqual({ verdict: 'read', value: 'pipeline' });
+    expect(SetupPayloadSchemas.readyStepReadingOf({ step: 'design' })).toEqual({ verdict: 'malformed', field: 'step' });
     expect(SetupPayloadSchemas.readyStepReadingOf({ step: 'apply' })).toEqual({ verdict: 'malformed', field: 'step' });
-  });
-
-  test('a User field edit names its index, and keeps keys beside field and value', () => {
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'review', value: null }, 2)).toEqual({ verdict: 'read', value: { target: 'review', value: null } });
-    expect(SetupPayloadSchemas.draftEditReadingOf('review', 2)).toEqual({ verdict: 'malformed', field: 'edits[2]' });
-    expect(SetupPayloadSchemas.draftEditReadingOf({ field: 'phase-order:build', value: 'test' }, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].value' });
-  });
-});
-
-describe('a typed edit', () => {
-  const TYPED_EDITS: readonly PipelineDraftEdit[] = [
-    { target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } },
-    { target: 'gate', name: 'test', value: null },
-    { target: 'phase-order', phase: 'build', names: ['test'] },
-    { target: 'prepare', name: 'install', value: { name: 'install', run: 'bun install' } },
-    { target: 'prepare-order', names: ['install'] },
-    { target: 'review', value: { name: 'review', reReview: { thresholdLines: 40 } } },
-    { target: 'constitution', value: { path: 'CONSTITUTION.md' } },
-    { target: 'role', role: 'assistant', value: { model: 'opus', effort: 'high' } },
-    { target: 'airlock', value: null },
-    { target: 'approval', approval: 'merge', value: true },
-    { target: 'approval', approval: 'spec', value: false },
-    { target: 'approval', approval: 'plan', value: null },
-    { target: 'ticket-writing', value: 'spec-then-plan' },
-    { target: 'ticket-writing', value: null },
-    { target: 'role', role: 'specAgent', value: { model: 'sonnet', effort: 'medium' } },
-  ];
-
-  test('reads each target to the same edit', () => {
-    for (const edit of TYPED_EDITS) {
-      expect(SetupPayloadSchemas.typedDraftEditReadingOf(edit, 0), JSON.stringify(edit)).toEqual({ verdict: 'read', value: edit });
-    }
-  });
-
-  test.each([
-    ['edits[1]', 'gate:test'],
-    ['edits[1].target', { field: 'gate:test', value: null }],
-    ['edits[1].target', { target: 'gates', value: null }],
-    ['edits[1].target', { target: 'whitelist', value: ['design'] }],
-    ['edits[1].target', { target: 'entity', entityKey: 'api', value: null }],
-    ['edits[1].target', { target: 'within-track', epicKey: 'checkout', edit: { target: 'gate', name: 'test', value: null } }],
-    ['edits[1].name', { target: 'gate', value: null }],
-    ['edits[1].phase', { target: 'phase-order', phase: 'deploy', names: [] }],
-    ['edits[1].role', { target: 'role', role: 'janitor', value: null }],
-    ['edits[1].value', { target: 'gate', name: 'test', value: 'bun test' }],
-    ['edits[1].names', { target: 'phase-order', phase: 'build', names: 'test' }],
-    ['edits[1].value', { target: 'approval', approval: 'merge', value: 'on' }],
-    ['edits[1].value', { target: 'review', value: 'review' }],
-    ['edits[1].value', { target: 'ticket-writing', value: 'spec-only' }],
-    ['edits[1].approval', { target: 'approval', approval: 'release', value: true }],
-    ['edits[1].field', { target: 'review', value: null, field: 'review' }],
-  ])('names %s', (field, edit) => {
-    expect(SetupPayloadSchemas.typedDraftEditReadingOf(edit, 1)).toEqual({ verdict: 'malformed', field });
   });
 });

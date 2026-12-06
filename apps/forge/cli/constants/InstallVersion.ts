@@ -1,1 +1,1 @@
-export const INSTALL_VERSION = 55;
+export const INSTALL_VERSION = 59;

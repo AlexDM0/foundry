@@ -1,7 +1,7 @@
 /**
  * The shell's root (`docs/design/screens.md`, the shell): the rail follows the registry without a reload, the route picks the view and
- * its page title, Tab meets every control in visual order with a name, and a lost event stream shows the banner and disables every control.
- * `GaiaApp` is rendered with React's server renderer, which runs its hooks without a document; a package part is read only whole.
+ * its page title, Tab meets every control in visual order with a name, a lost stream shows the banner and disables every control, and
+ * "Help" stands only where a view offers its panel. `GaiaApp` renders on React's server renderer; a package part is read only whole.
  */
 import { describe, expect, test } from 'bun:test';
 import type { ReactElement }      from 'react';
@@ -468,5 +468,46 @@ describe('the setup of the forge shown in place', () => {
       />,
     );
     expect(tree.hostElementsIn(unfolded, tree.withClass('gaia-rail-row-setup')).map((line) => tree.textOf([line]))).toEqual(['Setting up · step 2 of 6']);
+  });
+});
+
+describe('"Help" in the brand bar', () => {
+  const PIPELINE_ROUTE = { view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: { tab: 'pipeline', item: null } } as const;
+
+  function helpButtonAt(route: Parameters<typeof GaiaShell>[0]['route'], helpPanel: Parameters<typeof GaiaShell>[0]['helpPanel'] = null): unknown {
+    const unfolded = tree.unfolded(
+      <GaiaShell
+        fleetDocument={FLEET_FIVE_FORGES}
+        streamState="live"
+        route={route}
+        view={{
+          title: null, lead: '', figures: [], actions: null, content: null
+        }}
+        themeChoice="dark"
+        onThemeChoice={() => undefined}
+        helpPanel={helpPanel}
+      />,
+    );
+    const [help] = tree.hostElementsIn(unfolded, (element) => tree.withComponent(Button)(element) && element.props['label'] === 'Help');
+    return help === undefined ? null : { isExpanded: help.props['expanded'], onPress: help.props['onPress'] };
+  }
+
+  test('stands on a forge\'s Pipeline tab while its view offers the panel, saying whether it is open, and nowhere else', () => {
+    const ask = (): void => undefined;
+    expect(helpButtonAt(PIPELINE_ROUTE, { isOffered: true, isOpen: true, ask })).toEqual({ isExpanded: true, onPress: ask });
+    expect(helpButtonAt(PIPELINE_ROUTE, { isOffered: false, isOpen: false, ask })).toBeNull();
+    expect(helpButtonAt(DEFAULT_ROUTE, { isOffered: true, isOpen: false, ask })).toBeNull();
+  });
+
+  test('stands on a forge\'s address with no tab while its view offers the panel, as the board then shows its stored tab', () => {
+    const ask = (): void => undefined;
+    const forgeWithNoTab = { view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: null } as const;
+    expect(helpButtonAt(forgeWithNoTab, { isOffered: true, isOpen: false, ask })).toEqual({ isExpanded: false, onPress: ask });
+    expect(helpButtonAt(forgeWithNoTab, { isOffered: false, isOpen: false, ask })).toBeNull();
+  });
+
+  test('a painted screen, which hands no channel, draws it closed from its route', () => {
+    expect(helpButtonAt(PIPELINE_ROUTE)).toMatchObject({ isExpanded: false });
+    expect(helpButtonAt({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: null })).toBeNull();
   });
 });

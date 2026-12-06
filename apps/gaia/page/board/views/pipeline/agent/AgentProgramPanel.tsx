@@ -1,6 +1,6 @@
 /**
  * Which program of the chosen agent this forge starts: this machine's, which every forge that follows it keeps up with, or one for this
- * forge only. Changing a program other forges follow asks first; on the setup's landing the page holds the choice until the start sends it.
+ * forge only. Changing a program other forges follow asks first.
  */
 import { useContext, useId, useState }                         from 'react';
 import type { BoardAgentDocument, BoardPipelineAgentDocument } from '../../../../@types/board/BoardAgentDocuments.ts';
@@ -119,22 +119,6 @@ interface ChosenProgramProps {
   readonly target:        AgentChoiceTarget;
 }
 
-/** The program chosen in the dialog and whether it is for every forge, before the landing's start sends it. */
-function HeldProgram({ displayName, project, programChoice }: Pick<ChosenProgramProps, 'displayName' | 'project' | 'programChoice'>) {
-  return (
-    <div className="board-agent-chosen-program" aria-label="The chosen program">
-      {programChoice.chosenPath === null ? null : <ProgramPathText path={programChoice.chosenPath} />}
-      <Checkbox
-        label="Use it for every forge on this machine"
-        checked={programChoice.forEveryForge}
-        onChange={programChoice.setForEveryForge}
-        explanation={`Kept as this machine's ${displayName}. Untick to pin it to ${project === '' ? 'this forge' : project} only.`}
-      />
-      <Text muted>Forge runs it once and asks for its version when the setup starts.</Text>
-    </div>
-  );
-}
-
 /** The program chosen in the dialog, before it is kept: whether it is for every forge, and the press that has forge run and keep it. */
 function ChosenProgram({
   agent, displayName, project, programChoice, commands, target
@@ -187,12 +171,6 @@ function ChosenProgram({
   );
 }
 
-/** The landing's radio: the program chosen in the dialog while one is, pinned unless it is for every forge, else this machine's. */
-function heldChoiceKindOf(machineProgram: MachineProgram | null, programChoice: ProgramChoiceState): 'machine' | 'pinned' | null {
-  if (programChoice.chosenPath !== null) return programChoice.forEveryForge ? null : 'pinned';
-  return machineProgram === null ? null : 'machine';
-}
-
 export function AgentProgramPanel({
   agent, choice, target, project, programChoice, foldsWhereForgeLooked = false
 }: AgentProgramPanelProps) {
@@ -201,8 +179,7 @@ export function AgentProgramPanel({
   const vendor = AgentChoiceModel.chosenVendorOf(agent, choice);
   const displayName = AgentChoiceModel.displayNameOf(agent, vendor);
   const machineProgram = AgentChoiceModel.machineProgramOf(agent);
-  const choiceIsHeld = target.kind === 'start';
-  const choiceKind = choiceIsHeld ? heldChoiceKindOf(machineProgram, programChoice) : AgentChoiceModel.programChoiceKindOf(choice);
+  const choiceKind = AgentChoiceModel.programChoiceKindOf(choice);
   const pinnedPath = AgentChoiceModel.pinnedPathOf(choice);
   const status = AgentChoiceModel.programStatusOf(agent, choice);
   const nothingFound = machineProgram === null && pinnedPath === null;
@@ -210,8 +187,7 @@ export function AgentProgramPanel({
     ? []
     : AgentChoiceModel.chosenProgramCommandsOf(target, vendor, programChoice.chosenPath, programChoice.forEveryForge);
   const chooseMachineProgram = (chosenMachineProgram: MachineProgram, chosenVendor: string): void => {
-    if (choiceIsHeld) programChoice.clear();
-    else void sender.sendCommands(AgentChoiceModel.machineChoiceCommandsOf(target, chosenVendor, chosenMachineProgram));
+    void sender.sendCommands(AgentChoiceModel.machineChoiceCommandsOf(target, chosenVendor, chosenMachineProgram));
   };
   const chooseButton = (
     <Button label="Choose program…" compact disabled={!programChoice.chooserIsOffered} onPress={() => void programChoice.choose()} />
@@ -246,7 +222,7 @@ export function AgentProgramPanel({
                         name={groupName}
                         checked={choiceKind === 'machine'}
                         accessibleName={`This machine's ${displayName}`}
-                        disabled={!choiceIsHeld && !sender.canSend}
+                        disabled={!sender.canSend}
                         onChange={() => chooseMachineProgram(machineProgram, vendor)}
                       />
                     )}
@@ -281,8 +257,7 @@ export function AgentProgramPanel({
         wait={AgentChoiceModel.programCheckWaitOf(displayName, keptAfterwardsOf(target, displayName))}
       />
       <SequenceRefusal sender={sender} displayName={displayName} />
-      {programChoice.chosenPath !== null && choiceIsHeld ? <HeldProgram displayName={displayName} project={project} programChoice={programChoice} /> : null}
-      {programChoice.chosenPath !== null && !choiceIsHeld
+      {programChoice.chosenPath !== null
         ? <ChosenProgram agent={agent} displayName={displayName} project={project} programChoice={programChoice} commands={chosenCommands} target={target} />
         : null}
     </section>

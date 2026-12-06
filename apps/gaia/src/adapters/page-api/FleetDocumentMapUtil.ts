@@ -69,7 +69,7 @@ function agentRowOut(row: AgentRow): FleetDocumentAgentRow {
     attempt:             row.attempt,
     startedAt:           row.startedAt,
     calls:               row.calls,
-    callBudget:          row.callBudget,
+    boundTurns:          row.boundTurns,
     toolCalls:           row.toolCalls,
     lastToolCall:        row.lastToolCall,
     runningSubagents:    row.runningSubagents,
@@ -195,6 +195,10 @@ function forgeOut(reading: FleetForge): FleetDocumentForge {
     })),
     outageEndings:   reading.outageEndings,
     runningVersions: runningVersionsOut(reading.runningVersions),
+    pipeline:        reading.pipeline === null ? null : {
+      readingVerdict: reading.pipeline.readingVerdict,
+      setup:          reading.pipeline.setup === null ? null : { ...reading.pipeline.setup },
+    },
   };
 }
 
@@ -209,7 +213,7 @@ function settingsOut(settings: GaiaSettings): FleetDocumentSettings {
       kinds: {
         'escalated-questions':        kinds['escalated-questions'],
         'questions':                  kinds['questions'],
-        'reviews-and-merge-accepts':  kinds['reviews-and-merge-accepts'],
+        'reviews-and-code-approvals': kinds['reviews-and-code-approvals'],
         'forges-held-or-unreachable': kinds['forges-held-or-unreachable'],
         'quiet-agents':               kinds['quiet-agents'],
         'machine-at-agent-limit':     kinds['machine-at-agent-limit'],

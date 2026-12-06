@@ -151,6 +151,7 @@ function ForgeBarWithControls({ bar, onOpenInNewTab, reportSetupProgress }: Forg
             <ForgeActionsMenu
               {...controlsProps}
               menuIsOpen={menuIsOpen}
+              setupItems={setupHead.menuItems ?? null}
               onMenuOpenChange={(isOpen) => {
                 setMenuIsOpen(isOpen);
                 if (!isOpen) setStopIsOpen(false);

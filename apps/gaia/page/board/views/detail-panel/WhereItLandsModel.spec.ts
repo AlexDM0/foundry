@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { examplePipeline, withPipelineFacts }        from '../../testing/PipelineFixture.ts';
+import { pipelineBoardStateOf, withPipelineFacts }   from '../../testing/PipelineFixture.ts';
 import { exampleTicketsBoard, exampleTicketsTicket } from '../../testing/TicketsBoardFixture.ts';
 import { exampleTrack }                              from '../../testing/TrackBoardFixture.ts';
 import { WhereItLandsModelUtil }                     from './WhereItLandsModel.ts';
@@ -51,18 +51,10 @@ describe('where a ticket lands', () => {
     expect(model.proposal?.siblingTicketIds).toEqual(['32']);
   });
 
-  test('a proto-track is offered only on a readable pipeline', () => {
-    const withPipeline = (pipeline: ReturnType<typeof examplePipeline>) => withPipelineFacts(BOARD, {
-      applied: {
-        readingVerdict: 'readable',
-        pipeline,
-        contentHash:    'example',
-        fileText:       '',
-        application:    null,
-      },
-    });
-    expect([BOARD.pipeline.applied.readingVerdict, model.protoIsOffered]).toEqual(['absent', false]);
-    expect(WhereItLandsModelUtil.whereItLandsOf(PROPOSING, withPipeline(examplePipeline())).protoIsOffered).toBe(true);
+  test('a proto-track is offered only beside a readable applied version', () => {
+    const applied = withPipelineFacts(BOARD, { record: pipelineBoardStateOf('view-mode').pipeline.record });
+    expect([BOARD.pipeline.record.appliedVersion.readingVerdict, model.protoIsOffered]).toEqual(['absent', false]);
+    expect(WhereItLandsModelUtil.whereItLandsOf(PROPOSING, applied).protoIsOffered).toBe(true);
   });
 
   test('the branch a new track will get keeps the board\'s namespace', () => {
@@ -93,7 +85,7 @@ describe('the choices', () => {
     } as const;
     expect(WhereItLandsModelUtil.commandsOf('33', choice, true).map((command) => command.kind)).toEqual(['ticket-track-set', 'ticket-ready']);
     expect(WhereItLandsModelUtil.commandsOf('33', choice, false)).toEqual([{
-      boardCommandVersion: 4,
+      boardCommandVersion: 6,
       kind:                'ticket-track-set',
       ticketIds:           ['33'],
       line:                {

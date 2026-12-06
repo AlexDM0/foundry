@@ -58,8 +58,8 @@ export interface JobLiveFacts {
   jobId:                  string;
   /** API turns of the job's own session, the count its call budget is held against. */
   calls:                  number;
-  /** `null` for a job no budget holds. */
-  callBudget:             number | null;
+  /** The job's bound in turns, recorded at its first launch; `null` for a job no bound holds. */
+  boundTurns:             number | null;
   tokens:                 number;
   toolCalls:              number;
   lastToolCall:           LastToolCall | null;

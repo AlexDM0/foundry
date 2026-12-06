@@ -20,8 +20,8 @@ export type HookPointEntry =
   | 'accepted' | 'track-queued'
   | 'released' | 'delivered-by-hand';
 
-/** How a ticket left its hook point: its hooks passed, or a move by hand took it back out of the flow first. */
-export type HookPointLeaving = 'passed' | 'abandoned' | 'reopened' | 'unreadied' | 'moved-back' | 'set-by-hand';
+/** How a ticket left its hook point: its hooks passed, a blocking hook's no returned the work, or a move by hand took it back out of the flow. */
+export type HookPointLeaving = 'passed' | 'returned' | 'abandoned' | 'reopened' | 'unreadied' | 'moved-back' | 'set-by-hand';
 
 /** The code handed over at a hook point from the build on: its commit and tree where the entering hold read them, and where it lands. */
 export interface HandedOverCode {
