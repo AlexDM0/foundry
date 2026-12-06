@@ -408,6 +408,8 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
         <Breadcrumb project={board.project} ticketId={ticketId} ticket={ticket} fileName={file?.fileName ?? null} />
         <TicketHead board={board} ticket={ticket} ticketId={ticketId} hookWait={hookWait} />
       </header>
+      {/* The moves are board commands, so a list still reading or that could not be read does not hide them. */}
+      {hookWait === null || file !== null || artifacts.state === 'read' ? null : <HookWaitAlertBox key={hookWait.hookId} ticketId={ticketId} alert={hookWait} />}
       {artifacts.state === 'reading' ? <Text muted>Reading the artifacts…</Text> : null}
       {artifacts.state === 'failed' ? <p className="board-artifacts-note" role="status">{artifacts.sentence}</p> : null}
       {artifacts.state === 'read' && file === null ? <ArtifactsList document={artifacts.reading} definition={definition} surroundings={surroundings} hookWait={hookWait} /> : null}

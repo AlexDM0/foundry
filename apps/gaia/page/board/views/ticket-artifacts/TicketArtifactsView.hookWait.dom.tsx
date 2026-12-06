@@ -1,7 +1,7 @@
 /**
  * A ticket that waits on User at a hook, on its artifacts page in a happy-dom document. What matters: the head reads the ask over the hook
  * and its phase, the alert says why, each move asks why before it sends its one command, forge's refusal shows in place beside the move, a
- * move forge does not take is not drawn, and a no that halts shows its findings.
+ * move forge does not take is not drawn, a list that cannot be read hides no move, and a no that halts shows its findings.
  */
 import {
   cleanup,
@@ -19,7 +19,9 @@ import {
 
 import { PAGE_CONTRACT_VERSIONS }                                  from '../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardTicketHookPointDocument }                       from '../../../@types/board/BoardJobDocuments.ts';
+import type { GaiaTicketArtifactsDocument }                        from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { BoardRouter }                                             from '../../../shared/BoardRouter.ts';
+import type { TicketArtifactsRead }                                from '../../api/TicketArtifactsClient.ts';
 import { BoardClockContext }                                       from '../../shared/BoardClock.ts';
 import { ControlSurroundingsContext }                              from '../../shared/commands/ControlAvailability.ts';
 import { boardRouteSurroundings }                                  from '../../testing/BoardRouteSurroundings.tsx';
@@ -44,9 +46,12 @@ afterEach(() => {
   cleanup();
 });
 
-async function renderWait(hookPoint: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT): Promise<FakeControlSurroundings> {
+async function renderWait(hookPoint: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT, artifactsAreReachable = true): Promise<FakeControlSurroundings> {
   const controls = fakeControlSurroundingsOf();
-  const client = { ...fakeTicketArtifactsClient(), readArtifacts: () => Promise.resolve({ verdict: 'read' as const, reading: hookWaitArtifacts() }) };
+  const readArtifacts = (): Promise<TicketArtifactsRead<GaiaTicketArtifactsDocument>> => Promise.resolve(artifactsAreReachable
+    ? { verdict: 'read', reading: hookWaitArtifacts() }
+    : { verdict: 'unreachable' });
+  const client = { ...fakeTicketArtifactsClient(), readArtifacts };
   const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), hookWaitTicket(hookPoint));
   render(boardRouteSurroundings().wrap(
     <ControlSurroundingsContext.Provider value={controls.surroundings}>
@@ -104,6 +109,27 @@ describe('a ticket whose hook could not run', () => {
     await clickSettled(within(group).getByRole('button', { name: 'Move past' }));
     expect(controls.sent.map((command) => command.kind)).toEqual(['ticket-hook-move-past']);
     expect(within(group).getByText(REFUSAL)).toBeDefined();
+  });
+
+  test('"Run Test criteria again" shows forge\'s refusal in place with the row still open', async () => {
+    const controls = await renderWait();
+    controls.answerWith({ verdict: 'refused', refusal: REFUSAL });
+    await clickSettled(screen.getByRole('button', { name: 'Run Test criteria again' }));
+    const group = screen.getByRole('group', { name: 'Run Test criteria again' });
+    typeWhy(group, 'The model was down.');
+    await clickSettled(within(group).getByRole('button', { name: 'Run again' }));
+    expect(controls.sent.map((command) => command.kind)).toEqual(['ticket-hook-run-again']);
+    expect(within(group).getByText(REFUSAL)).toBeDefined();
+  });
+
+  test('keeps the alert and its moves when the list of artifacts cannot be read', async () => {
+    const controls = await renderWait(TEST_CRITERIA_WAIT, false);
+    expect(screen.getByRole('alert').textContent).toContain('Test criteria could not run');
+    await clickSettled(screen.getByRole('button', { name: 'Move past Test criteria' }));
+    const group = screen.getByRole('group', { name: 'Move past Test criteria' });
+    typeWhy(group, 'The criteria are in the plan.');
+    await clickSettled(within(group).getByRole('button', { name: 'Move past' }));
+    expect(controls.sent.map((command) => command.kind)).toEqual(['ticket-hook-move-past']);
   });
 
   test('Cancel closes the question and sends nothing', async () => {
