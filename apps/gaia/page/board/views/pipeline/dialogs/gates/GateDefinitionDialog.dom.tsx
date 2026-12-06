@@ -106,6 +106,8 @@ describe('"Edit gate"', () => {
     await clickSettled(primary('Edit gate', 'Save'));
     expect(within(dialog('Edit gate')).getByRole('alert').textContent).toBe('Not a folder a gate may write.');
     expect(within(dialog('Edit gate')).getByText('Change what was refused to save')).toBeDefined();
+    const writesOutsideGroup = within(dialog('Edit gate')).getByRole('group', { name: 'Folders it writes outside the worktree' });
+    expect(document.getElementById(writesOutsideGroup.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Not a folder a gate may write.');
   });
 
   test('a refusal of the forge at the fix command marks that field with its message', async () => {
