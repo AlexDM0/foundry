@@ -52,7 +52,6 @@ export interface TicketFrontmatter {
   /** Present only on a ticket a track's Merge to main or Bring main in filed. */
   trackMerge?:      TrackMergeKind;
   branch?:          string;
-  commit?:          string;
   reason?:          string;
   /** Padded ids of the tickets this one waits on, in the order written; absent when it waits on none. */
   dependsOn?:       string[];

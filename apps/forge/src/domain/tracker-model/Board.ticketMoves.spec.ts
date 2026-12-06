@@ -161,15 +161,11 @@ describe('a move and its row', () => {
     expect(progress.tasks[0]?.status).toBe('in-progress');
   });
 
-  test('a branch and a commit handed to a transition are recorded on the ticket', () => {
+  test('a branch handed to a transition is recorded on the ticket', () => {
     const { board } = committedTicketFixture();
-    const moved     = board.moveTicket('003', 'reviewed', {
-      checksLegality: false,
-      branch:         'ticket/export-dialog',
-      commit:         'a1b2c3d',
-    }, FINISHED_AT);
+    const moved     = board.moveTicket('003', 'reviewed', { checksLegality: false, branch: 'ticket/export-dialog' }, FINISHED_AT);
 
-    expect(moved.ticket.frontmatter).toMatchObject({ branch: 'ticket/export-dialog', commit: 'a1b2c3d' });
+    expect(moved.ticket.frontmatter).toMatchObject({ branch: 'ticket/export-dialog' });
   });
 });
 

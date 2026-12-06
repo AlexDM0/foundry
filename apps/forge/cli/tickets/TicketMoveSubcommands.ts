@@ -2,25 +2,25 @@
  * The named verbs enforce the legality matrix of `src/domain/tracker-model/constants/TicketMoveLegality.ts`; `ticket status` is the
  * documented override that skips it.
  */
-import { TicketJsonUtil }                                         from '../../src/adapters/utils/TicketJsonUtil.ts';
-import type { IncompleteTicket, TicketStatus }                    from '../../src/domain/tracker-model/@types/Ticket.ts';
-import { VocabularyUtil }                                         from '../../src/domain/tracker-model/utils/VocabularyUtil.ts';
-import type { ControlCommandOf }                                  from '../../src/shared/@types/ControlCommand.ts';
-import { OperationRefusal }                                       from '../../src/shared/OperationRefusal.ts';
-import { PRODUCT_NAMES }                                          from '../../src/shared/constants/ProductNames.ts';
-import { applyCommandOfVerb, applyCommandOfVerbThenReadNextLine } from '../ApplyCommandOfVerb.ts';
-import type { CommandContext }                                    from '../CommandContext.ts';
-import { hatchWhenUnderJob }                                      from '../HatchUnderJob.ts';
-import type { ArgumentParser }                                    from '../arguments/ArgumentParser.ts';
-import { SUBCOMMAND_WITH_TWO_ARGUMENTS_POSITIONAL_COUNT }         from '../arguments/constants/SubcommandPositionalCounts.ts';
-import { OutputUtil }                                             from '../utils/OutputUtil.ts';
-import type { TicketSubcommandHandler }                           from './@types/TicketSubcommandHandler.ts';
-import { REVIEW_BAR_OPTION_NAMES, reviewBarRequestFrom }          from './ReviewBarRequest.ts';
-import { parkTicket }                                             from './TicketPark.ts';
-import { TRANSITION_OPTION_NAMES, transitionOneTicket }           from './TicketTransition.ts';
-import { TICKET_USAGE }                                           from './constants/TicketUsage.ts';
-import { ReviewBarOutputUtil }                                    from './utils/ReviewBarOutputUtil.ts';
-import { TicketArgumentUtil }                                     from './utils/TicketArgumentUtil.ts';
+import { TicketJsonUtil }                                                     from '../../src/adapters/utils/TicketJsonUtil.ts';
+import type { IncompleteTicket, TicketStatus }                                from '../../src/domain/tracker-model/@types/Ticket.ts';
+import { VocabularyUtil }                                                     from '../../src/domain/tracker-model/utils/VocabularyUtil.ts';
+import type { ControlCommandOf }                                              from '../../src/shared/@types/ControlCommand.ts';
+import { OperationRefusal }                                                   from '../../src/shared/OperationRefusal.ts';
+import { PRODUCT_NAMES }                                                      from '../../src/shared/constants/ProductNames.ts';
+import { applyCommandOfVerb, applyCommandOfVerbThenReadNextLine }             from '../ApplyCommandOfVerb.ts';
+import type { CommandContext }                                                from '../CommandContext.ts';
+import { hatchWhenUnderJob }                                                  from '../HatchUnderJob.ts';
+import type { ArgumentParser }                                                from '../arguments/ArgumentParser.ts';
+import { SUBCOMMAND_WITH_TWO_ARGUMENTS_POSITIONAL_COUNT }                     from '../arguments/constants/SubcommandPositionalCounts.ts';
+import { OutputUtil }                                                         from '../utils/OutputUtil.ts';
+import type { TicketSubcommandHandler }                                       from './@types/TicketSubcommandHandler.ts';
+import { REVIEW_BAR_OPTION_NAMES, reviewBarRequestFrom }                      from './ReviewBarRequest.ts';
+import { parkTicket }                                                         from './TicketPark.ts';
+import { ABANDON_OPTION_NAMES, TRANSITION_OPTION_NAMES, transitionOneTicket } from './TicketTransition.ts';
+import { TICKET_USAGE }                                                       from './constants/TicketUsage.ts';
+import { ReviewBarOutputUtil }                                                from './utils/ReviewBarOutputUtil.ts';
+import { TicketArgumentUtil }                                                 from './utils/TicketArgumentUtil.ts';
 
 const TRANSITION_VERBS: readonly (readonly [string, TicketStatus])[] = [
   ['abandon', 'abandoned'],
@@ -67,7 +67,7 @@ async function deliverByHand(commandArguments: ArgumentParser, context: CommandC
 
 function transitionHandlerFor(targetStatus: TicketStatus): TicketSubcommandHandler {
   return async (commandArguments, context, subcommand) => {
-    commandArguments.rejectUnknownOptions(TRANSITION_OPTION_NAMES, TICKET_USAGE);
+    commandArguments.rejectUnknownOptions(targetStatus === 'abandoned' ? ABANDON_OPTION_NAMES : TRANSITION_OPTION_NAMES, TICKET_USAGE);
     const reference = requireTicketReference(commandArguments, subcommand);
     return transitionOneTicket(targetStatus, reference, commandArguments, context, true);
   };

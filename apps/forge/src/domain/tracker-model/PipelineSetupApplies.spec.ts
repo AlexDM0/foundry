@@ -276,16 +276,6 @@ describe('the board documents Apply commits', () => {
 
     expect([atOnce.board.pipelineVersions()[0]?.appliedThrough, through, waiting.board.pipelineVersions()[0]?.appliedThrough]).toEqual(['api', 'api', 'api']);
   });
-
-  test('an Apply removes a constitution-sources.json an older setup stored, in its hold', () => {
-    const { board, setupId } = setupWithNoDocumentAtApply();
-
-    board.requestApply(setupId, {
-      draftRevision: board.pipelineDraft()?.revision ?? 0, resumesBoard: false, mainConstitution: null, through: 'command-line'
-    }, () => null, AT);
-
-    expect(board.pipelineRecordWrites().removesConstitutionSources).toBe(true);
-  });
 });
 
 describe('the Apply refusal a view reads', () => {

@@ -412,7 +412,7 @@ export class LifecycleWorld {
     if (ticketId === undefined) return;
     if (outcome === 'built') this.moveTicketWhenBuilt(ticketId, 'in-progress', 'in-review');
     if (outcome === 'reviewed' && this.ticketStatusOf(ticketId) === 'in-review') {
-      this.board.recordPipelineJudgedBy(ticketId, worldBranchTreeOf(ticketId), this.board.gateRunStampOf('review'), FIXTURE_AT);
+      this.board.recordPipelineJudgedBy(ticketId, worldBranchTreeOf(ticketId), this.board.gateRunStampOf(ticketId, 'review'), FIXTURE_AT);
       this.board.queueTicketForMerge(ticketId, worldMergeTargetOf(this.board.ticketLineOf(ticketId)), worldBranchTreeOf(ticketId), FIXTURE_AT);
     }
     // A review that does not hold leaves its ticket in review: its own reviewer fixes it in the next review job of the round.

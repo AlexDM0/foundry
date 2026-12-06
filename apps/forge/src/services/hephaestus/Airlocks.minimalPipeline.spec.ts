@@ -76,9 +76,9 @@ function builtByTheLifecycle(current: AirlocksHarness): void {
   current.board.moveJob(build.id, 'running', HARNESS_AT);
   current.board.moveTicket(TICKET_ID, 'in-progress', { checksLegality: true }, HARNESS_AT);
   current.board.moveJob(build.id, 'in-customs', HARNESS_AT);
-  current.board.recordPipelineJudgedBy(TICKET_ID, TICKET_TREE, current.board.gateRunStampOf('build'), HARNESS_AT);
+  current.board.recordPipelineJudgedBy(TICKET_ID, TICKET_TREE, current.board.gateRunStampOf(TICKET_ID, 'build'), HARNESS_AT);
   current.board.endJob(build.id, { outcome: 'built', commit: TICKET_TIP }, HARNESS_AT);
-  current.board.moveTicket(TICKET_ID, 'in-review', { checksLegality: true, branch: `ticket-${TICKET_ID}`, commit: TICKET_TIP }, HARNESS_AT);
+  current.board.moveTicket(TICKET_ID, 'in-review', { checksLegality: true, branch: `ticket-${TICKET_ID}` }, HARNESS_AT);
   expect(current.board.appliedPipeline()?.definition.reviewPhase.enabled).toBe(false);
   expect(current.board.greenIsCurrent(TICKET_ID, TICKET_TREE, current.board.greenPhaseOf(TICKET_ID))).toBe(true);
   current.board.queueTicketForMerge(TICKET_ID, 'main', TICKET_TREE, HARNESS_AT);

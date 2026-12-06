@@ -110,7 +110,7 @@ function approvalStage(status: RecordedGitStep): RecordedGitStage {
 testWhenGitIsRecorded('code approve: signs off the branch\'s commit with the notes, whatever the green, and a second approval changes nothing', async () => {
   const { board, apply, root } = scenario();
   board.startCodeReview('001', 'up-to-date', { branchCommit: BRANCH_TIP, commitsBehind: 0 }, AT);
-  board.recordPipelineJudgedBy('001', plantedTreeOf('stale'), board.gateRunStampOf('review'), AT);
+  board.recordPipelineJudgedBy('001', plantedTreeOf('stale'), board.gateRunStampOf('001', 'review'), AT);
   const approved = await apply(APPROVE, approvalStage(cleanStatusIn(root)));
   expect(approved).toMatchObject({ changed: true, logged: [{ kind: 'sign-off', ticketId: '001', fields: { approval: 'approve-the-code', file: null, version: BRANCH_TIP } }] });
   expect(board.codeApprovalsOfThisPassOf('001').map((approval) => approval.commit)).toEqual([BRANCH_TIP]);

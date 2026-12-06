@@ -137,7 +137,7 @@ function reviewSceneOn(epicKey: string | null, target: string): ReviewScene {
     ],
     tickets: [ticketFixture({ id: '001', status: 'in-review', ...(epicKey === null ? {} : { epics: [epicKey] }) })],
   });
-  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review'), SETTLED_AT);
+  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('001', 'review'), SETTLED_AT);
   const { job } = board.launchJob({
     kind: 'review', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target
   }, SETTLED_AT);
@@ -169,7 +169,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
+    expect(scene.board.gateRunStampOf('001', 'review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 
@@ -178,7 +178,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
+    expect(scene.board.gateRunStampOf('001', 'review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 
@@ -187,7 +187,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
+    expect(scene.board.gateRunStampOf('001', 'review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 });

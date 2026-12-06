@@ -160,7 +160,9 @@ describe.each(EMPTY_LIST_CASES)('with no hooks, $name', (emptyListCase) => {
       tasks:   fields.task === undefined ? [] : [taskFixture({ id: 1, ticket: '001', status: status === 'draft' || status === 'ready-for-review' ? 'committed' : status })],
       ...(emptyListCase.world ?? {}),
     });
-    if (emptyListCase.green === true || emptyListCase.queued === true) world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('review'), AT);
+    if (emptyListCase.green === true || emptyListCase.queued === true) {
+      world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('001', 'review'), AT);
+    }
     if (emptyListCase.queued === true) world.board.queueTicketForMerge('001', 'main', EXAMPLE_GREEN_TREE, AT);
     const recordsBefore = world.records.length;
     emptyListCase.enter(world.board);

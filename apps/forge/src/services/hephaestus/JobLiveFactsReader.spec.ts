@@ -18,9 +18,9 @@ import { createEventLogWriter }                           from '../../domain/tal
 import type { Incident }                                  from '../../domain/tracker-model/@types/Incident.ts';
 import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
+import { DEFAULT_BOUND_TURNS_OF_STEP }                    from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import type { AgentSessionEvent }                         from '../../lib/agent-launch/AgentSessionEvent.ts';
 import type { SubagentFacts }                             from '../../lib/agent-launch/AgentTranscripts.ts';
-import { DISPATCH_PROTOCOL }                              from '../../shared/constants/DispatchProtocol.ts';
 import { fakeAgentAdapter }                               from '../../testing/FakeAgentAdapter.ts';
 import { nativePlatformPorts }                            from '../../testing/NativePlatformPorts.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
@@ -186,7 +186,7 @@ describe('JobLiveFactsReader', () => {
     expect(facts.toolCallsWithSubagents).toBe(5);
     expect(facts.lastToolCall).toEqual({ toolName: 'Agent', startedAt: '2026-10-29T12:00:04Z', running: true });
     expect(facts.calls).toBe(1);
-    expect(facts.boundTurns).toBe(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET);
+    expect(facts.boundTurns).toBe(DEFAULT_BOUND_TURNS_OF_STEP.builder);
     expect(facts.tokens).toBe(30);
   });
 
@@ -194,7 +194,7 @@ describe('JobLiveFactsReader', () => {
     const trackerDirectory = scratchDirectoryFor('live-facts');
     const jobFolder = writeEventLogs(trackerDirectory, EXAMPLE_JOB.id, [[assistantTurn('message-1', null)]]);
     const source = liveFactsSourceOf(trackerDirectory);
-    expect(JobLiveFactsReader.liveFactsOf(source, EXAMPLE_JOB, EXAMPLE_SESSION).boundTurns).toBe(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET);
+    expect(JobLiveFactsReader.liveFactsOf(source, EXAMPLE_JOB, EXAMPLE_SESSION).boundTurns).toBe(DEFAULT_BOUND_TURNS_OF_STEP.builder);
     SessionBounds.recordSessionBound(jobFolder, 120);
     expect(JobLiveFactsReader.liveFactsOf(source, EXAMPLE_JOB, EXAMPLE_SESSION).boundTurns).toBe(120);
   });

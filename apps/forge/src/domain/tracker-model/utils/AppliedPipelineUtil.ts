@@ -100,11 +100,6 @@ function gateRunStampOf(applied: Readonly<AppliedPipeline>, phase: GatePhase): G
   return PipelineDefinitionUtil.gateRunStampOf(applied.definition, phase);
 }
 
-/** The folders outside the worktree that the gates write, each once. */
-function writablePathsOf(applied: Readonly<AppliedPipeline> | null): string[] {
-  return applied === null ? [] : [...new Set(applied.definition.gates.flatMap((gate) => gate.writesOutsideWorktree))];
-}
-
 /** The review the pipeline runs, with its re-review; `null` while the review phase is off. */
 function reviewOf(applied: Readonly<AppliedPipeline> | null): Readonly<PipelineReview> | null {
   const reviewPhase = applied?.definition.reviewPhase;
@@ -182,5 +177,4 @@ export const AppliedPipelineUtil = Object.freeze({
   runGatesOf,
   ticketReviewOf,
   ticketWritingRouteOf,
-  writablePathsOf,
 });

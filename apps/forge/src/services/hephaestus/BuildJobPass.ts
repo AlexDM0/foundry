@@ -212,8 +212,8 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
       settleInstall(hold, job, observation);
       return;
     case 'running': {
-      const callBudget = BuildJobSessions.attemptCallBudgetOf(hold.context.workspace.trackerDirectory, job);
-      if (!StoredFileUnreadable.isUnreadableFile(callBudget) && observation.calls >= callBudget + WIND_DOWN_GRACE_CALLS) {
+      const boundTurns = BuildJobSessions.attemptBoundTurnsOf(hold.context.workspace.trackerDirectory, job);
+      if (!StoredFileUnreadable.isUnreadableFile(boundTurns) && observation.calls >= boundTurns + WIND_DOWN_GRACE_CALLS) {
         // A resumed session past its grace counts as red again; only a first attempt opens `out-of-calls`.
         if (!BuildJobHold.workingOffARedHandoff(hold.context, job)) BuildJobHold.openIncidentFor(hold, job, 'out-of-calls', { calls: String(observation.calls) });
         hold.logged.push(...board.moveJob(job.id, 'stopping', at).logged);

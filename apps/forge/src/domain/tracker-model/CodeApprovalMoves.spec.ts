@@ -81,7 +81,7 @@ describe('the queue under Approve the code', () => {
     const queueAfterAPipelineChange = (mergeApprovalIsOn: boolean): Board => {
       const { board } = boardFixture({ tickets: [ticketFixture({ id: TICKET_ID, status: 'in-review' })] });
       board.setNoGates(AT);
-      board.recordPipelineJudgedBy(TICKET_ID, EXAMPLE_GREEN_TREE, board.gateRunStampOf('review'), AT);
+      board.recordPipelineJudgedBy(TICKET_ID, EXAMPLE_GREEN_TREE, board.gateRunStampOf(TICKET_ID, 'review'), AT);
       board.addGate({ name: 'tests', run: 'bun test' }, AT);
       board.setApproval('merge', mergeApprovalIsOn, AT);
       board.queueTicketForMerge(TICKET_ID, 'main', EXAMPLE_GREEN_TREE, AT);

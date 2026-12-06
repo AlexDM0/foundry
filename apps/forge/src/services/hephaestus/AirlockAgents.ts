@@ -238,7 +238,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
   function airlockAgentBudgetOf(board: Board, agent: Readonly<Job>, history: AirlockAgentHistory): number {
     const isFreshAndUnresumed = history.freshAgentIds.has(agent.id) && AirlockAgentHistory.redResumesOf(board, agent) === 0;
     if (!isFreshAndUnresumed) return RED_HANDOFF_RESUME_CALL_BUDGET;
-    return SessionBounds.recordedBoundTurnsOf(context.jobFolderOf(agent)) ?? BuildJobSessions.callBudgetOf(agent);
+    return SessionBounds.recordedBoundTurnsOf(context.jobFolderOf(agent)) ?? BuildJobSessions.boundTurnsOf(agent);
   }
 
   return { launchAirlockAgent, resumeOrSpendTheAgent, runAirlockAgent };

@@ -749,9 +749,9 @@ export class Board {
     return this.mergeQueueMarks.greenPhaseOf(ticketId);
   }
 
-  /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else the pipeline's own. */
+  /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else as its own version's review phase says. */
   reviewIsSetFor(ticketId: string): boolean {
-    return AppliedPipelineUtil.ticketReviewOf(this.records.appliedPipeline(), this.records.ticketRecordById(ticketId)?.frontmatter.trackMerge) !== null;
+    return this.records.reviewIsSetFor(ticketId);
   }
 
   ticketLineOf(ticketId: string): TicketLine {
@@ -2137,14 +2137,10 @@ export class Board {
     return this.setupRecord.pipelineSetupWrite();
   }
 
-  /** What a gate run of `phase` that starts now records on a row: the hash of that phase; `null` with no pipeline stored. */
-  gateRunStampOf(phase: GatePhase): GateRunStamp | null {
-    const applied = this.records.appliedPipeline();
-    return applied === null ? null : AppliedPipelineUtil.gateRunStampOf(applied, phase);
-  }
-
-  gateWritablePaths(): readonly string[] {
-    return AppliedPipelineUtil.writablePathsOf(this.records.appliedPipeline());
+  /** What a gate run of the ticket's `phase` that starts now records on its row: that phase's hash in its own version; `null` with no pipeline stored. */
+  gateRunStampOf(ticketId: string, phase: GatePhase): GateRunStamp | null {
+    const pipeline = this.records.pipelineOfTicket(ticketId);
+    return pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
   }
 
   readyTickets(): readonly Readonly<Ticket>[] {

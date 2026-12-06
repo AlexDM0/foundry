@@ -298,7 +298,6 @@ export class TrackerChanges {
     const settingsDiffer = !boardSettingsAreTheSame(boardSettings, storedSettings ?? { formatVersion: BOARD_SETTINGS_FORMAT_VERSION });
     if (replacesUnreadableVersions || settingsAreUnreadable || settingsDiffer) writes.boardSettings = boardSettings;
     writes.removesUnreadablePipeline = replacesUnreadableVersions;
-    writes.removesConstitutionSources = true;
     this.pipelineDraftMoves.dropSetupDraft();
   }
 

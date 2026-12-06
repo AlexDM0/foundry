@@ -15,6 +15,7 @@ import {
 import { verifiedDefinitionOf }    from '../../testing/PipelineRecordsOfDefinition.ts';
 import type { PipelineDefinition } from './@types/Pipeline.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
+import { AppliedPipelineUtil }     from './utils/AppliedPipelineUtil.ts';
 
 const CHANGED_AT = '2026-10-02T09:00:00+02:00';
 const TRACK      = 'example-shop';
@@ -120,7 +121,7 @@ describe('the gate set a proto-track\'s ticket is judged by', () => {
     const { board } = trackFixture();
     board.setTrackKind(TRACK, 'proto', null, CHANGED_AT);
 
-    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review'), CHANGED_AT);
+    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('001', 'review'), CHANGED_AT);
     expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(true);
     expect(board.trackFactsOf(TRACK)?.ticketGateSets).toEqual([{ ticketId: '001', gateSet: 'current' }, { ticketId: '002', gateSet: 'none-yet' }]);
 
@@ -128,7 +129,9 @@ describe('the gate set a proto-track\'s ticket is judged by', () => {
     expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(true);
     expect(board.trackFactsOf(TRACK)?.ticketGateSets[0]).toEqual({ ticketId: '001', gateSet: 'current' });
 
-    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review'), CHANGED_AT);
+    const appliedNow = board.appliedPipeline();
+    if (appliedNow === null) throw new Error('the board holds a pipeline');
+    board.recordPipelineJudgedBy('001', GREEN_TREE, AppliedPipelineUtil.gateRunStampOf(appliedNow, 'review'), CHANGED_AT);
     expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(false);
     expect(board.trackFactsOf(TRACK)?.ticketGateSets[0]).toEqual({ ticketId: '001', gateSet: 'an-earlier-set' });
   });

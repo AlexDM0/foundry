@@ -375,7 +375,7 @@ describe('a stale green', () => {
 
   test.each(['build', 'review'] as const)('a stale green taken in the %s phase is gated again in that phase, which its new green records', async (phase) => {
     harness = harnessAnswering(MOVED_BRANCH);
-    harness.board.recordPipelineJudgedBy('001', TICKET_TREE, harness.board.gateRunStampOf(phase), HARNESS_AT);
+    harness.board.recordPipelineJudgedBy('001', TICKET_TREE, harness.board.gateRunStampOf('001', phase), HARNESS_AT);
 
     await harness.slots.sweep();
 

@@ -58,7 +58,7 @@ export function noStoredPipelineRecords(): StoredPipelineRecords {
 
 export function noPipelineRecordWrites(): PipelineRecordWrites {
   return {
-    appliedVersion: null, draft: { write: 'unchanged' }, boardSettings: null, removesUnreadablePipeline: false, removesConstitutionSources: false
+    appliedVersion: null, draft: { write: 'unchanged' }, boardSettings: null, removesUnreadablePipeline: false
   };
 }
 
@@ -466,6 +466,16 @@ export class BoardRecords {
    */
   pipelineVersionOfTicket(ticketId: string): PipelineVersionRecord | null {
     return TicketPipelineVersionUtil.versionOfTicketOf(this.pipelineVersionsSoFar(), this.requireTicket(ticketId).frontmatter.pipelineVersion);
+  }
+
+  /** Whether the version the ticket runs on has a review phase. */
+  reviewPhaseIsOnFor(ticketId: string): boolean {
+    return AppliedPipelineUtil.reviewOf(this.pipelineOfTicket(ticketId)) !== null;
+  }
+
+  /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else as its own version's review phase says. */
+  reviewIsSetFor(ticketId: string): boolean {
+    return AppliedPipelineUtil.ticketReviewOf(this.pipelineOfTicket(ticketId), this.ticketRecordById(ticketId)?.frontmatter.trackMerge) !== null;
   }
 
   /**

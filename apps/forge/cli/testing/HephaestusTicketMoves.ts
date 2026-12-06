@@ -43,7 +43,7 @@ function claimOnTheBoard(commandArguments: ArgumentParser, change: BoardTransact
 
 function moveOnTheBoard(targetStatus: TicketStatus, commandArguments: ArgumentParser, change: BoardTransaction): unknown {
   const ticketId = TicketLookupUtil.requireTicket(change, commandArguments.positionals()[1] ?? '').frontmatter.id;
-  const details  = { ...optionalEntry('branch', commandArguments.option('branch')), ...optionalEntry('commit', commandArguments.option('commit')) };
+  const details  = optionalEntry('branch', commandArguments.option('branch'));
   const tokens   = OptionValueUtil.tokenCountFrom(commandArguments);
   const move     = change.board.moveTicket(ticketId, targetStatus, { checksLegality: true, ...details, ...(tokens === undefined ? {} : { tokens }) }, change.at);
   const reviewBarRequest = commandArguments.flag('start-review')

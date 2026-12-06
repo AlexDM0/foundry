@@ -44,23 +44,25 @@ import { TicketDocumentVersionUtil }                                            
 import { TicketLineUtil }                                                                        from './utils/TicketLineUtil.ts';
 
 export interface PlaybookTicket {
-  id:            string;
-  status:        TicketStatus;
-  priority?:     TicketPriority;
-  dependsOn?:    readonly string[];
-  hold?:         string;
+  id:              string;
+  status:          TicketStatus;
+  priority?:       TicketPriority;
+  dependsOn?:      readonly string[];
+  hold?:           string;
   /** Where it lands, derived from its epics and their track marks. */
-  line:          TicketLine;
+  line:            TicketLine;
   /** Present on a track-merge ticket, which is always reviewed. */
-  trackMerge?:   TrackMergeKind;
+  trackMerge?:     TrackMergeKind;
+  /** Its version has a review phase; without one no reviewer is launched for it, and its gated build queues to merge. */
+  reviewPhaseIsOn: boolean;
   /** A passed review queued it to land: it waits for its Airlock, never for another review. */
-  mergeQueued?:  boolean;
+  mergeQueued?:    boolean;
   /** The job that filed it. */
-  filedByJob?:   string;
+  filedByJob?:     string;
   /** Present while it waits at a hook point: nothing launches on it, and it leaves once the hooks it entered with have passed. */
-  waitsAt?:      PlaybookHookPoint;
+  waitsAt?:        PlaybookHookPoint;
   /** Present while it stands at Approve the code with its branch read. */
-  codeApproval?: PlaybookCodeApproval;
+  codeApproval?:   PlaybookCodeApproval;
 }
 
 /** What the Playbook reads of a ticket at Approve the code: a review to start now, or a bring-up User asked for and no job runs yet. */
@@ -107,8 +109,6 @@ export interface PlaybookFacts {
   pipelineIsSet:               boolean;
   /** The board's switch: off boots no Assistant, and every incident no open turn holds takes its default. */
   assistantIsOn:               boolean;
-  /** The pipeline has a `review` phase; without one no reviewer is ever launched, and a gated build queues to merge. */
-  reviewIsSet:                 boolean;
   /** The spec and plan of each ticket in the spec-then-plan route, as their agents' launches read them; absent reads as none. */
   ticketDocuments?:            readonly PlaybookTicketDocuments[];
   /** Each ticket's file that is no spec or plan whose session holds a message queued for its agent; absent reads as none. */
@@ -664,16 +664,16 @@ function jobLostStepsOf(facts: IndexedPlaybookFacts, limits: LifecycleLimits): P
     }));
 }
 
-/** A track-merge ticket is always reviewed; any other is when the pipeline has a review phase. */
-function reviewIsSetFor(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): boolean {
-  return ticket.trackMerge !== undefined || facts.reviewIsSet;
+/** A track-merge ticket is always reviewed; any other is when its version has a review phase. */
+function reviewIsSetFor(ticket: PlaybookTicket): boolean {
+  return ticket.trackMerge !== undefined || ticket.reviewPhaseIsOn;
 }
 
 function candidateOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): Candidate | null {
   if (ticket.status !== 'in-review' && ticket.status !== 'in-progress' && ticket.status !== 'committed') return null;
   const { base, target } = lineBranchesOf(ticket, facts.observations);
   if (ticket.status === 'in-review') {
-    if (!reviewIsSetFor(ticket, facts)) return null;
+    if (!reviewIsSetFor(ticket)) return null;
     return {
       ticket,
       phase: 'review',

@@ -157,7 +157,7 @@ function settle(jobId: string, reviewerReport: Record<string, unknown>) {
     decisionWordingOf: (_draft: DecisionDraft) => WORDING,
   };
   // As Hephaestus's hold does once the gate passed on the tree.
-  board.recordPipelineJudgedBy('001', GATED_TREE, board.gateRunStampOf('review'), AT);
+  board.recordPipelineJudgedBy('001', GATED_TREE, board.gateRunStampOf('001', 'review'), AT);
   return ReviewOutcome.settleReviewPass(request);
 }
 

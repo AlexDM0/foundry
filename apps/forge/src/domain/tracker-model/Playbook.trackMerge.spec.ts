@@ -47,17 +47,15 @@ describe('the fork point and landing target of a track\'s launches', () => {
 describe('a track-merge ticket', () => {
 
   test('it is reviewed though the top level has no review', () => {
-    const steps = Playbook.nextStepsOf(factsWith({
-      reviewIsSet: false,
-      tickets:     [ticketOf('001', 'in-review', { line: BRING_MAIN_IN_LINE, trackMerge: 'bring-main-in' })],
-    }), FIXTURE_LIMITS);
+    const ticket = ticketOf('001', 'in-review', { line: BRING_MAIN_IN_LINE, trackMerge: 'bring-main-in', reviewPhaseIsOn: false });
+    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticket] }), FIXTURE_LIMITS);
     expect(launchesOf(steps)).toEqual([{
       kind: 'launch-review', ticketId: '001', round: 1, target: 'track-example-shop'
     }]);
   });
 
   test('a ticket of no track-merge kind and no review set in review launches nothing', () => {
-    const steps = Playbook.nextStepsOf(factsWith({ reviewIsSet: false, tickets: [ticketOf('001', 'in-review', { line: TRACK_LINE })] }), FIXTURE_LIMITS);
+    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review', { line: TRACK_LINE, reviewPhaseIsOn: false })] }), FIXTURE_LIMITS);
     expect(launchesOf(steps)).toEqual([]);
   });
 });

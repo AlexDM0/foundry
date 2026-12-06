@@ -23,7 +23,6 @@ const PAGE_TICKET: PageTicket = {
   epics:           ['example-checkout'],
   introducedBy:    '000',
   branch:          'ticket-001',
-  commit:          'b'.repeat(40),
   filed:           AT,
   updated:         AT,
   started:         null,

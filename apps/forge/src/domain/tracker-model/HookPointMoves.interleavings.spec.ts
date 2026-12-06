@@ -179,7 +179,7 @@ function worldOf(waitingCase: WaitingCase): HookPointWorld {
     lists:   { [waitingCase.hookPoint]: ['hook-1'] },
     ...(waitingCase.world ?? {}),
   });
-  if (waitingCase.green === true || waitingCase.queued === true) world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('review'), AT);
+  if (waitingCase.green === true || waitingCase.queued === true) world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('001', 'review'), AT);
   if (waitingCase.queued === true) world.board.queueTicketForMerge('001', 'main', EXAMPLE_GREEN_TREE, AT);
   return world;
 }
@@ -283,7 +283,7 @@ describe('a ticket landing on its track', () => {
       mergeApprovalIsOn,
       lists:      { 'after-approve-the-code': ['hook-1'] },
     });
-    world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('review'), AT);
+    world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('001', 'review'), AT);
     return world;
   }
 
