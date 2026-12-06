@@ -1,14 +1,16 @@
 /**
- * A menu: a trigger that opens a small popover of items under itself, closing as any popover does, its Esc caught before a side panel's own, and
- * an item closing it by its `closing`. The insert trigger is a pulsing round plus on a line, the segment trigger the last segment of a
- * `SegmentedControl` tray, and the caret trigger a chevron beside what it offers alternatives to.
+ * A menu: a trigger that opens a popover of items under itself, or above it, closing as any popover does, its Esc caught before a side panel's
+ * own; an overlaying one stands in the top layer, so no scrolling area cuts it off. The insert trigger is a pulsing round plus on a line, the
+ * segment trigger the last segment of a `SegmentedControl` tray, and the caret trigger a chevron beside what it offers alternatives to.
  */
 import {
   createContext,
   useContext,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type RefObject
@@ -45,6 +47,10 @@ export interface MenuProps {
   readonly heading?:        string;
   /** Which edge of the trigger the popover lines up with. */
   readonly align:           'start' | 'end';
+  /** Where the popover opens: under the trigger, or above it, as for a trigger in a bar at the foot of a page. */
+  readonly placement?:      MenuPlacement;
+  /** Drawn in the top layer at the trigger, over every scrolling area around it, such as a dialog's body. */
+  readonly overlays?:       boolean;
   /** A dot on the trigger, such as the one saying the rows changed under a held range. */
   readonly marked?:         boolean;
   /** The segment trigger drawn pressed, as the tray's choice is one of its items; it needs the `segment` trigger. */
@@ -65,11 +71,56 @@ export interface MenuProps {
   readonly children:        ReactNode;
 }
 
+export type MenuPlacement = 'below' | 'above';
+
 const CLOSES_MENU_ATTRIBUTE = 'data-closes-menu';
 
+/**
+ * An overlaying popover's place in the viewport, which a scrollbar does not belong to: against the trigger's edge the placement and the
+ * alignment name; its margin keeps the gap.
+ */
+function overlayPlaceOf(trigger: DOMRect, placement: MenuPlacement, align: 'start' | 'end', viewportWidth: number, viewportHeight: number): CSSProperties {
+  const vertical = placement === 'below' ? { top: trigger.bottom } : { bottom: viewportHeight - trigger.top };
+  const horizontal = align === 'start' ? { left: trigger.left } : { right: viewportWidth - trigger.right };
+  return { ...vertical, ...horizontal };
+}
+
+/** Keeps an overlaying popover in the top layer at its trigger while it shows, following a scroll or a resize; a popover in place needs none. */
+function useOverlayPlace(
+  overlays: boolean,
+  isShown: boolean,
+  popoverRef: RefObject<HTMLDivElement | null>,
+  trigger: () => HTMLButtonElement | null,
+  placement: MenuPlacement,
+  align: 'start' | 'end',
+): CSSProperties | undefined {
+  const [place, setPlace] = useState<CSSProperties | undefined>(undefined);
+  useLayoutEffect(() => {
+    const popover = popoverRef.current;
+    if (!overlays || !isShown || popover === null) return undefined;
+    const view = popover.ownerDocument.defaultView;
+    const viewport = popover.ownerDocument.documentElement;
+    const placeAtTrigger = (): void => {
+      const triggerElement = trigger();
+      if (triggerElement === null) return;
+      setPlace(overlayPlaceOf(triggerElement.getBoundingClientRect(), placement, align, viewport.clientWidth, viewport.clientHeight));
+    };
+    placeAtTrigger();
+    if (typeof popover.showPopover === 'function' && !popover.matches(':popover-open')) popover.showPopover();
+    view?.addEventListener('scroll', placeAtTrigger, true);
+    view?.addEventListener('resize', placeAtTrigger);
+    return () => {
+      view?.removeEventListener('scroll', placeAtTrigger, true);
+      view?.removeEventListener('resize', placeAtTrigger);
+      if (typeof popover.hidePopover === 'function' && popover.matches(':popover-open')) popover.hidePopover();
+    };
+  }, [overlays, isShown, popoverRef, trigger, placement, align]);
+  return overlays ? place : undefined;
+}
+
 export function Menu({
-  label, trigger, triggerContent, insertStyle, heading, align, marked = false, pressed = false, wide = false, triggerName, triggerTitle,
-  triggerRef, isOpen, onOpenChange, children
+  label, trigger, triggerContent, insertStyle, heading, align, placement = 'below', overlays = false, marked = false, pressed = false, wide = false,
+  triggerName, triggerTitle, triggerRef, isOpen, onOpenChange, children
 }: MenuProps) {
   const [ownMenuIsOpen, setOwnMenuIsOpen] = useState(false);
   const menuIsOpen = isOpen ?? ownMenuIsOpen;
@@ -86,6 +137,8 @@ export function Menu({
   const popoverElementId = useId();
   const triggerElement = (): HTMLButtonElement | null => triggerRef?.current ?? ownTriggerRef.current;
   const { isShown, isLeaving } = usePresence(menuIsOpen, popoverRef);
+  const [overlayTrigger] = useState(() => () => triggerRef?.current ?? ownTriggerRef.current);
+  const overlayPlace = useOverlayPlace(overlays, isShown, popoverRef, overlayTrigger, placement, align);
 
   useDismissal({
     isOpen:      menuIsOpen,
@@ -147,6 +200,10 @@ export function Menu({
         className="design-system-menu-popover"
         data-trigger={trigger}
         data-align={align}
+        data-placement={placement === 'above' ? 'above' : undefined}
+        data-overlays={overlays ? '' : undefined}
+        popover={overlays ? 'manual' : undefined}
+        style={overlayPlace}
         data-wide={wide ? '' : undefined}
         role="dialog"
         aria-label={label}

@@ -2,13 +2,12 @@
  * The setup's Apply step, pure: its facts (what the one commit to the main line holds, the version the pipeline becomes, where tickets'
  * artifacts are kept and in which storage), whether a pipeline is being applied, the refusal it met, and its commands.
  */
-import { PAGE_CONTRACT_VERSIONS }             from '../../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument }          from '../../../../@types/board/BoardCommandDocument.ts';
-import type { BoardPipelineSetupDocument }    from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardPipelineVersionsDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { ApplyPendingStateModel }             from '../apply/ApplyPendingStateModel.ts';
-import { EditModeModel }                      from '../edit/EditModeModel.ts';
-import type { StoragesReading }               from '../storage/StorageReading.ts';
+import { PAGE_CONTRACT_VERSIONS }          from '../../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }       from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardPipelineSetupDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
+import { ApplyPendingStateModel }          from '../apply/ApplyPendingStateModel.ts';
+import { EditModeModel }                   from '../edit/EditModeModel.ts';
+import type { StoragesReading }            from '../storage/StorageReading.ts';
 
 export const CHANGE_TAKES_EFFECT_AT_APPLY = 'The change takes effect with Apply pipeline.';
 
@@ -21,15 +20,9 @@ function committedCountTextOf(committedPaths: readonly string[]): string | null 
   return committedPaths.length === 1 ? '1 file' : `${String(committedPaths.length)} files`;
 }
 
-/**
- * "Becomes version 1": one above the highest version stored, 1 with none; versions that cannot be read leave the number to forge, which
- * stores a setup again over an unreadable pipeline above every version it removed.
- */
-function versionTextOf(versions: BoardPipelineVersionsDocument | null): string {
-  if (versions === null || versions.readingVerdict === 'absent') return 'Becomes version 1';
-  if (versions.readingVerdict !== 'readable') return 'Becomes the next version';
-  const highest = versions.versions.reduce((highestSoFar, version) => Math.max(highestSoFar, version.versionNumber), 0);
-  return `Becomes version ${String(highest + 1)}`;
+/** "Becomes version 2": the number forge will store, which it serves while the setup's draft is open. */
+function versionTextOf(versionNumber: number | null): string {
+  return versionNumber === null ? 'Becomes the next version' : `Becomes version ${String(versionNumber)}`;
 }
 
 /** "Stored in" with no storage, while no setup's draft can be read. */
@@ -58,9 +51,12 @@ function heldLineOf(setup: Pick<BoardPipelineSetupDocument, 'applyState'>): stri
   return applyState?.state === 'held' ? ApplyPendingStateModel.pendingViewOf(applyState).text : null;
 }
 
-/** "Not applied: " with forge's sentence: the refusal of the last press, else the refusal of the commit that was asked; `null` without one. */
+/**
+ * The refusal of the last press in forge's own sentence, which says the setup was not applied, else "Not applied: " with why the commit
+ * that was asked was refused; `null` without one.
+ */
 function refusalTextOf(setup: Pick<BoardPipelineSetupDocument, 'applyState'>, commandRefusal: string | null): string | null {
-  if (commandRefusal !== null) return `Not applied: ${commandRefusal}`;
+  if (commandRefusal !== null) return commandRefusal;
   const { applyState } = setup;
   return applyState?.state === 'refused' ? `Not applied: ${ApplyPendingStateModel.pendingViewOf(applyState).text}` : null;
 }

@@ -1,6 +1,6 @@
 /**
  * The welcome, the setup landing of a forge with no pipeline: only the onboarding, the steps the setup walks, Start with the agent opening it,
- * and the agent's program, an unreadable `pipeline.json` and waiting tickets.
+ * and the agent's program, an applied version that cannot be read and waiting tickets.
  */
 import { cleanup, screen, within } from '@testing-library/react';
 import {
@@ -73,7 +73,7 @@ describe('the welcome', () => {
     expect(screen.getByText('Forge found no Example Agent program yet. You choose it at Billing.')).toBeDefined();
   });
 
-  test('names an unreadable pipeline.json with its reason', () => {
+  test('names an applied version that cannot be read with its reason', () => {
     renderWelcome('A0-unreadable');
     expect(screen.getByRole('status').textContent).toContain('gates[1] has no run line');
   });

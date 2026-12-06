@@ -391,11 +391,12 @@ export function useDraftEditing({
           <GatesPanel
             sources={{
               definition,
-              statistics:      facts.pipeline.record.gateStatistics,
-              prepareStepsRun: facts.pipeline.record.prepareStepsRun,
-              profileRuns:     facts.pipeline.profileRuns,
-              stepRunTimes:    facts.pipeline.stepRunTimes,
-              inSetup:         setup !== undefined,
+              statistics:            facts.pipeline.record.gateStatistics,
+              prepareStepsRun:       facts.pipeline.record.prepareStepsRun,
+              prepareStepStatistics: facts.pipeline.record.prepareStepStatistics,
+              profileRuns:           facts.pipeline.profileRuns,
+              stepRunTimes:          facts.pipeline.stepRunTimes,
+              inSetup:               setup !== undefined,
             }}
             panel={panels.gates}
             openRowIdAtMount={gatesPanelOpenRowId}

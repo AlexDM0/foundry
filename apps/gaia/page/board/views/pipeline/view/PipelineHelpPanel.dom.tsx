@@ -1,6 +1,7 @@
 /**
  * The help panel in a happy-dom document: the key "?" opens it on every pipeline screen with its terms, its marks and the keys for moving a
- * hook, and closes it again; "?" typed into a field does neither; its × and Escape close it.
+ * hook, and closes it again; "?" typed into a field does neither; its × and Escape close it. "Help" in the brand bar asks through the
+ * help channel, which hears whether the panel is open.
  */
 import {
   act,
@@ -16,6 +17,7 @@ import {
   test
 } from 'bun:test';
 
+import { helpPanelChannelOf }                   from '../../../../shared/HelpPanelChannel.ts';
 import { clickSettled }                         from '../../../testing/FakeControls.ts';
 import { pipelineBoardStateOf, renderViewMode } from '../../../testing/PipelineFixture.ts';
 
@@ -79,6 +81,16 @@ describe('the help panel', () => {
     pressKey('Escape');
     await panelSlidOut();
     expect(screen.queryByRole('complementary', { name: 'Help' })).toBeNull();
+  });
+
+  test('the bar\'s "Help" opens and closes it, and the bar hears whether it is open', async () => {
+    const channel = helpPanelChannelOf();
+    await renderViewMode(pipelineBoardStateOf('view-mode'), null, undefined, undefined, undefined, channel);
+    act(() => channel.ask());
+    expect([screen.getByRole('complementary', { name: 'Help' }) !== null, channel.panelIsOpen()]).toEqual([true, true]);
+    act(() => channel.ask());
+    await panelSlidOut();
+    expect([screen.queryByRole('complementary', { name: 'Help' }), channel.panelIsOpen()]).toEqual([null, false]);
   });
 
   test('it opens on an earlier version too', async () => {

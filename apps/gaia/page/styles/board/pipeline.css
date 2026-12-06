@@ -468,9 +468,10 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-flint-home { b
 .board-pipeline-list-control-chevron { display: inline-flex; width: 12px; height: 12px; }
 .board-pipeline-list-control-empty { padding: var(--space-6) var(--space-10); font-size: var(--fs-small); color: var(--ink-muted); }
 
-/* The lists of an approval and of a hook done by User: "Show me" as two cards in a row, and Approve the code's threshold sentence. */
+/* The lists of an approval and of a hook done by User: "Show me" as two cards in a row. */
 .board-pipeline-sign-off-show-me { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
-.board-pipeline-approval-threshold { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); color: var(--ink); }
+/* A stepper in its sentence, a threshold's or a bound's with its unit word, at the stepper's own width. */
+.board-pipeline-stepper-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); color: var(--ink); }
 
 .board-pipeline-delivers { display: flex; flex-direction: column; gap: var(--sp-2); }
 .board-pipeline-delivers-head { display: flex; align-items: center; gap: var(--space-6); }
@@ -522,25 +523,8 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-flint-home { b
   background: var(--wash); border: 1px solid var(--line); border-radius: var(--r-1);
 }
 
-/* "More for this pipeline" sits in the page's bottom bar, so its menu opens upward from it. */
-.board-pipeline-view-menu { position: relative; display: inline-flex; }
-.board-pipeline-view-menu-popover {
-  position: absolute; right: 0; bottom: calc(100% + var(--space-6)); z-index: 10;
-  display: flex; flex-direction: column; gap: var(--space-2); width: min(356px, calc(100vw - 2 * var(--sp-4))); padding: var(--space-6);
-  font-size: var(--fs-small); background: var(--popover-surface); border: 1px solid var(--line-strong); border-radius: var(--r-3);
-  box-shadow: var(--shadow-menu);
-}
+/* A line of "More for this pipeline" that is no item: while the versions are read, cannot be, or there is none. */
 .board-pipeline-view-menu-line { display: flex; padding: var(--space-6) var(--space-10); }
-.board-pipeline-view-menu-group { display: flex; flex-direction: column; gap: var(--space-2); }
-.board-pipeline-view-menu-heading { padding: var(--space-6) var(--space-10) var(--space-2); font-size: var(--fs-small); font-weight: 600; color: var(--ink-muted); }
-.board-pipeline-view-menu-item {
-  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); width: 100%; min-height: 32px;
-  padding: var(--space-6) var(--space-10); font: 500 var(--fs-small)/1.3 var(--font-ui); text-align: left; color: var(--ink);
-  background: none; border: 0; border-radius: var(--r-2); cursor: pointer;
-}
-.board-pipeline-view-menu-item:hover { background: var(--wash); }
-.board-pipeline-view-menu-item:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
-.board-pipeline-view-menu-item-description { font-weight: 400; color: var(--ink-muted); }
 
 /* An earlier version's strip: a neutral notice on the lane's grey, never orange; the question with a draft is the danger strip. */
 .board-pipeline-version-strip {
@@ -578,7 +562,7 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-flint-home { b
 
 /* Edit mode: the title beside the draft's tag, a phase's "Off" before its switch, and in the footer a failure line and the discard's
    question asked in place, the danger strip. */
-.board-pipeline-edit-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.board-pipeline-edit-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); max-width: 960px; }
 .board-pipeline-edit-notice { max-width: 960px; margin: 0; color: var(--ink); }
 .board-pipeline-edit-setting-off { font-size: var(--fs-small); color: var(--ink-muted); }
 .board-pipeline-edit-failure { display: inline-flex; align-items: baseline; gap: var(--space-6); font-size: var(--fs-small); font-weight: 500; color: var(--err-ink); }
@@ -593,8 +577,12 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-flint-home { b
   .board-pipeline-row { transition: none; }
 }
 
-/* The head of view mode: the page title, then "Artifacts". */
-.board-pipeline-view-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+/* The head of view mode: the page title, and the panels' buttons at the right edge of the phases' column. */
+.board-pipeline-view-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); max-width: 960px; }
+.board-pipeline-panel-buttons { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-inline-start: auto; }
+
+/* A prepare step's closed row: its command on one cut line, its typical time and a run that could not run under it. */
+.board-pipeline-prepare-end { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
 
 /* The Artifacts panel: a closed row's one line, the names an open row links, and the foot that says where the files are stored. */
 .board-pipeline-artifacts-line {

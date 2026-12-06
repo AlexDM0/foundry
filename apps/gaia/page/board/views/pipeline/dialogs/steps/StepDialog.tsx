@@ -169,6 +169,7 @@ export function StepDialog({
   const [isSending, setIsSending] = useState(false);
   const nameRefusalId = useId();
   const shape = StepDialogModel.shapeOf(stepKey);
+  const boundUnitText = shape.boundsFirstDelivery ? 'turns until it first delivers' : 'turns';
   const local = StepDialogModel.localRefusalsOf(stepKey, form, definition);
   const refusalAt = (field: StepFormField): string | undefined => (forgeRefusal?.field === field ? forgeRefusal.text : undefined);
   const change = (field: StepFormField, changed: Partial<StepForm>): void => {
@@ -224,7 +225,7 @@ export function StepDialog({
         {shape.hasThreshold
           ? (
             <Field label="Runs when">
-              <span className="board-pipeline-approval-threshold">
+              <span className="board-pipeline-stepper-line">
                 <Text>a fix is over</Text>
                 <NumberStepper
                   accessibleName="Runs when a fix is over, in lines"
@@ -310,16 +311,19 @@ export function StepDialog({
         />
         {forgeRefusal?.field === 'delivers' && forgeRefusal.index === null ? <FieldRefusal refusal={forgeRefusal.text} /> : null}
         <Field label="Bound" {...(shape.boundsFirstDelivery ? { about: { label: 'About the bound', text: ABOUT_THE_FIRST_DELIVERY } } : {})}>
-          <NumberStepper
-            accessibleName="Bound in turns"
-            value={form.boundTurns}
-            step={1}
-            minimum={1}
-            unitText="turns"
-            lowerLabel="Fewer turns"
-            raiseLabel="More turns"
-            onChange={(boundTurns) => change('bound', { boundTurns })}
-          />
+          <span className="board-pipeline-stepper-line">
+            <NumberStepper
+              accessibleName="Bound in turns"
+              value={form.boundTurns}
+              step={1}
+              minimum={1}
+              unitText={boundUnitText}
+              lowerLabel="Fewer turns"
+              raiseLabel="More turns"
+              onChange={(boundTurns) => change('bound', { boundTurns })}
+            />
+            <Text>{boundUnitText}</Text>
+          </span>
           {form.boundTurns > MANY_TURNS
             ? <Text typeRole="small" muted>{`Over ${String(MANY_TURNS)} turns the context may be full, and every turn spends many tokens.`}</Text>
             : null}

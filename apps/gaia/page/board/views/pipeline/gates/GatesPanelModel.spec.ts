@@ -1,11 +1,12 @@
 /**
  * The Gates panel's matrix: a gate defined once shows the same figure in each column of a gate step that places it and the lone "–" where
  * none does; before any run the head reads "No runs yet" and a gate with no time makes its column's total "at least"; prepare steps keep
- * their run order.
+ * their run order with their typical time, and say when their newest run could not run.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardStepRunTimeDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardStepRunTimeDocument }           from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardPrepareStepStatisticsDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import {
   EXAMPLE_PREPARE_STEPS_RUN,
   gateStatisticsBeforeAnyRunOf,
@@ -26,7 +27,14 @@ const THIRTY_RUNS = gateStatisticsOfThirtyRunsOf(DEFINITION, [
 
 function sourcesOf(changes: Partial<GatesPanelSources> = {}): GatesPanelSources {
   return {
-    definition: DEFINITION, statistics: THIRTY_RUNS, prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN, profileRuns: [], stepRunTimes: [], inSetup: false, ...changes,
+    definition:            DEFINITION,
+    statistics:            THIRTY_RUNS,
+    prepareStepsRun:       EXAMPLE_PREPARE_STEPS_RUN,
+    prepareStepStatistics: [],
+    profileRuns:           [],
+    stepRunTimes:          [],
+    inSetup:               false,
+    ...changes,
   };
 }
 
@@ -88,19 +96,34 @@ describe('the Gates panel before any run', () => {
 });
 
 describe('the Gates panel\'s prepare steps', () => {
-  test('stand in run order with their newest run, under the line of when they run', () => {
+  test('stand in run order with their typical time over their newest runs, under the line of when they run', () => {
     const prepareSteps = [
       ...DEFINITION.prepareSteps,
       {
         prepareStepId: 'prepare-2', name: 'codegen', folder: 'apps/web', command: 'bun run codegen', network: { kind: 'reaches', domains: ['registry.npmjs.org'] }
       },
     ] as const;
-    const stepRunTimes: BoardStepRunTimeDocument[] = [{
-      stepKind: 'prepare', stepName: 'install', phase: null, runMilliseconds: 12_000, ending: 'passed', at: '2026-11-12T09:00:00Z',
-    }];
-    const view = GatesPanelModel.viewOf(sourcesOf({ definition: exampleRecordDefinition({ prepareSteps }), stepRunTimes }));
+    const prepareStepStatistics: BoardPrepareStepStatisticsDocument[] = [
+      {
+        prepareStepId: 'prepare-1', source: 'runs', typicalMilliseconds: 12_000, failedCount: 1, runsCounted: 6,
+      },
+      {
+        prepareStepId: 'prepare-2', source: 'none', typicalMilliseconds: null, failedCount: 0, runsCounted: 0,
+      },
+    ];
+    const view = GatesPanelModel.viewOf(sourcesOf({ definition: exampleRecordDefinition({ prepareSteps }), prepareStepStatistics }));
     expect(view.prepareLine).toBe('Run once per worktree and again after each merge of main, before the build gates, in this order');
-    expect(view.prepareRows.map((row) => [row.name, row.lastRunText, row.reachesNetwork])).toEqual([['install', '12 s', false], ['codegen', null, true]]);
+    expect(view.prepareRows.map((row) => [row.name, row.typicalTimeText, row.reachesNetwork])).toEqual([['install', '12 s', false], ['codegen', null, true]]);
     expect(view.prepareRows[1]?.facts[1]).toEqual({ label: 'Folder', text: 'apps/web', isMono: true });
+  });
+
+  test('a step whose newest run could not run says so, and one whose newest run failed or passed does not', () => {
+    const runOf = (stepName: string, ending: BoardStepRunTimeDocument['ending']): BoardStepRunTimeDocument => ({
+      stepKind: 'prepare', stepName, phase: null, runMilliseconds: 0, ending, at: '2026-11-12T09:00:00Z',
+    });
+    const couldNotRunOf = (stepRunTimes: BoardStepRunTimeDocument[]): boolean[] => (
+      GatesPanelModel.viewOf(sourcesOf({ stepRunTimes })).prepareRows.map((row) => row.couldNotRunLast)
+    );
+    expect([couldNotRunOf([runOf('install', 'cannot-run')]), couldNotRunOf([runOf('install', 'failed')]), couldNotRunOf([])]).toEqual([[true], [false], [false]]);
   });
 });
