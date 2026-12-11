@@ -390,7 +390,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - The stamp check in `bun run verify` (`src/testing/CheckRecordingStamps.ts`) reads only the stamps and the installed
   versions. A stale stamp fails `verify`, and the check names the boundary and its record command.
   `SYSTEM_OF_BOUNDARY` in `src/testing/BoundaryRecordings.ts` gives the system of each boundary.
-- A boundary with no recording for an OS is not finished for that OS. `bun run verify` lists each of them.
+- A boundary with no recording for an OS is not finished for that OS. `bun run verify` lists each of them. Every
+  boundary has its darwin recording, which `src/testing/RecordingStamps.spec.ts` holds.
 - `architecture/RealSystemSpecs.spec.ts` holds that a default spec makes no real process, git or socket call, that its
   allowlist is exact, and that `BOUNDARY_SPECS` lists every real-system spec and every shipping call site.
 - Real git runs only in the git boundary specs (`src/lib/git/*.integration.spec.ts`); every other spec and spec helper

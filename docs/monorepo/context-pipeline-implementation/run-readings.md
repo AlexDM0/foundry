@@ -4492,3 +4492,14 @@ here: the package, the question, the options, the reading built, and why.
   the page cannot see it begin); the witness trails the load event by a message, so without a grace time a navigation before load
   would leave the frame hidden but unexplained. The navigation's request still leaves, as `apps/gaia/docs/architecture.md` says. `gaiaArtifactFrame` rises to 2; the page
   and the frame ship together, so Gaia's system version does not change.
+
+### L-E
+
+- **The six forge boundaries with no darwin recording (L-E, item 16).** Each was recorded with `bun run record <boundary>` in
+  this checkout; none needs the real home, as each spec runs the built CLI or the setup script under a scratch home:
+  `.platform-probes/`, `agent-progress.ts`, `setup.sh`, `setup.ts` and `src/shared/ToolRuntimeUtil.ts` record no answer (their
+  specs assert the behaviour itself), so their recordings are stamps; `cli/testing/CliProcess.ts` records the five answers of the
+  Hephaestus API's command and picture routes it plays. Options: leave the check listing a missing recording; hold that every
+  boundary has its darwin recording. Built: the latter, in `RecordingStamps.spec.ts`, the rule in `.claude/rules/forge.md`. Why: the
+  machine forge is built and released from is darwin, so a boundary built without its darwin recording is unfinished work that
+  `verify` only listed, which is how these six stayed open through a stage; another OS is still listed, not failed.
