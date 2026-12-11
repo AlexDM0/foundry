@@ -67,7 +67,7 @@
 .board-artifacts-action { text-align: right; white-space: nowrap; }
 
 /* The row's action stands on its first line, as its file's name does. */
-.board-artifacts-action > .design-system-button { margin: -6px 0; }
+.board-artifacts-action > * { margin: -6px 0; }
 
 .board-artifacts-sign-off { min-width: 200px; }
 
@@ -153,11 +153,11 @@
 .board-approval-pattern { display: flex; flex-direction: column; background: var(--wash); }
 
 /* The group's fold is its whole head: the pattern and its count from the rows' text column, its chevron at the row's end. */
-.board-approval-pattern > .design-system-button {
+.board-approval-pattern > button[data-compact] {
   justify-content: flex-start; width: 100%; height: 38px; padding: 0 16px 0 46px; font: 12.5px/1 var(--font-mono); color: var(--ink-muted); border-radius: 0;
 }
 
-.board-approval-pattern > .design-system-button > .design-system-button-trailing { margin-left: auto; }
+.board-approval-pattern > button > span:last-child { margin-left: auto; }
 
 /* Fill holds and a ring waits: a signed-off file's check is filled, a file to sign off a plain ring. */
 .board-approval-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-top: 2px; font-size: 12px; font-weight: 700; }
@@ -177,7 +177,7 @@
 .board-approval-changes { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; }
 
 /* The counts are the fold, in the link colour, from the row's text column. */
-.board-approval-changes > .design-system-button { height: 22px; padding: 0; gap: 4px; font-weight: 600; color: var(--link); }
+.board-approval-changes > button[data-compact] { height: 22px; padding: 0; gap: 4px; font-weight: 600; color: var(--link); }
 
 .board-approval-change {
   display: flex; flex-direction: column; align-self: stretch; max-width: 540px; margin: 0; padding: 0; overflow: hidden; list-style: none;
