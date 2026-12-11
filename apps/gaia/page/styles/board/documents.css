@@ -24,7 +24,8 @@
 /* "2 questions open" beside the approval they hold. */
 .board-document-open-count { font-size: var(--fs-small); font-weight: 600; color: var(--link); }
 
-.board-document-primary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+/* Where the head wraps, the primary keeps to the right edge, as on one line. */
+.board-document-primary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-left: auto; }
 
 .board-document-body { display: flex; flex: 1 1 auto; min-height: 0; }
 

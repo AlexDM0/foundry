@@ -307,17 +307,6 @@ function ApprovalBar({ ticketId, bar }: { readonly ticketId: string; readonly ba
   );
 }
 
-function SignOffAllFooter({ ticketId, model }: { readonly ticketId: string; readonly model: CodeApprovalPageModel }) {
-  if (model.signOffAll === null) return null;
-  return (
-    <div className="board-approval-footer">
-      <CommandButton label="Sign off all files" command={{
-        boardCommandVersion: COMMAND_VERSION, kind: 'ticket-sign-off', ticketId, signOffs: model.signOffAll
-      }} />
-    </div>
-  );
-}
-
 export function CodeApproval({ ticketId, model }: { readonly ticketId: string; readonly model: CodeApprovalPageModel }) {
   return (
     <div className="board-approval">
@@ -332,7 +321,6 @@ export function CodeApproval({ ticketId, model }: { readonly ticketId: string; r
           <CodeRow row={model.codeRow} isSigned={model.codeIsSignedOff} />
         </ul>
         {model.mustSignOff.length === 0 ? null : <ApprovalEntries ticketId={ticketId} entries={model.mustSignOff} label="Files to sign off" showMe={model.showMe} />}
-        <SignOffAllFooter ticketId={ticketId} model={model} />
         {model.alsoAvailable.length === 0 ? null : (
           <>
             <Text typeRole="title" element="h3">Also available</Text>

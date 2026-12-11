@@ -86,8 +86,8 @@ export function ChoiceFreeText({
 }
 
 /**
- * `compact` a 36px row centred on its line; `large` the option of a question asked on a panel of its own, its label in the lead size over
- * ruled facts; `roomy` a card with more room round a larger label.
+ * `compact` a 36px row centred on its line; `large` the option of a question asked on a panel of its own, its label in the lead size with
+ * its marks beside it, over ruled facts; `roomy` a card with more room round a larger label.
  */
 export type ChoiceOptionSize = 'compact' | 'standard' | 'large' | 'roomy';
 
@@ -113,7 +113,7 @@ export type ChoiceOptionProps = ChoiceOptionChoosing & {
   readonly label:        string;
   readonly description?: string;
   readonly chosen:       boolean;
-  /** Marks after the text, such as recommended or chosen. */
+  /** Marks after the text, such as recommended or chosen; a large option sets them after its label, so its text below spans the card. */
   readonly marks?:       ReactNode;
   /** Facts under the text, such as what the option touches. */
   readonly facts?:       ReactNode;
@@ -132,16 +132,17 @@ export function ChoiceOption({
   const choiceInput = useRef<HTMLInputElement | null>(null);
   const freeTextField = useRef<HTMLInputElement | null>(null);
   const focusLink = useMemo<ChoiceFocusLink>(() => ({ choiceInput, freeText: freeTextField }), []);
+  const marksOnTheLabelLine = size === 'large' && marks !== undefined;
   const content = (
     <>
       {letter === undefined ? null : <span className="design-system-choice-letter">{letter}</span>}
       <span className="design-system-choice-text">
-        {label}
+        {marksOnTheLabelLine ? <span className="design-system-choice-label-line">{label}{marks}</span> : label}
         {description === undefined ? null : <span className="design-system-choice-description">{description}</span>}
         {facts === undefined ? null : <span className="design-system-choice-facts">{facts}</span>}
         {freeText}
       </span>
-      {marks}
+      {marksOnTheLabelLine ? null : marks}
     </>
   );
   const optionAttributes = {

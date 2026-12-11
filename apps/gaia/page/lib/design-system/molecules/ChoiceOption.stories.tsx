@@ -90,7 +90,12 @@ export const Compact: Story = { render: () => <ul><ChoiceOption label="Example s
 export const CompactMono: Story = { render: () => <ul><ChoiceOption label="docs/example.md" chosen variant="card" size="compact" mono /></ul>, };
 export const Large: Story = {
   args: {
-    variant: 'card', tone: 'question', size: 'large', description: 'An example description under the label.', facts: 'Touches an example folder'
+    variant:     'card',
+    tone:        'question',
+    size:        'large',
+    description: 'An example description under the label.',
+    facts:       'Touches an example folder',
+    marks:       <ChoiceMark mark="recommended" text="Recommended" />,
   }
 };
 export const Roomy: Story = {

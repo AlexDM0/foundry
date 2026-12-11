@@ -203,6 +203,27 @@ describe('the choice option', () => {
     expect([mark.className, mark.getAttribute('data-mark')]).toEqual(['design-system-choice-mark', 'recommended']);
   });
 
+  test('a large option sets its marks on its label\'s line, inside its text, so the description and facts under it span the card', () => {
+    const { container } = render(
+      <ol>
+        <ChoiceOption
+          letter="A"
+          label="Large"
+          description="Example description"
+          chosen={false}
+          variant="card"
+          size="large"
+          marks={<ChoiceMark mark="recommended" text="Recommended" />}
+        />
+        <ChoiceOption letter="B" label="Standard" chosen={false} variant="card" marks={<ChoiceMark mark="recommended" text="Recommended" />} />
+      </ol>,
+    );
+    const [large, standard] = [...container.querySelectorAll('.design-system-choice')];
+    expect(large?.querySelector('.design-system-choice-text > .design-system-choice-label-line')?.textContent).toBe('LargeRecommended');
+    expect(standard?.lastElementChild?.className).toBe('design-system-choice-mark');
+    expect(standard?.querySelector('.design-system-choice-label-line')).toBeNull();
+  });
+
   test('a text field of the option\'s own words without an input does not compile', () => {
     const freeText = <ChoiceFreeText value="" placeholder="Example words" accessibleName="Other answer" onChange={() => undefined} />;
     // @ts-expect-error only an option that chooses takes a text field

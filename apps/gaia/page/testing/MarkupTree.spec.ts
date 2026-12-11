@@ -35,6 +35,7 @@ describe('the markup tree', () => {
   test('gives each element its explicit role, or the one HTML gives its tag', () => {
     const tree = MarkupTree.parse(EXAMPLE_MARKUP);
     expect(MarkupTree.elementsIn(tree).map(MarkupTree.roleOf)).toEqual([null, 'navigation', 'link', null, 'heading', 'button', null, 'checkbox', null, 'status']);
+    expect(MarkupTree.elementsIn(MarkupTree.parse('<aside aria-label="Example panel"></aside>'), MarkupTree.withRole('complementary', 'Example panel'))).toHaveLength(1);
   });
 
   test('names an element by its aria-label, or else by its text outside what is hidden from assistive technology', () => {
