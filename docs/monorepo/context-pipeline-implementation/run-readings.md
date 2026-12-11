@@ -4438,3 +4438,17 @@ here: the package, the question, the options, the reading built, and why.
 - **The root README's Kanban panel (L-H).** `docs/images/forge-kanban.png` still paints a Drafts group in Ready from an older page; it
   draws no retired status, so item 25 does not reach it. Rendering it again needs the panel scripts' Chrome run in
   `.readme-graphics/`, and its board screens need a live mount; left for the next render of the panels.
+
+### L-S
+
+- **The artifact frame's navigation gap (L-S, item 20).** Options probed in headless Chrome: a fresh `srcdoc` frame (a navigation
+  before its load leaves one load, the same ambiguity); a Navigation API listener that cancels it (the API fires no `navigate` event in
+  an opaque origin); `pagehide` of the written document as a witness (its message never reaches the page); CSP `navigate-to` (never
+  shipped). Built: a witness of the artifact's own trusted load, added by the frame script after it opens its document and before it
+  writes the artifact, answering with a token the page draws for each frame; the page keeps the frame hidden until that answer and takes
+  it down on a load after it, or on a second load that no answer follows within a grace time of one second. Why: no platform means stops
+  a frame with scripts from navigating itself, so what can be closed is that no other document is ever taken for the artifact, nor
+  shown before the artifact's load is witnessed (a page that accepts the policy, reached after it, shows until its own load ends, since
+  the page cannot see it begin); the witness trails the load event by a message, so without a grace time a navigation before load
+  would leave the frame hidden but unexplained. The navigation's request still leaves, as `apps/gaia/docs/architecture.md` says. `gaiaArtifactFrame` rises to 2; the page
+  and the frame ship together, so Gaia's system version does not change.
