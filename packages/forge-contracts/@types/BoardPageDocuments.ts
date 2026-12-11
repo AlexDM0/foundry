@@ -282,8 +282,8 @@ export type AirlockMergePartDocument = 'merge-main-in' | 'agent-change' | 'confl
 
 /**
  * Who a recorded commit belongs to, as the ticket's record names the run: a round of a step's, a hook's, a bring-up's or the Airlock's job,
- * User's run at the approval of the code (`approval` its step key, `review` its number) or at a hook done by User (`review` `null`), or a
- * move by hand. From forge 7.10.
+ * User's run at the approval of the code (`approval` its step key, `review` its number) or at a hook done by User (`approval` the hook's id,
+ * `review` `null`), or a move by hand. From forge 7.10.
  */
 export type RecordedCommitMakerDocument =
   | { readonly kind: 'step'; readonly step: CodeChangingStepDocument; readonly round: number; readonly jobId: string }
