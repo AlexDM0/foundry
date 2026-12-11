@@ -22,96 +22,111 @@
   {
     "case": "no version",
     "stored": "{}",
-    "sentence": "its version is not 1"
+    "sentence": "its version is not 2"
   },
   {
     "case": "another version",
-    "stored": "{\"version\":2}",
-    "sentence": "its version is not 1"
+    "stored": "{\"version\":1}",
+    "sentence": "its version is not 2"
   },
   {
     "case": "a manifest of the review phase",
-    "stored": "{\"version\":1,\"phase\":\"review\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"review\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"phase\" is not the phase \"build\""
   },
   {
     "case": "no phaseHash",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"phaseHash\" is not text"
   },
   {
     "case": "prepare as an object",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":{},\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":{},\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"prepare\" is not a list"
   },
   {
     "case": "a prepare step that is text",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"},\"install\"],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"},\"install\"],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"prepare[1]\" is not an object"
   },
   {
     "case": "a prepare step whose name is missing",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"prepare[0].name\" is not text"
   },
   {
     "case": "a prepare step whose run is a number",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":1}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":1}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"prepare[0].run\" is not text"
   },
   {
     "case": "a prepare step whose in is a number",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\",\"in\":1}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\",\"in\":1}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"prepare[0].in\" is not text"
   },
   {
     "case": "gates as text",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":\"test\"}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":\"test\"}",
     "sentence": "its \"gates\" is not a list"
   },
   {
     "case": "a gate that is null",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"},null]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":\"gate-1\"},null]}",
     "sentence": "its \"gates[1]\" is not an object"
   },
   {
     "case": "a gate whose name is 1",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":1,\"run\":\"bun test\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":1,\"run\":\"bun test\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"gates[0].name\" is not text"
   },
   {
     "case": "a gate whose run is missing",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"gates[0].run\" is not text"
   },
   {
     "case": "a gate whose in is 1",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"in\":1}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"in\":1,\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"gates[0].in\" is not text"
   },
   {
     "case": "a gate whose fix is 1",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"fix\":1}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"fix\":1,\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"gates[0].fix\" is not text"
   },
   {
     "case": "a gate whose definedBy is \"x\"",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"definedBy\":\"x\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"definedBy\":\"x\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"gates[0].definedBy\" is not a list of text"
   },
   {
     "case": "a gate whose network is [1]",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"network\":[1]}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"network\":[1],\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"gates[0].network\" is not a list of text"
   },
   {
     "case": "a gate whose writes is \"x\"",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"writes\":\"x\"}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"writes\":\"x\",\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"gates[0].writes\" is not a list of text"
   },
   {
     "case": "a gate whose forgeOnly is false",
-    "stored": "{\"version\":1,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"forgeOnly\":false}]}",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"forgeOnly\":false,\"gateId\":\"gate-1\"}]}",
     "sentence": "its \"gates[0].forgeOnly\" is not true"
+  },
+  {
+    "case": "a gate whose gateId is missing",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\"}]}",
+    "sentence": "its \"gates[0].gateId\" is not a gate id"
+  },
+  {
+    "case": "a gate whose gateId is \"gate-0\"",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":\"gate-0\"}]}",
+    "sentence": "its \"gates[0].gateId\" is not a gate id"
+  },
+  {
+    "case": "a gate whose gateId is 1",
+    "stored": "{\"version\":2,\"phase\":\"build\",\"phaseHash\":\"abc\",\"prepare\":[{\"name\":\"install\",\"run\":\"bun install\"}],\"gates\":[{\"name\":\"test\",\"run\":\"bun test\",\"gateId\":1}]}",
+    "sentence": "its \"gates[0].gateId\" is not a gate id"
   }
 ]

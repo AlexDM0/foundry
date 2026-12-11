@@ -1,4 +1,5 @@
 import type { GatePhase }       from '../../../domain/tracker-model/@types/GatePhase.ts';
+import type { GateId }          from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { GateConfinement } from '../../lifecycle/GateRun.ts';
 
 /** One line child of a job's gate run: one prepare step, or one gate. */
@@ -7,6 +8,8 @@ export interface GateStep {
   name:        string;
   /** The step's own name in its pipeline, as its `pipeline-step-ran` record keeps it. */
   stepName:    string;
+  /** A gate's id, as its manifest fixed it; a prepare step has none. */
+  gateId?:     GateId;
   line:        string;
   folder:      string;
   in:          string | null;

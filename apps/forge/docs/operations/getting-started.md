@@ -267,14 +267,14 @@ owner session then works through your request in the Intake tab, asks its questi
 
 The product owner closes the intake itself when it is done. Press Close intake, or run `forge intake close J3`, to end
 it sooner. Closing submits the complete draft tickets it filed: with ticket review on, the default, they wait in the
-Ready for review group at the top of the Kanban tab's Ready lane. Open each and press Ready on its form, or run
-`forge ticket ready <id>`; a draft ticket left in the Drafts group has the same Ready button.
+Tickets tab's In draft for your review, not on the Kanban. Open each and press Ready on its form, or run
+`forge ticket ready <id>`; a draft ticket left in draft there has the same Ready button.
 
 Readiness demands two things of the ticket body, and each door treats a gap its own way.
 
-![Three doors lead a draft ticket on: the filer's submit, intake close or ticket submit, the Ready button on the ticket form, and ticket ready. All three apply one readiness check: numbered Acceptance and a non-blank Brief. With no gap the Ready button and ticket ready make the ticket pending, and a submit puts it in ready-for-review while ticket review is on. With a gap the Ready button and ticket ready refuse it by name, while a submit leaves it a draft ticket in the Drafts group.](../figures/getting-started/draft-ticket-to-ready.png)
+![Three doors lead a draft ticket on: the filer's submit, intake close or ticket submit, the Ready button on the ticket form, and ticket ready. All three apply one readiness check: numbered Acceptance and a non-blank Brief. With no gap the Ready button and ticket ready make the ticket committed, and a submit puts it in ready-for-review while ticket review is on. With a gap the Ready button and ticket ready refuse it by name, while a submit leaves it a draft ticket in the Tickets tab's In draft.](../figures/getting-started/draft-ticket-to-ready.png)
 
-*Notice the left exit: no refusal appears, and the draft ticket stays in Drafts until its body is fixed.*
+*Notice the left exit: no refusal appears, and the draft ticket stays in draft until its body is fixed.*
 
 | Refusal | Means | Fix |
 | --- | --- | --- |
@@ -309,7 +309,7 @@ Once a ticket is ready, nothing waits on you unless Questions or a header notice
 
 | Tab | Look here for |
 | --- | --- |
-| Kanban | Where each ticket is: Drafts, Ready, Building, In review, Merge queue, Done, Abandoned |
+| Kanban | Where each ticket past draft is: Ready, Building, In review, Merge queue, Done, Abandoned |
 | Agents | Which sessions are running |
 | Questions | Every decision waiting on you; its count is on its tab and in the header's Waiting on User, and the question panel shows one of them beside every tab |
 | Intake | Your product-owner sessions |

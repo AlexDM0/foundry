@@ -6,9 +6,11 @@ import type { Job }                              from '../../domain/tracker-mode
 import type { StepKey }                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { FileForRun, TicketRecordFileName } from '../../domain/tracker-model/@types/TicketArtifact.ts';
 import type { Board }                            from '../../domain/tracker-model/Board.ts';
+import { ArtifactStepUtil }                      from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { DocumentAgentJobUtil }                  from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
 import { EditedDocumentUtil }                    from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
 import { ExpectedArtifactsUtil }                 from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import { HookReadsUtil }                         from '../../domain/tracker-model/utils/HookReadsUtil.ts';
 import { ReadCopyFolders }                       from '../artifact-storage/ReadCopyFolders.ts';
 import type { TicketArtifacts }                  from '../artifact-storage/TicketArtifacts.ts';
 
@@ -58,14 +60,35 @@ export interface RunContextSource {
   hookKeptByForge?:  readonly TicketRecordFileName[];
 }
 
+interface NamedFiles {
+  namedFiles:     readonly string[];
+  keptByForge:    readonly TicketRecordFileName[];
+  shownElsewhere: ReadonlySet<string | null>;
+}
+
+/**
+ * The editing agent of a hook's file reads what that hook read, its Context or its Reads, from the version its ticket's wait entered with;
+ * its own file is shown as its head. `null` for any other job, and once the file's maker is no hook the wait names.
+ */
+function namedFilesOfHooksFile(board: Board, job: Readonly<Job>, ticketId: string): NamedFiles | null {
+  if (DocumentAgentJobUtil.agentRoleOf(job) !== 'editing-agent' || job.fileName === undefined) return null;
+  const maker = board.artifactSessions().makerOf(ticketId, job.fileName);
+  if (maker === null || !ArtifactStepUtil.rowIsAHook(maker.rowId)) return null;
+  const hook = board.hookOfRun({ ticketIds: [ticketId], hookId: maker.rowId });
+  if (hook === null) return null;
+  const entries = hook.workDoneBy === 'agent' ? hook.context : hook.reads;
+  return { namedFiles: HookReadsUtil.storedFileNamesOf(entries), keptByForge: HookReadsUtil.keptRecordNamesOf(entries), shownElsewhere: new Set([job.fileName]) };
+}
+
 /** The names the run reads and the files its first message shows in their own places; `null` for a run that reads none. */
-function namedFilesOf(source: RunContextSource, ticketId: string): { namedFiles: readonly string[]; shownElsewhere: ReadonlySet<string | null> } | null {
+function namedFilesOf(source: RunContextSource, ticketId: string): NamedFiles | null {
   const { board, job, hookContext } = source;
-  if (hookContext !== undefined) return { namedFiles: hookContext, shownElsewhere: new Set() };
+  if (hookContext !== undefined) return { namedFiles: hookContext, keptByForge: source.hookKeptByForge ?? [], shownElsewhere: new Set() };
+  if (DocumentAgentJobUtil.agentRoleOf(job) === 'editing-agent') return namedFilesOfHooksFile(board, job, ticketId);
   const rowId = readingRowOf(job);
   if (rowId === null) return null;
   const shownElsewhere = new Set([board.ownDocumentNameOf(ticketId), ...(board.editedDocumentsOf(ticketId)?.documents ?? []).map((document) => document.fileName)]);
-  return { namedFiles: board.namesReadByRowOf(ticketId, rowId), shownElsewhere };
+  return { namedFiles: board.namesReadByRowOf(ticketId, rowId), keptByForge: [], shownElsewhere };
 }
 
 /**
@@ -79,8 +102,7 @@ async function runContextOf(source: RunContextSource): Promise<RunContextFacts |
   const named = ticketId === undefined ? null : namedFilesOf(source, ticketId);
   if (ticketId === undefined || named === null) return NO_RUN_CONTEXT;
   if (board.ticketIdsWithAnUnusableRecord().includes(ticketId)) return 'ticket-held';
-  const { namedFiles, shownElsewhere } = named;
-  const keptByForge = source.hookKeptByForge ?? [];
+  const { namedFiles, keptByForge, shownElsewhere } = named;
   if (namedFiles.length === 0 && keptByForge.length === 0) return NO_RUN_CONTEXT;
   const reading = await source.ticketArtifacts.readFilesForRun({ ticketNumber: ticketId, namedFiles: [...namedFiles], ...(keptByForge.length === 0 ? {} : { keptByForge }) });
   if (reading.heldBy !== null) return 'ticket-held';

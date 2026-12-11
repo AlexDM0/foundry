@@ -1,13 +1,17 @@
 /**
  * The pipeline a ticket's gates run on: the version the ticket was filed under, with the board settings as applied, so its switches, its
  * placements, their order and its green's phase hash stay its own after a later version. Read through the Board in a hold, from the store
- * outside one.
+ * outside one; with it, the tools a job's lines find and the gates Customs guards for its worker.
  */
-import type { Job }                                    from '../../domain/tracker-model/@types/Job.ts';
-import type { AppliedPipeline, PipelineVersionRecord } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Board }                                  from '../../domain/tracker-model/Board.ts';
-import { TicketPipelineVersionUtil }                   from '../../domain/tracker-model/utils/TicketPipelineVersionUtil.ts';
-import type { StoreReadFace }                          from '../store/BoardStore.ts';
+import { isDeepStrictEqual } from 'node:util';
+
+import type { Job }                                                  from '../../domain/tracker-model/@types/Job.ts';
+import type { AppliedPipeline, PipelineGate, PipelineVersionRecord } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Board }                                                from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil }                                       from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { TicketPipelineVersionUtil }                                 from '../../domain/tracker-model/utils/TicketPipelineVersionUtil.ts';
+import { AgentTools, type ToolNamingSteps }                          from '../control/AgentTools.ts';
+import type { StoreReadFace }                                        from '../store/BoardStore.ts';
 
 /** The pipeline a job's gates run on; `null` while no pipeline is applied. */
 export type JobGatePipelineOf = (job: Readonly<Pick<Job, 'ticketIds'>>) => Readonly<AppliedPipeline> | null;
@@ -22,6 +26,26 @@ function pipelineOfTicketOnBoard(board: TicketGatePipelineBoard, ticketId: strin
 
 function pipelineOfJobOnBoard(board: TicketGatePipelineBoard, job: Readonly<Pick<Job, 'ticketIds'>>): Readonly<AppliedPipeline> | null {
   return pipelineOfTicketOnBoard(board, job.ticketIds[0]);
+}
+
+/**
+ * The gate catalogue Customs guards for a job's worker: the applied version's gates, which every later ticket runs, and those of the version
+ * its ticket runs on, which judge its own work though a later version removed them; a gate the two hold alike is named once.
+ */
+function guardedGatesOfJobOnBoard(board: TicketGatePipelineBoard, job: Readonly<Pick<Job, 'ticketIds'>>): PipelineGate[] {
+  const applied = board.appliedPipeline();
+  const appliedGates = applied === null ? [] : AppliedPipelineUtil.runGatesOf(applied);
+  const ticketPipeline = pipelineOfJobOnBoard(board, job);
+  const ticketGates = ticketPipeline === null ? [] : AppliedPipelineUtil.runGatesOf(ticketPipeline);
+  return [...appliedGates, ...ticketGates.filter((ticketGate) => !appliedGates.some((appliedGate) => isDeepStrictEqual(appliedGate, ticketGate)))];
+}
+
+/**
+ * What names the tools on the search path of a job's agent and of its script hook's lines: its ticket's version's steps and gates, the
+ * ones its gate lines run and its agent is told to run, with the tools the board settings keep.
+ */
+function toolNamingStepsOfJobOnBoard(board: TicketGatePipelineBoard, job: Readonly<Pick<Job, 'ticketIds'>>): ToolNamingSteps | null {
+  return AgentTools.appliedToolNamingStepsOf(pipelineOfJobOnBoard(board, job));
 }
 
 /**
@@ -48,5 +72,7 @@ function storedPipelineOfJobOf(reads: Pick<StoreReadFace, 'readPipelineVersions'
 export const TicketGatePipelines = Object.freeze({
   pipelineOfTicketOnBoard,
   pipelineOfJobOnBoard,
+  guardedGatesOfJobOnBoard,
+  toolNamingStepsOfJobOnBoard,
   storedPipelineOfJobOf,
 });

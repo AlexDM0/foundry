@@ -6,7 +6,6 @@ import type { Job }                                    from '../../domain/tracke
 import type { LogRecord }                              from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                                  from '../../domain/tracker-model/Board.ts';
 import { BoardRefusal }                                from '../../domain/tracker-model/BoardRefusal.ts';
-import { AppliedPipelineUtil }                         from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { ExpectedArtifactsUtil, type RunEndShortfall } from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import { TicketLineUtil }                              from '../../domain/tracker-model/utils/TicketLineUtil.ts';
 import { OperationRefusal }                            from '../../shared/OperationRefusal.ts';
@@ -34,6 +33,7 @@ import { JobTicketDocuments }                          from './JobTicketDocument
 import { LineMerge }                                   from './LineMerge.ts';
 import { PipelineAgentSessions }                       from './PipelineAgentSessions.ts';
 import { StoredFileUnreadable }                        from './StoredFileUnreadable.ts';
+import { TicketGatePipelines }                         from './TicketGatePipelines.ts';
 import { TrackBranches }                               from './TrackBranches.ts';
 import { REVIEW_JOB_KIND, WorktreeJobs }               from './WorktreeJobs.ts';
 import { BUILD_JOB_CAUSES }                            from './constants/BuildJobCauses.ts';
@@ -75,7 +75,7 @@ function verifyAndRoute(hold: HoldContext, job: Readonly<Job>, observation: Buil
     logRecords:            board.logRecordsSoFar(),
     launchSnapshot:        start.launchSnapshot,
     refMovesAllowed:       refMovesAllowedFor(hold.context, board, job),
-    gates:                 pipeline === null ? [] : AppliedPipelineUtil.runGatesOf(pipeline),
+    gates:                 TicketGatePipelines.guardedGatesOfJobOnBoard(board, job),
     nextGates:             JobNextGateSteps.nextGateStepOfJob(board, job)?.gates ?? [],
     // A track-merge ticket's own work is judged past its fork point, the track's branch, with the main tip it merged left out.
     target:                lineMerge === null ? job.target ?? hold.context.mainLine : TicketLineUtil.baseBranchOf(board.ticketLineOf(ticket.frontmatter.id), lineBranches),

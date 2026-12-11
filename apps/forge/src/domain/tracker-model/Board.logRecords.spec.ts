@@ -212,6 +212,7 @@ const FROZEN_STORED_LINES = [
     + '"resetTo":"a1b2c3d","leftAt":"c3d4e5f","commitsTakenOff":1,"droppedPaths":[]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"code-asked-again","ticketId":"001","fields":{"review":2,"because":"agent-change-at-the-merge",'
     + '"signedCommit":"a1b2c3d","putBeforeUser":"d4e5f6a","mergeCommit":"c3d4e5f","changedLines":240,"thresholdLines":200,"jobId":"J8"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-document-edit-held","jobId":"J1","fields":{"document":"constitution"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"tracker-cleared","fields":{}}',
 ];
 
