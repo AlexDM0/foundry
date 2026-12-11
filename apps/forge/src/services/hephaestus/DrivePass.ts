@@ -160,6 +160,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
   let jobsAtTheLastPass: readonly Readonly<Job>[] = [];
   let targetsHeldAtTheLastPass = 0;
   let jobWaitedOnAHeldTicketAtTheLastPass = false;
+  let codeWasAskedAgainAfterTheReadings = false;
   const assistantQuietWatch = AssistantSession.createAssistantQuietWatch(QUIET_JOB_SWEEPS);
   const quietAssistantIdsDue: string[] = [];
   let assistantsMidTurnAtTheLastPass: readonly string[] = [];
@@ -320,6 +321,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         // A copy: ending a job splices it out of the Board's live list.
         const jobsAtTheHoldStart = [...change.board.jobs()];
         const result = mutate({ board: change.board, at: change.at });
+        codeWasAskedAgainAfterTheReadings ||= codeWasAskedAgainIn(change.board, change.storedLogRecords.length);
         RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, unreadLogStart.firstUnreadIndexOf(change));
         EndedJobTokens.creditJobsEndedInTheHold(change.board, endedJobTokensContext, jobsAtTheHoldStart, change.at);
         return result;
@@ -399,6 +401,11 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
    */
   function codeApprovalAwaitsAPass(board: Board, readings: ReadonlyMap<string, CodeBranchReading>): boolean {
     return ticketIdsToReadAtApproveTheCodeOf(board).some((ticketId) => !readings.has(ticketId));
+  }
+
+  /** A ticket the Airlock asks again stands choosing on a branch no pass read since, so only the next pass can start its review. */
+  function codeWasAskedAgainIn(board: Board, logLengthAtTheHoldStart: number): boolean {
+    return board.logRecordsSoFar().slice(logLengthAtTheHoldStart).some((record) => record.kind === 'code-asked-again');
   }
 
   /** The resumes each job interrupted on a red handoff allows, as its hold wrote them; one whose handoff cannot be read is left out. */
@@ -634,6 +641,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         const buildJobRecords = BuildJobPass.applyBuildJobObservations(change, jobLaunchContext, observation.buildJobs);
         const usageResetsAt = UsageLimits.usageResetsAtOf(observation.usageMarker, usageLimitHits);
         const agentConfigHold = AgentConfigHits.holdAgentConfigHits(change, jobLaunchContext, observation.ticketIdsTouchingAgentConfig);
+        codeWasAskedAgainAfterTheReadings = false;
         const observations = {
           mainLine:                     request.mainLine,
           trackBranchPrefix:            request.branchNames.trackBranchPrefix,
@@ -851,7 +859,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     // A job the merge sweep launched after this pass launched children needs one more pass, which its settled fingerprint would skip.
     const jobIdsThisPassSaw = new Set(written.board.jobs().map((job) => job.id));
     const passIsDue = BuildJobPass.someBuildJobAwaitsAPass(written.board, settled.buildJobs) || written.result.waiverAnswersAwaitAPass
-      || written.result.unreadCodeApprovalAwaitsAPass
+      || written.result.unreadCodeApprovalAwaitsAPass || codeWasAskedAgainAfterTheReadings
       || notLaunchedJobIdsToRetry.length > 0 || refusalResolvedSinceItsLaunch;
     if (passIsDue || settled.childObservations.some((childObservation) => !jobIdsThisPassSaw.has(childObservation.jobId))) {
       forcedNext = true;

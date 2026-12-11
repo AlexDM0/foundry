@@ -1,6 +1,6 @@
 /**
- * Tickets that reach Approve the code in a pass, behind the DrivePass's wakes: the hold that queues them read no branch of theirs, so the
- * DrivePass runs the next pass itself, as nothing a later wake reads changed, and each review starts, a third's too; a board whose tickets
+ * Tickets that reach Approve the code in a pass, or that the Airlock asks again after it, stand on a branch the pass did not read, so the
+ * DrivePass runs the next pass itself, as nothing a later wake reads changed; each review starts, a third's too, and a board whose tickets
  * are all read settles. The order User approves them in is their merge order. Git answers are composed from the recorded shapes.
  */
 import { readFileSync } from 'node:fs';
@@ -77,15 +77,17 @@ function branchOf(ticketId: string): string {
   return `ticket-${ticketId}`;
 }
 
-function passReads(): RecordedGitStage {
+/** What each pass asks git; a ticket's branch is at its planted commit unless the call names where it moved. */
+function passReads(movedBranchCommitByTicketId: ReadonlyMap<string, string> = new Map()): RecordedGitStage {
+  const branchCommitOf = (ticketId: string): string => movedBranchCommitByTicketId.get(ticketId) ?? plantedCommitOf(branchOf(ticketId));
   return [
     commitResolved(MAIN_LINE, MAIN_TIP),
     { gitArguments: ['show', `${MAIN_LINE}:CLAUDE.md`], answeredAs: GIT_CALL_SHAPES.FILE_NOT_ON_BRANCH, filledIn: { [BRANCH]: MAIN_LINE, [PATH]: 'CLAUDE.md' } },
     { gitArguments: ['config', '--bool', 'commit.gpgsign'], answeredAs: GIT_CALL_SHAPES.COMMIT_SIGNING_OFF },
     { gitArguments: ['update-ref', '--stdin'], answeredAs: GIT_CALL_SHAPES.KEPT_REFS_MADE },
     ...TICKET_IDS.flatMap((ticketId) => [
-      commitResolved(`refs/heads/${branchOf(ticketId)}`, plantedCommitOf(branchOf(ticketId))),
-      emptyRangeCounted(plantedCommitOf(branchOf(ticketId)), `refs/heads/${MAIN_LINE}`),
+      commitResolved(`refs/heads/${branchOf(ticketId)}`, branchCommitOf(ticketId)),
+      emptyRangeCounted(branchCommitOf(ticketId), `refs/heads/${MAIN_LINE}`),
     ]),
   ];
 }
@@ -242,5 +244,19 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'tickets that reach Approve th
         .map((candidate) => candidate.ticketId);
     });
     expect(candidateIds).toEqual(['003', '001', '002']);
+  });
+
+  test('a ticket whose branch moved after User approved it is asked again at the Airlock, and its review starts again with no other wake', async () => {
+    recordedGit.answerFrom(passReads());
+    const current = startedDrivePass();
+    drivePass = current;
+    await passOnce(current, true);
+    await onTheBoard((board, at) => acceptTheRed(board, '001', at));
+    await passOnce(current, true);
+    await onTheBoard((board, at) => approveTheCode(board, '001', at));
+    recordedGit.answerFrom(passReads(new Map([['001', plantedCommitOf('ticket-001-after-the-approval')]])));
+    await passOnce(current, true);
+    expect(ticketIdsLoggedAs('code-asked-again')).toEqual(['001']);
+    expect(ticketIdsLoggedAs('code-review-started')).toEqual(['001', '001']);
   });
 });
