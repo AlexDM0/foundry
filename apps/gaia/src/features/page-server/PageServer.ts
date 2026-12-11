@@ -3,6 +3,7 @@
  * its own guard, and every answer carries the page's CSP, a refusal and a failure included. Once it holds the port it writes a fresh token,
  * then opens its routes; it refuses to start where Gaia already answers.
  */
+import type { FolderOpening }                                                         from '../../adapters/folder-opener/FolderOpener.ts';
 import { healthProbeVerdictFor, HEALTH_PROBE_TIMEOUT_MILLISECONDS }                   from '../../adapters/gaia-server/GaiaServerClient.ts';
 import type { ForgeCounts }                                                           from '../../adapters/gaia-server/HealthDocument.ts';
 import { ApiPathUtil, type EndpointOfPath }                                           from '../../lib/api-paths/ApiPathUtil.ts';
@@ -52,6 +53,8 @@ export interface PageServerOptions {
   readonly artifactFrameFiles:              PageFilesSource;
   /** The command port: forge-control's carrier, which `Main.ts` wires, since no feature reaches another. */
   readonly carryCommand:                    CommandCarrier;
+  /** Opens a ticket's folder in the Finder, at the path its forge names for it. */
+  readonly openFolder:                      FolderOpening;
   /** What the board's relay reaches a forge's Hephaestus with: the registry, the forge watch's readings and the forge client. */
   readonly forgeAccessSources:              ForgeAccessSources;
   /** Where the board's relay logs an event it dropped, a handshake at another version and a board it could not read. */
@@ -230,6 +233,10 @@ function boardRelayRoutesOf(context: RouteContext): readonly PageServerRoute[] {
       const { trackerId, itemId } = relayValuesOf('forgeTicketCodeChange', endpoint);
       return ticketArtifacts.codeChangeAnswerFor(trackerId, itemId);
     }),
+    relayRoute('POST', 'forgeTicketFolderOpening', (_request, endpoint) => {
+      const { trackerId, itemId } = relayValuesOf('forgeTicketFolderOpening', endpoint);
+      return ticketArtifacts.folderOpeningAnswerFor(trackerId, itemId);
+    }),
   ];
 }
 
@@ -398,7 +405,7 @@ export async function startPageServer(options: PageServerOptions): Promise<PageS
     boardStateRoute: createBoardStateRoute(options.forgeAccessSources, options.logBoardRelay, options.monotonicNow ?? monotonicMillisecondsOfNow),
     crashLogRoute:   createForgeCrashLogRoute(options.forgeAccessSources, options.logBoardRelay),
     pipelineRecord:  createPipelineRecordRoutes(options.forgeAccessSources, options.logBoardRelay),
-    ticketArtifacts: createTicketArtifactsRoutes(options.forgeAccessSources, options.logBoardRelay),
+    ticketArtifacts: createTicketArtifactsRoutes(options.forgeAccessSources, options.logBoardRelay, options.openFolder),
     sessionCodes:    createSessionCodes({ cookieName: sessionCookieNameFor(port), now: options.monotonicNow ?? monotonicMillisecondsOfNow }),
     token:           tokenWrite.token,
     options,

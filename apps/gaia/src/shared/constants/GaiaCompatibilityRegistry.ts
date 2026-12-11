@@ -23,6 +23,8 @@ const TICKET_ARTIFACTS_ADDED_IN: SystemVersion = { major: 4, minor: 9 };
 const BOARD_DOCUMENTS_ADDED_IN: SystemVersion = { major: 4, minor: 18 };
 /** Gaia 4.19 relays a ticket's code change with its diff and who made each commit. */
 const TICKET_CODE_CHANGE_ADDED_IN: SystemVersion = { major: 4, minor: 19 };
+/** Gaia 4.22 opens a ticket's folder in the Finder. */
+const TICKET_FOLDER_OPENING_ADDED_IN: SystemVersion = { major: 4, minor: 22 };
 
 /** Each route below `/api/`, without its version; a tracker id and an item id are placeholders. */
 export const GAIA_ENDPOINTS = {
@@ -49,6 +51,7 @@ export const GAIA_ENDPOINTS = {
   forgeBoardDocumentVersions: 'forges/<trackerId>/pipeline/board-documents/<boardDocument>/versions',
   forgeBoardDocumentVersion:  'forges/<trackerId>/pipeline/board-documents/<boardDocument>/versions/<commit>',
   forgeTicketCodeChange:      'forges/<trackerId>/tickets/<ticketId>/code-change',
+  forgeTicketFolderOpening:   'forges/<trackerId>/tickets/<ticketId>/folder-opening',
 } as const satisfies Readonly<Record<keyof typeof GAIA_ENDPOINT_VERSIONS, string>>;
 
 function currentEndpointOf(endpointName: keyof typeof GAIA_ENDPOINT_VERSIONS, introducedIn: SystemVersion = FIRST_VERSIONED_GAIA): CompatibilityEntry {
@@ -85,4 +88,5 @@ export const GAIA_COMPATIBILITY_REGISTRY: readonly CompatibilityEntry[] = [
   currentEndpointOf('forgeBoardDocumentVersions', BOARD_DOCUMENTS_ADDED_IN),
   currentEndpointOf('forgeBoardDocumentVersion', BOARD_DOCUMENTS_ADDED_IN),
   currentEndpointOf('forgeTicketCodeChange', TICKET_CODE_CHANGE_ADDED_IN),
+  currentEndpointOf('forgeTicketFolderOpening', TICKET_FOLDER_OPENING_ADDED_IN),
 ];

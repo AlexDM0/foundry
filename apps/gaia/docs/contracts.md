@@ -101,6 +101,7 @@ had.
 | `forgeBoardDocumentVersions` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/board-documents/<boardDocument>/versions` | none |
 | `forgeBoardDocumentVersion` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/board-documents/<boardDocument>/versions/<commit>` | none |
 | `forgeTicketCodeChange` | 1 | `GET /api/v1/forges/<trackerId>/tickets/<ticketId>/code-change` | none |
+| `forgeTicketFolderOpening` | 1 | `POST /api/v1/forges/<trackerId>/tickets/<ticketId>/folder-opening`, no body; 204 once the Finder opened the folder the forge names for the ticket | none |
 
 `GET /api/versions` is the one route served at an unversioned path. The seven `forge*` routes, Gaia's relay of one forge's board,
 came with Gaia 1.2, and `forgeCrashLog`, one crash log of a forge that serves again, with Gaia 1.3; Gaia 2.0 took Flint's brain out of the
@@ -211,7 +212,9 @@ Gaia 4.21 supports forge 7.9, whose one change is its answer to a command that c
 which Gaia does not read: no route, no page contract and no Gaia version changes.
 
 Gaia 4.22 serves no profile stream, `forgeProfileStream`, which no screen read and no page of 4.21 opened, so no client needs it and the
-minimum stays 4.21; the board's conversation events lose a profile stream's `line` with it, and `gaiaBoard` stays 6.
+minimum stays 4.21; the board's conversation events lose a profile stream's `line` with it, and `gaiaBoard` stays 6. It adds
+`forgeTicketFolderOpening`, which opens a ticket's folder in the Finder at the path the ticket's artifacts name, read from the forge at
+each ask, and never at a path the request names; it takes no body and answers no document, so no page contract changes.
 
 ## Versioned contracts
 

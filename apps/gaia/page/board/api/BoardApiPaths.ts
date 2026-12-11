@@ -87,6 +87,10 @@ function ticketCodeChangePathOf(trackerId: string, ticketId: string): string {
   return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, `/tickets/${encodeURIComponent(ticketId)}/code-change`), GAIA_ENDPOINT_VERSIONS.forgeTicketCodeChange);
 }
 
+function ticketFolderOpeningPathOf(trackerId: string, ticketId: string): string {
+  return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, `/tickets/${encodeURIComponent(ticketId)}/folder-opening`), GAIA_ENDPOINT_VERSIONS.forgeTicketFolderOpening);
+}
+
 function artifactStoragesPathOf(trackerId: string): string {
   return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/artifact-storages'), GAIA_ENDPOINT_VERSIONS.forgeArtifactStorages);
 }
@@ -108,4 +112,5 @@ export const BoardApiPaths = {
   ticketArtifactFilePathOf,
   artifactStoragesPathOf,
   ticketCodeChangePathOf,
+  ticketFolderOpeningPathOf,
 } as const;

@@ -46,4 +46,5 @@ export const GAIA_ENDPOINT_VERSIONS = {
   forgeBoardDocumentVersions: 1,
   forgeBoardDocumentVersion:  1,
   forgeTicketCodeChange:      1,
+  forgeTicketFolderOpening:   1,
 } as const;

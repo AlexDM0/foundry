@@ -1491,8 +1491,6 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   refuses one problem at a time in one sentence.
 - **A ticket standing at a hook point while its hooks run is headed by its hooks' names over the hook point's phase,** "Architecture
   check, Post to #storefront" over "Build phase", and one done on the main line by "Done on main" with no phase; no artboard draws either.
-- **"Show the ticket's folder" in place of "Open the ticket's folder" shows the folder's path under the alert,** since Gaia has no way
-  yet to open a folder in Finder; the control takes the specification's label when it can.
 - **A markdown artifact opens read only, drawn from its text in a sandboxed frame,** as a ticket's description is; the editor that edits and
   signs off a ticket's artifact (ED3) comes with the markdown editor's later stages.
 - **"Run <hook> again" asks why, as "Move past <hook>" does,** where TK8 draws a plain button that starts the hook at once: forge keeps

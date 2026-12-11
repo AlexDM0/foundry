@@ -12,6 +12,8 @@ import {
   test
 } from 'bun:test';
 
+import { createFolderOpener }                        from './adapters/folder-opener/FolderOpener.ts';
+import { recordedFolderOpenerRun }                   from './adapters/folder-opener/testing/RecordedFolderOpener.ts';
 import { FLEET_SNAPSHOT_EMPTY }                      from './adapters/page-api/testing/fleet-snapshot-empty.ts';
 import { startPageServer }                           from './features/page-server/PageServer.ts';
 import { forgeClientOf }                             from './lib/forge-client/ForgeClient.ts';
@@ -136,6 +138,7 @@ describe('gaia serve', () => {
       diagramFrameFiles:  () => Promise.resolve({ verdict: 'unbuildable', failure: 'no page in this spec' }),
       artifactFrameFiles: () => Promise.resolve({ verdict: 'unbuildable', failure: 'no page in this spec' }),
       carryCommand:       () => Promise.resolve({ verdict: 'not-supported' }),
+      openFolder:         createFolderOpener({ processRun: recordedFolderOpenerRun('opened') }),
       forgeAccessSources: {
         readRegistry:            () => Promise.resolve({ verdict: 'absent' }),
         readings:                () => [],

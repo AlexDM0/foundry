@@ -1,7 +1,8 @@
 /**
  * A ticket's artifacts, a file's bytes, its code change and the installed storages relayed over Example Atelier's recorded forge: each
  * document reaches the page at its version, uncached, with no token; a forge refusal unchanged; a file's bytes unchanged, sandboxed, never
- * sniffed; an unserved file or a version that is none is `not-found`; a body that does not ingest is logged and refused.
+ * sniffed; an unserved file or a version that is none is `not-found`; a body that does not ingest is logged and refused; and a ticket's folder
+ * is opened only at the path the forge names for it, a folder that is gone or no plain folder being `not-found`.
  */
 import {
   afterEach,
@@ -11,6 +12,7 @@ import {
   test
 } from 'bun:test';
 
+import type { FolderOpeningVerdict } from '../../../adapters/folder-opener/FolderOpener.ts';
 import {
   recordedHephaestusFetch,
   recordedTicketArtifactsAnswersOf,
@@ -32,15 +34,21 @@ const UNREADABLE_REFUSAL = { refusedBy: 'gaia', code: 'forge-document-unreadable
 /** The recorded own document's current bytes, which no text decoding keeps, as an HTML or a picture artifact holds them. */
 const SERVED_FILE_BYTES = Uint8Array.from([0x23, 0x20, 0x46, 0x69, 0x74, 0x0d, 0x0a, 0x00, 0xff, 0xfe, 0x80, 0x0a]);
 const EARLIER_FILE_VERSION = 'd1d6d5fef553f524af12749d7eb00c8481f1c69cfa24aa3a9e66a8854e787c0a';
+/** The folder Example Atelier's recorded forge names for ticket 001. */
+const RECORDED_TICKET_FOLDER = '/Users/alexexample/development/example-atelier/.forge/tickets/001';
 
 let scratchFolder = '';
 let tokenPath = '';
 const loggedEntries: BoardRelayLogEntry[] = [];
+const foldersOpened: string[] = [];
+let nextFolderOpeningVerdict: FolderOpeningVerdict = 'opened';
 
 beforeEach(() => {
   scratchFolder = createScratchDirectory('ticket-artifacts-routes');
   tokenPath     = exampleTokenFileIn(scratchFolder);
   loggedEntries.splice(0);
+  foldersOpened.splice(0);
+  nextFolderOpeningVerdict = 'opened';
 });
 
 afterEach(() => {
@@ -49,7 +57,10 @@ afterEach(() => {
 
 function routesOver(answers: readonly RecordedHephaestusAnswer[]): TicketArtifactsRoutes {
   const sources = relaySourcesOver(exampleRelayForgeOf(scratchFolder, tokenPath), recordedHephaestusFetch(answers));
-  return createTicketArtifactsRoutes(sources, (entry) => loggedEntries.push(entry));
+  return createTicketArtifactsRoutes(sources, (entry) => loggedEntries.push(entry), (folder) => {
+    foldersOpened.push(folder);
+    return Promise.resolve(nextFolderOpeningVerdict);
+  });
 }
 
 function routesOverSituation(situation: TicketArtifactsSituation): TicketArtifactsRoutes {
@@ -122,5 +133,36 @@ describe('a ticket\'s file', () => {
       const answer = await routes.fileAnswerFor(STOREFRONT_TRACKER_ID, '001', 'ticket.md', version);
       expect([version, answer.status]).toEqual([version, 404]);
     }
+  });
+});
+
+describe('opening a ticket\'s folder', () => {
+  test('opens the folder the forge names for the ticket now, and answers with no content', async () => {
+    const answer = await routesOverSituation('ticket-artifacts-listed').folderOpeningAnswerFor(STOREFRONT_TRACKER_ID, '001');
+    expect([answer.status, answer.headers.get('cache-control'), await answer.text()]).toEqual([204, 'no-store', '']);
+    expect(foldersOpened).toEqual([RECORDED_TICKET_FOLDER]);
+  });
+
+  test('is not-found for a folder that is gone or no plain folder, and fails where the Finder did not open it', async () => {
+    const statuses: [FolderOpeningVerdict, number][] = [];
+    for (const verdict of ['folder-gone', 'not-a-plain-folder', 'failed'] as const) {
+      nextFolderOpeningVerdict = verdict;
+      statuses.push([verdict, (await routesOverSituation('ticket-artifacts-listed').folderOpeningAnswerFor(STOREFRONT_TRACKER_ID, '001')).status]);
+    }
+    expect(statuses).toEqual([['folder-gone', 404], ['not-a-plain-folder', 404], ['failed', 500]]);
+  });
+
+  test('opens nothing for a ticket the forge refuses, and passes the forge\'s refusal on', async () => {
+    const unknown = await routesOverSituation('ticket-artifacts-unknown-ticket').folderOpeningAnswerFor(STOREFRONT_TRACKER_ID, '999');
+    expect([unknown.status, await unknown.json()]).toMatchObject([409, { refusedBy: 'forge', code: 'no-readable-ticket' }]);
+    expect(foldersOpened).toEqual([]);
+  });
+
+  test('opens nothing for a ticket whose storage names no folder', async () => {
+    const [recorded] = recordedTicketArtifactsAnswersOf('ticket-artifacts-listed');
+    if (recorded === undefined || recorded.answer.verdict !== 'answered') throw new Error('the recording holds no artifacts answer');
+    const withoutFolder = { ...recorded, answer: { ...recorded.answer, bodyText: recorded.answer.bodyText.replace(`"folder":"${RECORDED_TICKET_FOLDER}"`, '"folder":null') } };
+    const answer = await routesOver([withoutFolder]).folderOpeningAnswerFor(STOREFRONT_TRACKER_ID, '001');
+    expect([answer.status, foldersOpened]).toEqual([404, []]);
   });
 });
