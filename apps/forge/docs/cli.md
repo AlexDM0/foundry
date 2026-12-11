@@ -2098,9 +2098,11 @@ lands nothing. When the board's merge gates changed while a track ticket's merge
 requeued (`gate-set-changed`) and gated again under the gates the board runs now.
 The gate runs beside Hephaestus's pass, so no pass waits for its lines: the job stays in phase `gating`, and the first
 sweep after the run ended settles the job from the outcome the run kept in `<data>/merge-gates/<hash>/outcome.json`
-(`{formatVersion: 1, gate}`), written once at its end. The folder's hash covers the worktree, the tree, the phase and
-the phase hash of the pipeline the run read, so a changed pipeline is another run, and an ask while
-a run is in flight starts none. The folder goes once its outcome settled the job. A run that Hephaestus's stop ended
+(`{formatVersion: 2, gate}`), written once at its end. The run reads the gates of the version the ticket was filed
+under, and each gate's step run in the outcome names its `gateId`, so the `pipeline-step-ran` record names the gate the
+run ran whatever a later version calls it; an outcome of format 1 cannot be read. The folder's hash covers the worktree,
+the tree, the phase and the phase hash of the pipeline the run read, so a changed pipeline is another run, and an ask
+while a run is in flight starts none. The folder goes once its outcome settled the job. A run that Hephaestus's stop ended
 keeps no outcome, and the next start removes its folder and runs it again. A kept outcome that cannot be read is logged
 and is no outcome: the gate runs again, or the next start removes its folder.
 
@@ -3195,7 +3197,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `gate-key-command-set` | none | `command` (or `null` when cleared); retired: still read, never logged |
 | `gate-cache-paths-set` | none | `paths` (empty when cleared); retired: still read, never logged |
 | `gate-ran` | none | `tree` (the gated tree's object id), `outcome` (`passed`, `failed`, `cannot-run`), `cached` (false, since no gate result is kept; true only in older logs), and `cacheReports` only once a gate reported: `{phase, gates}`, each gate run `{gateName, cacheReport}` (`hit`, `partial`, `miss` or `null`), in run order |
-| `pipeline-step-ran` | none | One step line that ran, recorded and shown only: `stepKind` (`prepare` or `gate`), `stepName`, `gateId` (the gate's id: the one a job's gate run fixed in its manifest or a gate profile ran, else the one of its run name, newest version first; absent for a prepare step and in older logs), `phase` (the gate run's phase; absent for a job's install step), `runMilliseconds` (awake time, a sleep not counted), `ending` (`passed`, `failed`, `time-bound` or `cannot-run`: the step's exit says it could not run, for want of a shell or a command, or by a signal). Written in the hold that consumes the step: a job's install as it leaves `preparing`, a gate run of a job or a merged tree at its settlement, a gate profile's gate at its end; a pipeline check writes none |
+| `pipeline-step-ran` | none | One step line that ran, recorded and shown only: `stepKind` (`prepare` or `gate`), `stepName`, `gateId` (the gate's id: the one a job's gate run fixed in its manifest, a merged tree's gate run kept in its outcome or a gate profile ran, else the one of its run name, newest version first; absent for a prepare step and in older logs), `phase` (the gate run's phase; absent for a job's install step), `runMilliseconds` (awake time, a sleep not counted), `ending` (`passed`, `failed`, `time-bound` or `cannot-run`: the step's exit says it could not run, for want of a shell or a command, or by a signal). Written in the hold that consumes the step: a job's install as it leaves `preparing`, a gate run of a job or a merged tree at its settlement, a gate profile's gate at its end; a pipeline check writes none |
 
 #### Hephaestus records
 

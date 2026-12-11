@@ -46,7 +46,7 @@ export async function runMergedTreeGates(request: MergedTreeGateRunRequest): Pro
   const verdict = await runOnePipeline({
     ...runRequest,
     prepare: AppliedPipelineUtil.prepareStepsOf(pipeline),
-    gates:   pipeline === null ? [] : AppliedPipelineUtil.gatesOfPhase(pipeline, phase),
+    gates:   pipeline === null ? [] : AppliedPipelineUtil.identifiedGatesOfPhase(pipeline, phase),
     projectPrefix,
   });
   return mergedTreeGateOf(verdict, phase, mergedTreeGateStampOf(pipeline, phase));

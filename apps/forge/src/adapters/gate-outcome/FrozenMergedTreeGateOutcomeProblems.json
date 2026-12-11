@@ -22,46 +22,61 @@
   {
     "case": "no formatVersion",
     "stored": "{}",
-    "sentence": "its formatVersion is not 1"
+    "sentence": "its formatVersion is not 2"
   },
   {
     "case": "another formatVersion",
-    "stored": "{\"formatVersion\":2}",
-    "sentence": "its formatVersion is not 1"
+    "stored": "{\"formatVersion\":3}",
+    "sentence": "its formatVersion is not 2"
   },
   {
     "case": "gate as a list",
-    "stored": "{\"formatVersion\":1,\"gate\":[]}",
+    "stored": "{\"formatVersion\":2,\"gate\":[]}",
     "sentence": "its \"gate\" is not an object"
   },
   {
     "case": "an outcome that is no gate outcome",
-    "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"green\",\"step\":null,\"output\":\"\",\"stamp\":null}}",
+    "stored": "{\"formatVersion\":2,\"gate\":{\"outcome\":\"green\",\"step\":null,\"output\":\"\",\"stamp\":null}}",
     "sentence": "\"gate.outcome\" is no gate outcome"
   },
   {
     "case": "a step that is a number",
-    "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":1,\"output\":\"\",\"stamp\":null}}",
+    "stored": "{\"formatVersion\":2,\"gate\":{\"outcome\":\"passed\",\"step\":1,\"output\":\"\",\"stamp\":null}}",
     "sentence": "\"gate.step\" is neither null nor a step name"
   },
   {
     "case": "no output",
-    "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"stamp\":null}}",
+    "stored": "{\"formatVersion\":2,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"stamp\":null}}",
     "sentence": "\"gate.output\" is not text"
   },
   {
     "case": "a stamp of no phase",
-    "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":{\"phase\":\"deploy\",\"phaseHash\":\"abc\"}}}",
+    "stored": "{\"formatVersion\":2,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":{\"phase\":\"deploy\",\"phaseHash\":\"abc\"}}}",
     "sentence": "\"gate.stamp\" is neither null nor a phase with its hash"
   },
   {
     "case": "cacheReports with an unknown report",
-    "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":null,\"cacheReports\":{\"phase\":\"build\",\"gates\":[{\"gateName\":\"test\",\"cacheReport\":\"warm\"}]}}}",
+    "stored": "{\"formatVersion\":2,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":null,\"cacheReports\":{\"phase\":\"build\",\"gates\":[{\"gateName\":\"test\",\"cacheReport\":\"warm\"}]}}}",
     "sentence": "\"gate.cacheReports\" is not the cache reports of a gate run"
   },
   {
     "case": "stepRuns with a step of no kind",
-    "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":null,\"stepRuns\":{\"phase\":\"build\",\"steps\":[{\"stepKind\":\"lint\",\"stepName\":\"x\",\"runMilliseconds\":1,\"ending\":\"passed\"}]}}}",
+    "stored": "{\"formatVersion\":2,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":null,\"stepRuns\":{\"phase\":\"build\",\"steps\":[{\"stepKind\":\"lint\",\"stepName\":\"x\",\"runMilliseconds\":1,\"ending\":\"passed\"}]}}}",
     "sentence": "\"gate.stepRuns\" is not the step lines of a gate run"
+  },
+  {
+    "case": "a gate's step run that names no gate id",
+    "stored": "{\"formatVersion\":2,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":null,\"stepRuns\":{\"phase\":\"merge\",\"steps\":[{\"stepKind\":\"gate\",\"stepName\":\"tests\",\"runMilliseconds\":1,\"ending\":\"passed\"}]}}}",
+    "sentence": "\"gate.stepRuns\" is not the step lines of a gate run"
+  },
+  {
+    "case": "a prepare step's run that names a gate id",
+    "stored": "{\"formatVersion\":2,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":null,\"stepRuns\":{\"phase\":\"merge\",\"steps\":[{\"stepKind\":\"prepare\",\"stepName\":\"install\",\"gateId\":\"gate-1\",\"runMilliseconds\":1,\"ending\":\"passed\"}]}}}",
+    "sentence": "\"gate.stepRuns\" is not the step lines of a gate run"
+  },
+  {
+    "case": "the earlier format 1, whose gate step runs named no gate id",
+    "stored": "{\"formatVersion\":1,\"gate\":{\"outcome\":\"passed\",\"step\":null,\"output\":\"\",\"stamp\":null,\"stepRuns\":{\"phase\":\"merge\",\"steps\":[{\"stepKind\":\"gate\",\"stepName\":\"tests\",\"runMilliseconds\":1,\"ending\":\"passed\"}]}}}",
+    "sentence": "its formatVersion is not 2"
   }
 ]
