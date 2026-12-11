@@ -119,11 +119,19 @@ export class TicketArtifactMoves {
    * step's file is; past it after.
    */
   standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
+    const hookId = this.makingHookOf(this.records.ticketRecordOf(ticketId), fileName);
+    if (hookId === null) {
+      const phases = this.pipelinePhasesOf(ticketId);
+      return ArtifactStepUtil.standingOf(phases, this.positionOfTicket(ticketId, phases), this.records.ticketRecordOf(ticketId), fileName);
+    }
+    return this.standingOfHookFile(ticketId, hookId, fileName);
+  }
+
+  /** Where a file `hookId` makes stands, also before the record names the hook as its maker, as it does not at the hook's first hand-over. */
+  private standingOfHookFile(ticketId: string, hookId: HookId, fileName: string): ArtifactStepStanding {
     const phases = this.pipelinePhasesOf(ticketId);
     const position = this.positionOfTicket(ticketId, phases);
     const record = this.records.ticketRecordOf(ticketId);
-    const hookId = this.makingHookOf(record, fileName);
-    if (hookId === null) return ArtifactStepUtil.standingOf(phases, position, record, fileName);
     const signingApprovalRowId = this.approvalStillToSignOf(ticketId, phases, position, record, fileName);
     return {
       fileName,
@@ -305,7 +313,9 @@ export class TicketArtifactMoves {
           reason: 'artifact-delivered-by-another-row', ticketId, fileName: file.fileName, deliveringRowId: deliveredBefore.deliveredBy.rowId
         });
       }
+      // A hook's run ends in the hold that takes its files, which may move its ticket past the hook point before the storage judges them.
       if (handOver.hookDelivers === undefined) this.requireAtItsStep(ticketId, file.fileName);
+      else if (ArtifactStepUtil.rowIsAHook(rowId)) this.records.recordStandingWhenQueued(ticketId, file.fileName, this.standingOfHookFile(ticketId, rowId, file.fileName).standing);
       if (ArtifactStepUtil.currentVersionOf(record, file.fileName)?.version === file.version) continue;
       versions.push({ fileName: file.fileName, version: file.version, content: file.content });
       entries.push({

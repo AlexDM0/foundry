@@ -1,7 +1,8 @@
 /**
  * The session of a file that is no spec or plan: a hook's file and `ticket.md` change at their step only, a hook's file until the approval
  * that must sign it off signed it, and open no document; a person's version of a hook's file pins it over the hook's next hand-over, one
- * from changed inputs is offered; an edit of the ticket's text at its hook point enters it again.
+ * from changed inputs is offered; an edit of the ticket's text at its hook point enters it again. A hook's first hand-over is queued at its
+ * step, so a ticket that leaves the hook point in the same hold keeps the file.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -104,6 +105,21 @@ describe('a hook\'s markdown file', () => {
     } as const;
     expect(refusalDetailOf(() => sessions.comment('001', HOOK_FILE, null, 'Example', HOOK_RUN_AT))).toEqual(pastItsStep);
     expect(refusalDetailOf(() => sessions.save('001', HOOK_FILE, 1, '# Notes\n', JUDGES, HOOK_RUN_AT))).toEqual(pastItsStep);
+  });
+});
+
+describe('a hook\'s first hand-over', () => {
+  test('is queued at its step, which stays so once the ticket leaves the hook point in the same change', () => {
+    const world = hookRunWorldOf({
+      version:              versionWithHooks({ 'after-the-build': [agentHookOf('hook-1', { delivers: [...HOOK_DELIVERS] })] }),
+      ticket:               { status: 'in-progress', branch: 'forge/001' },
+      ticketRecordReadings: new Map([['001', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '001', entries: [] } }]]),
+      storedLogRecords:     [launchOf('J7', 'reads one')],
+    });
+    world.board.enterHookPoint('001', { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt('c'.repeat(40)) }, HOOK_RUN_AT);
+    expect(handOverOf(world, 'J7', 'hook one').stored).toEqual([HOOK_FILE]);
+    world.board.clearHookPoint('001', { how: 'set-by-hand', status: 'in-progress', reason: 'Example reason' }, HOOK_RUN_AT);
+    expect(world.board.standingOfQueuedTicketFile('001', HOOK_FILE)).toBe('at-its-step');
   });
 });
 
