@@ -154,9 +154,7 @@ function definedRowOf(hookId: string, name: string, place: HookPointPlace): Tick
 
 /** The hook point after the spec is named by the route of the pipeline the ticket runs on. */
 function titleOf(hookPoint: BoardHookPointNameDocument, phases: BoardPipelinePhasesDocument | null): string {
-  const name = hookPoint === 'after-the-spec-or-ticket-step' && phases?.ticketPhase.route === 'single-ticket'
-    ? 'after the ticket step'
-    : HookPointNameUtil.hookPointNameOf(hookPoint, null);
+  const name = HookPointNameUtil.hookPointNameOf(hookPoint, phases);
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
