@@ -244,7 +244,8 @@ in the draft with their refusals, a dialog left and dropped, and Update waiting 
 `hephaestus-fetch-ticket-artifacts`, the installed storages before and after an Apply, a filed ticket's artifacts, a
 file not delivered yet, an unknown ticket, the own document handed over twice by hand with its bytes served now and at
 the earlier version, its code change with no branch, with a commit on its branch made by hand and for an unknown
-ticket, and a ticket held for a `meta.json` changed by hand.
+ticket, a ticket held for a `meta.json` changed by hand, and a second board's ticket a run brought to Approve the code,
+its hook's report with the version of the ticket's document it was made from and its builder's commit with its maker.
 `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge
 recording stamped with the newest install version. macOS's programs are stamped with the Darwin release. The forge's
 version is read only by running it: `GAIA_RECORDING_FORGE_PROGRAM=<a forge's agent-progress.ts> bun run record <name>`

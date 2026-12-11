@@ -1,7 +1,7 @@
 /**
- * The ingestion of a ticket's artifacts, its code change and the installed storages, on Example Atelier's recorded answers: a listed ticket,
- * a held one, a code change and the storages read in and out to the page key for key, a row's file with no hook beside it; an unknown ticket
- * keeps the forge's refusal; any other status, or a body that does not fit, is unreadable and names its keys.
+ * A ticket's artifacts, code change and the installed storages ingested from recorded answers: listed, held and run-made lists, code changes
+ * and storages read in and out to the page key for key, a hook's report with what it was made from, a builder's commit with its maker; an
+ * unknown ticket keeps the forge's refusal; any other status, or a body that does not fit, is unreadable and names its keys.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -61,6 +61,25 @@ describe('a ticket\'s artifacts', () => {
     expect<unknown>(pageDocument).toEqual(withNoHookDeliverer(JSON.parse(JSON.stringify(body).replaceAll(',"userId":"USER"', ''))));
   });
 
+  test('a hook\'s report a run handed over reads with the file version it was made from, and reaches the page with the hook as its deliverer', () => {
+    const { status, body } = recordedOf('ticket-artifacts-made-by-a-run');
+    const reading = ingestion.ticketArtifactsOf(status, body);
+    if (reading.verdict !== 'read' || reading.reading.listing.verdict !== 'listed') throw new Error('the recorded run\'s list does not ingest');
+    const report = reading.reading.listing.artifacts.find((artifact) => artifact.fileName === 'fitting-report.md');
+    const ownDocument = reading.reading.listing.artifacts.find((artifact) => artifact.fileName === 'ticket.md');
+    expect(report).toMatchObject({
+      deliveringRowId:  null,
+      deliveringHookId: 'hook-1',
+      currentVersion:   {
+        deliveredBy: { kind: 'script', rowId: 'hook-1' },
+        madeFrom:    { files: [{ fileName: 'ticket.md', version: ownDocument?.currentVersion?.version }], mainCommit: null },
+      },
+    });
+    const pageArtifacts = TicketArtifactsDocumentMapUtil.ticketArtifactsDocumentOf(reading.reading).listing;
+    const pageReport = pageArtifacts.verdict === 'listed' ? pageArtifacts.artifacts.find((artifact) => artifact.fileName === 'fitting-report.md') : undefined;
+    expect(pageReport?.currentVersion?.madeFrom).toEqual(report?.currentVersion?.madeFrom ?? null);
+  });
+
   test('a held ticket reads with the forge\'s sentence', () => {
     const { status, body } = recordedOf('ticket-artifacts-held');
     expect(ingestion.ticketArtifactsOf(status, body)).toMatchObject({ verdict: 'read', reading: { listing: { verdict: 'held', record: { verdict: 'damaged' } } } });
@@ -88,12 +107,16 @@ describe('the installed storages', () => {
 });
 
 describe('a ticket\'s code change', () => {
-  test('with its commit and diff, and of a branch git does not hold, reads into Gaia\'s model; an unknown ticket keeps the forge\'s refusal', () => {
+  test('with its commit and diff, its builder\'s commit with its maker, and of a branch git does not hold, reads into Gaia\'s model; an unknown '
+    + 'ticket keeps the forge\'s refusal', () => {
     const read = recordedOf('ticket-code-change-read');
     const commits = [{ subject: 'Add the fitting rooms', madeBy: null }];
     expect(ingestion.ticketCodeChangeOf(read.status, read.body)).toMatchObject({ verdict: 'read', reading: { reading: { verdict: 'read', commits } } });
     const noBranch = recordedOf('ticket-code-change-no-branch');
     expect(ingestion.ticketCodeChangeOf(noBranch.status, noBranch.body)).toMatchObject({ verdict: 'read', reading: { reading: { verdict: 'no-branch' } } });
+    const madeByARun = recordedOf('ticket-code-change-made-by-a-run');
+    const builderCommits = [{ madeBy: { kind: 'step', step: 'builder', jobId: 'J1' } }];
+    expect(ingestion.ticketCodeChangeOf(madeByARun.status, madeByARun.body)).toMatchObject({ verdict: 'read', reading: { reading: { verdict: 'read', commits: builderCommits } } });
     const unknown = recordedOf('ticket-code-change-unknown-ticket');
     expect(ingestion.ticketCodeChangeOf(unknown.status, unknown.body)).toMatchObject({ verdict: 'refused', refusal: { code: 'no-readable-ticket' } });
   });
