@@ -34,7 +34,11 @@ const HOOK_FILE_TEXT = '# Review notes\n\nName the currency.\n';
 
 const DELIVERS_THE_HOOK_FILE = [{ fileName: HOOK_FILE, expects: { kind: 'exactly-one' as const } }];
 
-const HOOK_READS: ContextEntry[] = [{ kind: 'delivered-file', fileName: 'ticket.md' }, { kind: 'kept-by-forge', file: 'meta.json' }];
+const HOOK_READS: ContextEntry[] = [
+  { kind: 'delivered-file', fileName: 'ticket.md' },
+  { kind: 'delivered-file', fileName: HOOK_FILE },
+  { kind: 'kept-by-forge', file: 'meta.json' },
+];
 
 const scratchFolders: string[] = [];
 
@@ -49,8 +53,8 @@ function versionEntryOf(fileName: string, text: string, deliveredBy: ArtifactDel
   };
 }
 
-/** A ticket in progress waiting after the build at hook-1, whose run made the hook's file, with the editing agent of that file. */
-async function editingAgentWorldOf(hook: Hook) {
+/** A ticket in progress waiting after the build at hook-1, or at no hook point, whose run made the hook's file, with that file's editing agent. */
+async function editingAgentWorldOf(hook: Hook, ticketWaits: boolean) {
   const entries = [
     versionEntryOf('ticket.md', TICKET_TEXT, { kind: 'person', rowId: 'ticket', userId: 'USER' }),
     versionEntryOf(HOOK_FILE, HOOK_FILE_TEXT, hook.workDoneBy === 'agent'
@@ -64,7 +68,7 @@ async function editingAgentWorldOf(hook: Hook) {
     ticket:               { status: 'in-progress', branch: 'forge/001' },
     ticketRecordReadings: new Map([[TICKET_ID, { verdict: 'read', record: { formatVersion: 1, ticketNumber: TICKET_ID, entries } }]]),
   });
-  world.board.enterHookPoint(TICKET_ID, { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt('c'.repeat(40)) }, HOOK_RUN_AT);
+  if (ticketWaits) world.board.enterHookPoint(TICKET_ID, { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt('c'.repeat(40)) }, HOOK_RUN_AT);
   const storage = createInMemoryTicketArtifactStorage({ adapterId: 'files' });
   for (const [fileName, text] of [['ticket.md', TICKET_TEXT], [HOOK_FILE, HOOK_FILE_TEXT]] as const) {
     const content = new TextEncoder().encode(text);
@@ -83,10 +87,10 @@ async function editingAgentWorldOf(hook: Hook) {
   };
 }
 
-async function runContextOfEditingAgent(hook: Hook) {
+async function runContextOfEditingAgent(hook: Hook, ticketWaits = true) {
   const {
     board, job, ticketArtifacts, trackerDataFolder
-  } = await editingAgentWorldOf(hook);
+  } = await editingAgentWorldOf(hook, ticketWaits);
   return RunContextFiles.runContextOf({
     board, job: job as Readonly<Job>, ticketArtifacts, trackerDataFolder
   });
@@ -109,6 +113,12 @@ describe('the editing agent of a hook\'s file', () => {
 
     if (context === 'ticket-held') throw new Error('the ticket is not held');
     expect(context.textFiles.map((file) => file.fileName)).toEqual(['ticket.md']);
+  });
+
+  test('reads nothing once no wait of the ticket names its hook, though the hook still names files', async () => {
+    const context = await runContextOfEditingAgent(agentHookOf('hook-1', { context: HOOK_READS, delivers: DELIVERS_THE_HOOK_FILE }), false);
+
+    expect(context).toEqual(NO_RUN_CONTEXT);
   });
 
   test('reads nothing when its hook names no file', async () => {
