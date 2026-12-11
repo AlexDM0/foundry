@@ -154,8 +154,6 @@ export const PIPELINE_CHOICES_FIXTURE: BoardPipelineChoicesDocument = {
   efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
 };
 
-/** The pipeline agent's default pair as the forge serves it. */
-
 const WORKER_SETTINGS: BoardAgentPairDocument = { model: 'opus', effort: 'medium' };
 
 const FIXTURE_THRESHOLD_LINES = 750;

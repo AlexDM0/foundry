@@ -360,7 +360,6 @@ export interface BoardPipelineDraftRefusalPlace {
 
 export type BoardDraftChangeAuthor = 'user' | 'pipeline-agent';
 
-
 export type BoardPipelineDraftPurpose = 'edit' | 'setup';
 
 /** A board artifact the draft may change: the constitution, a step's copy of the forge's default instructions, or an agent hook's own. */
