@@ -31,7 +31,7 @@
   <text x="52" y="293" font-size="13" font-weight="500" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#444441" text-anchor="start">in-progress</text>
   <rect x="460" y="266" width="180" height="44" rx="8" fill="#F1EFE8" stroke="#E1DDD0"/>
   <text x="550" y="284.5" font-size="13" font-weight="500" fill="#444441" text-anchor="middle">In progress</text>
-  <text x="550" y="301.5" font-size="12" fill="#5F5E5A" text-anchor="middle">Paused if its row is</text>
+  <text x="550" y="301.5" font-size="12" fill="#5F5E5A" text-anchor="middle">Paused if its row is paused</text>
   <path d="M190,288 H277" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
   <rect x="40" y="318" width="150" height="44" rx="8" fill="#F1EFE8" stroke="#E1DDD0"/>
   <text x="52" y="345" font-size="13" font-weight="500" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#444441" text-anchor="start">in-review</text>

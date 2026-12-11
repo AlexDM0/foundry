@@ -93,8 +93,8 @@ its own. Esc, Close or a second click on the open item closes it. The filter lin
 its ticket form, where Ready, Hold, Unhold and Priority are. A card never grows on hover or keyboard focus.*
 
 Kanban shows every ticket in one of six lanes: Ready, Building, In review, [Merge queue](../glossary.md#merge-queue),
-Done and Abandoned. What waits on User leads its lane: the tickets ready for review, then the drafts, each under its own
-head at the top of Ready, and the tickets waiting at Approve the code at the top of the Merge queue.
+Done and Abandoned. No draft ticket and no ticket ready for review is on the Kanban: the Tickets tab's In draft holds
+them, and the head links there while one waits on User. The tickets waiting at Approve the code lead the Merge queue.
 [Reading lanes and pills](#reading-lanes-and-pills) says how a ticket gets its lane. Each lane head is its name and
 count in the lane's colour, and a card's left edge is its row's bar, absent while the ticket has no row.
 
@@ -111,7 +111,7 @@ count in the lane's colour, and a card's left edge is its row's bar, absent whil
 | arrows and `needed first`, on hover | arrows come from the cards the hovered card directly depends on, and those cards read `needed first` |
 | a marked card | it is new, or its state moved, on the latest board update; the mark lasts a moment |
 | an outlined lane | the header figure you followed points at it; the outline lasts a moment |
-| a dashed card | a ticket waiting: paused or awaiting review; in the draft colours, a [draft ticket](../glossary.md#draft-ticket), a [filing draft](../glossary.md#filing-draft) or a ticket ready for review |
+| a dashed card | a ticket waiting: paused or awaiting review, or abandoned |
 
 | You can | How |
 | --- | --- |
@@ -391,7 +391,7 @@ one of the [four causes](#what-a-disabled-control-means). A live control sends a
 | 10 | done today, tokens today | tickets delivered today, and tokens of rows running or ended today, by your browser's date |
 | 10 | waiting in queue | every `committed` ticket, held and blocked ones included |
 | 10 | open incidents | incidents the Assistant has not settled |
-| 11 | Waiting on User | a pill counting everything that waits on you: open decisions (escalated ones apart), draft tickets, filing drafts waiting on an answer, tickets ready for review, and tickets waiting at an approval, at a hook done by you or at a hook that could not run. Rose while anything waits, neutral `· 0` when nothing does, with a red dot while a decision is escalated. A click opens its inbox: the escalated items first, then the rest oldest first, each with its age and one action (Answer, Ready, Review or Accept) that opens its place; the foot links to Questions and to the drafts on the Kanban. The browser tab's title still counts the open decisions alone |
+| 11 | Waiting on User | a pill counting everything that waits on you: open decisions (escalated ones apart), draft tickets, filing drafts waiting on an answer, tickets ready for review, and tickets waiting at an approval, at a hook done by you or at a hook that could not run. Rose while anything waits, neutral `· 0` when nothing does, with a red dot while a decision is escalated. A click opens its inbox: the escalated items first, then the rest oldest first, each with its age and one action (Answer, Ready, Review or Accept) that opens its place; the foot links to Questions and to the drafts on Tickets. The browser tab's title still counts the open decisions alone |
 | 12 | Activity strip | one line under the title row: building and reviewing counts, one chip per job holding a launch slot (job id, role, ticket title, time since it launched) that opens the job on the Agents tab, and at its end a warning flag counting the tickets in progress with no Hephaestus job, which opens the Agents tab |
 | 13 | Tabs, theme | the tabs, then the theme switch (auto, light or dark, kept in the browser) at the tab bar's right, before the filter line. A tab counts what waits there: Questions its open decisions, red with a dot while one is escalated, else rose; Kanban its draft tickets, waiting filing drafts and tickets for review or at Approve the code, rose; Assistant its open incidents, grey. A tab with nothing to count shows no badge, and Intake never does |
 
@@ -504,7 +504,7 @@ A normal day is a loop: file and ready work, answer Questions, glance at notices
 
 Three doors lead to the same draft ticket, and nothing builds until you ready it.
 
-![Intake, a Claude Code session and ticket add all end at a draft ticket, which a filer's submit puts in the Ready for review group. You press Ready on its form, and Hephaestus checks for a numbered Acceptance and a Brief. A ticket that passes reaches the Ready lane. One that fails is refused, and the refusal says what is missing.](../figures/running-a-board/three-doors.png)
+![Intake, a Claude Code session and ticket add all end at a draft ticket, which a filer's submit makes ready-for-review in the Tickets tab's In draft. You press Ready on its form, and Hephaestus checks for a numbered Acceptance and a Brief. A ticket that passes reaches the Ready lane. One that fails is refused, and the refusal says what is missing.](../figures/running-a-board/three-doors.png)
 
 *The gate is the check, not the button: Ready can come back refused.*
 
