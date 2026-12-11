@@ -10,18 +10,17 @@ import {
   test
 } from 'bun:test';
 
-import type { HookFields }                                              from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { PipelineDefinitionUtil }                                       from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { type FakeAgentStep, fakeStartedLine }                          from '../../src/testing/FakeAgentAdapter.ts';
-import { nativePlatformPorts }                                          from '../../src/testing/NativePlatformPorts.ts';
-import { useRecordedGit }                                               from '../../src/testing/RecordedGit.ts';
-import { RECORDED_FLOW_PLACEHOLDERS, type RecordedFlowCommitStageName } from '../../src/testing/RecordedGitFlow.ts';
-import { useRecordedTalosStages }                                       from '../../src/testing/RecordedTalosStages.ts';
-import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }            from '../../src/testing/ToolGuard.ts';
-import { waitUntil }                                                    from '../../src/testing/WaitUntil.ts';
-import { createBuildJobDrive }                                          from '../testing/BuildJobDrive.ts';
-import { fileReadyTicket }                                              from '../testing/ReadyTicketFiling.ts';
-import { storedTicketStateIn }                                          from '../testing/StoredTicketState.ts';
+import type { HookFields }                                   from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { PipelineDefinitionUtil }                            from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
+import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
+import { RECORDED_FLOW_PLACEHOLDERS }                        from '../../src/testing/RecordedGitFlow.ts';
+import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
+import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
+import { waitUntil }                                         from '../../src/testing/WaitUntil.ts';
+import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
+import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
+import { storedTicketStateIn }                               from '../testing/StoredTicketState.ts';
 
 /** The last word of the check's command is its line's key: the recorded Talos ends its line as the spec scripted that word. */
 const CHECK_WORD = 'example-check';
@@ -31,12 +30,6 @@ const HALTING_CHECK_HOOK = {
   command:      `true ${CHECK_WORD}`,
   whenItSaysNo: { kind: 'halts-for-you' },
 } as HookFields;
-
-/** Each builder's commit moves the recorded git on to the stage of its own ticket's commit. */
-const COMMIT_STAGE_OF_WORKTREE: readonly (readonly [string, RecordedFlowCommitStageName])[] = [
-  ['/ticket-001', 'tree changed'],
-  ['/ticket-002', 'second tree changed'],
-];
 
 const recordedGit = useRecordedGit();
 const world = useRecordedTalosStages(nativePlatformPorts());
@@ -51,21 +44,6 @@ beforeEach(async () => {
 afterEach(() => {
   drive.removeCaseFolders();
 });
-
-/** A builder that commits in its own ticket's worktree, reports, and waits for its input to close. */
-function buildingEachTicketSession(): FakeAgentStep[] {
-  const command = 'commit in the ticket worktree';
-  world.scriptShell(command, (workingDirectory) => {
-    const commitStage = COMMIT_STAGE_OF_WORKTREE.find(([worktree]) => workingDirectory.includes(worktree))?.[1];
-    if (commitStage !== undefined) recordedGit.enterFlowStage(commitStage, buildCase.repositoryDirectory);
-  });
-  return [
-    { kind: 'print', line: fakeStartedLine('fake-session') },
-    { kind: 'shell', command },
-    { kind: 'print', line: drive.builderReport() },
-    { kind: 'await-line' },
-  ];
-}
 
 function ticketState(ticketId: string): Record<string, unknown> {
   return storedTicketStateIn(buildCase.repositoryDirectory, ticketId);
@@ -92,7 +70,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the approval of the code end 
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Import the example roles']);
 
-    const drivePass = await drive.drivePassPlaying(buildingEachTicketSession());
+    const drivePass = await drive.drivePassPlaying(drive.buildingSessionOfTwoTickets());
     await drive.passUntil(drivePass, () => hookSaidNoFor('001') && hookSaidNoFor('002'), 'both checks said no');
 
     await run(['ticket', 'accept-red', '001', 'hook-1', '--reason', 'The owner column comes with the next ticket']);

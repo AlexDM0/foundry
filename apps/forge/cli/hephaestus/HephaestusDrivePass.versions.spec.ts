@@ -14,9 +14,9 @@ import {
 
 import type { GateFields }                                   from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
-import { type FakeAgentStep, fakeStartedLine }               from '../../src/testing/FakeAgentAdapter.ts';
 import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
 import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
+import type { RecordedFlowCommitStageName }                  from '../../src/testing/RecordedGitFlow.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
 import { writeNextPipelineVersion }                          from '../../src/testing/StoredPipelineRecords.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
@@ -45,26 +45,10 @@ afterEach(() => {
   drive.removeCaseFolders();
 });
 
-/**
- * A builder that commits in its own ticket's worktree and reports; the first one's commit also applies the version with the lint gate, as
- * `pipeline update` writes it, while its build runs.
- */
-function buildingEachTicketSession(): FakeAgentStep[] {
-  const command = 'commit in the ticket worktree';
-  world.scriptShell(command, (workingDirectory) => {
-    if (workingDirectory.includes('/ticket-002')) {
-      recordedGit.enterFlowStage('second tree changed', buildCase.repositoryDirectory);
-      return;
-    }
-    recordedGit.enterFlowStage('tree changed', buildCase.repositoryDirectory);
-    writeNextPipelineVersion(requireWorkspace(buildCase.repositoryDirectory), { kind: 'define-gate', gate: LINT_GATE, placeInGateStep: 'build-gates' });
-  });
-  return [
-    { kind: 'print', line: fakeStartedLine('fake-session') },
-    { kind: 'shell', command },
-    { kind: 'print', line: drive.builderReport() },
-    { kind: 'await-line' },
-  ];
+/** The first ticket's commit also applies the version with the lint gate, as `pipeline update` writes it, while its build runs. */
+function applyingTheLintGateAtTheFirstCommit(stage: RecordedFlowCommitStageName): void {
+  if (stage !== 'tree changed') return;
+  writeNextPipelineVersion(requireWorkspace(buildCase.repositoryDirectory), { kind: 'define-gate', gate: LINT_GATE, placeInGateStep: 'build-gates' });
 }
 
 function buildLaunchOf(ticketId: string): LoggedEntry | undefined {
@@ -91,7 +75,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket on the version it wa
       world.scriptLine('true lint', {});
       await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
 
-      const drivePass = await drive.drivePassPlaying(buildingEachTicketSession());
+      const drivePass = await drive.drivePassPlaying(drive.buildingSessionOfTwoTickets(applyingTheLintGateAtTheFirstCommit));
       await drive.passUntil(drivePass, () => drive.loggedEntries('code-review-started').length === 1, 'the first ticket at Approve the code');
       const firstJobId = buildLaunchOf('001')?.jobId;
       expect(gateStepsRan()).toEqual(['checks']);

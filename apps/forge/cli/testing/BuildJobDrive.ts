@@ -54,6 +54,11 @@ export const RED_TESTS_LINE = 'echo expected 2, received 3; exit 1';
 export const CLAIMED_GATE_NAMES = ['checks', 'types', 'tests', 'lint'];
 /** The Acceptance items of the ticket body template that `ticket add` files, which the builder's and the reviewer's reports account for. */
 const FILED_TICKET_ACCEPTANCE_LABELS = ['A1', 'A2'];
+/** The worktree each of two tickets builds in, and the flow stage its builder's commit moves the recorded git on to. */
+const COMMIT_STAGE_OF_TWO_TICKET_WORKTREES: readonly (readonly [string, RecordedFlowCommitStageName])[] = [
+  ['/ticket-001', 'tree changed'],
+  ['/ticket-002', 'second tree changed'],
+];
 
 /** What one case of a build job spec holds; the drive's reset starts each case afresh, and a case may replace any of it. */
 export interface BuildJobCase {
@@ -320,6 +325,26 @@ export function createBuildJobDrive({
     ];
   }
 
+  /**
+   * A builder of each of two tickets: its commit moves the recorded git on to the stage of its own ticket's commit, then `afterCommit` gets
+   * that stage; it reports and waits for its input to close.
+   */
+  function buildingSessionOfTwoTickets(afterCommit: (stage: RecordedFlowCommitStageName) => void = () => undefined): FakeAgentStep[] {
+    const command = 'commit in the ticket worktree';
+    world.scriptShell(command, (workingDirectory) => {
+      const commitStage = COMMIT_STAGE_OF_TWO_TICKET_WORKTREES.find(([worktree]) => workingDirectory.includes(worktree))?.[1];
+      if (commitStage === undefined) return;
+      recordedGit.enterFlowStage(commitStage, buildCase.repositoryDirectory);
+      afterCommit(commitStage);
+    });
+    return [
+      { kind: 'print', line: fakeStartedLine('fake-session') },
+      { kind: 'shell', command },
+      { kind: 'print', line: builderReport() },
+      { kind: 'await-line' },
+    ];
+  }
+
   /** A reviewer that makes no commit and finds every Acceptance item holding, then waits for its input to close. */
   function reviewerHoldingEveryClaim(): FakeAgentStep[] {
     return [
@@ -379,6 +404,7 @@ export function createBuildJobDrive({
     builderReport,
     commitInTicketWorktree,
     buildingSession,
+    buildingSessionOfTwoTickets,
     reviewerHoldingEveryClaim,
     resolveConflictInTicketWorktree,
     airlockAgentResolvingTheConflict,
