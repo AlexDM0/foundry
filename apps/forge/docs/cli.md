@@ -2276,9 +2276,9 @@ merge train as with merge approval off.
 A ticket moved by hand past Approve the code is never asked again: no code of it was signed off.
 
 A held ticket at Approve the code, whose `meta.json` cannot be used or reached, waits where it is: `code approve`,
-`code review-as-it-is`, `code bring-up` and `code bring-up-abandon` are refused (`ticket-record-unusable`), no pass
-starts its review or launches its bring-up, and it is no candidate of the Airlock. It keeps `mergeQueued`, so once its
-record reads again it goes on in its place.
+`code review-as-it-is`, `code bring-up` and `code bring-up-abandon` are refused (`ticket-record-unusable`) and not
+offered, no pass starts its review or launches its bring-up, and it is no candidate of the Airlock. It keeps
+`mergeQueued`, so once its record reads again it goes on in its place.
 
 ### A review job
 

@@ -98,10 +98,11 @@ export class MoveOffers {
 
   /**
    * The moves of a ticket at Approve the code by where it stands: the approval in review whatever git predicts or how stale its green is,
-   * the two choices while User chooses, and the bring-up's run again and going back at a stall. None for a ticket not at Approve the code.
+   * the two choices while User chooses, and the bring-up's run again and going back at a stall. None for a ticket not at Approve the code,
+   * and none for a ticket its record holds, which refuses each.
    */
-  codeApprovalOffersOf(standing: Readonly<CodeApprovalStanding> | null): CodeApprovalOfferKind[] {
-    if (standing === null) return [];
+  codeApprovalOffersOf(ticketId: string, standing: Readonly<CodeApprovalStanding> | null): CodeApprovalOfferKind[] {
+    if (standing === null || this.records.ticketIsHeldByItsRecord(ticketId)) return [];
     return CODE_APPROVAL_OFFER_KINDS.filter((kind) => STAGES_OF_CODE_APPROVAL_OFFER[kind].includes(standing.stage));
   }
 

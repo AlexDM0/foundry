@@ -151,11 +151,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass. A write reads
   the record of every ticket neither delivered nor abandoned before the Board opens; a ticket whose record cannot be
   used, or whose storage is not installed or cannot be reached, is held: every change to its files is refused
-  `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits; at Approve the code User's
-  moves are refused alike, no pass starts its review or bring-up, and it is no merge candidate, its place in the queue
-  kept (`CodeApprovalMoves.heldTicket.spec.ts`). Filing starts a ticket's
-  record, and `clear --all` removes it after the hold's own write. A ticket's record `meta.json` is of format 2, raised
-  for its `approval-moved-past` entry; a record of format 1 is older, and its ticket is held.
+  `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits; at Approve the code
+  `code approve`, `review-as-it-is`, `bring-up` and `bring-up-abandon` are refused alike and not offered, no pass starts
+  its review or bring-up, and it is no merge candidate, its place in the queue kept
+  (`CodeApprovalMoves.heldTicket.spec.ts`). Filing starts a ticket's record, and `clear --all` removes it after the
+  hold's own write. A ticket's record `meta.json` is of format 2, raised for its `approval-moved-past` entry; a record
+  of format 1 is older, and its ticket is held.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
   number, title, request, status and every other field the board keeps, never its content. The request is what the filer
   wrote; a `commit` key an earlier build wrote is read past and left out at the next write, as a ticket's commits are in

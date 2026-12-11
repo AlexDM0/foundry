@@ -1,7 +1,7 @@
 /**
- * A held ticket at the approval of the code, whose record cannot be used or reached: each of User's moves there is refused as a sign-off of
- * its files is, the Playbook starts no review and launches no bring-up for it, and it is no merge candidate. It stays queued, so once its
- * record reads again it goes on in its place. Each hold is a fresh Board from what the holds before it stored.
+ * A held ticket at the approval of the code, whose record cannot be used or reached: its four `code` moves are refused and not offered,
+ * as a sign-off of its files is refused, the Playbook starts no review and launches no bring-up for it, and it is no merge candidate. It
+ * stays queued, so once its record reads again it goes on in its place. Each hold is a fresh Board from what the holds before it stored.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -106,6 +106,13 @@ describe('a held ticket while it waits for User\'s choice', () => {
       resetTo: FIRST_COMMIT, leftAt: FIRST_COMMIT, commitsTakenOff: 0, droppedPaths: []
     }, AT))).toEqual(HELD);
     expect(refusalDetailOf(() => approve(held.board, '001', FIRST_COMMIT))).toEqual(HELD);
+  });
+
+  test('is offered none of those moves, and is offered them again once released', () => {
+    const offersOf = (board: Board): readonly string[] => board.codeApprovalOffersOf('001', board.codeApprovalStandingOf('001', BEHIND));
+    const held = holdOf(queuedHold().stored(), UNREACHABLE);
+    expect(offersOf(held.board)).toEqual([]);
+    expect(offersOf(holdOf(held.stored(), readRecordOf('001')).board)).toEqual(['code-review-as-it-is', 'code-bring-up']);
   });
 
   test('starts no review of a branch that is not behind, and starts it once released', () => {

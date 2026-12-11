@@ -858,9 +858,9 @@ export class Board {
     return this.codeApprovalMoves.recordBringUpAbandoned(ticketId, abandoned, at);
   }
 
-  /** User's moves of a ticket at Approve the code by where it stands; none for a ticket not there. */
-  codeApprovalOffersOf(standing: Readonly<CodeApprovalStanding> | null): CodeApprovalOfferKind[] {
-    return this.moveOffers.codeApprovalOffersOf(standing);
+  /** User's moves of a ticket at Approve the code by where it stands; none for a ticket not there, or held by its record. */
+  codeApprovalOffersOf(ticketId: string, standing: Readonly<CodeApprovalStanding> | null): CodeApprovalOfferKind[] {
+    return this.moveOffers.codeApprovalOffersOf(ticketId, standing);
   }
 
   mergeApprovalIsOn(): boolean {

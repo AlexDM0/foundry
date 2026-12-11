@@ -4342,11 +4342,13 @@ here: the package, the question, the options, the reading built, and why.
 - **What "held" means at Approve the code (L-A, items 1 and 2 of `stage-9-leftovers.md`).** Options: any hold of the ticket (its
   `hold`, a decision, an incident); the hold of decision 182 alone, a record that cannot be used or reached. Built: decision 182's,
   as `ApprovalSignOffs.signOff` already refuses a held ticket's sign-off (`ticket-record-unusable`). `code approve`,
-  `code review-as-it-is`, `code bring-up` and `code bring-up-abandon` are refused alike; the Playbook passes over it for
+  `code review-as-it-is`, `code bring-up` and `code bring-up-abandon` are refused alike and not offered (review L-A-D1); the Playbook passes over it for
   `start-code-review` and `launch-bring-up`; `AirlockClaims.mergeCandidatesOf` leaves it out with merge approval on or off, its
   `mergeQueued` kept. A bring-up still waits for any hold, as before. Why: the leftover names the record hold, and a ticket with
   another hold still has a usable record, so nothing about it needs refusing. The held ticket stays in `waitingForMerge`, which lists
   the queued tickets that are no candidates: it is queued and waits, and decision 182's own list of what waits on User says why.
+  User's move by hand past Approve the code stays taken for it (review L-A-D2): it writes nothing to `meta.json`, and the ticket
+  it moves is still no candidate while held, so it lands only once its record reads again.
 - **The one control at Approve the code (L-A, `lines/5-G-to-5-B.md` item 15, decision 80).** Built: `code approve` signs off, in its
   one change, each file of Approve the code's "You must sign off" still open at its current version, then the code; a file signed by
   itself before stays as signed; `code-approval-files-not-signed-off` is gone. Why: the screen draws "the one control that approves",
