@@ -185,6 +185,8 @@ export function richStorefrontBoard(trackerId: string): any {
       ticketCountByStatus: ticketCountByStatusOf(counts),
       tokens:              epicTickets.reduce((total, ticket) => total + (ticket.tokens ?? 0) + (ticket.reviewBar?.tokens ?? 0), 0),
       span:                { start: epic.start, end: null },
+      track:               null,
+      mergedToMainAt:      null,
     };
   });
   return {

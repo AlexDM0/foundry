@@ -17,7 +17,7 @@ which git ignores.
 | file | what it does |
 |---|---|
 | `WriteGaiaScreens.tsx` | Writes Gaia's fleet screens (artboards A1 to A4 and B1, light and dark) as whole documents, with `list.txt`. |
-| `WriteBoardScreens.tsx` | Bundles `BoardScreenClient.tsx` and writes Example Storefront's board on its Kanban, Questions and Progress tabs, with `board-list.txt`. |
+| `WriteBoardScreens.tsx` | Bundles `BoardScreenClient.tsx` and writes Example Storefront's board on its Kanban, Questions and Gantt views, with `board-list.txt`. |
 | `BoardScreenClient.tsx` | The browser side of a board screen: mounts Gaia's real page root over the fleet fixture and the board. A static render leaves the question panel and Flint out, so the board is mounted live. |
 | `StorefrontBoard.ts` | Example Storefront's board for the panels, fuller than Gaia's fixture and agreeing with the fleet fixture. |
 | `ComposePanels.ts` | Writes each panel as a page: headline, subhead and the screenshots in framed windows, with `list.txt`. |
@@ -43,7 +43,8 @@ The board screens are shot under `TZ=UTC` because the board shows clock times of
 ## The Flint panel
 
 `flint.png` shows stills that Flint's frame capture wrote to `.claude/.evidence/flint-frames/root-readme/` in the main
-checkout. When they are missing or Flint changed, capture them again from `apps/gaia/page/lib/flint/`:
+checkout, which `ComposePanels.ts` finds through git also from a linked worktree. The capture writes into the checkout it runs from: from a
+worktree, move the folder to the main checkout's. When they are missing or Flint changed, capture them again from `apps/gaia/page/lib/flint/`:
 
 ```sh
 bun testing/CaptureFlintFrames.ts capture root-readme

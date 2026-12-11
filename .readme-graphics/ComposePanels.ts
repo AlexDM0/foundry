@@ -1,10 +1,13 @@
 // Writes the root README's store panels as HTML pages, with list.txt for shoot.sh: headline, subhead and a framed window per panel.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join }                    from 'node:path';
+import { dirname, join }           from 'node:path';
 
 const [repositoryRoot = '', outputFolder = ''] = process.argv.slice(2);
 const gaiaShotsFolder = join(repositoryRoot, '.readme-graphics', 'build', 'gaia-shots');
-const flintFramesFolder = join(repositoryRoot, '.claude', '.evidence', 'flint-frames', 'root-readme');
+// Evidence lives in the main checkout, also when the panels are rendered from a linked worktree.
+const gitCommonFolder = Bun.spawnSync(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repositoryRoot }).stdout.toString().trim();
+const mainCheckoutRoot = dirname(gitCommonFolder);
+const flintFramesFolder = join(mainCheckoutRoot, '.claude', '.evidence', 'flint-frames', 'root-readme');
 
 const PANEL_WIDTH = 1280;
 const PANEL_HEIGHT = 800;
