@@ -1,8 +1,7 @@
 /**
  * A planted bring-up as the build job pass drives it: a clean merge holding the main line is gated and brought up to date; a check, or a red
  * within its gate step's count, goes back to the session; past that count, at a halt, `cannot-resolve` or User's stop it is abandoned, and
- * its branch goes back to its start; an agent that could not run ends `failed`. A judged run with no manifest settles in the phase its
- * ticket's version gives the role.
+ * its branch goes back to its start; an agent that could not run ends `failed`; a run with no manifest settles in its ticket's version's phase.
  */
 import { mkdirSync, realpathSync } from 'node:fs';
 import { join }                    from 'node:path';

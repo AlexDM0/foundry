@@ -1,9 +1,7 @@
 /**
- * The pipeline a job's gates run on: in a hold, the Board's reading of its ticket's version, the applied one for a ticket the board no
- * longer holds; outside a hold, the same reading from the store, which lists the tickets only where more than one version exists and once
- * for every job that asks. A job's agent and script hook lines find the tools its ticket's version names. The gate catalogue Customs
- * guards is the union of the applied version's gates and the ticket's version's, so a gate a later version removed stays guarded for a
- * ticket that still runs it, and the applied gates stay guarded for every ticket.
+ * The pipeline a job's gates run on: its ticket's version in a hold, the applied one for a ticket the board no longer holds; outside a
+ * hold the same from the store, which lists the tickets once and only where more than one version exists. A job's lines find the tools
+ * its ticket's version names, and Customs guards the applied gates and its ticket's version's, a gate a later version removed too.
  */
 import { describe, expect, test } from 'bun:test';
 
