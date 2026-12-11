@@ -586,8 +586,6 @@ export type BoardPipelineDraftEditDocument =
   /** "Back to forge's default": the draft holds the step's copy no longer. */
   | { readonly kind: 'return-instructions-to-default'; readonly agentStep: BoardCopyableAgentStepDocument };
 
-export type BoardPipelineDraftEditKindDocument = BoardPipelineDraftEditDocument['kind'];
-
 /** The commands of the one draft and its versions, each under the forge's own kind name. */
 export type BoardPipelineRecordCommandDocument =
   /** `revision` is the draft's as read, `0` while none is open. */
