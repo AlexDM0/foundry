@@ -61,6 +61,7 @@ import { DocumentAgentSessions }          from './DocumentAgentSessions.ts';
 import { jobFolderIn }                    from './HephaestusFiles.ts';
 import { DOCUMENT_AGENT_SNAPSHOT_FOLDER } from './PipelineAgentSessions.ts';
 import { SessionBounds }                  from './SessionBounds.ts';
+import { SessionLabelledData }            from './SessionLabelledData.ts';
 
 const AT = '2026-11-24T12:00:00.000Z';
 
@@ -317,6 +318,27 @@ describe('the messages', () => {
     await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
     expect(fixture.sentLines()).toHaveLength(1);
     expect(DocumentAgentSessions.opensWithAMessage(fixture.trackerDirectory, fixture.board, job)).toBe(true);
+  });
+
+  test('the message that opens a resumed instance carries the constitution its launch found changed, once, and records it as given', async () => {
+    const job     = documentAgentJobFixture('004', 'spec', { childInstance: 2 });
+    const fixture = sessionFixture(structuredClone(SPEC_WITH_MESSAGES), [job]);
+    launched(fixture, job);
+    const jobFolder = jobFolderIn(fixture.trackerDirectory, job.id);
+    const changedConstitution = '\n\n## The constitution of the board\n\nAlex Example names every total.\n';
+    SessionLabelledData.storeResumeNotice(jobFolder, job.childInstance, changedConstitution);
+
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [], fixture.trackerDirectory, ['J9'], AT);
+    await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: job.id, instance: job.childInstance, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
+    await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
+
+    expect(fixture.sentLines()).toHaveLength(2);
+    expect(fixture.sentLines()[0]).toEndWith(changedConstitution);
+    expect(fixture.sentLines()[1]).not.toContain('Alex Example names every total.');
+    expect(SessionLabelledData.changedSinceGiven(jobFolder, changedConstitution)).toBe(false);
   });
 
   test('a launch note that cannot be read opens the unreadable file\'s incident on the job and retires it: it takes no message and stops', async () => {

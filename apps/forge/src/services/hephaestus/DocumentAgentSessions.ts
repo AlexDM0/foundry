@@ -48,6 +48,7 @@ import {
   type TurnEndContext
 } from './PipelineAgentSessions.ts';
 import { SessionBounds }             from './SessionBounds.ts';
+import { SessionLabelledData }       from './SessionLabelledData.ts';
 import { UnreadableJobFileIncident } from './UnreadableJobFileIncident.ts';
 
 const SNAPSHOT_START_FILE = 'document-agent-start.json';
@@ -466,7 +467,8 @@ function seenHeadHashOf(jobFolder: string, log: HephaestusLog): string | null {
 
 /**
  * After the hold: each delivered message's line, in order, to the live instance; a marker per line keeps a restart from sending it twice.
- * Each line rewrites the seen head, which heals one that could not be read.
+ * Each line rewrites the seen head, which heals one that could not be read. A message that opens a resumed instance carries the labelled data
+ * its launch found changed, since no resume line goes out before it.
  */
 async function sendDeliveries(
   children: BoardChildren, trackerDirectory: string, board: Board, adapter: Pick<AgentAdapter, 'chatLineOf'>, log: HephaestusLog,
@@ -480,11 +482,14 @@ async function sendDeliveries(
       const head       = headOf(board, job);
       const seenHash   = seenHeadHashOf(jobFolder, log);
       const changedText = head === null || head.contentHash === seenHash ? null : board.artifactSessions().versionTextOf(ticketIdOf(job), fileName, head.number);
-      const line = DocumentAgentWording.messageLineOf(message, named, { versionNumber: head?.number ?? null, changedText });
+      const resumeNotice = linesTakenOf(jobFolder, job.childInstance) === 0 ? SessionLabelledData.resumeNoticeOf(jobFolder, job.childInstance) : '';
+      const line = DocumentAgentWording.messageLineOf(message, named, { versionNumber: head?.number ?? null, changedText }) + resumeNotice;
       const marker = join(jobFolder, DELIVERY_MARKERS_FOLDER, `${message.deliveryNumber ?? 0}.${job.childInstance}`);
       mkdirSync(join(jobFolder, DELIVERY_MARKERS_FOLDER), { recursive: true });
       if (!await children.sendInputOnce(marker, jobFolder, job.childInstance, [{ act: 'write-line', line: adapter.chatLineOf(line) }])) return;
       writeSeenHead(jobFolder, head);
+      // A document agent's job owns its session, so the data counts as given in its own folder.
+      if (resumeNotice !== '') SessionLabelledData.recordGiven(jobFolder, resumeNotice);
     }
   }
 }
