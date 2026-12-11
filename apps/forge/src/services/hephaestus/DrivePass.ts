@@ -379,17 +379,26 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     return mergeTargetRuleOf(request.mainLine, request.branchNames.trackBranchPrefix)(board.ticketLineOf(ticketId));
   }
 
-  /**
-   * The branch of each ticket at Approve the code that no job works on, against its target, read in the repository root; git is asked for
-   * none other, since a ticket a job holds starts no review and launches no bring-up.
-   */
-  function codeBranchReadingsOf(board: Board): ReadonlyMap<string, CodeBranchReading> {
+  /** The tickets at Approve the code that no job works on: a ticket a job holds starts no review and launches no bring-up. */
+  function ticketIdsToReadAtApproveTheCodeOf(board: Board): string[] {
     const ticketIdsOfJobs = new Set(board.jobs().flatMap((job) => job.ticketIds));
-    const ticketIds = board.tickets().map((ticket) => ticket.frontmatter.id)
+    return board.tickets().map((ticket) => ticket.frontmatter.id)
       .filter((ticketId) => !ticketIdsOfJobs.has(ticketId) && board.ticketIsAtApproveTheCode(ticketId));
-    return new Map(ticketIds.map((ticketId) => [ticketId, CodeApprovalReadings.branchReadingOf(
+  }
+
+  /** The branch of each ticket to read at Approve the code, against its target, read in the repository root; git is asked for none other. */
+  function codeBranchReadingsOf(board: Board): ReadonlyMap<string, CodeBranchReading> {
+    return new Map(ticketIdsToReadAtApproveTheCodeOf(board).map((ticketId) => [ticketId, CodeApprovalReadings.branchReadingOf(
       projectLocation.repositoryRoot, request.branchNames.ticketBranchOf(ticketId), codeApprovalTargetOf(board, ticketId),
     )]));
+  }
+
+  /**
+   * A ticket this hold brought to Approve the code, or freed of its bring-up, was not read before the Playbook ran, so only the next pass
+   * can start its review; nothing that pass reads changed, so its wake must be forced.
+   */
+  function codeApprovalAwaitsAPass(board: Board, readings: ReadonlyMap<string, CodeBranchReading>): boolean {
+    return ticketIdsToReadAtApproveTheCodeOf(board).some((ticketId) => !readings.has(ticketId));
   }
 
   /** The resumes each job interrupted on a red handoff allows, as its hold wrote them; one whose handoff cannot be read is left out. */
@@ -659,6 +668,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           if (step.kind !== 'launch-bring-up') continue;
           change.board.launchJob(BringUps.bringUpLaunchOf(change.board, step.ticketId, codeApprovalTargetOf(change.board, step.ticketId)), change.at);
         }
+        const unreadCodeApprovalAwaitsAPass = codeApprovalAwaitsAPass(change.board, observations.codeBranchReadings);
         const slotJobIdsAfter = LaunchSlotUtil.slotJobIdsOf(change.board.jobs());
         agentSlots.assignReservations(observation.trackerId, slotJobIdsAfter.filter((jobId) => !slotJobIdsBefore.includes(jobId)));
         agentSlots.keepOnly(observation.trackerId, slotJobIdsAfter);
@@ -686,6 +696,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           nonConvergingTicketIds:       ReviewOutcome.nonConvergingTicketIdsOf(change.board.logRecordsSoFar(), change.board.appliedPipeline(), LIFECYCLE_LIMITS),
           ticketsWaitingForMachineSlot: steps.filter((step) => step.kind === 'await-machine-slot').length,
           waiverAnswersAwaitAPass,
+          unreadCodeApprovalAwaitsAPass,
           endedScriptHookRuns,
         };
       },
@@ -840,6 +851,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     // A job the merge sweep launched after this pass launched children needs one more pass, which its settled fingerprint would skip.
     const jobIdsThisPassSaw = new Set(written.board.jobs().map((job) => job.id));
     const passIsDue = BuildJobPass.someBuildJobAwaitsAPass(written.board, settled.buildJobs) || written.result.waiverAnswersAwaitAPass
+      || written.result.unreadCodeApprovalAwaitsAPass
       || notLaunchedJobIdsToRetry.length > 0 || refusalResolvedSinceItsLaunch;
     if (passIsDue || settled.childObservations.some((childObservation) => !jobIdsThisPassSaw.has(childObservation.jobId))) {
       forcedNext = true;

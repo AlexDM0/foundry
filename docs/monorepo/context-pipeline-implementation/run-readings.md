@@ -4563,3 +4563,19 @@ here: the package, the question, the options, the reading built, and why.
   version (a second builder commit on the returned work), "May change the code" (the hook's commit in the ticket's worktree
   and its regate), a track branch, the approval of the code's further cases, the reviewer's own fix and a bring-up in the
   closing walk, item 6 and 9.J's second ticket and crash case.
+
+### M-26
+
+- **Why a second ticket at Approve the code never started its review (M-26, item 26).** A pass reads the branch of each ticket at
+  Approve the code that no job holds before the Playbook runs; a ticket the same hold brought there, by leaving its hook point after an
+  accepted red, had no reading, so no review started for it in that pass. The pass's settled fingerprint then held the board as it
+  wrote it, and no wake after it that is not forced runs a pass, as neither the board nor a target tip changes; in L-E's probe the
+  first ticket started only because the second's accept forced one more pass. A ticket that leaves a bring-up in a hold, or is asked
+  again at the Airlock's merge, reaches Approve the code the same way. Options: force every pass after a command; read the branches
+  inside the hold and run the Playbook again; mark the next pass due when a ticket at Approve the code that no job holds was not read
+  before the Playbook. Built: the last (`DrivePass.ts`, `codeApprovalAwaitsAPass`), held by `DrivePass.codeApproval.spec.ts` on
+  unforced wakes with three tickets and the merge order. Why: it names exactly the work the pass leaves undone, as the waiver answers'
+  due pass does; a ticket read and left choosing, behind or held by its record [182], forces nothing, so the board still settles; a
+  second Playbook run in one hold would apply other steps twice. Not built: User's own merge of the main line into a ticket's branch
+  while it stands choosing behind is not in the fingerprint either, so its review starts only at the next pass that runs for another
+  reason; "Review it as it is" starts it at once. Reading every such branch at each wake was left, as no decision asks for it.
