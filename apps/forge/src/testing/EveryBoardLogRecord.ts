@@ -46,7 +46,8 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
     summary: 'Rename'
   }, judges, at);
   documents.discardProposal('004', 'spec', 'P1', at);
-  documents.approve('004', 'spec', 1, judges, at);
+  documents.markReady('004', 'spec', judges, at);
+  board.signOffAtApproval('004', 'every-open-file', judges.bodyGapsOf, at);
   board.logArtifactHandOver('004', {
     jobId: 'J4', runIdentity: 'J4/1', rowId: 'spec', stored: ['spec.md'], withdrawn: [], madeFrom: { files: [], mainCommit: 'c1' }
   }, at);

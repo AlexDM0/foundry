@@ -274,7 +274,6 @@ reads its own through the Hatch.
 | `so it cannot be withdrawn` | `document-answer-not-withdrawn` | A withdraw of User's answer to the agent's question, which closed when User answered it. | Nothing: the agent gets the answer. | |
 | `has no proposal` | `document-unknown-proposal` | An Apply or Discard named a proposal the document does not hold. | Read the document again. | |
 | `not open` | `document-proposal-not-open` | An Apply or Discard of a proposal already applied, discarded or conflicted. | Read the document again. | |
-| `so its agent approves it when it is ready` | `document-review-is-off` | User's approval of a document whose review is off. | Nothing: the pipeline approves it at its agent's ready. | [cli.md](../cli.md#ticket-documents) |
 | `waits until its spec is approved` | `plan-before-approved-spec` | A save, comment or approval of the plan, or a sign-off at its approval, before its spec was ever approved. | Approve the spec first. | |
 | `so it cannot be approved yet` | `document-has-open-questions` | An approval, a sign-off at its approval, or an agent's ready with the review off, of a spec or plan while a question its agent asked on it is open. | Answer the question first; the agent then changes the document. | |
 | `so it cannot be approved` | `spec-acceptance-unnumbered` | An approval, a sign-off at its approval, or an agent's ready with the review off, of a spec whose head has no numbered `## Acceptance` item. | Number the Acceptance items `A1.`, `A2.`, … | |

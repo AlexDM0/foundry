@@ -33,9 +33,11 @@ and are not built here.
 1. **A held ticket at the approval of the code** [182] (`stage-5-leftovers.md` item 27, `lines/5-G-unowned.md` item 10):
    `code review-as-it-is`, `bring-up` and `bring-up-abandon` are not refused for a held ticket, the Playbook's
    `start-code-review` does not pass over it, and the merge candidates do not leave it out; with it, one control that
-   signs all open files at Approve the code [80] (`lines/5-G-to-5-B.md` item 15). Owner: a follow-up of forge.
+   signs all open files at Approve the code [80] (`lines/5-G-to-5-B.md` item 15). Owner: a follow-up of forge. **Built by L-A of
+   the leftovers round** (`run-readings.md`, "Leftovers"); Gaia's second button is `lines/L-A-to-L-F.md`.
 2. **User's run at a hook done by User only where it holds the code** (`stage-5-leftovers.md` item 28):
-   `Board.startPersonRunsAtSignOffHooks` still starts a `person` run at every halt. Owner: the same follow-up, with item 1.
+   `Board.startPersonRunsAtSignOffHooks` still starts a `person` run at every halt. Owner: the same follow-up, with item 1. **Built
+   by L-A.**
 3. **The board document's record of a ticket carries its recorded commits** (`stage-5-leftovers.md` item 29): no field
    of the contract carries `meta.json`'s `commit-recorded` entries. Owner: the contract's next owner, with a raise.
 4. **One list of the file agents' roles** (`lines/6-P-unowned.md` item 5): `Bouncer.ts` keeps its own
@@ -45,7 +47,8 @@ and are not built here.
 6. **The editing agent of a hook's file reads no row's files** (`lines/9-H-unowned.md` item 6, `lines/6-P-unowned.md`
    item 4). Owner: a follow-up of forge's file agents.
 7. **`TicketDocuments.approve`**, reached by no control, with `document-review-is-off`, `document-version-moved` and the
-   hook point action `approve-document` (`lines/9-A-unowned.md` item 2). Owner: a follow-up of forge's domain.
+   hook point action `approve-document` (`lines/9-A-unowned.md` item 2). Owner: a follow-up of forge's domain. **Removed by L-A**,
+   with `document-review-is-off` and `approve-document`; a document is approved by its sign-off at the approval.
 8. **9.A's last looks it did not take**: `lines/9-J-unowned.md` items 5 (Customs' gate catalogue: the applied version's
    or the union), 6 (the line environment and the search path), 7 (`BringUps.ts`'s fallback) and 9 (`passUntilLanded`'s
    copy). Owner: a follow-up of forge's gate steps.

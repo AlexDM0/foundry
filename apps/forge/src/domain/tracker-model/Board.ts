@@ -1484,7 +1484,7 @@ export class Board {
   /**
    * User's sign-off of files at the approval the ticket waits at. The sign-off that passes the approval makes its move: a document of the
    * Ticket phase is approved, ticket review readies the ticket; a hook done by User and Approve the code are left by the flow. At the approval
-   * of a spec or a plan it is refused where User's approve of that document is.
+   * of a spec or a plan it is refused where the document cannot be approved.
    */
   signOffAtApproval(
     ticketId: string, requested: readonly RequestedSignOff[] | 'every-open-file', bodyGapsOf: (body: string) => readonly ReadinessGap[], at: string,

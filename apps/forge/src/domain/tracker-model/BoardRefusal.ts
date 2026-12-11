@@ -40,7 +40,6 @@ export type HookPointGuardedMove =
   | 'run-job'
   | 'queue-for-merge'
   | 'move-status'
-  | 'approve-document'
   | 'claim'
   | 'enter-hook-point';
 
@@ -301,7 +300,6 @@ export type BoardRefusalDetail =
   | { reason: 'document-answer-not-withdrawn'; ticketId: string; document: TicketDocumentKind; messageId: string; decisionId: string }
   | { reason: 'document-unknown-proposal'; ticketId: string; document: TicketDocumentKind; proposalId: string }
   | { reason: 'document-proposal-not-open'; ticketId: string; document: TicketDocumentKind; proposalId: string; state: DocumentProposalState }
-  | { reason: 'document-review-is-off'; ticketId: string; document: TicketDocumentKind }
   | { reason: 'plan-before-approved-spec'; ticketId: string }
   | { reason: 'spec-acceptance-unnumbered'; ticketId: string }
   /** The open decisions of the document agent's questions on that document, in opening order. */

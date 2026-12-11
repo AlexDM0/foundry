@@ -75,7 +75,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'document-proposal-not-open': {
     reason: 'document-proposal-not-open', ticketId: '004', document: 'plan', proposalId: 'P2', state: 'applied'
   },
-  'document-review-is-off':      { reason: 'document-review-is-off', ticketId: '004', document: 'plan' },
   'plan-before-approved-spec':   { reason: 'plan-before-approved-spec', ticketId: '004' },
   'spec-acceptance-unnumbered':  { reason: 'spec-acceptance-unnumbered', ticketId: '004' },
   'document-has-open-questions': {

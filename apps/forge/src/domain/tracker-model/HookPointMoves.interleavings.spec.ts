@@ -422,10 +422,15 @@ describe('a document its agent called ready', () => {
     return world;
   }
 
-  test('waits after the spec, where User\'s approval of it is refused and no agent of the ticket is launched', () => {
+  /** User's approval of the document the ticket waits for: the sign-off of every open file at its approval. */
+  function signOffEveryOpenFile(world: HookPointWorld): ReturnType<HookPointWorld['board']['signOffAtApproval']> {
+    return world.board.signOffAtApproval('004', 'every-open-file', judges.bodyGapsOf, AT);
+  }
+
+  test('waits after the spec, where no approval of it waits on User yet and no agent of the ticket is launched', () => {
     const world = readySpecWorld(true);
     expect(world.board.hookPointOfTicket('004')).toMatchObject({ hookPoint: 'after-the-spec-or-ticket-step', entry: 'document-ready' });
-    expect(refusalOf(() => world.board.ticketDocuments().approve('004', 'spec', 1, judges, AT))).toBe('ticket-at-a-hook-point');
+    expect(refusalOf(() => signOffEveryOpenFile(world))).toBe('no-approval-waits');
     expect(followPlaybookOnce(world.board).filter((step) => step.kind === 'launch-document-agent')).toEqual([]);
   });
 
@@ -434,7 +439,8 @@ describe('a document its agent called ready', () => {
     world.passed.add('hook-1');
     followPlaybookOnce(world.board);
     expect(world.board.hookPointOfTicket('004')).toBeNull();
-    expect(world.board.ticketDocuments().approve('004', 'spec', 1, judges, AT).changed).toBe(true);
+    expect(signOffEveryOpenFile(world).changed).toBe(true);
+    expect(world.board.ticketDocuments().standingOf('004', 'spec')).toBe('approved');
   });
 
   test('waits after the plan once its agent called the plan ready, and User\'s approval of the plan, once it left, commits the ticket', () => {
@@ -451,12 +457,12 @@ describe('a document its agent called ready', () => {
     }, judges, AT);
     documents.markReady('004', 'plan', judges, AT);
     expect(world.board.hookPointOfTicket('004')).toMatchObject({ hookPoint: 'after-the-plan', entry: 'document-ready' });
-    expect(refusalOf(() => documents.approve('004', 'plan', 1, judges, AT))).toBe('ticket-at-a-hook-point');
+    expect(refusalOf(() => signOffEveryOpenFile(world))).toBe('no-approval-waits');
     expect(followPlaybookOnce(world.board).filter((step) => step.kind === 'launch-document-agent')).toEqual([]);
     world.passed.add('hook-2');
     followPlaybookOnce(world.board);
     expect(world.board.hookPointOfTicket('004')).toBeNull();
-    expect(documents.approve('004', 'plan', 1, judges, AT).changed).toBe(true);
+    expect(signOffEveryOpenFile(world).changed).toBe(true);
     expect(world.tickets[0]?.frontmatter.status).toBe('committed');
   });
 

@@ -569,7 +569,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   hook point is a return that enters the hook point again.
 - A ticket at an approval, or at a hook done by User, waits for each file of "You must sign off" that its record holds,
   and the code where the list names it, read from its own version (`ApprovalWaitUtil.ts`, `ApprovalSignOffs.ts`). Each
-  sign-off is User's alone (`ticket sign-off`, a document's approve, `ticket ready` at ticket review, `code approve`),
+  sign-off is User's alone (`ticket sign-off`, `ticket ready` at ticket review, `code approve`),
   per file and version, a `sign-off` entry of `meta.json` with `USER` beside a `sign-off` log record; the approval
   passes once every file has a sign-off at its current version, and a file whose version changed after its sign-off is
   asked again. A hook done by User halts the ticket at its hook point, launches nothing and holds no slot, is listed

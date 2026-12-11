@@ -860,8 +860,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The ${detail.document} of #${detail.ticketId} has no proposal ${detail.proposalId}. ${NOTHING_WAS_WRITTEN}`;
     case 'document-proposal-not-open':
       return `Proposal ${detail.proposalId} on the ${detail.document} of #${detail.ticketId} is ${detail.state}, not open. ${NOTHING_WAS_WRITTEN}`;
-    case 'document-review-is-off':
-      return `The review of the ${detail.document} is off, so its agent approves it when it is ready. ${NOTHING_WAS_WRITTEN}`;
     case 'plan-before-approved-spec':
       return `The plan of #${detail.ticketId} waits until its spec is approved. ${NOTHING_WAS_WRITTEN}`;
     case 'spec-acceptance-unnumbered':
