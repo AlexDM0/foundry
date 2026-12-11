@@ -114,6 +114,9 @@ and are not built here.
     ticket on the version it was filed under. Still left: after-the-merge hooks on a track board, the approval of the code's
     other cases (a person's commit, three reviews, `resolvedFiles`, the crash rows), the reviewer's own fix and the bring-up in
     the closing walk, item 6, 9.J's crash case, the agent hook's no passed on the next version and "May change the code".
+    **Open:** none of these needs User, a real home or an outside system; each needs flow stages, or for 9.J's crash case the
+    builder's commit flow in `CrashMatrix.spec.ts`, which this round did not reach (`reviews/M-E.md`, M-E-D1). Owner: a
+    follow-up of forge's end to end.
 15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
     gate G1. **Open:** it needs User.
 16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,

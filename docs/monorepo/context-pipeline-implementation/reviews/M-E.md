@@ -1,0 +1,5 @@
+# Review findings of M-E
+
+| Id | Severity | Claim | Outcome | How answered |
+| --- | --- | --- | --- | --- |
+| M-E-D1 | major | Item 14's task was every end to end case not yet built, each on its own flow stages, or a case left with a reason that it needs User, a real home or an outside system; the package built two tickets at Approve the code and 9.J's second ticket and left after-the-merge hooks on a track board, the approval of the code's other cases, the reviewer's own fix and the bring-up in the closing walk, item 6, 9.J's crash case, the agent hook's no on the next version and "May change the code" with no such reason, and its entry gave them no status or owner | escalated | none of the cases left has a blocker outside the repository; each needs flow stages recorded in `RecordedGitAnswers.integration.spec.ts` (9.J's crash case the builder's commit flow in `CrashMatrix.spec.ts`), more than a review builds; item 14's entry now says it is open, why, and its owner, a follow-up of forge's end to end |
