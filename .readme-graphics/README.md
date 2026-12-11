@@ -44,7 +44,8 @@ The board screens are shot under `TZ=UTC` because the board shows clock times of
 
 `flint.png` shows stills that Flint's frame capture wrote to `.claude/.evidence/flint-frames/root-readme/` in the main
 checkout, which `ComposePanels.ts` finds through git also from a linked worktree. The capture writes into the checkout it runs from: from a
-worktree, move the folder to the main checkout's. When they are missing or Flint changed, capture them again from `apps/gaia/page/lib/flint/`:
+worktree, move the folder to the main checkout's. `ComposePanels.ts` refuses when a still is missing. When they are missing or Flint
+changed, capture them again from `apps/gaia/page/lib/flint/`:
 
 ```sh
 bun testing/CaptureFlintFrames.ts capture root-readme
