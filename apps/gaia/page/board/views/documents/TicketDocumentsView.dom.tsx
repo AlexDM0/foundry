@@ -1,8 +1,7 @@
 /**
- * The editor against a fake relay and fake controls: it reads the artifacts and the file's text again on each `board` and `documents`
- * event, signs the spec off at the head it shows, keeps User's text through a failed read, opens a file past its step read only, shows
- * a hook's file with its changes since the version signed off and their toggle, shows the agent's questions where they were asked, and
- * keeps its primary at the head's right edge where the head wraps.
+ * The editor against a fake relay and fake controls: it reads the artifacts and the text again on each `board` and `documents` event,
+ * signs the spec off at the head it shows, keeps User's text through a failed read, opens a file past its step read only, shows a hook's
+ * file with its changes since the signed-off version, the agent's questions where asked, and its primary at the right of a wrapped head.
  */
 import { readFileSync } from 'node:fs';
 import { join }         from 'node:path';
