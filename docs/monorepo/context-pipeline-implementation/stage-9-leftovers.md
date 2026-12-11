@@ -152,8 +152,10 @@ and are not built here.
 
 26. **A second ticket at Approve the code that never starts its review**, found by L-E (`run-readings.md`, "Leftovers"): of
     two tickets whose reds were accepted in the same second, the second stood `choosing`, 0 commits behind, through the
-    sweeps. Owner: a follow-up of forge's code approval, reproduced in `HephaestusDrivePass.approvals.spec.ts`. **Open:** found
-    after the round's packages were cut; no package owned it.
+    sweeps. Owner: a follow-up of forge's code approval, reproduced in `HephaestusDrivePass.approvals.spec.ts`. **Done by M-26:**
+    the hold that brings a ticket to Approve the code read the branches there before the Playbook moved it, so not its own, and
+    only a next pass could start its review, and every later wake skipped that pass as nothing it reads had changed; such a hold now runs the next pass itself.
+    Held by `DrivePass.codeApproval.spec.ts`, with a third ticket and the merge order, on unforced wakes (`run-readings.md`, M-26).
 27. **An Airlock's merged tree run names its gates by their run names** (`lines/L-C-unowned.md` item 1): a merge of a
     ticket filed under an earlier version can be counted for another gate. Setting the id needs the merged tree gate
     outcome's format to change. Owner: a follow-up of the gate run's formats. **Done by M-27:** the run hands each gate with its
