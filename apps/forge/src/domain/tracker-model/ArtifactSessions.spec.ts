@@ -1,8 +1,7 @@
 /**
- * The session of a file that is no spec or plan: a hook's file and `ticket.md` change at their step only, a hook's file until the approval
- * that must sign it off signed it, and open no document; a person's version of a hook's file pins it over the hook's next hand-over, one
- * from changed inputs is offered; an edit of the ticket's text at its hook point enters it again. A hook's first hand-over is queued at its
- * step, so a ticket that leaves the hook point in the same hold keeps the file.
+ * A file that is no spec or plan: a hook's file and `ticket.md` change at their step only, a hook's until its approval signed it, open no
+ * document, and a hook's first hand-over is queued at its step; a person's version pins a hook's file over its next hand-over, one from
+ * changed inputs is offered; an edit of the ticket's text at its hook point enters it again.
  */
 import { describe, expect, test } from 'bun:test';
 

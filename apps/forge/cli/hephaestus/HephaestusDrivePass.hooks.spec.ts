@@ -1,8 +1,7 @@
 /**
- * A ticket's hooks behind the Talos boundary: a script hook says yes, the next could not run until User runs it again; a line that ends at once
- * ends at an unforced wake; a hook alone at its point keeps the report of its yes; a hook reading the code runs in a snapshot and its no waits
- * for User's accepted red; an agent hook whose instructions the main line holds gets no secret and lets the ticket land. Only the lines' ends
- * and the sessions are fakes.
+ * A ticket's hooks behind Talos: a script hook's yes, a run again, a line that ends at once ends at an unforced wake, a lone hook keeps its yes's
+ * report, a code-reading hook runs in a snapshot and its no waits for User's accepted red, an agent hook whose instructions the main line
+ * holds gets no secret. Only the lines' ends and the sessions are fakes.
  */
 import { existsSync } from 'node:fs';
 import { join }       from 'node:path';
