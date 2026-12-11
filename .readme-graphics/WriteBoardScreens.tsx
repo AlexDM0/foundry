@@ -1,4 +1,4 @@
-// Writes Example Storefront's board in place under Gaia's bar, on its Kanban, Questions and Progress tabs, as whole documents that mount
+// Writes Example Storefront's board in place under Gaia's bar, on its Kanban, Questions and Gantt views, as whole documents that mount
 // Gaia's real page root in headless Chrome; prints "name width height address" lines.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                    from 'node:path';
