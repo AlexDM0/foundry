@@ -1,7 +1,7 @@
 /**
  * A file that is no spec or plan: a hook's file and `ticket.md` change at their step only, a hook's until its approval signed it, open no
- * document, and a hook's first hand-over is queued at its step; a person's version pins a hook's file over its next hand-over, one from
- * changed inputs is offered; an edit of the ticket's text at its hook point enters it again.
+ * document, and a hook's hand-over, an offer too, is queued at its step; a person's version pins a hook's file over its next hand-over, one
+ * from changed inputs is offered; an edit of the ticket's text at its hook point enters it again.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -53,12 +53,16 @@ function hookVersionEntry(version: string, jobId: string): TicketRecordEntry {
   };
 }
 
-/** A ticket in progress waiting after the build at hook-1, whose first run made `review-notes.md`; the stored log holds the given launches. */
-function hookFileWorld(launches: readonly LogRecord[]): HookRunWorld {
+/**
+ * A ticket in progress waiting after the build at hook-1, whose first run made `review-notes.md`, followed by the given stored entries; the
+ * stored log holds the given launches.
+ */
+function hookFileWorld(launches: readonly LogRecord[], laterEntries: readonly TicketRecordEntry[] = []): HookRunWorld {
+  const entries = [hookVersionEntry('hook one', 'J7'), ...laterEntries];
   const world = hookRunWorldOf({
     version:              versionWithHooks({ 'after-the-build': [agentHookOf('hook-1', { delivers: [...HOOK_DELIVERS] })] }),
     ticket:               { status: 'in-progress', branch: 'forge/001' },
-    ticketRecordReadings: new Map([['001', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '001', entries: [hookVersionEntry('hook one', 'J7')] } }]]),
+    ticketRecordReadings: new Map([['001', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '001', entries } }]]),
     storedLogRecords:     [launchOf('J7', 'reads one'), ...launches],
   });
   world.board.enterHookPoint('001', { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt('c'.repeat(40)) }, HOOK_RUN_AT);
@@ -107,8 +111,8 @@ describe('a hook\'s markdown file', () => {
   });
 });
 
-describe('a hook\'s first hand-over', () => {
-  test('is queued at its step, which stays so once the ticket leaves the hook point in the same change', () => {
+describe('a hook\'s hand-over', () => {
+  test('is queued at its step at the first, which stays so once the ticket leaves the hook point in the same change', () => {
     const world = hookRunWorldOf({
       version:              versionWithHooks({ 'after-the-build': [agentHookOf('hook-1', { delivers: [...HOOK_DELIVERS] })] }),
       ticket:               { status: 'in-progress', branch: 'forge/001' },
@@ -117,6 +121,16 @@ describe('a hook\'s first hand-over', () => {
     });
     world.board.enterHookPoint('001', { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt('c'.repeat(40)) }, HOOK_RUN_AT);
     expect(handOverOf(world, 'J7', 'hook one').stored).toEqual([HOOK_FILE]);
+    world.board.clearHookPoint('001', { how: 'set-by-hand', status: 'in-progress', reason: 'Example reason' }, HOOK_RUN_AT);
+    expect(world.board.standingOfQueuedTicketFile('001', HOOK_FILE)).toBe('at-its-step');
+  });
+
+  test('queues the version it offers over a person\'s stored pin at its step, which stays so once the ticket leaves the hook point', () => {
+    const personsVersion: TicketRecordEntry = {
+      entry: 'artifact-version', fileName: HOOK_FILE, version: 'person one', byteCount: 5, at: HOOK_RUN_AT, deliveredBy: { kind: 'person', rowId: 'hook-1', userId: 'USER' },
+    };
+    const world = hookFileWorld([launchOf('J8', 'reads two')], [personsVersion]);
+    expect(handOverOf(world, 'J8', 'hook two').pinned[0]?.offer?.version).toBe('hook two');
     world.board.clearHookPoint('001', { how: 'set-by-hand', status: 'in-progress', reason: 'Example reason' }, HOOK_RUN_AT);
     expect(world.board.standingOfQueuedTicketFile('001', HOOK_FILE)).toBe('at-its-step');
   });

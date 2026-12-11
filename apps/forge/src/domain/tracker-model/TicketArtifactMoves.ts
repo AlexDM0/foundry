@@ -296,6 +296,10 @@ export class TicketArtifactMoves {
     for (const matched of matching.matched) {
       const file = handOver.files.find((candidate) => candidate.fileName === matched.fileName);
       if (file === undefined) continue;
+      // A hook's run ends in the hold that takes its files, which may move its ticket past the hook point before the storage judges them.
+      if (handOver.hookDelivers !== undefined && ArtifactStepUtil.rowIsAHook(rowId)) {
+        this.records.recordStandingWhenQueued(ticketId, file.fileName, this.standingOfHookFile(ticketId, rowId, file.fileName).standing);
+      }
       const pin = pinOfFile(file.fileName);
       if (pin !== null) {
         const { deliverer } = handOver;
@@ -313,9 +317,7 @@ export class TicketArtifactMoves {
           reason: 'artifact-delivered-by-another-row', ticketId, fileName: file.fileName, deliveringRowId: deliveredBefore.deliveredBy.rowId
         });
       }
-      // A hook's run ends in the hold that takes its files, which may move its ticket past the hook point before the storage judges them.
       if (handOver.hookDelivers === undefined) this.requireAtItsStep(ticketId, file.fileName);
-      else if (ArtifactStepUtil.rowIsAHook(rowId)) this.records.recordStandingWhenQueued(ticketId, file.fileName, this.standingOfHookFile(ticketId, rowId, file.fileName).standing);
       if (ArtifactStepUtil.currentVersionOf(record, file.fileName)?.version === file.version) continue;
       versions.push({ fileName: file.fileName, version: file.version, content: file.content });
       entries.push({
