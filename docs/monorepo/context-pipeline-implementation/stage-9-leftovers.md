@@ -159,7 +159,9 @@ and are not built here.
     outcome's format to change. Owner: a follow-up of the gate run's formats. **Open.**
 28. **The root README's Kanban panel** (`docs/images/forge-kanban.png`) still paints a Drafts group from an older page
     (L-H, `run-readings.md`, "Leftovers"). It draws no retired status. Owner: the next render of the README's panels, which
-    needs a live mount. **Open.**
+    needs a live mount. **Done by M-28:** every panel rendered again through `.readme-graphics/` (the board screens mount
+    Gaia's page live over fixtures in headless Chrome, no forge); Ready holds no Drafts group, and the README's alt texts say
+    what the panels now show. `apps/gaia/architecture/ReadmePanelBoard.spec.ts` holds it.
 
 ### Argued deviations, no work
 

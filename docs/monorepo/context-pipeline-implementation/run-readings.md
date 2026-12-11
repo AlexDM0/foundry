@@ -4563,3 +4563,18 @@ here: the package, the question, the options, the reading built, and why.
   version (a second builder commit on the returned work), "May change the code" (the hook's commit in the ticket's worktree
   and its regate), a track branch, the approval of the code's further cases, the reviewer's own fix and a bring-up in the
   closing walk, item 6 and 9.J's second ticket and crash case.
+
+### M-28
+
+- **What a "live mount" of the README panels is (M-28, item 28).** The board screens mount Gaia's real page root over the
+  panel scripts' own Example Storefront board in headless Chrome (`.readme-graphics/BoardScreenClient.tsx`); no forge runs and
+  no home is read, so no scratch forge was needed. The render had broken silently: the panel board, painted and never
+  type-checked, lacked an epic's `track` and `mergedToMainAt`, and the page threw before it painted. Built: the two fields, and
+  `apps/gaia/architecture/ReadmePanelBoard.spec.ts`, which builds Gaia's Kanban model from that board, so a drift of the board's
+  shape fails verification; Gaia's `turbo.json` reruns it when the root README or the panel scripts change.
+- **The panels show today's board menus (M-28).** Kanban and Gantt now sit under the board's Progress menu, so the Progress
+  panel shows the Gantt view and the README's alt texts and its "Each board in place" sentence say so. Every panel was
+  rendered again, because Gaia's bar and menus changed on each; `flint.png` came out byte for byte the same.
+- **Flint's stills for the README (M-28).** `ComposePanels.ts` read the stills from the checkout it ran in, so a worktree's render
+  drew empty tiles; it now finds the main checkout through git. The stills were captured again (the set of 2026-11-16 kept
+  beside them as `root-readme-2026-11-16`), since Flint changed after them; the panel did not change.

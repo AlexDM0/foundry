@@ -51,7 +51,7 @@
 ## forge
 
 <p align="center">
-  <img src="docs/images/forge-kanban.png" width="100%" alt="Agents build. Code decides. The Kanban view of the Example Storefront board, in place under Gaia's bar: Ready with two draft tickets, three Building, two In review, one in the Merge queue and three Done, under the forge's header and the strip of three builders and a reviewer at work, Flint beside them">
+  <img src="docs/images/forge-kanban.png" width="100%" alt="Agents build. Code decides. The Kanban view of the Example Storefront board, in place under Gaia's bar and opened from its Progress menu: a line saying one draft waits on you, then three tickets Ready, three Building, two In review, one in the Merge queue and three Done, under the forge's header and the strip of three builders and a reviewer at work, Flint beside them">
 </p>
 
 <table>
@@ -60,7 +60,7 @@
       <img src="docs/images/forge-questions.png" width="100%" alt="Only what code can't answer: the Questions view, a builder's question on #014 about how long a password reset link stays valid, open beside the board with its options, what each touches and trades off, and the ticket it holds up">
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/forge-progress.png" width="100%" alt="Done means merged: the Progress view, a Gantt row per ticket grouped by epic, each with its state, its build and review bars and an orange now line">
+      <img src="docs/images/forge-progress.png" width="100%" alt="Done means merged: the Gantt view of the Progress menu, a row per ticket grouped by epic, each with its state, its build and review bars and an orange now line">
     </td>
   </tr>
 </table>
@@ -114,8 +114,8 @@ quickstart.
 **What waits on you, across every board.** Questions, escalations and tickets to accept from every forge, oldest first and escalations on
 top, each one click from its place on its own forge's board.
 
-**Each board in place.** A forge's board opens under Gaia's bar as Gaia's own views, so its Kanban, its Questions and its Progress
-are one click from the fleet.
+**Each board in place.** A forge's board opens under Gaia's bar as Gaia's own views, so its Tickets, its Progress menu's Kanban and
+Gantt, and its Questions are one click from the fleet.
 
 **Shows, never drives.** Gaia reads what each forge reports and sends its commands through that forge. Flint's brain is each forge's own;
 Gaia shows it and makes no model call.
