@@ -6,6 +6,9 @@ name, and the earlier leftovers items whose owner was stage 9's close. Each item
 "A follow-up of forge" or "of Gaia" is a round after the run, which User starts. Nothing here was settled by a
 decision and then not built, except items 1 to 3, which the close lists as after the run.
 
+The leftovers round (packages L-A to L-H and L-S, merged `bee685d6b` to `fad8511d9`) took items 1 to 14 and 16 to 25. Each
+item below ends with its state after that round: **done**, **partly done** or **open**, with the reason.
+
 ## The checks at the run's close
 
 - `bun install --frozen-lockfile`: no changes.
@@ -13,6 +16,14 @@ decision and then not built, except items 1 to 3, which the close lists as after
 - `cd apps/forge && bun run verify:integration`, run at User's word: green at `d562dabb1`, 895 pass, 1 skip
   (the fake agent's network-outage session, not recorded yet, the owner's gate G1), 0 fail, in 394 seconds. No fix was
   needed.
+
+## The checks at the leftovers round's close
+
+- `bun install --frozen-lockfile`: no changes.
+- `bun run verify` at the root: green, 19 of 19, at `fad8511d9` and again at `ee3d617dd`, which corrects
+  `LogRecordSchema.ts`'s comment on `pipeline-step-ran` (`lines/L-C-to-L-B.md` item 1, which no package applied).
+- `cd apps/forge && bun run verify:integration`: green at `ee3d617dd`, 898 pass, 1 skip (item 15, the owner's gate G1),
+  0 fail, in 335 seconds.
 
 ## Closed at the close
 
@@ -35,37 +46,47 @@ and are not built here.
    `start-code-review` does not pass over it, and the merge candidates do not leave it out; with it, one control that
    signs all open files at Approve the code [80] (`lines/5-G-to-5-B.md` item 15). Owner: a follow-up of forge. **Built by L-A of
    the leftovers round** (`run-readings.md`, "Leftovers"); Gaia's second button is `lines/L-A-to-L-G.md`,
-   **removed by L-G**.
+   **removed by L-G**. **Done.**
 2. **User's run at a hook done by User only where it holds the code** (`stage-5-leftovers.md` item 28):
-   `Board.startPersonRunsAtSignOffHooks` still starts a `person` run at every halt. Owner: the same follow-up, with item 1. **Built
-   by L-A.**
+   `Board.startPersonRunsAtSignOffHooks` still starts a `person` run at every halt. Owner: the same follow-up, with item 1. **Done
+   by L-A:** no run at the Ticket phase's hook point or after the merge.
 3. **The board document's record of a ticket carries its recorded commits** (`stage-5-leftovers.md` item 29): no field
-   of the contract carries `meta.json`'s `commit-recorded` entries. Owner: the contract's next owner, with a raise.
+   of the contract carries `meta.json`'s `commit-recorded` entries. Owner: the contract's next owner, with a raise. **Done by
+   L-D:** `recordedCommits` on the board document's ticket, forge 7.10; Gaia passes it over until a screen draws it
+   (`lines/L-D-to-L-F.md` item 2).
 4. **One list of the file agents' roles** (`lines/6-P-unowned.md` item 5): `Bouncer.ts` keeps its own
-   `DOCUMENT_AGENT_ROLES` beside `DocumentAgentJobUtil`'s. Owner: a follow-up of forge.
+   `DOCUMENT_AGENT_ROLES` beside `DocumentAgentJobUtil`'s. Owner: a follow-up of forge. **Done by L-B**
+   (`DocumentAgentJobUtil.roleIsADocumentAgentRole`).
 5. **A Compact after a Clear** gives the next agent the file session's messages from before the Clear
-   (`lines/6-P-unowned.md` item 6). Owner: a follow-up of forge's file agents.
+   (`lines/6-P-unowned.md` item 6). Owner: a follow-up of forge's file agents. **Done by L-B:** only the messages after the
+   launch of the first agent since the newest Clear. L-B also took the stranded `eead5c975` (a resumed file agent gets its
+   changed constitution) as `93cfec189`.
 6. **The editing agent of a hook's file reads no row's files** (`lines/9-H-unowned.md` item 6, `lines/6-P-unowned.md`
-   item 4). Owner: a follow-up of forge's file agents.
+   item 4). Owner: a follow-up of forge's file agents. **Done by L-B:** it reads the Context or Reads of the hook that made
+   its file.
 7. **`TicketDocuments.approve`**, reached by no control, with `document-review-is-off`, `document-version-moved` and the
    hook point action `approve-document` (`lines/9-A-unowned.md` item 2). Owner: a follow-up of forge's domain. **Removed by L-A**,
-   with `document-review-is-off` and `approve-document`; a document is approved by its sign-off at the approval.
+   with `document-review-is-off` and `approve-document`; a document is approved by its sign-off at the approval. **Done.**
 8. **9.A's last looks it did not take**: `lines/9-J-unowned.md` items 5 (Customs' gate catalogue: the applied version's
    or the union), 6 (the line environment and the search path), 7 (`BringUps.ts`'s fallback) and 9 (`passUntilLanded`'s
-   copy). Owner: a follow-up of forge's gate steps.
+   copy). Owner: a follow-up of forge's gate steps. **Done by L-C:** Customs guards both the applied version's gates and the
+   ticket's; the line environment and search path follow the ticket's version; the fallback takes the ticket's phase; the
+   spec uses the drive's own `passUntilLanded` through a `beforeEachDrivePass` hook.
 9. **Holding or discarding a proposed edit beside a document** writes no log record (`stage-8-leftovers.md` item 3).
    Owner: the same follow-up, if a record is wanted. **Built in the leftovers round**: the hold's record by L-B, the discard's by
-   L-A (`lines/L-B-to-L-A.md`).
+   L-A (`lines/L-B-to-L-A.md`), and the held write returns its record in the command's result. **Done.**
 10. **A job's gate step run names its gate's id** (`lines/9-A-unowned.md` item 3): a change of the gate run manifest's and
-    the step verdict's formats. Owner: a follow-up of the gate run's formats.
+    the step verdict's formats. Owner: a follow-up of the gate run's formats. **Partly done by L-C:** a job's manifest and
+    step verdict are format 2 and name each gate's id. Open: an Airlock's merged tree run still names its gates by run name,
+    a format change of the merged tree gate outcome no package owned (item 27).
 
 ### Contract and versions
 
 11. **The contract's old lists and `out-of-date`** (`lines/9-A-unowned.md` item 1): `defaultInstructionsOfRole` and its
     siblings in `BoardLimitsDocument.ts`, and `out-of-date` in `DOCUMENT_STANDINGS`. Owner: the contract's next owner, as
-    one change with a raise and Gaia's mirrors.
+    one change with a raise and Gaia's mirrors. **Done by L-D**, with forge 7.10 and Gaia's mirrors.
 12. **Fields forge serves that Gaia ignores**: `pipelineAgentDefaults`, `gateCacheMarks` and the draft's `changes`
-    (9.P's report). Owner: the same change as item 11.
+    (9.P's report). Owner: the same change as item 11. **Done by L-D:** no longer served; `changeCount` stays.
 
 ### Recordings and the end to end
 
@@ -74,7 +95,9 @@ and are not built here.
     and artifacts recordings. **Built by L-E** (`run-readings.md`, "Leftovers"): the line ran and ended at once, and the
     pass's settled fingerprint took that end in, so no unforced wake ended the run; a no's findings now carry the script's
     standard error. The board recording holds a code-reading hook's no, its accepted red and a bring-up's gates; a hook's
-    file and the run's version and commit on a ticket's artifacts are not recorded yet.
+    file and the run's version and commit on a ticket's artifacts are not recorded yet. **Partly done:** the fix and the
+    board recording are done; open is `hephaestus-fetch-ticket-artifacts` with `madeFrom` and `madeBy`, since that recording
+    drives Example Atelier by hand and needs a run of its own.
 14. **The end to end's cases 9.N did not build** (`lines/9-N-unowned.md` items 1 to 4, 6, 7, 8's
     `artifact-findings-send` and 11): the agent hook, after-the-merge hooks on a track board, the approval of the code's
     cases, the reviewer's own fix and the bring-up in the closing walk, a constitution changed between launch and resume,
@@ -84,43 +107,59 @@ and are not built here.
     holds (its yes, its reads, no secret), each on recorded flow stages; `artifact-findings-send`; the authorship and code change
     shapes. Left: the agent hook's no passed on the next version, "May change the code", after-the-merge hooks on a track
     board, the approval of the code's cases, the reviewer's own fix and the bring-up in the closing walk, item 6 and 9.J's cases.
+    **Partly done;** each case left needs flow stages of its own. Owner: a follow-up of forge's end to end.
 15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
-    gate G1.
+    gate G1. **Open:** it needs User.
 16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,
     `agent-progress.ts`, `cli/testing/CliProcess.ts`, `setup.sh`, `setup.ts`, `src/shared/ToolRuntimeUtil.ts`;
     `bun run check` lists them as not finished, and verify does not fail on it. Owner: the next install recording. **Built by
     L-E:** each recorded on darwin in this checkout under a scratch home; `RecordingStamps.spec.ts` now holds every boundary's
-    darwin recording.
+    darwin recording. **Done.**
 17. **`0C-frozen-table-plan.md` section 7** does not list the amendment entry `variant name` (`lines/9-N-unowned.md`
-    item 9). Owner: whoever next edits the frozen route table. **Built by L-E.**
+    item 9). Owner: whoever next edits the frozen route table. **Done by L-E.**
 
 ### Gaia
 
 18. **The profile log's follower**, read by no screen (`lines/9-D-unowned.md` item 2): `ProfileLogFollowerContext.ts`, its
     provider, the hand-over through `BoardTabViews.tsx` and `BoardServices`, `ProfileStreamClient`, the specs' stand-ins
-    and Gaia's profile stream route. Remove the chain in one change. Owner: a follow-up of Gaia.
+    and Gaia's profile stream route. Remove the chain in one change. Owner: a follow-up of Gaia. **Done by L-F**, with Gaia
+    4.22 (minimum 4.21); the forge client's `followProfileStream` stays, since forge still serves the stream.
 19. **One rule for the name of the hook point after the spec** (`lines/9-M-unowned.md` item 1, review 9.M-C4):
     `TicketHooksModel.titleOf` repeats `HookPointNameUtil.hookPointNameOf`'s single-ticket rule; widen
     `hookPointNameOf`'s second parameter to `BoardPipelinePhasesDocument | null`. Owner: whoever next changes
-    `page/board/utils/`.
+    `page/board/utils/`. **Done by L-F.**
 20. **The artifact frame's navigation gap**: a navigation made while the artifact is being written is not caught, as the
-    security review in `apps/gaia/docs/architecture.md` documents. Owner: a follow-up of Gaia's security review.
+    security review in `apps/gaia/docs/architecture.md` documents. Owner: a follow-up of Gaia's security review. **Done by
+    L-S** as far as the web platform allows: the frame stays hidden until the artifact's own load answers with a per-frame
+    token, and any later load takes it down. No platform means stops a scripted frame from navigating, so the request
+    still leaves; `architecture.md`'s security review names what stays open.
 21. **No command opens a folder in Finder**, so "Show the ticket's folder" reveals the path only (`stage-2-leftovers.md`
-    item 10, 9.M). Owner: a follow-up of Gaia.
+    item 10, 9.M). Owner: a follow-up of Gaia. **Done by L-F:** "Open the ticket's folder" through Gaia's server, a
+    `folder-opener` boundary recorded on darwin.
 22. **A right-pointing chevron icon** and **a key shortcut on `Button`** (`aria-keyshortcuts` for "Help",
     `lines/9-D-unowned.md` item 1): both listed as deviations in `pipeline.md`. Owner: the design system's next owner.
+    **Done by L-F;** both deviations removed.
 23. **Screens not compared again side by side**: the fleet's other screens, the editor and the questions panel rest on the
-    earlier after-shots and the visual specs' word checks (9.M). Owner: the next by-eye pass.
+    earlier after-shots and the visual specs' word checks (9.M). Owner: the next by-eye pass. **Done by L-G:** painted in
+    both themes beside their artboards; four differences built, five listed as argued deviations in `pipeline.md`.
 24. **The research documents** name the removed `PipelineUtil.contentHashOf` (`lines/9-A-unowned.md` item 4). Owner:
-    whoever next edits the research.
+    whoever next edits the research. **Done by L-H.**
 25. **The docs' figures** that still draw a group and release ticket or the status `pending` (`lines/9-B-unowned.md`
-    items 2 and 3). Owner: whoever next renders the docs' figures.
+    items 2 and 3). Owner: whoever next renders the docs' figures. **Done by L-H:** six figures redrawn and checked by
+    `DocumentFigures.spec.ts`.
 
 ### Found in the leftovers round
 
 26. **A second ticket at Approve the code that never starts its review**, found by L-E (`run-readings.md`, "Leftovers"): of
     two tickets whose reds were accepted in the same second, the second stood `choosing`, 0 commits behind, through the
-    sweeps. Owner: a follow-up of forge's code approval, reproduced in `HephaestusDrivePass.approvals.spec.ts`.
+    sweeps. Owner: a follow-up of forge's code approval, reproduced in `HephaestusDrivePass.approvals.spec.ts`. **Open:** found
+    after the round's packages were cut; no package owned it.
+27. **An Airlock's merged tree run names its gates by their run names** (`lines/L-C-unowned.md` item 1): a merge of a
+    ticket filed under an earlier version can be counted for another gate. Setting the id needs the merged tree gate
+    outcome's format to change. Owner: a follow-up of the gate run's formats. **Open.**
+28. **The root README's Kanban panel** (`docs/images/forge-kanban.png`) still paints a Drafts group from an older page
+    (L-H, `run-readings.md`, "Leftovers"). It draws no retired status. Owner: the next render of the README's panels, which
+    needs a live mount. **Open.**
 
 ### Argued deviations, no work
 
@@ -135,5 +174,6 @@ None of it is done:
 
 - merging the run's branch `claude/forge-context-pipeline-eb2941` into `main` (still at `feb77846d`);
 - pushing;
-- removing the merged package worktrees (`.claude/worktrees/<stage>-<letter>`) and their branches, with `design-ahead`
-  and the `cut-<stage>` branches.
+- removing the merged package worktrees (`.claude/worktrees/<stage>-<letter>` and the leftovers round's
+  `.claude/worktrees/L-<letter>`) and their branches, with `design-ahead` and the `cut-<stage>` branches;
+- item 15, the owner's gate G1.

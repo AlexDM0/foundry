@@ -13,7 +13,10 @@ before a package changes it.
 
 The run is done: every package of stages 0 to 6, 8 and 9 is merged on the run's branch, and stage 9 closed on
 11 December 2026 with `bun run verify` and `verify:integration` green. What the run leaves open, each item with the later
-round that owns it, is [`stage-9-leftovers.md`](stage-9-leftovers.md). Left for User, none of it done: merging the run's
+round that owns it, is [`stage-9-leftovers.md`](stage-9-leftovers.md). The leftovers round (L-A to L-H and L-S, merged
+`bee685d6b` to `fad8511d9`) is done too: it built items 1 to 14 and 16 to 25, items 10, 13 and 14 partly, and its close
+checked `bun run verify` and `verify:integration` green; open are items 15 (the owner's gate G1), 26, 27 and 28 and the
+parts of 10, 13 and 14, each with its reason in that file. Left for User, none of it done: merging the run's
 branch into `main`, pushing, and removing the merged package worktrees and branches. The state and User's standing
 instructions are in [`continuation.md`](continuation.md).
 
@@ -976,3 +979,21 @@ Closed on 11 December 2026 after 9.P's merge (`d562dabb1`); the checks and what 
   deviations list holds every argued difference of 9.D and 9.M, the form's hook points corrected. PV8 painted again in both themes
   (evidence in the main checkout's `.claude/.evidence/stage-9-9P/`). Took `lines/9-D-to-9-P.md` and `9-M-to-9-P.md`; readings in
   `run-readings.md`, "9.P". `bun run verify:gaia` green.
+
+### The leftovers round
+
+Done on 11 December 2026: nine packages, each in `.claude/worktrees/L-<letter>`, took the items of
+[`stage-9-leftovers.md`](stage-9-leftovers.md); readings in [`run-readings.md`](run-readings.md), "Leftovers". The close
+checked `bun run verify` and `verify:integration` green and marked each item there.
+
+- L-H The research and the docs' figures: done (items 24, 25). Merged `bee685d6b`.
+- L-B Forge's file agents: done (items 4, 5, 6, the hold of item 9, the stranded `eead5c975`). Merged `129724f2f`.
+- L-C The gate run's formats and gate steps: items 8 done, 10 partly (an Airlock's merged tree run is item 27). Merged
+  `1a5fe7fa6`.
+- L-S The artifact frame's navigation gap: done as far as the platform allows (item 20), `gaiaArtifactFrame` 2. Merged
+  `c6c7b0c84`.
+- L-F Gaia's page: done (items 18, 19, 21, 22), Gaia 4.22. Merged `6f7a0404f`.
+- L-D The contract: done (items 3, 11, 12), forge 7.10, Gaia's forge recordings retaken. Merged `58080dfc4`.
+- L-A Forge's domain: done (items 1, 2, 7, the discard of item 9). Merged `9cfa11336`.
+- L-G The by-eye pass of the fleet, the editor and the questions panel: done (item 23). Merged `deeed5538`.
+- L-E Hook runs, recordings and the end to end: items 16 and 17 done, 13 and 14 partly; found item 26. Merged `fad8511d9`.
