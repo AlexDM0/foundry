@@ -4334,3 +4334,16 @@ here: the package, the question, the options, the reading built, and why.
   panel open. Built: the latter, so every other screen still draws "Help" from its route, and `PipelineScreens.visual.spec.ts`
   claims only PV8 says `aria-expanded="true"`. The open panel lies over the bar's "Help" at 1440 px, as the panel lies over the page's
   right edge (a listed deviation).
+
+## Leftovers
+
+- **The artifact frame's navigation gap (L-S, item 20).** Options probed in headless Chrome: a fresh `srcdoc` frame (a navigation
+  before its load leaves one load, the same ambiguity); a Navigation API listener that cancels it (the API fires no `navigate` event in
+  an opaque origin); `pagehide` of the written document as a witness (its message never reaches the page); CSP `navigate-to` (never
+  shipped). Built: a witness of the artifact's own trusted load, added by the frame script after it opens its document and before it
+  writes the artifact, answering with a token the page draws for each frame; the page keeps the frame hidden until that answer and takes
+  it down on a load after it, or on a second load that no answer follows within a grace time of one second. Why: no platform means stops
+  a frame with scripts from navigating itself, so what can be closed is that no other document is ever shown or taken for the artifact;
+  the witness trails the load event by a message, so without a grace time a navigation before load would leave the frame hidden but
+  unexplained. The navigation's request still leaves, as `apps/gaia/docs/architecture.md` says. `gaiaArtifactFrame` rises to 2; the page
+  and the frame ship together, so Gaia's system version does not change.
