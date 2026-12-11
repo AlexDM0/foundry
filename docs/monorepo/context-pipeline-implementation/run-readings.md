@@ -4345,7 +4345,8 @@ here: the package, the question, the options, the reading built, and why.
   the forge's; the route takes no body and Gaia opens the path the forge names for the ticket, read afresh. Built: the latter, at
   `POST forges/<trackerId>/tickets/<ticketId>/folder-opening`; a request cannot name another path at all, and no page contract is
   added. Gaia runs `open -a Finder .` in the folder, so the path is never an argument, and refuses a path that is relative, steps
-  through `.` or `..`, or ends in a name with an extension, since macOS runs a package such as an `.app` folder instead of showing it.
+  through `.` or `..`, or ends in a name with an extension, also once its links are followed, since macOS runs a package such as an `.app`
+  folder instead of showing it.
   A folder that is gone or refused answers `not-found`; `open` failing answers `answer-failed`; the page then names the path under the
   alert so User can still find it.
 - **The chevron on "Preview" (L-F, item 22).** A row of a ticket's artifacts whose file is HTML offers "Preview", which leads to the

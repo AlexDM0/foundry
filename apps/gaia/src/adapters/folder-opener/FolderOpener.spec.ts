@@ -1,8 +1,10 @@
 /**
  * The folder opener over its recording. What matters: a plain folder is opened by `open -a Finder .` run in the folder, so the path is no
- * argument; a folder that is gone answers `folder-gone`; and a path that is not a plain folder runs nothing at all.
+ * argument; a folder that is gone answers `folder-gone`; and a path that is not a plain folder, also one through a link to a package, runs
+ * nothing at all.
  */
-import { join } from 'node:path';
+import { mkdirSync, symlinkSync } from 'node:fs';
+import { join }                   from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -54,6 +56,16 @@ describe('opening a folder', () => {
     const openFolder = createFolderOpener({ processRun });
     expect(await Promise.all(['relative/folder', '/Applications/Example.app', `${scratchFolder}/../elsewhere`].map(openFolder)))
       .toEqual(['not-a-plain-folder', 'not-a-plain-folder', 'not-a-plain-folder']);
+    expect(processRun.callShapesAnswered()).toEqual([]);
+  });
+
+  test('runs nothing for a plain name that links to a package, which open would run', async () => {
+    const packageFolder = join(scratchFolder, 'Example.app');
+    const linkedTicketFolder = join(scratchFolder, 'linked-ticket-folder');
+    mkdirSync(packageFolder);
+    symlinkSync(packageFolder, linkedTicketFolder);
+    const processRun = recordedFolderOpenerRun('opened');
+    expect(await createFolderOpener({ processRun })(linkedTicketFolder)).toBe('not-a-plain-folder');
     expect(processRun.callShapesAnswered()).toEqual([]);
   });
 });
