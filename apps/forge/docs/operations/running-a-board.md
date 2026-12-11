@@ -93,8 +93,8 @@ its own. Esc, Close or a second click on the open item closes it. The filter lin
 its ticket form, where Ready, Hold, Unhold and Priority are. A card never grows on hover or keyboard focus.*
 
 Kanban shows every ticket in one of six lanes: Ready, Building, In review, [Merge queue](../glossary.md#merge-queue),
-Done and Abandoned. What waits on User leads its lane: the tickets ready for review, then the drafts, each under its own
-head at the top of Ready, and the tickets waiting at Approve the code at the top of the Merge queue.
+Done and Abandoned. No draft ticket and no ticket ready for review is on the Kanban: the Tickets tab's In draft holds
+them, and the head links there while one waits on User. The tickets waiting at Approve the code lead the Merge queue.
 [Reading lanes and pills](#reading-lanes-and-pills) says how a ticket gets its lane. Each lane head is its name and
 count in the lane's colour, and a card's left edge is its row's bar, absent while the ticket has no row.
 
@@ -111,7 +111,7 @@ count in the lane's colour, and a card's left edge is its row's bar, absent whil
 | arrows and `needed first`, on hover | arrows come from the cards the hovered card directly depends on, and those cards read `needed first` |
 | a marked card | it is new, or its state moved, on the latest board update; the mark lasts a moment |
 | an outlined lane | the header figure you followed points at it; the outline lasts a moment |
-| a dashed card | a ticket waiting: paused or awaiting review; in the draft colours, a [draft ticket](../glossary.md#draft-ticket), a [filing draft](../glossary.md#filing-draft) or a ticket ready for review |
+| a dashed card | a ticket waiting: paused or awaiting review, or abandoned |
 
 | You can | How |
 | --- | --- |
@@ -213,7 +213,7 @@ The Timeline tab holds the mini Gantt of its build and reviews, Activity the log
 Description the ticket's text. A stamp from today shows only its clock, an older one gains its date, and hover gives it
 in full.
 
-Status names below are stored values: `draft` shows in the Drafts group at the top of Ready and `committed` below it. See
+Status names below are stored values: `draft` and `ready-for-review` show in the Tickets tab's In draft, and `committed` in Ready. See
 [Reading lanes and pills](#reading-lanes-and-pills).
 
 | Control | Offered while | What it does |
@@ -352,8 +352,8 @@ chat; the address becomes `#intake/<J>`.
 The chat reads like the Assistant's: your request first, then the product owner's turns, each with its tool calls
 folded, and each open decision docked where it was asked, with Answer in place. Beside the chat are the draft tickets
 the session filed, each linking to its card, the pictures sent in it, and Close intake. Close intake submits the complete draft
-tickets the session filed: with ticket review on, the default, they wait in Ready for review at the top of the Ready
-lane until you press Ready on each. A closed session keeps its chat, and a message resumes it. A session that was stopped
+tickets the session filed: with ticket review on, the default, they wait in the Tickets tab's In draft until you
+press Ready on each. A closed session keeps its chat, and a message resumes it. A session that was stopped
 or failed stays in the list with that outcome as its state: its chat is read only, with no text box, and New chat starts a
 fresh session.
 
@@ -391,7 +391,7 @@ one of the [four causes](#what-a-disabled-control-means). A live control sends a
 | 10 | done today, tokens today | tickets delivered today, and tokens of rows running or ended today, by your browser's date |
 | 10 | waiting in queue | every `committed` ticket, held and blocked ones included |
 | 10 | open incidents | incidents the Assistant has not settled |
-| 11 | Waiting on User | a pill counting everything that waits on you: open decisions (escalated ones apart), draft tickets, filing drafts waiting on an answer, tickets ready for review, and tickets waiting at an approval, at a hook done by you or at a hook that could not run. Rose while anything waits, neutral `· 0` when nothing does, with a red dot while a decision is escalated. A click opens its inbox: the escalated items first, then the rest oldest first, each with its age and one action (Answer, Ready, Review or Accept) that opens its place; the foot links to Questions and to the drafts on the Kanban. The browser tab's title still counts the open decisions alone |
+| 11 | Waiting on User | a pill counting everything that waits on you: open decisions (escalated ones apart), draft tickets, filing drafts waiting on an answer, tickets ready for review, and tickets waiting at an approval, at a hook done by you or at a hook that could not run. Rose while anything waits, neutral `· 0` when nothing does, with a red dot while a decision is escalated. A click opens its inbox: the escalated items first, then the rest oldest first, each with its age and one action (Answer, Ready, Review or Accept) that opens its place; the foot links to Questions and to the drafts on Tickets. The browser tab's title still counts the open decisions alone |
 | 12 | Activity strip | one line under the title row: building and reviewing counts, one chip per job holding a launch slot (job id, role, ticket title, time since it launched) that opens the job on the Agents tab, and at its end a warning flag counting the tickets in progress with no Hephaestus job, which opens the Agents tab |
 | 13 | Tabs, theme | the tabs, then the theme switch (auto, light or dark, kept in the browser) at the tab bar's right, before the filter line. A tab counts what waits there: Questions its open decisions, red with a dot while one is escalated, else rose; Kanban its draft tickets, waiting filing drafts and tickets for review or at Approve the code, rose; Assistant its open incidents, grey. A tab with nothing to count shows no badge, and Intake never does |
 
@@ -452,9 +452,9 @@ A pill is the coloured status word on a chart row, a Tickets table line and the 
 column. Both are computed each time from stored facts, nothing stores which lane a ticket is in, and the two can differ
 on purpose.
 
-![Eight stored cases map to six lanes. draft to Ready, under its Drafts head at the top, pending to Ready, in-progress to Building, in-review to In review. An in-review ticket with the merge-queue mark jumps to Merge queue, because the mark beats the status. reviewed also sits in Merge queue. delivered to Done, abandoned to Abandoned. A separate column gives the pill word read from the same facts.](../figures/running-a-board/status-to-lane.png)
+![Ten stored cases. draft and ready-for-review are on no lane: the Tickets tab holds them in its In draft. committed to Ready, in-progress to Building, in-review to In review. An in-review ticket with the merge-queue mark jumps to Merge queue, because the mark beats the status. reviewed also sits in Merge queue, but a reviewed ticket on a track sits in Done, waiting for its track's merge to main. delivered to Done, abandoned to Abandoned. A separate column gives the pill word read from the same facts.](../figures/running-a-board/status-to-lane.png)
 
-*Follow the fifth row: the mark moves the card to Merge queue while its stored status stays `in-review`.*
+*Follow the sixth row: the mark moves the card to Merge queue while its stored status stays `in-review`.*
 
 The merge-queue mark is the `mergeQueued` flag on the ticket's row, set when a review passes, or when the gates settle
 on a board with no review phase. A repeat review's pill reads `Reviewing (round N)`. Wave cards use their own chips:
@@ -472,7 +472,7 @@ Three readings trip people up.
   [track](../glossary.md#track) and is delivered when the track merges to main. Every other Done card is merged to the
   [main line](../glossary.md#main-line). The word table is in the [Glossary](../glossary.md#status-words).
 
-![The Merge queue lane is an outer box. Inside it, the merge queue view lists candidates that can land, such as #005. Beside the view, still in the lane, sit a queued #006 that is held and cannot land, and a reviewed #A waiting for its release.](../figures/running-a-board/lane-versus-view.png)
+![The Merge queue lane is an outer box. Inside it, the merge queue view lists candidates that can land, such as #005. Beside the view, still in the lane, sit a queued #006 that is held and a queued #007 that waits on a waiver decision; neither can land.](../figures/running-a-board/lane-versus-view.png)
 
 *One name, two sets: a card missing from the view can still sit in the lane.*
 
@@ -504,7 +504,7 @@ A normal day is a loop: file and ready work, answer Questions, glance at notices
 
 Three doors lead to the same draft ticket, and nothing builds until you ready it.
 
-![Intake, a Claude Code session and ticket add all end at a draft ticket, which a filer's submit puts in the Ready for review group. You press Ready on its form, and Hephaestus checks for a numbered Acceptance and a Brief. A ticket that passes reaches the Ready lane. One that fails is refused, and the refusal says what is missing.](../figures/running-a-board/three-doors.png)
+![Intake, a Claude Code session and ticket add all end at a draft ticket, which a filer's submit makes ready-for-review in the Tickets tab's In draft. You press Ready on its form, and Hephaestus checks for a numbered Acceptance and a Brief. A ticket that passes reaches the Ready lane. One that fails is refused, and the refusal says what is missing.](../figures/running-a-board/three-doors.png)
 
 *The gate is the check, not the button: Ready can come back refused.*
 
@@ -514,9 +514,9 @@ Three doors lead to the same draft ticket, and nothing builds until you ready it
 | A Claude Code session, asked to file a ticket | you are at a terminal; the `forge-po` skill runs the filing |
 | `forge ticket add "<title>" --type ticket` | you already know what to write |
 
-Open the ticket from Kanban and press Ready on its form: a ticket without what [`ticket ready`](../cli.md#tickets)
-requires is refused, and the refusal beside the button says what is missing. A filer's submit, `ticket submit` or
-`intake close`, moves only complete draft tickets to Ready for review and leaves the rest in Drafts.
+Open the ticket from the Tickets tab's In draft and press Ready on its form: a ticket without what
+[`ticket ready`](../cli.md#tickets) requires is refused, and the refusal beside the button says what is missing. A
+filer's submit, `ticket submit` or `intake close`, moves only complete draft tickets to ready-for-review and leaves the rest in draft.
 
 ### Answer questions
 

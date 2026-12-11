@@ -55,6 +55,7 @@ import { SessionConfinement }                                             from '
 import { SessionLabelledData }                                            from './SessionLabelledData.ts';
 import { SessionPlaces, type SessionPlace }                               from './SessionPlace.ts';
 import { StoredFileUnreadable }                                           from './StoredFileUnreadable.ts';
+import { TicketGatePipelines }                                            from './TicketGatePipelines.ts';
 import { UnreadableJobFileIncident, type UnreadableJobFile }              from './UnreadableJobFileIncident.ts';
 import { WorkerProfiles }                                                 from './WorkerProfiles.ts';
 import { WorktreeJobs }                                                   from './WorktreeJobs.ts';
@@ -111,7 +112,7 @@ function sessionPlaceOf(snapshotContext: Parameters<typeof PipelineAgentSessions
 
 /** Exactly the approved tools' folders, then the program's own, then the system's: nothing else of the inherited search path. */
 function agentSearchFoldersOf(request: DrivePassRequest, board: Board, job: Readonly<Job>, programPath: string): string[] {
-  const launch = AgentTools.forgeLaunchToolsOf(AgentTools.appliedToolNamingStepsOf(board.appliedPipeline()), {
+  const launch = AgentTools.forgeLaunchToolsOf(TicketGatePipelines.toolNamingStepsOfJobOnBoard(board, job), {
     platformPorts: request.platformPorts, homeDirectory: request.homeDirectory, monitorFolder: request.monitorFolder, rootDirectory: request.workspace.rootDirectory
   });
   for (const refused of launch.refusedTools) request.log({

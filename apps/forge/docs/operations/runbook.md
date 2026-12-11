@@ -305,7 +305,7 @@ forge decide E3 -- "Brief corrected, restarting"
 forge ticket unhold 003
 ```
 
-![ticket unhold only clears the hold, and what follows depends on where the ticket stands. pending: an ordinary candidate. in-progress: a fresh build attempt in the same worktree, with failed passes reset. in-review with a review phase: a new review and no builder. in-review with no review phase, or still queued: it queues to, or returns to, its Airlock. Each still has to pass the Not moving ladder.](../figures/runbook/unhold-outcomes.png)
+![ticket unhold only clears the hold, and what follows depends on where the ticket stands. committed: an ordinary candidate. in-progress: a fresh build attempt in the same worktree, with failed passes reset. in-review with a review phase: a new review and no builder. in-review with no review phase, or still queued: it queues to, or returns to, its Airlock. Each still has to pass the Not moving ladder.](../figures/runbook/unhold-outcomes.png)
 
 *Notice that an `in-review` ticket gets no builder, so any fix must already be committed on the branch.*
 

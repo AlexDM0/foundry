@@ -61,6 +61,7 @@ import { DocumentAgentSessions }          from './DocumentAgentSessions.ts';
 import { jobFolderIn }                    from './HephaestusFiles.ts';
 import { DOCUMENT_AGENT_SNAPSHOT_FOLDER } from './PipelineAgentSessions.ts';
 import { SessionBounds }                  from './SessionBounds.ts';
+import { SessionLabelledData }            from './SessionLabelledData.ts';
 
 const AT = '2026-11-24T12:00:00.000Z';
 
@@ -175,7 +176,7 @@ describe('the profile and the first message', () => {
 
   test('a spec with no version asks for the first write, with the ticket and no head', () => {
     const fixture = sessionFixture(ticketDocumentsFixture('004', []), []);
-    expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, documentAgentJobFixture('004', 'spec'))).toEqual({
+    expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, fixture.trackerDirectory, documentAgentJobFixture('004', 'spec'))).toEqual({
       document:     'spec',
       ticket:       { id: '004', title: 'Show the basket total', body: fixture.board.tickets()[0]?.request ?? '' },
       request:      'write',
@@ -197,13 +198,15 @@ describe('the profile and the first message', () => {
         }],
       },
     ]);
-    const facts = DocumentAgentSessions.documentAgentFactsOf(sessionFixture(record, []).board, documentAgentJobFixture('004', 'plan', { attempt: 2 }));
+    const fixture = sessionFixture(record, []);
+    const facts = DocumentAgentSessions.documentAgentFactsOf(fixture.board, fixture.trackerDirectory, documentAgentJobFixture('004', 'plan', { attempt: 2 }));
     expect(facts).toMatchObject({ request: 'read', head: { versionNumber: 1, text: PLAN_TEXT }, approvedSpec: { versionNumber: 2, text: NEWER_SPEC_TEXT } });
   });
 
   test('a job of another kind has no document agent facts', () => {
     const fixture = sessionFixture(ticketDocumentsFixture('004', []), []);
-    expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, documentAgentJobFixture('004', 'spec', { kind: 'build', role: 'builder' }))).toBeNull();
+    const buildJob = documentAgentJobFixture('004', 'spec', { kind: 'build', role: 'builder' });
+    expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, fixture.trackerDirectory, buildJob)).toBeNull();
   });
 });
 
@@ -317,6 +320,27 @@ describe('the messages', () => {
     await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
     expect(fixture.sentLines()).toHaveLength(1);
     expect(DocumentAgentSessions.opensWithAMessage(fixture.trackerDirectory, fixture.board, job)).toBe(true);
+  });
+
+  test('the message that opens a resumed instance carries the constitution its launch found changed, once, and records it as given', async () => {
+    const job     = documentAgentJobFixture('004', 'spec', { childInstance: 2 });
+    const fixture = sessionFixture(structuredClone(SPEC_WITH_MESSAGES), [job]);
+    launched(fixture, job);
+    const jobFolder = jobFolderIn(fixture.trackerDirectory, job.id);
+    const changedConstitution = '\n\n## The constitution of the board\n\nAlex Example names every total.\n';
+    SessionLabelledData.storeResumeNotice(jobFolder, job.childInstance, changedConstitution);
+
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [], fixture.trackerDirectory, ['J9'], AT);
+    await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: job.id, instance: job.childInstance, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
+    await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
+
+    expect(fixture.sentLines()).toHaveLength(2);
+    expect(fixture.sentLines()[0]).toEndWith(changedConstitution);
+    expect(fixture.sentLines()[1]).not.toContain('Alex Example names every total.');
+    expect(SessionLabelledData.changedSinceGiven(jobFolder, changedConstitution)).toBe(false);
   });
 
   test('a launch note that cannot be read opens the unreadable file\'s incident on the job and retires it: it takes no message and stops', async () => {
@@ -685,10 +709,59 @@ describe('Compact and Clear', () => {
       }, AT);
       fixture.board.startDocumentAgentAfresh('004', 'spec', freshStart, AT);
       expect(fixture.board.jobById(job.id)).toBeUndefined();
-      return DocumentAgentSessions.documentAgentFactsOf(fixture.board, documentAgentJobFixture('004', 'spec', { id: 'J10' }))?.conversation;
+      return DocumentAgentSessions.documentAgentFactsOf(fixture.board, fixture.trackerDirectory, documentAgentJobFixture('004', 'spec', { id: 'J10' }))?.conversation;
     };
     expect(conversationAfter('clear')).toBeNull();
     expect(conversationAfter('compact')).toEqual([{ from: 'person', text: 'Example comment M2' }]);
+  });
+
+  test('an agent that ended with no cause after a Compact gives the next agent no conversation', () => {
+    const record = structuredClone(SPEC_WITH_MESSAGES);
+    const sent = record.sessionRecord.files['spec.md']?.messages[1];
+    if (sent !== undefined) Object.assign(sent, { state: 'sent', deliveryNumber: 1 });
+    const fixture = sessionFixture(record, []);
+    const launchAgent = (): Readonly<Job> => fixture.board.launchJob({
+      kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], parentJobId: null, attempt: 1, target: null
+    }, AT).job;
+    launchAgent();
+    fixture.board.startDocumentAgentAfresh('004', 'spec', 'compact', AT);
+    const stoppedAgent = launchAgent();
+    fixture.board.endJob(stoppedAgent.id, { outcome: 'stopped' }, AT);
+
+    const conversation = DocumentAgentSessions.documentAgentFactsOf(fixture.board, fixture.trackerDirectory, documentAgentJobFixture('004', 'spec', { id: 'J10' }))?.conversation;
+
+    expect(conversation).toBeNull();
+  });
+
+  test('a Compact after a Clear gives the next agent only the messages and proposals of the agents since the Clear', () => {
+    const record = structuredClone(SPEC_WITH_MESSAGES);
+    const specSession = record.sessionRecord.files['spec.md'];
+    const beforeClear = specSession?.messages[1];
+    if (beforeClear !== undefined) Object.assign(beforeClear, { state: 'sent', deliveryNumber: 1 });
+    const fixture = sessionFixture(record, []);
+    const launchAgent = (): Readonly<Job> => fixture.board.launchJob({
+      kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], parentJobId: null, attempt: 1, target: null
+    }, AT).job;
+    const clearedAgent = launchAgent();
+    fixture.board.startDocumentAgentAfresh('004', 'spec', 'clear', AT);
+    const compactedAgent = launchAgent();
+    DocumentAgentSessions.noteLaunch(fixture.trackerDirectory, fixture.board, compactedAgent);
+    fixture.board.artifactSessions().markMessageSent('004', 'spec.md', 'M3', 2, 2);
+    const session = fixture.board.ticketDocuments().documentOf('004', 'spec')?.session;
+    session?.proposals.push(
+      {
+        proposalId: 'P1', jobId: clearedAgent.id, baseNumber: 1, edits: [], summary: 'Before the Clear', state: 'discarded', at: AT
+      },
+      {
+        proposalId: 'P2', jobId: compactedAgent.id, baseNumber: 1, edits: [], summary: 'After the Clear', state: 'discarded', at: AT
+      },
+    );
+    fixture.board.startDocumentAgentAfresh('004', 'spec', 'compact', AT);
+    DocumentAgentSessions.settleEndedSessions(fixture.board, fixture.trackerDirectory, [compactedAgent.id], AT);
+
+    const conversation = DocumentAgentSessions.documentAgentFactsOf(fixture.board, fixture.trackerDirectory, documentAgentJobFixture('004', 'spec', { id: 'J10' }))?.conversation;
+
+    expect(conversation).toEqual([{ from: 'person', text: 'Name the total in the Acceptance.' }, { from: 'agent', text: 'After the Clear' }]);
   });
 
   test('a Compact of one file\'s agent gives the next agent of another file of the same role no conversation', () => {
@@ -702,6 +775,6 @@ describe('Compact and Clear', () => {
     fixture.board.startDocumentAgentAfresh('004', 'spec', 'compact', AT);
     const otherFile = documentAgentJobFixture('004', 'spec', { id: 'J10', fileName: 'notes-example.md' });
     expect(fixture.records.findLast((record) => record.kind === 'job-launched')).toMatchObject({ fields: { fileName: 'spec.md' } });
-    expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, otherFile)?.conversation ?? null).toBeNull();
+    expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, fixture.trackerDirectory, otherFile)?.conversation ?? null).toBeNull();
   });
 });

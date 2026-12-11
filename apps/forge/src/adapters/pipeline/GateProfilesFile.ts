@@ -12,6 +12,7 @@ import type {
 } from '../../domain/tracker-model/@types/GateProfile.ts';
 import type { GateProfilesProblem }  from '../../domain/tracker-model/@types/GateProfilesProblem.ts';
 import type { GateId, PipelineStep } from '../../domain/tracker-model/@types/Pipeline.ts';
+import { GATE_ID_PATTERN }           from '../../domain/tracker-model/constants/GateIdPattern.ts';
 import {
   FIRST_GATE_PROFILE_RUN_NUMBER,
   GATE_CACHE_REPORTS,
@@ -38,7 +39,6 @@ const STEP_KEYS      = ['name', 'run', 'in'] as const;
 const STEP_REQUIRED  = ['name', 'run'] as const;
 
 const PROFILE_RUN_ID_PATTERN = /^P[1-9][0-9]*$/u;
-const GATE_ID_PATTERN        = /^gate-[1-9][0-9]*$/u;
 
 type Mapped<Value> = { value: Value } | { problem: GateProfilesProblem };
 
