@@ -715,6 +715,24 @@ describe('Compact and Clear', () => {
     expect(conversationAfter('compact')).toEqual([{ from: 'person', text: 'Example comment M2' }]);
   });
 
+  test('an agent that ended with no cause after a Compact gives the next agent no conversation', () => {
+    const record = structuredClone(SPEC_WITH_MESSAGES);
+    const sent = record.sessionRecord.files['spec.md']?.messages[1];
+    if (sent !== undefined) Object.assign(sent, { state: 'sent', deliveryNumber: 1 });
+    const fixture = sessionFixture(record, []);
+    const launchAgent = (): Readonly<Job> => fixture.board.launchJob({
+      kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], parentJobId: null, attempt: 1, target: null
+    }, AT).job;
+    launchAgent();
+    fixture.board.startDocumentAgentAfresh('004', 'spec', 'compact', AT);
+    const stoppedAgent = launchAgent();
+    fixture.board.endJob(stoppedAgent.id, { outcome: 'stopped' }, AT);
+
+    const conversation = DocumentAgentSessions.documentAgentFactsOf(fixture.board, fixture.trackerDirectory, documentAgentJobFixture('004', 'spec', { id: 'J10' }))?.conversation;
+
+    expect(conversation).toBeNull();
+  });
+
   test('a Compact after a Clear gives the next agent only the messages and proposals of the agents since the Clear', () => {
     const record = structuredClone(SPEC_WITH_MESSAGES);
     const specSession = record.sessionRecord.files['spec.md'];

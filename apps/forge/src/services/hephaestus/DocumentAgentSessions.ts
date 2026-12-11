@@ -222,15 +222,21 @@ function documentAgentFactsOf(board: Board, trackerDirectory: string, job: Reado
   };
 }
 
-/** The earlier agents of the same role and file on the ticket, in launch order, each with the cause its end named; `null` while it runs. */
-function earlierAgentsOf(board: Board, job: Readonly<Job>): { jobId: string; endCause: string | null }[] {
-  const agents: { jobId: string; endCause: string | null }[] = [];
+interface EarlierAgent {
+  jobId:    string;
+  hasEnded: boolean;
+  endCause: string | null;
+}
+
+/** The earlier agents of the same role and file on the ticket, in launch order, each with whether it ended and the cause its end named. */
+function earlierAgentsOf(board: Board, job: Readonly<Job>): EarlierAgent[] {
+  const agents: EarlierAgent[] = [];
   for (const record of board.logRecordsSoFar()) {
     if (record.kind === 'job-launched' && record.jobId !== job.id && record.fields.kind === job.kind && record.fields.role === job.role
-      && record.fields.ticketIds[0] === job.ticketIds[0] && record.fields.fileName === job.fileName) agents.push({ jobId: record.jobId, endCause: null });
+      && record.fields.ticketIds[0] === job.ticketIds[0] && record.fields.fileName === job.fileName) agents.push({ jobId: record.jobId, hasEnded: false, endCause: null });
     if (record.kind !== 'job-ended') continue;
     const ended = agents.find((agent) => agent.jobId === record.jobId);
-    if (ended !== undefined) ended.endCause = record.fields.cause ?? null;
+    if (ended !== undefined) Object.assign(ended, { hasEnded: true, endCause: record.fields.cause ?? null });
   }
   return agents;
 }
@@ -241,7 +247,7 @@ function earlierAgentsOf(board: Board, job: Readonly<Job>): { jobId: string; end
  */
 function conversationAfterCompactOf(board: Board, trackerDirectory: string, job: Readonly<Job>, session: Readonly<ArtifactSessionOfFile>): ConversationLine[] | null {
   const earlierAgents = earlierAgentsOf(board, job);
-  const newestEnded = earlierAgents.findLast((agent) => agent.endCause !== null);
+  const newestEnded = earlierAgents.findLast((agent) => agent.hasEnded);
   if (newestEnded?.endCause !== FRESH_START_CAUSES.compact) return null;
   const newestClearIndex = earlierAgents.findLastIndex((agent) => agent.endCause === FRESH_START_CAUSES.clear);
   if (newestClearIndex === -1) return conversationOf(session, { deliveryBase: 0, jobIds: null });
