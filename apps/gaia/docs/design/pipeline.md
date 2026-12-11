@@ -1585,3 +1585,17 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
 - **The ticket's form at a hook wait keeps forge's display state on its state pill and card** ("Awaiting merge" for a reviewed ticket
   whose hook after Approve the code said no), where the artifacts page heads the same ticket "Waiting on you": the form shows the ticket's
   state, and its "Hooks" block says "Waiting here" at the hook point; no artboard draws the form.
+- **The editor's agent panel keeps a short conversation at its foot,** over the composer, newest last, where ED3, ED7 and the spec
+  editor's artboards start it at the panel's top: the panel opens at the conversation's end, as every chat of the board does.
+- **The agent's proposed edit stands on its line in Preview as well as in the panel,** with "Discard", "Edit first" and "Apply", where
+  ED7 draws it in the panel only: the spec editor's artboard 4 draws the proposal on its anchor, and one editor draws it alike for
+  every file.
+- **The Questions view lists each open question as its whole card,** its options and "Or answer in your own words" in place, where the
+  questions board draws a short card (the question, who asked, the option letters and "Open beside the board"): User can answer
+  from the list, and the question panel beside it adds the background.
+- **The question panel is the library's side panel over the board's right edge,** with its reading tabs as the library's tabs, where the
+  questions board draws it as the page's middle and right column with the tabs as a segmented control: every panel beside the board is
+  one part, and the tabs switch what the column shows, as the board's tabs do.
+- **The fleet's screens follow `screens.md` where the version 2 artboards differ:** no Flint's brain in Gaia (Flint is per forge),
+  Hephaestus named where the artboards say Overseer, no code column on Forges, and the switches and checkboxes graphite and the count
+  pills edged (decision 98).
