@@ -1357,7 +1357,6 @@ export function boardPartScreenMarkupOf(screen: BoardPartScreen, theme: ScreenTh
   return screenMarkupOf(storefrontInPlace, theme, screen.board);
 }
 
-
 export function boardPartScreenDocumentOf(screen: BoardPartScreen, theme: ScreenTheme): string {
   return documentAround(`${screen.title}, ${theme}`, theme, `<div id="gaia-root">${boardPartScreenMarkupOf(screen, theme)}</div>\n${SLIDE_SIDE_PANELS_IN_SCRIPT}`);
 }
