@@ -4343,3 +4343,8 @@ here: the package, the question, the options, the reading built, and why.
   base of the first agent launched since User's newest Clear, and the proposals of the agents since that Clear. Where that
   first agent's launch file cannot be read, its successor is given the proposals and no message, rather than a message from
   before the Clear, which User's Clear took away.
+- **A held write beside a board document is logged (L-B, item 9).** Options: log nothing, as 8.A read it; log the hold and the
+  discard. Built: `pipeline-document-edit-held` on the job, naming the document as a command names it, logged by
+  `PipelineDraftMoves` for each held write, a later one replacing it logging again. Why: the audit trail wants every write of a
+  board document and its fate, and an apply already logs `pipeline-draft-changed`. The discard's record needs a move of
+  `Board.ts`, L-A's file this round: `lines/L-B-to-L-A.md`.

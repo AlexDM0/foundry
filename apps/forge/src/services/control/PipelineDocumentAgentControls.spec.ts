@@ -128,6 +128,21 @@ describe('the agent\'s writes', () => {
     expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-document-agent-proposal', move: 'apply' }))).toEqual({ reason: 'no-proposed-document-edit', jobId: 'J1' });
   });
 
+  test('each held write is logged with the job and the document, and a write that lands at once logs none', () => {
+    const board = boardWithAnAgentBesideTheConstitution('ask-first');
+
+    applied(board, agentWrite('# A first try\n'));
+    applied(board, agentWrite(PROPOSED_TEXT));
+
+    const heldRecords = board.logRecordsSoFar().filter((record) => record.kind === 'pipeline-document-edit-held');
+    expect(heldRecords).toEqual([0, 1].map(() => ({
+      at: CHANGED_AT, kind: 'pipeline-document-edit-held', jobId: 'J1', fields: { document: 'constitution' }
+    })));
+    const autoApplied = boardWithAnAgentBesideTheConstitution('auto-apply');
+    applied(autoApplied, agentWrite(PROPOSED_TEXT));
+    expect(autoApplied.logRecordsSoFar().some((record) => record.kind === 'pipeline-document-edit-held')).toBe(false);
+  });
+
   test('a discard drops the proposed edit and changes nothing', () => {
     const board = boardWithAnAgentBesideTheConstitution('ask-first');
     applied(board, agentWrite(PROPOSED_TEXT));
