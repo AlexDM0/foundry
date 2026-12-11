@@ -1,5 +1,5 @@
 /**
- * The three relayed streams of a forge's board: its events, a job's stream and a profile run's stream. Each follows the forge's stream from the
+ * The two relayed streams of a forge's board: its events and a job's stream. Each follows the forge's stream from the
  * page's `Last-Event-ID` and `after` and hands every event to `BoardStreams`, mapped by its kind; an event that does not ingest is dropped, never
  * forwarded raw.
  */
@@ -64,13 +64,6 @@ function jobStreamEventMappingOf(event: ForgeStreamEvent): RelayedEventMapping {
   return DROPPED_WHOLE;
 }
 
-function profileStreamEventMappingOf(event: ForgeStreamEvent): RelayedEventMapping {
-  const parsing = JsonValueUtil.parsedValueOf(event.data);
-  if (parsing === null || event.eventName !== 'line') return DROPPED_WHOLE;
-  const line = CONVERSATION_INGESTION.profileLineOf(parsing.parsed);
-  return line.line === null ? droppedFor(line.reason) : relayedAs(event, BoardDocumentMapUtil.profileLineDocumentOf(line.line));
-}
-
 function withAfter(path: string, after: string | null): string {
   return after === null ? path : `${path}?${new URLSearchParams({ [AFTER_QUERY_PARAMETER]: after }).toString()}`;
 }
@@ -106,14 +99,5 @@ export function jobStreamAnswerFor(request: Request, trackerId: string, jobId: s
     forgeStreamPath: forgeEndpointPathOf('jobStream', SUPPORTED_FORGE_VERSION, { jobId }),
     follow:          (access, after, lastEventId, onEvent) => forgeClient.followJobStream(access, jobId, after, lastEventId, onEvent),
     mapEvent:        jobStreamEventMappingOf,
-  });
-}
-
-export function profileStreamAnswerFor(request: Request, trackerId: string, profileRunId: string, sources: BoardStreamRouteSources): Promise<Response> {
-  const { forgeClient } = sources.forgeAccess;
-  return relayedStreamAnswerFor(request, trackerId, sources, {
-    forgeStreamPath: forgeEndpointPathOf('profileStream', SUPPORTED_FORGE_VERSION, { profileRunId }),
-    follow:          (access, after, lastEventId, onEvent) => forgeClient.followProfileStream(access, profileRunId, after, lastEventId, onEvent),
-    mapEvent:        profileStreamEventMappingOf,
   });
 }

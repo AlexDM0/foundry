@@ -16,6 +16,8 @@ import {
 import packageManifest from '../package.json' with { type: 'json' };
 
 import type { FleetDocument }                                                                        from '../page/@types/FleetDocument.ts';
+import { createFolderOpener }                                                                        from './adapters/folder-opener/FolderOpener.ts';
+import { recordedFolderOpenerRun }                                                                   from './adapters/folder-opener/testing/RecordedFolderOpener.ts';
 import { createForgeProgram }                                                                        from './adapters/forge-program/ForgeProgram.ts';
 import { EXAMPLE_FORGE_PROGRAM_PATH, RECORDING_NAME_OF_FORGE_PROGRAM_STAGE, type ForgeProgramStage } from './adapters/forge-program/testing/RecordedForgeProgram.ts';
 import { RegistryFile, registryFilePathIn }                                                          from './adapters/forge-registry/RegistryFile.ts';
@@ -308,6 +310,7 @@ async function startGaia(): Promise<RunningGaia> {
     diagramFrameFiles:  () => Promise.resolve({ verdict: 'unbuildable', failure: 'the flow reads no page file' }),
     artifactFrameFiles: () => Promise.resolve({ verdict: 'unbuildable', failure: 'the flow reads no page file' }),
     carryCommand:       (command) => (isGaiaUpdateCommand(command) ? Promise.resolve({ verdict: 'not-supported' }) : forgeControl.carry(command)),
+    openFolder:         createFolderOpener({ processRun: recordedFolderOpenerRun('opened') }),
     forgeAccessSources: {
       readRegistry, readings: watch.readings, presenceReadingAfterNow: watch.presenceReadingAfterNow, forgeClient
     },

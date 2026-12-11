@@ -1279,10 +1279,9 @@ export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, the
   const approvalPainted = screen.codeApproval === undefined ? null : paintedCodeApprovalOf(screen.codeApproval, screen.diffIsOpen ?? false);
   const painted: PaintedTicketArtifacts = approvalPainted === null && screen.approval === undefined
     ? {
-      artifacts:     screen.hookWait === undefined ? ticketArtifactsOf(screen.fixture) : hookWaitArtifacts(screen.hookWait),
-      storages:      ARTIFACT_STORAGES_FIXTURE,
-      fileText:      MARKDOWN_ARTIFACT_TEXT,
-      folderIsShown: false,
+      artifacts: screen.hookWait === undefined ? ticketArtifactsOf(screen.fixture) : hookWaitArtifacts(screen.hookWait),
+      storages:  ARTIFACT_STORAGES_FIXTURE,
+      fileText:  MARKDOWN_ARTIFACT_TEXT,
     }
     : { ...(approvalPainted ?? paintedTicketApprovalOf(screen.approval ?? 'waiting')), storages: ARTIFACT_STORAGES_FIXTURE };
   const ticket = screenTicketOf(screen);

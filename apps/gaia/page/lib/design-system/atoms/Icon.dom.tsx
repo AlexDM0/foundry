@@ -37,6 +37,7 @@ describe('the icon', () => {
       'caret-down',
       'chevron-down',
       'chevron-up',
+      'chevron-right',
       'check',
       'plus',
       'exclamation-triangle',

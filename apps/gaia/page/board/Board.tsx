@@ -12,7 +12,6 @@ import { BoardCommandClient }     from './api/BoardCommandClient.ts';
 import { BoardEventStreamClient } from './api/BoardEventStreamClient.ts';
 import { BoardReadClient }        from './api/BoardReadClient.ts';
 import { PictureUploadClient }    from './api/PictureUploadClient.ts';
-import { ProfileStreamClient }    from './api/ProfileStreamClient.ts';
 import { TicketArtifactsClient }  from './api/TicketArtifactsClient.ts';
 import { TranscriptStreamClient } from './api/TranscriptStreamClient.ts';
 import { BROWSER_STORAGE_AREAS }  from './preferences/PreferenceStore.ts';
@@ -60,7 +59,6 @@ export function browserBoardServicesOf(trackerId: string, { goTo, sessionWasLost
     readBoard:             BoardReadClient.create(trackerId).read,
     openEventStream:       (handlers) => BoardEventStreamClient.open(trackerId, handlers, eventStreamSurroundings),
     followTranscript:      (jobId, handlers, options) => TranscriptStreamClient.follow(trackerId, jobId, handlers, { after: options?.after ?? null }),
-    followProfileLog:      (profileRunId, onLines) => ProfileStreamClient.follow(trackerId, profileRunId, { onLines }).close,
     storage:               BROWSER_STORAGE_AREAS.local,
     now:                   () => new Date(),
     questionNotifier:      QuestionAlerts.browserQuestionNotifier(),

@@ -5,7 +5,7 @@
  */
 export type IconName =
   | 'hammer' | 'magnifier' | 'inbox' | 'lifebuoy' | 'flow' | 'merge' | 'cycle' | 'document' | 'dot' | 'paper-plane' | 'narrowing-lines'
-  | 'arrow-out-of-square' | 'caret-down' | 'chevron-down' | 'chevron-up' | 'check' | 'plus' | 'exclamation-triangle' | 'stopwatch'
+  | 'arrow-out-of-square' | 'caret-down' | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'check' | 'plus' | 'exclamation-triangle' | 'stopwatch'
   | 'spark' | 'person' | 'terminal' | 'grip' | 'pencil';
 
 /** The path data of each drawing, one `path` per entry. */
@@ -42,6 +42,7 @@ export const ICON_PATHS: Readonly<Record<IconName, readonly string[]>> = Object.
   'caret-down':           ['M4.5 6.5h7L8 10.5Z'],
   'chevron-down':         ['M4 6l4 4l4-4'],
   'chevron-up':           ['M4 10l4-4l4 4'],
+  'chevron-right':        ['M6 4l4 4l-4 4'],
   check:                  ['M2.67 8.67L6.67 12L13.33 4'],
   plus:                   ['M8 3v10 M3 8h10'],
   'exclamation-triangle': ['M8 2.5l6 11H2z', 'M8 6.5v3.5 M8 11.6v0.4'],

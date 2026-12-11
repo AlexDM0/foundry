@@ -21,6 +21,7 @@ const ICON_NAMES: readonly IconName[] = [
   'caret-down',
   'chevron-down',
   'chevron-up',
+  'chevron-right',
   'check',
   'plus',
   'exclamation-triangle',

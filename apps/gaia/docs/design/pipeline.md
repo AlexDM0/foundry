@@ -1491,8 +1491,6 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   refuses one problem at a time in one sentence.
 - **A ticket standing at a hook point while its hooks run is headed by its hooks' names over the hook point's phase,** "Architecture
   check, Post to #storefront" over "Build phase", and one done on the main line by "Done on main" with no phase; no artboard draws either.
-- **"Show the ticket's folder" in place of "Open the ticket's folder" shows the folder's path under the alert,** since Gaia has no way
-  yet to open a folder in Finder; the control takes the specification's label when it can.
 - **A markdown artifact opens read only, drawn from its text in a sandboxed frame,** as a ticket's description is; the editor that edits and
   signs off a ticket's artifact (ED3) comes with the markdown editor's later stages.
 - **"Run <hook> again" asks why, as "Move past <hook>" does,** where TK8 draws a plain button that starts the hook at once: forge keeps
@@ -1554,8 +1552,6 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
 - **"Forge settings" is the last item of "More for this pipeline",** under a line after the earlier versions, a place no artboard draws:
   the forge's settings (the agent, its program and its tools, and the billing the setup asks "can be changed later") had their one
   standing entry in the flow the pipeline page replaced, and the menu is where the page keeps what is reached now and then.
-- **"Help" in the brand bar is a disclosure with no pressed ring and no `aria-keyshortcuts`:** it says `aria-expanded`, and the library's
-  button, which draws the pressed ring for a toggle only, takes no key shortcut; the panel shows it is open, and lists the key "?" itself.
 - **A prepare step whose newest run could not run says so, "Could not run last time",** under its typical time in the Gates panel, a
   state no artboard draws: forge tells a step that could not run (no shell, no command, a signal) from one that failed, and it is never
   red.
@@ -1565,6 +1561,8 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   `forge/constitution.md` already exists on the main line…", with no title of Gaia's over it (rule 4, decision 45); a commit forge
   refused later reads "Not applied:" with its reason. The box stands under the facts it is about, not against the footer, and the facts
   are the library's fact table, not SU6's bordered card.
+- **"Help" in the brand bar is a disclosure with no pressed ring:** it says `aria-expanded` and names its key, `aria-keyshortcuts="?"`; the
+  library's button draws the pressed ring for a toggle only, and the panel shows it is open.
 - **The setup's Constitution offers no "Ask first" | "Auto-apply":** forge refuses the agent beside a document while a setup is open, and
   the setup's agent writes its draft itself; the panel is the setup's.
 - **A comment is made on a selection in Preview and in Split's preview, not in Code,** and the setup's composer names it "Comment on line
@@ -1575,8 +1573,6 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   there is nothing to open. A row, a gate and a finding are links.
 - **A launch forge refused shows "Not launched" with forge's reason under the step's title on every step the agent works at,** with the
   way to fix it and "Look again", beside the panel's "Failed".
-- **"Open" on a row of a ticket's artifacts has no trailing chevron,** where the artboards draw "Open ›": the library's `Icon` holds no
-  right-pointing chevron, and a glyph of the board's own would be a second icon set beside the library's.
 - **"Move past <hook>" is a ghost button, not underlined link text,** where TK8 draws a link: it opens the "Why" row in place and sends a
   command, so it is a button, as every move by hand on the board is.
 - **"Being brought up to date" takes the accent tone of a ticket under way,** where TK10 draws a neutral tag: the ticket's state pill reads

@@ -98,7 +98,6 @@ function fakeBoardOf(trackerId: string = FIXTURE_TRACKER_ID, flintHandles: (Flin
         };
       },
       followTranscript: () => ({ close: () => undefined }),
-      followProfileLog: () => () => undefined,
       storage:          () => ({
         getItem:    (key) => storage.get(key) ?? null,
         setItem:    (key, value) => storage.set(key, value),

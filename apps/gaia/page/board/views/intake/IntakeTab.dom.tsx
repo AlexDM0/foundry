@@ -40,7 +40,6 @@ function servicesOf(followTranscript: BoardServices['followTranscript'], answerR
     readBoard:           () => new Promise((resolve) => answerRead((board) => resolve({ verdict: 'read', board }))),
     openEventStream:     () => ({ close: () => undefined }),
     followTranscript,
-    followProfileLog:    () => () => undefined,
     storage:             () => ({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined }),
     now:                 () => FIXTURE_NOW,
     questionNotifier:    {
