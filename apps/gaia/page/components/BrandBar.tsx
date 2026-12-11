@@ -166,7 +166,16 @@ export function BrandBar({
       {updateButton === null ? null : <UpdateButton updateButton={updateButton} />}
       {helpButton === null
         ? null
-        : <Button label="Help" leading={<HelpGlyph />} compact expanded={helpButton.isExpanded} onPress={helpButton.onPress} />}
+        : (
+          <Button
+            label="Help"
+            leading={<HelpGlyph />}
+            compact
+            keyShortcuts="?"
+            expanded={helpButton.isExpanded}
+            onPress={helpButton.onPress}
+          />
+        )}
       {themeButton === null ? null : <ThemeCycleButton {...themeButton} accessibleName={themeButtonNameOf(themeButton.choice)} />}
       {menu === null ? null : <GaiaMenu menu={menu} />}
     </header>

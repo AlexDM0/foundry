@@ -99,9 +99,11 @@ describe('a ticket\'s artifacts', () => {
     expect(rowNamed('security-report.md').textContent).toContain('Version 5e6f · Security scan, today 08:58');
   });
 
-  test('opens a markdown file in the editor and previews an HTML one, and folds out a file\'s earlier versions', async () => {
+  test('opens a markdown file in the editor and previews an HTML one, each with a chevron after it, and folds out a file\'s earlier versions', async () => {
     await renderArtifacts('building');
-    expect(within(rowNamed('spec.md')).getByRole('link', { name: 'Open spec.md' }).getAttribute('href')).toBe('#forge/example-tracker/documents/ticket/142/file/spec.md');
+    const open = within(rowNamed('spec.md')).getByRole('link', { name: 'Open spec.md' });
+    expect(open.getAttribute('href')).toBe('#forge/example-tracker/documents/ticket/142/file/spec.md');
+    expect(open.querySelector('svg')?.getAttribute('data-icon')).toBe('chevron-right');
     expect(within(rowNamed('illustration-retry-flow.html')).getByRole('link', { name: 'Preview illustration-retry-flow.html' })).toBeDefined();
     await clickSettled(within(rowNamed('spec.md')).getByRole('button', { name: '2 earlier versions' }));
     const earlier = screen.getByRole('list', { name: 'Earlier versions of spec.md' });

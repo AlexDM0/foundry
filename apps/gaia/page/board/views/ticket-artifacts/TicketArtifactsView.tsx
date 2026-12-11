@@ -18,6 +18,7 @@ import type { BoardTicketApprovalDocument, BoardTicketCodeApprovalDocument, Boar
 import type { GaiaArtifactStoragesDocument, GaiaTicketArtifactsDocument }                         from '../../../@types/board/TicketArtifactsDocuments.ts';
 import {
   Button,
+  Icon,
   StatePill,
   Tag,
   Text
@@ -234,7 +235,18 @@ function ArtifactRow({ row }: { readonly row: ArtifactRowModel }) {
       <td className="board-artifacts-delivered"><DeliveredCellView row={row} /></td>
       <td className="board-artifacts-sign-off"><SignOffCellView row={row} /></td>
       <td className="board-artifacts-action">
-        {row.open === null ? null : <Button label={row.open.label} accessibleName={row.open.accessibleName} emphasis="ghost" compact href={hrefOf(row.open.route)} />}
+        {row.open === null
+          ? null
+          : (
+            <Button
+              label={row.open.label}
+              accessibleName={row.open.accessibleName}
+              emphasis="ghost"
+              compact
+              trailing={<Icon name="chevron-right" label={null} />}
+              href={hrefOf(row.open.route)}
+            />
+          )}
       </td>
     </tr>
   );
