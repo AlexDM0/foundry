@@ -15,19 +15,20 @@ import {
   test
 } from 'bun:test';
 
-import type { DraftEdit, HookFields }                        from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { PipelineDefinitionUtil }                            from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { jobFolderIn }                                       from '../../src/services/hephaestus/HephaestusFiles.ts';
-import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
-import { fakeResultLine, fakeStartedLine }                   from '../../src/testing/FakeAgentAdapter.ts';
-import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
-import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
-import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
-import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
-import { waitUntil }                                         from '../../src/testing/WaitUntil.ts';
-import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
-import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
-import { storedTicketStateTextIn }                           from '../testing/StoredTicketState.ts';
+import type { DraftEdit, HookFields }                               from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { PipelineDefinitionUtil }                                   from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { jobFolderIn }                                              from '../../src/services/hephaestus/HephaestusFiles.ts';
+import { requireWorkspace }                                         from '../../src/services/tracker/Workspace.ts';
+import { fakeResultLine, fakeStartedLine }                          from '../../src/testing/FakeAgentAdapter.ts';
+import { nativePlatformPorts }                                      from '../../src/testing/NativePlatformPorts.ts';
+import { useRecordedGit }                                           from '../../src/testing/RecordedGit.ts';
+import { RECORDED_FLOW_HOOK_INSTRUCTIONS, RECORDED_FLOW_MAIN_LINE } from '../../src/testing/RecordedGitFlow.ts';
+import { useRecordedTalosStages }                                   from '../../src/testing/RecordedTalosStages.ts';
+import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }        from '../../src/testing/ToolGuard.ts';
+import { waitUntil }                                                from '../../src/testing/WaitUntil.ts';
+import { createBuildJobDrive }                                      from '../testing/BuildJobDrive.ts';
+import { fileReadyTicket }                                          from '../testing/ReadyTicketFiling.ts';
+import { storedTicketStateTextIn }                                  from '../testing/StoredTicketState.ts';
 
 /** The last word of a script hook's command is its line's key: the recorded Talos ends the line as the spec scripted that word. */
 const FIRST_CHECK_WORD = 'first-check';
@@ -173,8 +174,9 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s hooks end to end'
     await drive.passUntil(drivePass, () => ticketStatus() === 'delivered', 'the ticket delivered past the agent hook');
     expect(hookRunEndings('hook-1')).toEqual(['said-yes']);
     const hookLaunch = buildCase.launchRequests.find((request) => (request.reportSchema as { title?: string } | null)?.title === 'hook agent report');
-    expect(hookLaunch?.firstMessage).toContain('Say yes when the roles sheet names every role.');
+    expect(recordedGit.flowCalls()).toContainEqual(['show', `${RECORDED_FLOW_MAIN_LINE}:${RECORDED_FLOW_HOOK_INSTRUCTIONS.path}`]);
     expect(hookLaunch?.workingDirectory).toMatch(/\/\.forge-worktrees\/sessions\/J2$/u);
-    expect(Object.keys(hookLaunch?.environment ?? {}).filter((name) => /SECRET|TOKEN|KEY/u.test(name))).toEqual([]);
+    const [hookRunId] = hookRunIdsOf('hook-1');
+    expect(world.launchOf(jobFolderIn(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory, String(hookRunId)), 1)?.environmentFromTalos).toEqual({});
   });
 });

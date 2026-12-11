@@ -885,10 +885,12 @@ const FOLDER_FIXED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
   { gitArguments: ['merge', '--ff-only', '--quiet', FIXED_TIP], nextStage: 'folder fixed branch landed' },
 ]);
 
-/** An agent hook's launch, and the update that names it, read its instructions at the main line's tip: their blob, then their text. */
+/** An agent hook's launch, and the update that names it, read its instructions at the main line: their blob, then their text. */
 const HOOK_INSTRUCTIONS_READS = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
   ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${RECORDED_FLOW_HOOK_INSTRUCTIONS.path}`],
   ['show', `${MAIN_TIP}:${RECORDED_FLOW_HOOK_INSTRUCTIONS.path}`],
+  ['rev-parse', '--verify', '--quiet', '--end-of-options', `${RECORDED_FLOW_MAIN_LINE}:${RECORDED_FLOW_HOOK_INSTRUCTIONS.path}`],
+  ['show', `${RECORDED_FLOW_MAIN_LINE}:${RECORDED_FLOW_HOOK_INSTRUCTIONS.path}`],
 ]);
 
 /** The ticket's flow on a main line that holds an agent hook's instructions, each stage named for the one it follows on a main line without. */
