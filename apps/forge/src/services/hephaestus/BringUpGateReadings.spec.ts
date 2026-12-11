@@ -31,7 +31,11 @@ const MANIFEST: GateRunManifest = {
   phase:     'review',
   phaseHash: PHASE_HASH,
   prepare:   [],
-  gates:     [{ name: 'Example lint', run: 'bun run lint' }, { name: 'Example tests', run: 'bun test' }, { name: 'Example build', run: 'bun run build' }],
+  gates:     [
+    { name: 'Example lint', run: 'bun run lint', gateId: 'gate-1' },
+    { name: 'Example tests', run: 'bun test', gateId: 'gate-2' },
+    { name: 'Example build', run: 'bun run build', gateId: 'gate-3' },
+  ],
 };
 
 /** A pipeline whose Review gates place one gate, which a run that has not started reads its gates from. */

@@ -61,7 +61,7 @@ function gateRunManifestFileOf(place: GateRunPlace): string {
 /** The steps a run of `phase` runs and the stamp it records, fixed as the run starts. */
 function manifestOf(pipeline: Readonly<AppliedPipeline>, phase: GatePhase): GateRunManifest {
   const stamp = AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
-  return { ...stamp, prepare: AppliedPipelineUtil.prepareStepsOf(pipeline), gates: AppliedPipelineUtil.gatesOfPhase(pipeline, phase) };
+  return { ...stamp, prepare: AppliedPipelineUtil.prepareStepsOf(pipeline), gates: AppliedPipelineUtil.identifiedGatesOfPhase(pipeline, phase) };
 }
 
 /**
@@ -104,6 +104,7 @@ function gateStepsOf(manifest: Readonly<GateRunManifest>, place: GateRunPlace): 
     kind:        'gate',
     name:        gate.name,
     stepName:    gate.name,
+    gateId:      gate.gateId,
     line:        gate.run,
     folder:      `${place.folderPrefix}${GATE_CHILD_FOLDER_PREFIX}${index + 1}${suffix}`,
     in:          gate.in ?? null,

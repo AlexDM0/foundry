@@ -393,7 +393,7 @@ details table{border-radius:8px}
   <li><b>A proposal on the workflow is marked as one.</b> Gates, phases, hooks and approvals are the workflow.</li>
 </ul>
 <div class="tablewrap"><table><thead><tr><th>Element</th><th>Its version</th><th>State</th></tr></thead><tbody>
-<tr><td>The pipeline</td><td><code>PipelineUtil.contentHashOf</code></td><td>Computed; kept nowhere per job: G3</td></tr>
+<tr><td>The pipeline</td><td><code>PipelineDefinitionUtil.contentHashOf</code></td><td>Computed; kept nowhere per job: G3</td></tr>
 <tr><td>An instruction file: a brief, the constitution</td><td>The hash in <code>instructions-&lt;n&gt;.json</code></td><td>Recorded per launch; the content is not kept: G3</td></tr>
 <tr><td>The constitution on the main line</td><td>Its commit</td><td>Recorded on <code>pipeline-applied</code></td></tr>
 <tr><td>A gate phase</td><td>The phase hash on a row's green</td><td>Recorded</td></tr>
@@ -662,7 +662,7 @@ const SOURCES = [
   "foundry: <code>apps/forge/src/services/hephaestus/EndedJobTokens.ts</code>, <code>apps/forge/src/services/lifecycle/TokenCrediting.ts</code>, <code>apps/forge/src/lib/talos/EventLog.ts</code>, <code>apps/forge/src/lib/agent-launch/AgentSessionEvent.ts</code>, <code>apps/forge/src/lib/claude-code/ClaudeStreamMapper.ts</code>",
   "foundry: <code>apps/forge/src/services/hephaestus/</code> (JobLaunch, RedHandoff, InstructionFiles, LaunchSettings, PipelineAgentSessions)",
   "foundry: <code>apps/forge/src/services/lifecycle/</code> (GateLineRun, GateRun, Customs), <code>apps/forge/src/services/hephaestus/</code> (GateRunSlots, GateProfiling, PipelineChecking, Airlocks)",
-  "foundry: <code>apps/forge/src/lib/tracker-model/</code> (Pipeline, PipelineUtil, Job, Ticket, ReviewStatistics, ReviewRecordVocabulary)",
+  "foundry: <code>apps/forge/src/domain/tracker-model/</code> (Pipeline, PipelineDefinitionUtil, Job, Ticket, ReviewStatistics, ReviewRecordVocabulary)",
   "foundry: <code>apps/forge/src/adapters/tickets/CommittedContentFile.ts</code>, <code>apps/forge/docs/cli.md</code> (the kept content, the pictures)",
   "foundry: <code>apps/forge/src/services/store/BoardStore.ts</code>, <code>apps/forge/architecture/StoreBoundary.spec.ts</code>, <code>apps/forge/architecture/AgentBoundary.spec.ts</code>, <code>packages/forge-contracts/constants/ForgeSystemVersions.ts</code>",
   "foundry: <code>docs/monorepo/hephaestus-talos.md</code>, decisions 16, 24, 32 and 36, and section 4 (the store and the contract)",

@@ -110,7 +110,7 @@ handed over from the job's folder, matched against the step's Delivers by code.
 
 ## Four things to read separately
 
-![Four parallel tracks for one ticket on one time axis: status, hold, the row mergeQueued mark and jobs. The status stays in-review through a stopped review, a hold, a second review job, the merge queue and the merge job. While the ticket is held or queued no job exists, and only the landing moves the status to delivered.](../figures/ticket-lifecycle/four-axes.png)
+![Four parallel tracks for one ticket on one time axis: status, hold, the row mergeQueued mark and jobs. The status goes from committed to in-progress, then stays in-review through a stopped review, a hold, a second review job, the merge queue and the merge job. While the ticket is held or queued no job exists, and only the landing moves the status to delivered.](../figures/ticket-lifecycle/four-axes.png)
 
 *One status bar spans a stopped job, a hold, a queue wait and a merge: the status alone says little about what is
 happening.*
@@ -178,7 +178,7 @@ with the status unchanged.
 
 Each variant keeps the main path and changes one part: a skipped step, a different ending, or a wait.
 
-![Five strips of Build, Review, Queue, Airlock and an ending, the main path ending delivered. The four variants are no review phase, which skips Review; a group ticket, which lands on its group branch and rests on reviewed; a release ticket, built on the group branch, which delivers its whole bundle; and a question to User, which pauses the job in waiting-for-answer until the answer returns it. Each changes one part and keeps the rest.](../figures/ticket-lifecycle/variants.png)
+![Five strips of Build, Review, Queue, Airlock and an ending, the main path ending delivered. The four variants are no review phase, which skips Review; a track ticket, which lands on its track branch and rests on reviewed, letting the track go on; a merge-to-main ticket, which takes the main line in by a line merge, is always reviewed and delivers the track's tickets with its own landing; and a question to User, which pauses the job in waiting-for-answer until the answer returns it. Each changes one part and keeps the rest.](../figures/ticket-lifecycle/variants.png)
 
 *Read each strip against the main path at the top: the outlined or dashed boxes are what differs.*
 

@@ -14,7 +14,6 @@ import type {
   GateCacheReport,
   GateCacheReportOfGate,
   GateOutcome,
-  PipelineStepKind,
   PipelineStepRun
 } from '../../domain/tracker-model/@types/Job.ts';
 import type { PipelineGate, PipelineStep }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -241,12 +240,12 @@ const END_REASONS_OF_NO_RUN: ReadonlySet<GateProcessRun['endReason']> = new Set(
  * its bound; none for a line that never ran.
  */
 function stepRunsWithOutcome(
-  stepKind: PipelineStepKind, stepName: string, run: Pick<GateProcessRun, 'endReason' | 'runMilliseconds'>, outcome: GateOutcome,
+  step: Pick<PipelineStepRun, 'stepKind' | 'stepName' | 'gateId'>, run: Pick<GateProcessRun, 'endReason' | 'runMilliseconds'>, outcome: GateOutcome,
 ): PipelineStepRun[] {
   if (END_REASONS_OF_NO_RUN.has(run.endReason)) return [];
   const ending = run.endReason === 'time-bound' ? 'time-bound' : outcome;
   return [{
-    stepKind, stepName, runMilliseconds: run.runMilliseconds, ending
+    stepKind: step.stepKind, stepName: step.stepName, ...(step.gateId === undefined ? {} : { gateId: step.gateId }), runMilliseconds: run.runMilliseconds, ending
   }];
 }
 
@@ -397,13 +396,13 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
       ...listeners,
     });
     if (lineRanPastTheStop(run)) {
-      stepRuns.push(...stepRunsWithOutcome('prepare', step.name, run, 'cannot-run'));
+      stepRuns.push(...stepRunsWithOutcome({ stepKind: 'prepare', stepName: step.name }, run, 'cannot-run'));
       return {
         outcome: 'cannot-run', gate: step.name, output: run.output, gatesRun: [], cacheReports: [], stepRuns
       };
     }
     const failureOutput = prepareFailureOutputOf(shellLine, run, request.directory);
-    stepRuns.push(...stepRunsWithOutcome('prepare', step.name, run, prepareOutcomeOf(shellLine, run, failureOutput)));
+    stepRuns.push(...stepRunsWithOutcome({ stepKind: 'prepare', stepName: step.name }, run, prepareOutcomeOf(shellLine, run, failureOutput)));
     if (failureOutput !== null) return {
       outcome: 'setup-failed', step: step.name, output: failureOutput, gatesRun: [], cacheReports: [], stepRuns
     };
@@ -439,7 +438,7 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
     cacheReports.push({ gateName: gate.name, cacheReport: run.cacheReport });
     const trackedChanges = trackedChangesOf(request.directory);
     const outcome = gateOutcomeOf(shellLine, run, trackedChanges);
-    stepRuns.push(...stepRunsWithOutcome('gate', gate.name, run, outcome));
+    stepRuns.push(...stepRunsWithOutcome({ stepKind: 'gate', stepName: gate.name }, run, outcome));
     if (outcome !== 'passed') return {
       outcome, gate: gate.name, output: gateErrorOutputOf(shellLine, run, trackedChanges), gatesRun, cacheReports, stepRuns
     };

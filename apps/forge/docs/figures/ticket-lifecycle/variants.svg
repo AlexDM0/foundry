@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="660" viewBox="0 0 680 660" role="img" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+  <title>Each variant is the main path with one part changed</title>
+  <desc>Five strips of Build, Review, Queue, Airlock and an ending. The main path lands on the main line and ends delivered. No review phase skips Review, so the gates queue the ticket. A track ticket lands on its track branch, track-&lt;key&gt;, and rests on reviewed, which lets the track's next ticket start. A merge-to-main ticket takes the main line in by a line merge, is always reviewed, and its landing on the main line delivers it with every reviewed ticket of its track. A question to User pauses the job in waiting-for-answer, keeping its launch slot, until the answer returns it.</desc>
+  <defs><marker id="ah" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M0,0 L8,4.5 L0,9 z" fill="#73726c"/></marker></defs>
+
+  <rect x="1" y="1" width="678" height="658" rx="16" fill="#FAF9F5" stroke="#ECE7DC" stroke-width="1.5"/>
+
+  <text x="40" y="46" font-size="18" font-weight="500" fill="#3d3d3a">Each variant is the main path with one part changed</text>
+  <text x="40" y="68" font-size="13" fill="#73726c">Outlined or dashed boxes differ from the main path. Everything else runs the same way.</text>
+
+  <text x="40" y="100" font-size="14" font-weight="500" fill="#3d3d3a" text-anchor="start">Main path</text>
+  <rect x="40" y="116" width="88" height="50" rx="8" fill="#FAECE7" stroke="#F3D2C5"/>
+  <text x="84" y="146" font-size="14" font-weight="500" fill="#712B13" text-anchor="middle">Build</text>
+  <rect x="147" y="116" width="88" height="50" rx="8" fill="#FAECE7" stroke="#F3D2C5"/>
+  <text x="191" y="146" font-size="14" font-weight="500" fill="#712B13" text-anchor="middle">Review</text>
+  <rect x="254" y="116" width="88" height="50" rx="8" fill="#F1EFE8" stroke="#E1DDD0"/>
+  <text x="298" y="146" font-size="14" font-weight="500" fill="#444441" text-anchor="middle">Queue</text>
+  <rect x="361" y="116" width="124" height="50" rx="8" fill="#E6F1FB" stroke="#CFE2F6"/>
+  <text x="423" y="137.5" font-size="14" font-weight="500" fill="#0C447C" text-anchor="middle">Airlock</text>
+  <text x="423" y="154.5" font-size="12" fill="#185FA5" text-anchor="middle">on the main line</text>
+  <rect x="504" y="116" width="136" height="50" rx="8" fill="#EAF3DE" stroke="#D3E6BC"/>
+  <text x="572" y="146" font-size="14" font-weight="500" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#27500A" text-anchor="middle">delivered</text>
+  <path d="M130,141 H144" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M237,141 H251" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M344,141 H358" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M487,141 H501" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <text x="40" y="192" font-size="14" font-weight="500" fill="#3d3d3a" text-anchor="start">No review phase</text>
+  <text x="190" y="192" font-size="12" fill="#73726c" text-anchor="start">no review phase in the pipeline</text>
+  <rect x="40" y="208" width="88" height="50" rx="8" fill="#FAECE7" stroke="#F3D2C5"/>
+  <text x="84" y="238" font-size="14" font-weight="500" fill="#712B13" text-anchor="middle">Build</text>
+  <rect x="147" y="208" width="88" height="50" rx="8" fill="none" stroke="#C2C0B6" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="191" y="238" font-size="14" font-weight="500" fill="#73726c" text-anchor="middle">Review</text>
+  <rect x="254" y="208" width="88" height="50" rx="8" fill="#F1EFE8" stroke="#E1DDD0"/>
+  <text x="298" y="238" font-size="14" font-weight="500" fill="#444441" text-anchor="middle">Queue</text>
+  <rect x="361" y="208" width="124" height="50" rx="8" fill="#E6F1FB" stroke="#CFE2F6"/>
+  <text x="423" y="229.5" font-size="14" font-weight="500" fill="#0C447C" text-anchor="middle">Airlock</text>
+  <text x="423" y="246.5" font-size="12" fill="#185FA5" text-anchor="middle">on the main line</text>
+  <rect x="504" y="208" width="136" height="50" rx="8" fill="#EAF3DE" stroke="#D3E6BC"/>
+  <text x="572" y="238" font-size="14" font-weight="500" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#27500A" text-anchor="middle">delivered</text>
+  <path d="M344,233 H358" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M487,233 H501" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <text x="40" y="296" font-size="14" font-weight="500" fill="#3d3d3a" text-anchor="start">Track ticket</text>
+  <text x="190" y="296" font-size="12" fill="#73726c" text-anchor="start">its branch forks from the track's tip</text>
+  <rect x="40" y="312" width="88" height="50" rx="8" fill="#FAECE7" stroke="#F3D2C5"/>
+  <text x="84" y="342" font-size="14" font-weight="500" fill="#712B13" text-anchor="middle">Build</text>
+  <rect x="147" y="312" width="88" height="50" rx="8" fill="#FAECE7" stroke="#F3D2C5"/>
+  <text x="191" y="342" font-size="14" font-weight="500" fill="#712B13" text-anchor="middle">Review</text>
+  <rect x="254" y="312" width="88" height="50" rx="8" fill="#F1EFE8" stroke="#E1DDD0"/>
+  <text x="298" y="342" font-size="14" font-weight="500" fill="#444441" text-anchor="middle">Queue</text>
+  <rect x="361" y="312" width="124" height="50" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.6"/>
+  <text x="423" y="333.5" font-size="14" font-weight="500" fill="#0C447C" text-anchor="middle">Airlock</text>
+  <text x="423" y="350.5" font-size="12" fill="#185FA5" text-anchor="middle">on track-&lt;key&gt;</text>
+  <rect x="504" y="312" width="136" height="50" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.6"/>
+  <text x="572" y="333.5" font-size="14" font-weight="500" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#27500A" text-anchor="middle">reviewed</text>
+  <text x="572" y="350.5" font-size="12" fill="#3B6D11" text-anchor="middle">lets the track go on</text>
+  <path d="M130,337 H144" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M237,337 H251" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M344,337 H358" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M487,337 H501" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <text x="40" y="388" font-size="14" font-weight="500" fill="#3d3d3a" text-anchor="start">Merge-to-main ticket</text>
+  <text x="190" y="388" font-size="12" fill="#73726c" text-anchor="start">filed by Merge to main once the track is settled</text>
+  <rect x="40" y="404" width="88" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1.6"/>
+  <text x="84" y="425.5" font-size="14" font-weight="500" fill="#712B13" text-anchor="middle">Build</text>
+  <text x="84" y="442.5" font-size="12" fill="#993C1D" text-anchor="middle">a line merge</text>
+  <rect x="147" y="404" width="88" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1.6"/>
+  <text x="191" y="425.5" font-size="14" font-weight="500" fill="#712B13" text-anchor="middle">Review</text>
+  <text x="191" y="442.5" font-size="12" fill="#993C1D" text-anchor="middle">always</text>
+  <rect x="254" y="404" width="88" height="50" rx="8" fill="#F1EFE8" stroke="#E1DDD0"/>
+  <text x="298" y="434" font-size="14" font-weight="500" fill="#444441" text-anchor="middle">Queue</text>
+  <rect x="361" y="404" width="124" height="50" rx="8" fill="#E6F1FB" stroke="#CFE2F6"/>
+  <text x="423" y="425.5" font-size="14" font-weight="500" fill="#0C447C" text-anchor="middle">Airlock</text>
+  <text x="423" y="442.5" font-size="12" fill="#185FA5" text-anchor="middle">on the main line</text>
+  <rect x="504" y="404" width="136" height="50" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.6"/>
+  <text x="572" y="425.5" font-size="14" font-weight="500" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#27500A" text-anchor="middle">delivered</text>
+  <text x="572" y="442.5" font-size="12" fill="#3B6D11" text-anchor="middle">with the track's tickets</text>
+  <path d="M130,429 H144" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M237,429 H251" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M344,429 H358" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M487,429 H501" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <text x="40" y="480" font-size="14" font-weight="500" fill="#3d3d3a" text-anchor="start">A question to User</text>
+  <text x="190" y="480" font-size="12" fill="#73726c" text-anchor="start">an event during a job</text>
+  <rect x="40" y="496" width="88" height="50" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1.6"/>
+  <text x="84" y="526" font-size="14" font-weight="500" fill="#712B13" text-anchor="middle">Build</text>
+  <rect x="147" y="496" width="88" height="50" rx="8" fill="#FAECE7" stroke="#F3D2C5"/>
+  <text x="191" y="526" font-size="14" font-weight="500" fill="#712B13" text-anchor="middle">Review</text>
+  <rect x="254" y="496" width="88" height="50" rx="8" fill="#F1EFE8" stroke="#E1DDD0"/>
+  <text x="298" y="526" font-size="14" font-weight="500" fill="#444441" text-anchor="middle">Queue</text>
+  <rect x="361" y="496" width="124" height="50" rx="8" fill="#E6F1FB" stroke="#CFE2F6"/>
+  <text x="423" y="517.5" font-size="14" font-weight="500" fill="#0C447C" text-anchor="middle">Airlock</text>
+  <text x="423" y="534.5" font-size="12" fill="#185FA5" text-anchor="middle">on the main line</text>
+  <rect x="504" y="496" width="136" height="50" rx="8" fill="#EAF3DE" stroke="#D3E6BC"/>
+  <text x="572" y="526" font-size="14" font-weight="500" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#27500A" text-anchor="middle">delivered</text>
+  <path d="M130,521 H144" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M237,521 H251" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M344,521 H358" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M487,521 H501" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M84,259 C84,284 297,284 297,262" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M66,548 V584" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <path d="M104,588 V552" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
+  <text x="74" y="572" font-size="11" fill="#73726c" text-anchor="start">asks</text>
+  <text x="112" y="572" font-size="11" fill="#73726c" text-anchor="start">answer</text>
+  <rect x="40" y="590" width="160" height="44" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="1.6"/>
+  <text x="120" y="608.5" font-size="13" font-weight="500" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#633806" text-anchor="middle">waiting-for-answer</text>
+  <text x="120" y="625.5" font-size="12" fill="#854F0B" text-anchor="middle">keeps its launch slot</text>
+  <text x="214" y="616" font-size="12" fill="#73726c" text-anchor="start">status and hold unchanged; either agent may ask</text>
+</svg>
