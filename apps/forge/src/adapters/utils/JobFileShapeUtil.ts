@@ -1,10 +1,9 @@
 /** The shape checks of the files Hephaestus keeps in a job's folder, each failing field a problem, and the words of that problem. */
 import type { GateId }                                       from '../../domain/tracker-model/@types/Pipeline.ts';
+import { GATE_ID_PATTERN }                                   from '../../domain/tracker-model/constants/GateIdPattern.ts';
 import { JsonRecordUtil }                                    from '../../lib/json-record/JsonRecordUtil.ts';
 import type { JobFileFieldExpectation, JobFileFieldProblem } from '../@types/JobFileFieldProblem.ts';
 import { StoredValueUtil }                                   from './StoredValueUtil.ts';
-
-const GATE_ID_PATTERN = /^gate-[1-9][0-9]*$/u;
 
 /** A stored field's check and what the field must hold, as a code its problem carries. */
 export type ExpectationCheck = readonly [check: (value: unknown) => boolean, expected: JobFileFieldExpectation];
