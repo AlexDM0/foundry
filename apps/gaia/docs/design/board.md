@@ -150,18 +150,13 @@ An HTML artifact is not drawn in this frame: it carries its own scripts, which r
 reaches nothing of Gaia, may load what it shows over https and makes no request of its own (decision 165; `docs/architecture.md`, "The
 artifact frame").
 
-## The pipeline flow: what a node opens
-
-Withdrawn: the flow of steps and switches ("Human ticket review", "Human code review") is replaced by the rows of the Pipeline tab's
-edit mode, whose dialogs a row's pencil opens (`pipeline.md`, "A row of the pipeline" and "Edit mode").
-
 ## The pipeline artboards and their fixtures
 
 The Pipeline tab and the setup are specified in `pipeline.md`, by the marks of its artboards (PV, PE, PD, ED, TK, SU); A0 to A7 and the
-`Mono` artboards are withdrawn with the flow. Each pipeline spec reads one whole board from `page/board/testing/PipelineFixture.ts`, by
-name; no view keeps fixtures of its own. The fixtures keep their names: one named by an old mark (`A0b-at-billing`, `A2-question-open`) is
-the board state that artboard drew, which the setup's and the old view's specs still read, and a suffix names a variant of it; the
-others (`view-mode-…`, `flow-…`, `profile-…`, `header-…`) name a state by what it shows.
+`Mono` artboards are withdrawn with the old flow, whose rows the Pipeline tab's edit mode replaces. Each pipeline spec reads one whole
+board from `page/board/testing/PipelineFixture.ts`, by name; no view keeps fixtures of its own. A fixture named by an old mark (`A0`,
+`A0b-at-billing`, `A1-not-launched`, `A2`, `A3b`) is the setup's board state that artboard drew, and a suffix names a variant of it; the
+others (`landing-…`, `view-mode-…`, `edit-mode-…`, `forge-settings…`, `header-…`) name a state by what it shows.
 
 ## Flint on the board
 
@@ -197,8 +192,7 @@ draws Flint at 0.75 pixels for one unit, so all that plays there fits that box w
 strips' habitats, the arrival's wave and its peek, and every board occasion, which Flint plays wherever it is. Flint stands where each
 one's declared extent fits, turned if that is nearer, and rests the sparks' reach from each wall.
 
-Built in: `page/board/flint/FlintStripSlot.ts`, `page/board/views/pipeline/agent-panel/AgentStrip.tsx`,
-`page/board/views/documents/DocumentAgentStrip.tsx`.
+Built in: `page/board/flint/FlintStripSlot.ts`, `page/board/views/documents/DocumentAgentStrip.tsx`.
 Held by: `page/board/flint/FlintStripSlot.spec.ts`.
 
 ### Flint in the agent panel: copy and cues

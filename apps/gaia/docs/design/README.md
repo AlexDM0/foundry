@@ -24,8 +24,9 @@ screen that `screens.md` describes under that mark, or `versions.md` for U1 to U
 No fact is held by an artboard alone.
 
 `page/testing/ArtboardScreens.tsx` builds each screen as the page paints it, from the fixture that holds the artboard's example data
-(`page/testing/fixtures/`), and `page/Screens.visual.spec.ts` paints every one in the light and the dark theme. A person compares the
-painted screen with its artboard by eye. The `designFile` of a screen there is the artboard's name among the owner's drawings.
+(`page/testing/fixtures/`), and `page/Screens.visual.spec.ts` paints every one in the light and the dark theme. The pipeline's, the
+setup's and a board document's editor's screens are built in `page/testing/PipelineArtboards.tsx` and `page/testing/SetupArtboards.ts`
+and painted by `page/PipelineScreens.visual.spec.ts`. A person compares the painted screen with its artboard by eye. The `designFile` of a screen there is the artboard's name among the owner's drawings.
 
 ## Keeping it true
 

@@ -545,8 +545,8 @@ Held by: `page/views/forge/ForgeView.spec.tsx`, `ForgeModel.spec.ts`, `ForgeLayo
 `ForgeModel.runningVersions.spec.tsx`, `ForgePresenceModel.spec.ts`, `ForgePresenceLayout.spec.tsx`, the forge-in-place specs at
 other versions (`ForgeModel.versions.spec.ts`, `ForgeLayout.versions.spec.tsx`, see the versions document, U3),
 `page/shared/HashRouter.spec.ts`, `page/shell/GaiaApp.spec.tsx`, `page/views/forge/ForgeLayout.setup.spec.tsx`, and the B1 screens
-of `page/Screens.visual.spec.ts` (`ARTBOARD_SCREENS`, `CRASHED_FORGE_SCREENS` and the onboarding's `SETUP_SCREENS` in
-`page/testing/ArtboardScreens.tsx`).
+of `page/Screens.visual.spec.ts` (`ARTBOARD_SCREENS` and `CRASHED_FORGE_SCREENS` in `page/testing/ArtboardScreens.tsx`), and the
+onboarding's `SETUP_SCREENS` (`page/testing/SetupArtboards.ts`) painted by `page/PipelineScreens.visual.spec.ts`.
 
 The route. `#forge/<trackerId>` opens the forge at its default tab; `/<tab>` names one of the board's tabs (`kanban`, `waves`,
 `progress`, `epics`, `tickets`, `agents`, `questions`, `assistant`, `intake`, `pipeline`, in that order); the segments after it
