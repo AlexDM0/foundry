@@ -4355,8 +4355,9 @@ here: the package, the question, the options, the reading built, and why.
   and no agent changes a file of that list while the ticket waits at Approve the code, so the current version is the one on screen.
   Gaia's second button, "Sign off all files", is `lines/L-A-to-L-F.md` item 1.
 - **User's run at a hook done by User (L-A, item 2).** Built: `Board.startPersonRunsAtSignOffHooks` starts a run only where the hook
-  point holds handed-over code and is not after the merge, so after the build, the review and Approve the code. Why: the note
-  review's reading 10; before the build there is no code to start at, and after the merge the code is on the main line.
+  point holds handed-over code and is not after the merge, so after the build, the review and Approve the code; a regate, which
+  hands the code over by its tree alone, starts it at no commit (review L-A-C1). Why: the note review's reading 10; before the
+  build there is no code to start at, and after the merge the code is on the main line.
 - **`TicketDocuments.approve` (L-A, item 7).** Options: wire it to a control; remove it. Built: removed, with
   `document-review-is-off` and the hook point action `approve-document`; `document-version-moved` stays for saves, comments and
   questions. Why: the specification draws a document's approval as its sign-off at the approval (TK1's "Sign off" and "Sign off

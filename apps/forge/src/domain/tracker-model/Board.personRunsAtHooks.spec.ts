@@ -1,6 +1,7 @@
 /**
  * User's run at a hook done by User starts only where the hook point holds the ticket's code: after the build, the review and Approve the
- * code. A hook point of the Ticket phase holds no code, and the one after the merge holds no branch of the ticket, so neither starts one.
+ * code, a regate's tree included. A hook point of the Ticket phase holds no code, and the one after the merge holds no branch of the
+ * ticket, so neither starts one.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -45,6 +46,12 @@ function haltedAt(hookPoint: HookPointName, entry: HookPointEntry, handedOver: H
 describe('User\'s run at a hook done by User', () => {
   test('starts at the code its hook point holds, after the build', () => {
     const world = haltedAt('after-the-build', 'built', handedOverAt(HANDED_OVER_COMMIT));
+    world.board.startPersonRunsAtSignOffHooks(AT);
+    expect(world.board.openPersonRunsOf('001')).toMatchObject([{ rowId: 'hook-1', review: null }]);
+  });
+
+  test('starts at no commit where a regate handed the code over by its tree alone', () => {
+    const world = haltedAt('after-the-build', 'regated', { commit: null, tree: 'e'.repeat(40), target: 'main' });
     world.board.startPersonRunsAtSignOffHooks(AT);
     expect(world.board.openPersonRunsOf('001')).toMatchObject([{ rowId: 'hook-1', review: null }]);
   });
