@@ -756,8 +756,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + `or it is not queued to merge. ${NOTHING_WAS_WRITTEN}`;
     case 'code-review-not-started':
       return `The review of the code of #${detail.ticketId} has not started (${detail.stage}), so its code was not approved. ${NOTHING_WAS_WRITTEN}`;
-    case 'code-approval-files-not-signed-off':
-      return `The code of #${detail.ticketId} is signed off last: sign off ${detail.fileNames.join(', ')} first. ${NOTHING_WAS_WRITTEN}`;
     case 'code-bring-up-not-offered':
       return `Ticket #${detail.ticketId} stands at ${detail.stage} at Approve the code, where ${detail.move} is not offered. ${NOTHING_WAS_WRITTEN}`;
     case 'code-branch-unreadable':
@@ -862,8 +860,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The ${detail.document} of #${detail.ticketId} has no proposal ${detail.proposalId}. ${NOTHING_WAS_WRITTEN}`;
     case 'document-proposal-not-open':
       return `Proposal ${detail.proposalId} on the ${detail.document} of #${detail.ticketId} is ${detail.state}, not open. ${NOTHING_WAS_WRITTEN}`;
-    case 'document-review-is-off':
-      return `The review of the ${detail.document} is off, so its agent approves it when it is ready. ${NOTHING_WAS_WRITTEN}`;
     case 'plan-before-approved-spec':
       return `The plan of #${detail.ticketId} waits until its spec is approved. ${NOTHING_WAS_WRITTEN}`;
     case 'spec-acceptance-unnumbered':

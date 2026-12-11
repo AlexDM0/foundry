@@ -148,6 +148,12 @@ function judgesWith(): DocumentMoveJudges {
   };
 }
 
+/** User's approval of the document's head: its agent calls it ready, then User signs off every open file at its approval. */
+function approveByUser(board: Board, document: TicketDocumentKind): ReturnType<Board['signOffAtApproval']> {
+  board.ticketDocuments().markReady('004', document, judgesWith(), AT);
+  return board.signOffAtApproval('004', 'every-open-file', judgesWith().bodyGapsOf, AT);
+}
+
 function textOfHead(board: Board, document: TicketDocumentKind): string | null {
   const head = board.ticketDocuments().documentOf('004', document)?.versions.at(-1);
   return head === undefined ? null : board.ticketDocuments().versionTextOf('004', document, head.number);
@@ -166,7 +172,7 @@ function boardWithApprovedSpec(options: RouteBoardOptions = {}): BoardFixture {
     summary: 'First spec'
   }, judgesWith(), AT);
   if (options.approvals?.spec === false) documents.markReady('004', 'spec', judgesWith(), AT);
-  else documents.approve('004', 'spec', 1, judgesWith(), AT);
+  else approveByUser(fixture.board, 'spec');
   return fixture;
 }
 
@@ -455,17 +461,19 @@ describe('messages', () => {
 });
 
 describe('approvals', () => {
-  test('User approves only the head, and only while the review is on', () => {
+  test('User approves only the head, by its sign-off at the approval, and only while the review is on', () => {
     const { board } = routeBoard();
     const documents = board.ticketDocuments();
     documents.save('004', 'spec', null, NUMBERED_SPEC, judgesWith(), AT);
     documents.save('004', 'spec', 1, `${NUMBERED_SPEC}\nMore.\n`, judgesWith(), AT);
-    expect(refusalDetailOf(() => documents.approve('004', 'spec', 1, judgesWith(), AT))).toEqual({
-      reason: 'document-version-moved', ticketId: '004', document: 'spec', version: 1, headNumber: 2
-    });
+    documents.markReady('004', 'spec', judgesWith(), AT);
+    const firstVersion = { subject: { kind: 'artifact', fileName: 'spec.md' }, version: versionOfTextFixture(NUMBERED_SPEC) } as const;
+    const signOffOfTheFirstVersion = (): unknown => board.signOffAtApproval('004', [firstVersion], judgesWith().bodyGapsOf, AT);
+    expect(refusalDetailOf(signOffOfTheFirstVersion)).toMatchObject({ reason: 'sign-off-of-an-older-version', currentVersion: versionOfTextFixture(`${NUMBERED_SPEC}\nMore.\n`) });
+    expect(documents.standingOf('004', 'spec')).not.toBe('approved');
     const reviewOff = boardWithApprovedSpec({ approvals: { spec: false } });
-    const approvalWithReviewOff = (): unknown => reviewOff.board.ticketDocuments().approve('004', 'spec', 1, judgesWith(), AT);
-    expect(refusalDetailOf(approvalWithReviewOff)).toEqual({ reason: 'document-review-is-off', ticketId: '004', document: 'spec' });
+    const signOffWithReviewOff = (): unknown => reviewOff.board.signOffAtApproval('004', 'every-open-file', judgesWith().bodyGapsOf, AT);
+    expect(refusalDetailOf(signOffWithReviewOff)).toEqual({ reason: 'no-approval-waits', ticketId: '004' });
     expect(reviewOff.board.ticketDocuments().documentOf('004', 'spec')?.approvals).toEqual([{
       number: 1, contentHash: versionOfTextFixture(NUMBERED_SPEC), by: 'pipeline', at: AT
     }]);
@@ -475,14 +483,15 @@ describe('approvals', () => {
   test('a spec whose head holds no numbered Acceptance item is not approved', () => {
     const { board } = routeBoard();
     board.ticketDocuments().save('004', 'spec', null, '# Example spec\n\n## Acceptance\n\n1. Not an item.\n', judgesWith(), AT);
-    expect(refusalDetailOf(() => board.ticketDocuments().approve('004', 'spec', 1, judgesWith(), AT))).toEqual({ reason: 'spec-acceptance-unnumbered', ticketId: '004' });
+    expect(refusalDetailOf(() => approveByUser(board, 'spec'))).toEqual({ reason: 'spec-acceptance-unnumbered', ticketId: '004' });
+    expect(board.ticketDocuments().standingOf('004', 'spec')).not.toBe('approved');
   });
 
   test('User\'s approval that leaves both documents approved readies the draft in the same write', () => {
     const { board } = boardWithApprovedSpec();
     board.ticketDocuments().save('004', 'plan', null, PLAN_TEXT, judgesWith(), AT);
 
-    const approved = board.ticketDocuments().approve('004', 'plan', 1, judgesWith(), AT);
+    const approved = approveByUser(board, 'plan');
 
     expect(approved.logged.map((record) => record.kind)).toEqual(['sign-off', 'ticket-document-approved', 'ticket-committed']);
     expect(board.ticketByReference('004')?.frontmatter.status).toBe('committed');
@@ -540,7 +549,7 @@ describe('approvals', () => {
     const { board } = boardWithApprovedSpec();
     const documents = board.ticketDocuments();
     documents.save('004', 'plan', null, PLAN_TEXT, judgesWith(), AT);
-    documents.approve('004', 'plan', 1, judgesWith(), AT);
+    approveByUser(board, 'plan');
 
     expect(refusalDetailOf(() => documents.save('004', 'spec', 1, `${NUMBERED_SPEC}A2. The total shows.\n`, judgesWith(), AT))).toEqual({
       reason: 'artifact-not-at-its-step', ticketId: '004', fileName: 'spec.md', standing: 'past-its-step'
@@ -571,7 +580,7 @@ describe('how the plan is made', () => {
     const documents = board.ticketDocuments();
     documents.open('004', AT);
     documents.save('004', 'spec', null, NUMBERED_SPEC, judgesWith(), AT);
-    documents.approve('004', 'spec', 1, judgesWith(), AT);
+    approveByUser(board, 'spec');
     documents.propose('004', 'plan', 'J5', planFirstWrite(1), judgesWith(), AT);
     return board;
   }

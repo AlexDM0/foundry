@@ -60,8 +60,8 @@ function setWrites(command: CommandOf<'pipeline-document-agent-writes'>, change:
 function decideProposal(command: CommandOf<'pipeline-document-agent-proposal'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
   const move = fieldOf(command, 'move');
   if (typeof move !== 'string' || !PROPOSAL_MOVES.includes(move)) refuseMalformedSetupCommand(command.kind, 'move');
+  if (move === 'discard') return { ...change.board.discardProposedDocumentEdit(change.at), draft: change.board.pipelineDraft() };
   const { documentAgent, markdown } = change.board.takeProposedDocumentEdit();
-  if (move === 'discard') return { logged: [], draft: change.board.pipelineDraft() };
   return change.board.editPipelineDraft({
     by:                          'pipeline-agent',
     through:                     commandChannelOf(context),

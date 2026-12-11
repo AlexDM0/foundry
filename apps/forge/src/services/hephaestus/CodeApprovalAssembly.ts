@@ -79,7 +79,7 @@ function codeApprovalFactsOf(
   const started = standing.stage === 'in-review' ? reviewRecordOf(records, 'code-review-started', standing.review) : null;
   const abandoned = reviewRecordOf(records, 'code-bring-up-abandoned', standing.review);
   const offers: CodeApprovalOffer[] = [
-    ...board.codeApprovalOffersOf(standing),
+    ...board.codeApprovalOffersOf(ticketId, standing),
     ...(approvalMovePastIsOffered(APPROVE_THE_CODE_STEP_KEY, standing.stage) ? ['ticket-approval-move-past' as const] : []),
   ];
   return {

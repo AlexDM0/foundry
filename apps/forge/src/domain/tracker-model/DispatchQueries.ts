@@ -51,13 +51,7 @@ export class DispatchQueries {
     const readinessTickets = this.records.ticketRecords.map((ticket) => ({ ...ticket.frontmatter, line: this.records.lineOfTicket(ticket) }));
     const readyTicketIds   = TicketDependencyUtil.readyTicketIdsOf(readinessTickets, this.readinessPositionByTicketId());
     const readyTickets     = readyTicketIds.flatMap((ticketId) => this.records.ticketRecordById(ticketId) ?? []);
-    return readyTickets.filter((ticket) => !this.ticketIsHeldByItsDocuments(ticket) && !this.ticketIsHeldByItsRecord(ticket.frontmatter.id));
-  }
-
-  /** The hold read the ticket's record and found it damaged, of an older format, absent or out of reach. */
-  ticketIsHeldByItsRecord(ticketId: string): boolean {
-    const reading = this.records.ticketRecordReadings.get(ticketId);
-    return reading !== undefined && reading.verdict !== 'read';
+    return readyTickets.filter((ticket) => !this.ticketIsHeldByItsDocuments(ticket) && !this.records.ticketIsHeldByItsRecord(ticket.frontmatter.id));
   }
 
   /**
@@ -102,7 +96,7 @@ export class DispatchQueries {
   heldTicketIds(): string[] {
     return this.records.ticketRecords
       .filter((ticket) => (ticket.frontmatter.hold !== undefined && !SETTLED_TICKET_STATUSES.includes(ticket.frontmatter.status))
-        || this.ticketIsHeldByItsDocuments(ticket) || this.ticketIsHeldByItsRecord(ticket.frontmatter.id))
+        || this.ticketIsHeldByItsDocuments(ticket) || this.records.ticketIsHeldByItsRecord(ticket.frontmatter.id))
       .map((ticket) => ticket.frontmatter.id);
   }
 

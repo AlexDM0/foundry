@@ -4337,6 +4337,37 @@ here: the package, the question, the options, the reading built, and why.
 
 ## Leftovers
 
+### L-A
+
+- **What "held" means at Approve the code (L-A, items 1 and 2 of `stage-9-leftovers.md`).** Options: any hold of the ticket (its
+  `hold`, a decision, an incident); the hold of decision 182 alone, a record that cannot be used or reached. Built: decision 182's,
+  as `ApprovalSignOffs.signOff` already refuses a held ticket's sign-off (`ticket-record-unusable`). `code approve`,
+  `code review-as-it-is`, `code bring-up` and `code bring-up-abandon` are refused alike and not offered (review L-A-D1); the Playbook passes over it for
+  `start-code-review` and `launch-bring-up`; `AirlockClaims.mergeCandidatesOf` leaves it out with merge approval on or off, its
+  `mergeQueued` kept. A bring-up still waits for any hold, as before. Why: the leftover names the record hold, and a ticket with
+  another hold still has a usable record, so nothing about it needs refusing. The held ticket stays in `waitingForMerge`, which lists
+  the queued tickets that are no candidates: it is queued and waits, and decision 182's own list of what waits on User says why.
+  User's move by hand past Approve the code stays taken for it (review L-A-D2): it writes nothing to `meta.json`, and the ticket
+  it moves is still no candidate while held, so it lands only once its record reads again.
+- **The one control at Approve the code (L-A, `lines/5-G-to-5-B.md` item 15, decision 80).** Built: `code approve` signs off, in its
+  one change, each file of Approve the code's "You must sign off" still open at its current version, then the code; a file signed by
+  itself before stays as signed; `code-approval-files-not-signed-off` is gone. Why: the screen draws "the one control that approves",
+  and no agent changes a file of that list while the ticket waits at Approve the code, so the current version is the one on screen.
+  Gaia's second button, "Sign off all files", is `lines/L-A-to-L-G.md` item 1.
+- **User's run at a hook done by User (L-A, item 2).** Built: `Board.startPersonRunsAtSignOffHooks` starts a run only where the hook
+  point holds handed-over code and is not after the merge, so after the build, the review and Approve the code; a regate, which
+  hands the code over by its tree alone, starts it at no commit (review L-A-C1). Why: the note review's reading 10; before the
+  build there is no code to start at, and after the merge the code is on the main line.
+- **`TicketDocuments.approve` (L-A, item 7).** Options: wire it to a control; remove it. Built: removed, with
+  `document-review-is-off` and the hook point action `approve-document`; `document-version-moved` stays for saves, comments and
+  questions. Why: the specification draws a document's approval as its sign-off at the approval (TK1's "Sign off" and "Sign off
+  all", decision 80), which `Board.signOffAtApproval` already makes, approving the document once its approval passes
+  (`approveOnceTheApprovalPassed`); a second path would be a second control with its own refusals. Its specs now approve through that
+  sign-off, after the agent's ready.
+- **`lines/L-B-to-L-A.md` (L-A).** Built as written: User's discard of the held write beside a board document logs
+  `pipeline-document-edit-discarded` on the job, naming the document, and the agent's held write answers its
+  `pipeline-document-edit-held` record in the command's result. No other reading was needed.
+
 ### L-B
 
 - **A Compact after a Clear (L-B, item 5).** The agent after User's Compact is given the messages delivered after the launch

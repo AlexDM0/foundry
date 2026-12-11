@@ -46,7 +46,8 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
     summary: 'Rename'
   }, judges, at);
   documents.discardProposal('004', 'spec', 'P1', at);
-  documents.approve('004', 'spec', 1, judges, at);
+  documents.markReady('004', 'spec', judges, at);
+  board.signOffAtApproval('004', 'every-open-file', judges.bodyGapsOf, at);
   board.logArtifactHandOver('004', {
     jobId: 'J4', runIdentity: 'J4/1', rowId: 'spec', stored: ['spec.md'], withdrawn: [], madeFrom: { files: [], mainCommit: 'c1' }
   }, at);
@@ -229,12 +230,13 @@ function everyTrackRecordOf(at: string): LogRecord[] {
   return records.filter((record, i) => TRACK_RECORD_KINDS.includes(record.kind) && records.findIndex((earlier) => earlier.kind === record.kind) === i);
 }
 
-/** The pipeline agent beside the constitution under "Ask first", whose write waits for User. */
+/** The pipeline agent beside the constitution under "Ask first", whose write waits for User, who discards it. */
 function everyPipelineDocumentAgentRecordOf(at: string): LogRecord[] {
   const { board, records } = boardFixture({ definition: definitionWith() });
   board.startPipelineAgentBesideADocument({ document: { kind: 'constitution' }, onMainLine: null }, 'ask-first', at);
   board.holdProposedDocumentEdit('# Example constitution\n\n- Name every total.\n', at);
-  return records.filter((record) => record.kind === 'pipeline-document-edit-held');
+  board.discardProposedDocumentEdit(at);
+  return records.filter((record) => record.kind === 'pipeline-document-edit-held' || record.kind === 'pipeline-document-edit-discarded');
 }
 
 /** The records of a ticket at Approve the code, each built as it is stored: one review started, a bring-up asked and abandoned, an ask again. */

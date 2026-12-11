@@ -165,6 +165,7 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'pipeline-draft-changed':           null,
   'pipeline-draft-dropped':           null,
   'pipeline-document-edit-held':      null,
+  'pipeline-document-edit-discarded': null,
   'pipeline-version-applied':         null,
   'branch-namespace-set':             null,
   'pipeline-gates-ordered':           null,

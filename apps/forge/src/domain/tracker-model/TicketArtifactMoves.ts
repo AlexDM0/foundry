@@ -6,7 +6,6 @@
 import type { OfferedVersion } from './@types/ArtifactSession.ts';
 import type { EditedDocument } from './@types/EditedDocument.ts';
 import type { HookPointName }  from './@types/HookPoint.ts';
-import type { LogRecord }      from './@types/LogRecord.ts';
 import type {
   DeliversEntry,
   HookId,
@@ -20,7 +19,6 @@ import type {
   ArtifactVersion,
   ArtifactVersionEntry,
   ArtifactWithdrawalEntry,
-  SignOffEntry,
   TicketRecord,
   TicketRecordEntry,
   WaiverEntry
@@ -371,16 +369,6 @@ export class TicketArtifactMoves {
     }]);
   }
 
-  /** User's sign-off of a document's version at its approval: the record's entry and the log's record, written together. */
-  queueDocumentSignOff(ticketId: string, fileName: string, version: ArtifactVersion, approvalRowId: StepKey, at: string): LogRecord {
-    this.requireUsableRecord(ticketId);
-    const entry: SignOffEntry = {
-      entry: 'sign-off', subject: { kind: 'artifact', fileName }, version, userId: 'USER', approvalRowId, at,
-    };
-    this.records.queueArtifactWrites(ticketId, [], [entry]);
-    return this.records.logger.log({ kind: 'sign-off', ticketId, fields: { approval: approvalRowId, file: fileName, version } }, at);
-  }
-
   /** User's move by hand past the approval of a spec or a plan, an entry of the ticket's record that stands for that approval. */
   queueApprovalMovedPast(ticketId: string, move: Pick<ApprovalMovedPastEntry, 'approvalRowId' | 'fileName' | 'version' | 'reason'>, at: string): void {
     this.requireUsableRecord(ticketId);
@@ -388,12 +376,6 @@ export class TicketArtifactMoves {
       entry: 'approval-moved-past', approvalRowId: move.approvalRowId, fileName: move.fileName, version: move.version, reason: move.reason, userId: 'USER', at,
     };
     this.records.queueArtifactWrites(ticketId, [], [entry]);
-  }
-
-  /** User signed off the file at this version at the approval, whether or not the approval as a whole has passed. */
-  fileIsSignedOffAt(ticketId: string, fileName: string, version: ArtifactVersion, approvalRowId: StepKey): boolean {
-    return (this.records.ticketRecordOf(ticketId)?.entries ?? []).some((entry) => entry.entry === 'sign-off' && entry.approvalRowId === approvalRowId
-      && entry.subject.kind === 'artifact' && DeliversMatchingUtil.namesAreOne(entry.subject.fileName, fileName) && entry.version === version);
   }
 
   /** A granted waiver is an entry of the ticket's record: nothing is written into the ticket's text. */

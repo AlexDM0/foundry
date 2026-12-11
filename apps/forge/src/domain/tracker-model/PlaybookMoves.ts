@@ -112,14 +112,14 @@ export class PlaybookMoves {
       fileAgentMessages:           this.input.artifactSessions.fileAgentsWithAQueuedMessage(),
       recordHeldTicketIds:         this.input.records.ticketRecords
         .map((ticket) => ticket.frontmatter.id)
-        .filter((ticketId) => this.input.dispatchQueries.ticketIsHeldByItsRecord(ticketId)),
+        .filter((ticketId) => this.input.records.ticketIsHeldByItsRecord(ticketId)),
       observations,
     };
   }
 
   /** A hold the ticket's record or documents put on it, which the ticket's own `hold` never stores. */
   private derivedHoldOf(ticket: Readonly<Ticket>): { hold?: string } {
-    if (this.input.dispatchQueries.ticketIsHeldByItsRecord(ticket.frontmatter.id)) return { hold: RECORD_HOLD_REASON };
+    if (this.input.records.ticketIsHeldByItsRecord(ticket.frontmatter.id)) return { hold: RECORD_HOLD_REASON };
     if (this.input.dispatchQueries.ticketIsHeldByItsDocuments(ticket)) return { hold: DOCUMENTS_HOLD_REASON };
     return {};
   }

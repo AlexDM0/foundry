@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import type { LogRecord }                                       from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { MainConstitutionReading }                         from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                           from '../../domain/tracker-model/Board.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
@@ -132,8 +133,9 @@ describe('the agent\'s writes', () => {
     const board = boardWithAnAgentBesideTheConstitution('ask-first');
 
     applied(board, agentWrite('# A first try\n'));
-    applied(board, agentWrite(PROPOSED_TEXT));
+    const answered = applied(board, agentWrite(PROPOSED_TEXT)) as { logged: readonly LogRecord[] };
 
+    expect(answered.logged.map((record) => record.kind)).toEqual(['pipeline-document-edit-held']);
     const heldRecords = board.logRecordsSoFar().filter((record) => record.kind === 'pipeline-document-edit-held');
     expect(heldRecords).toEqual([0, 1].map(() => ({
       at: CHANGED_AT, kind: 'pipeline-document-edit-held', jobId: 'J1', fields: { document: 'constitution' }
@@ -143,13 +145,17 @@ describe('the agent\'s writes', () => {
     expect(autoApplied.logRecordsSoFar().some((record) => record.kind === 'pipeline-document-edit-held')).toBe(false);
   });
 
-  test('a discard drops the proposed edit and changes nothing', () => {
+  test('a discard drops the proposed edit, changes nothing in the draft, and is logged with the job and the document', () => {
     const board = boardWithAnAgentBesideTheConstitution('ask-first');
     applied(board, agentWrite(PROPOSED_TEXT));
 
-    applied(board, { kind: 'pipeline-document-agent-proposal', move: 'discard' });
+    const discarded = applied(board, { kind: 'pipeline-document-agent-proposal', move: 'discard' }) as { logged: readonly LogRecord[] };
 
     expect(board.pipelineDraft()).toMatchObject({ revision: 0, boardDocumentChanges: [], documentAgent: { proposedEdit: null } });
+    expect(discarded.logged).toEqual([{
+      at: CHANGED_AT, kind: 'pipeline-document-edit-discarded', jobId: 'J1', fields: { document: 'constitution' }
+    }]);
+    expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-document-agent-proposal', move: 'discard' }))).toEqual({ reason: 'no-proposed-document-edit', jobId: 'J1' });
   });
 
   test('under "Auto-apply" land in the draft at once, and a switch to "Ask first" holds the next one', () => {

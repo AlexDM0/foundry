@@ -23,10 +23,9 @@ import {
   ticketDocumentsFixture,
   type TicketDocumentsFixture
 } from '../../testing/TicketDocumentFixtures.ts';
-import type { BoardTransaction }      from '../tracker/BoardTransaction.ts';
-import { workspacePathsFor }          from '../tracker/Workspace.ts';
-import { ControlService }             from './ControlService.ts';
-import { ticketDocumentMoveJudgesOf } from './TicketDocumentMoveJudges.ts';
+import type { BoardTransaction } from '../tracker/BoardTransaction.ts';
+import { workspacePathsFor }     from '../tracker/Workspace.ts';
+import { ControlService }        from './ControlService.ts';
 
 const CHANGED_AT = '2026-11-25T09:00:00.000Z';
 
@@ -75,9 +74,18 @@ const QUESTION: ControlCommand = {
   ],
 };
 
-function approveSpec(fixture: BoardFixture): unknown {
-  return fixture.board.ticketDocuments().approve('004', 'spec', 1, ticketDocumentMoveJudgesOf('spec'), CHANGED_AT);
+/** Draft `004` of the spec-then-plan route, its spec called ready by its agent, so it waits at the spec's approval. */
+function readySpecBoard(): BoardFixture {
+  const fixture = boardFixture({
+    tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+    ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], readyAtNumber: 1 }])],
+    definition:      switchedDefinitionOf({ route: 'spec-then-plan' }),
+  });
+  fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
+  return fixture;
 }
+
+const SIGN_OFF_EVERY_OPEN_FILE: ControlCommand = { kind: 'ticket-sign-off', ticketReference: '004', signOffs: 'every-open-file' };
 
 describe('a document agent\'s question', () => {
   test('opens an agent-question decision on its ticket that names the spec and anchors on the lines at the version read', () => {
@@ -151,15 +159,6 @@ describe('a document agent\'s question', () => {
 });
 
 describe('the approval while the question is open', () => {
-  test('User\'s approval of that document is refused, naming the open decision', () => {
-    const fixture = questionBoard();
-    apply(fixture, QUESTION);
-    expect(refusalDetailOf(() => approveSpec(fixture))).toEqual({
-      reason: 'document-has-open-questions', ticketId: '004', document: 'spec', decisionIds: ['E1']
-    });
-    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.approvals).toEqual([]);
-  });
-
   test('with the review off, the agent\'s ready approves nothing for the pipeline either', () => {
     const fixture = questionBoard(false);
     apply(fixture, QUESTION);
@@ -167,17 +166,13 @@ describe('the approval while the question is open', () => {
       .toBe('document-has-open-questions');
   });
 
-  test('User\'s sign-off of the ready spec at its approval is refused too, and signs nothing', () => {
-    const fixture = boardFixture({
-      tickets:         [ticketFixture({ id: '004', status: 'draft' })],
-      ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], readyAtNumber: 1 }])],
-      definition:      switchedDefinitionOf({ route: 'spec-then-plan' }),
-    });
-    fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
+  test('User\'s sign-off of the ready spec at its approval is refused, naming the open decision, and signs nothing', () => {
+    const fixture = readySpecBoard();
     apply(fixture, QUESTION);
     expect(fixture.board.approvalWaitOf('004')?.approvalRowId).toBe('approve-the-spec');
-    expect(refusalDetailOf(() => apply(fixture, { kind: 'ticket-sign-off', ticketReference: '004', signOffs: 'every-open-file' })).reason)
-      .toBe('document-has-open-questions');
+    expect(refusalDetailOf(() => apply(fixture, SIGN_OFF_EVERY_OPEN_FILE))).toEqual({
+      reason: 'document-has-open-questions', ticketId: '004', document: 'spec', decisionIds: ['E1']
+    });
     expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.approvals).toEqual([]);
   });
 });
@@ -223,10 +218,10 @@ describe('User\'s answer', () => {
   });
 
   test('once answered, the spec is approved as before', () => {
-    const fixture = questionBoard();
+    const fixture = readySpecBoard();
     apply(fixture, QUESTION);
     fixture.board.answerDecisionInForm('E1', { form: 'letters', choices: ['a'] }, CHANGED_AT);
-    approveSpec(fixture);
+    apply(fixture, SIGN_OFF_EVERY_OPEN_FILE);
     expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.approvals.map((approval) => approval.number)).toEqual([1]);
   });
 });

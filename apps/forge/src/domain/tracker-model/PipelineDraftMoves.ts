@@ -580,11 +580,17 @@ export class PipelineDraftMoves {
   }
 
   /** Under "Ask first" the agent's write waits as the one proposed edit of its document; a later write replaces it. */
-  holdProposedDocumentEdit(markdown: string, at: string): Readonly<PipelineDocumentAgent> {
+  holdProposedDocumentEdit(markdown: string, at: string): Logged {
     const documentAgent = this.changedDocumentAgent((held) => ({ ...held, proposedEdit: { markdown, at } }));
     const document = BoardDocumentChangesUtil.documentNameOf(documentAgent.document);
-    this.records.logger.log({ kind: 'pipeline-document-edit-held', jobId: documentAgent.jobId, fields: { document } }, at);
-    return documentAgent;
+    return { logged: [this.records.logger.log({ kind: 'pipeline-document-edit-held', jobId: documentAgent.jobId, fields: { document } }, at)] };
+  }
+
+  /** User's discard of the held write: it is taken off the draft, and the log says so; refused where none waits. */
+  discardProposedDocumentEdit(at: string): Logged {
+    const { documentAgent } = this.takeProposedDocumentEdit();
+    const document = BoardDocumentChangesUtil.documentNameOf(documentAgent.document);
+    return { logged: [this.records.logger.log({ kind: 'pipeline-document-edit-discarded', jobId: documentAgent.jobId, fields: { document } }, at)] };
   }
 
   /** The held write, taken off the draft for User's apply or discard; refused where none waits. */

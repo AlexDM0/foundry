@@ -15,7 +15,6 @@ import type {
 } from './@types/ArtifactSession.ts';
 import { ARTIFACT_SESSION_FORMAT_VERSION } from './@types/ArtifactSession.ts';
 import type {
-  DocumentApprover,
   DocumentAuthor,
   DocumentStanding,
   DocumentVersion,
@@ -484,9 +483,28 @@ export class TicketDocuments {
     return { logged: [...settled.logged, ...entered.logged] };
   }
 
-  /** The exit of a ready document's hook point with its review off: the pipeline approves the head the agent called ready. */
+  /**
+   * The exit of a ready document's hook point with its review off: the pipeline approves the head the agent called ready. User's approval
+   * is the sign-off at the document's approval (`approveOnceTheApprovalPassed`).
+   */
   approveHeadByThePipeline(ticketId: string, document: TicketDocumentKind, bodyGapsOf: BodyGapsOf, at: string): readonly LogRecord[] {
-    return this.approveHead(this.editableDocumentOf(ticketId, document), 'pipeline', bodyGapsOf, at).logged;
+    const inHand = this.editableDocumentOf(ticketId, document);
+    const { ticket, documents } = inHand;
+    const head = TicketDocumentVersionUtil.headOf(inHand.document);
+    if (head === null) return [];
+    const spec = EditedDocumentUtil.documentOfKind(documents, 'spec');
+    this.refuseAPlanBeforeItsSpecIsApproved(inHand);
+    this.refuseADocumentWithOpenQuestions(inHand);
+    const specHead     = spec === null ? null : TicketDocumentVersionUtil.headOf(spec);
+    const onSpecNumber = document === 'plan' ? TicketDocumentStandingUtil.specVersionOfPlanHeadOf(inHand.document, spec)?.number ?? specHead?.number : undefined;
+    const approved = this.records.logger.log({
+      kind:     'ticket-document-approved',
+      ticketId: ticket.frontmatter.id,
+      fields:   {
+        document, number: head.number, by: 'pipeline', ...(onSpecNumber === undefined ? {} : { onSpecNumber })
+      }
+    }, at);
+    return [approved, ...this.readyWhenBothApproved(inHand, bodyGapsOf, at)];
   }
 
   /** Each proposal still open applies in the order it came, as the agent's; `allApplied` is false once one conflicted. */
@@ -501,58 +519,8 @@ export class TicketDocuments {
   }
 
   /**
-   * User's sign-off of the head, named by its number. Refused while the document's review is off, on a version that is no longer the head,
-   * on a spec whose head holds no numbered Acceptance, and on a plan before its spec is approved. It is an entry of the ticket's record,
-   * never replacing an earlier one; one that leaves both documents approved readies a draft ticket in the same write.
-   */
-  approve(ticketId: string, document: TicketDocumentKind, versionNumber: number, judges: DocumentMoveJudges, at: string): DocumentSettingChanged {
-    const inHand = this.editableDocumentOf(ticketId, document);
-    if (!inHand.document.reviewIsOn) throw new BoardRefusal({ reason: 'document-review-is-off', ticketId, document });
-    if (this.hookPointMoves.hookPointOfTicket(ticketId)?.hookPoint === HookPointStateUtil.hookPointOfDocument(document)) {
-      this.hookPointMoves.refuseAtAHookPoint(ticketId, 'approve-document');
-    }
-    const head = TicketDocumentVersionUtil.headOf(inHand.document);
-    if (head?.number !== versionNumber) {
-      throw new BoardRefusal({
-        reason: 'document-version-moved', ticketId, document, version: versionNumber, headNumber: head?.number ?? null
-      });
-    }
-    this.refuseASpecWithoutNumberedAcceptance(inHand, head.contentHash, judges);
-    return this.approveHead(inHand, 'person', judges.bodyGapsOf, at);
-  }
-
-  /** A person's approval is a sign-off entry of the head; the pipeline's is the agent's ready, already in the session. */
-  private approveHead(inHand: DocumentInHand, by: DocumentApprover, bodyGapsOf: BodyGapsOf, at: string): DocumentSettingChanged {
-    const { ticket, documents, document } = inHand;
-    const head = TicketDocumentVersionUtil.headOf(document);
-    if (head === null) return { changed: false, logged: [] };
-    const spec = EditedDocumentUtil.documentOfKind(documents, 'spec');
-    this.refuseAPlanBeforeItsSpecIsApproved(inHand);
-    this.refuseADocumentWithOpenQuestions(inHand);
-    const signedOff: LogRecord[] = [];
-    if (by === 'person') {
-      const approvalRowId = EditedDocumentUtil.APPROVAL_ROW_OF_DOCUMENT[document.kind];
-      if (this.standingOfInHand(inHand) === 'approved') return { changed: false, logged: [] };
-      if (this.artifactMoves.fileIsSignedOffAt(ticket.frontmatter.id, document.fileName, head.contentHash, approvalRowId)) return { changed: false, logged: [] };
-      signedOff.push(this.artifactMoves.queueDocumentSignOff(ticket.frontmatter.id, document.fileName, head.contentHash, approvalRowId, at));
-      // The approval passes only once every other file of its list is signed off; its last sign-off approves the document then.
-      if (this.standingOfInHand(inHand) !== 'approved') return { changed: true, logged: signedOff };
-    }
-    const specHead     = spec === null ? null : TicketDocumentVersionUtil.headOf(spec);
-    const onSpecNumber = document.kind === 'plan' ? TicketDocumentStandingUtil.specVersionOfPlanHeadOf(document, spec)?.number ?? specHead?.number : undefined;
-    const approved = this.records.logger.log({
-      kind:     'ticket-document-approved',
-      ticketId: ticket.frontmatter.id,
-      fields:   {
-        document: document.kind, number: head.number, by, ...(onSpecNumber === undefined ? {} : { onSpecNumber })
-      }
-    }, at);
-    return { changed: true, logged: [...signedOff, approved, ...this.readyWhenBothApproved(inHand, bodyGapsOf, at)] };
-  }
-
-  /**
-   * A sign-off at the approval of a spec or a plan, of any file of its list, is refused where User's approve of that document is: a spec
-   * whose head holds no numbered Acceptance, a plan before its spec is approved, and a document with open questions.
+   * A sign-off at the approval of a spec or a plan, of any file of its list, is refused where the document cannot be approved: a spec whose
+   * head holds no numbered Acceptance, a plan before its spec is approved, and a document with open questions.
    */
   refuseASignOffAtTheApprovalOfADocument(ticketId: string, approvalRowId: string, bodyGapsOf: BodyGapsOf): void {
     const document = TICKET_DOCUMENT_KINDS.find((kind) => EditedDocumentUtil.APPROVAL_ROW_OF_DOCUMENT[kind] === approvalRowId);
@@ -565,8 +533,8 @@ export class TicketDocuments {
   }
 
   /**
-   * The approval of a document whose own sign-off came before the last of its approval's other files: once that last sign-off passes the
-   * approval, the document is approved by the person, as if its own sign-off came last.
+   * User's approval of a document: once the last sign-off of its approval's files passes the approval, the document is approved by the
+   * person at its head, whichever file was signed last.
    */
   approveOnceTheApprovalPassed(ticketId: string, document: TicketDocumentKind, bodyGapsOf: BodyGapsOf, at: string): readonly LogRecord[] {
     const inHand = this.requireDocument(ticketId, document);
