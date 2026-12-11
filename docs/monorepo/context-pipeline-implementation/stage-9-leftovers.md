@@ -53,7 +53,8 @@ and are not built here.
    or the union), 6 (the line environment and the search path), 7 (`BringUps.ts`'s fallback) and 9 (`passUntilLanded`'s
    copy). Owner: a follow-up of forge's gate steps.
 9. **Holding or discarding a proposed edit beside a document** writes no log record (`stage-8-leftovers.md` item 3).
-   Owner: the same follow-up, if a record is wanted.
+   Owner: the same follow-up, if a record is wanted. **Built in the leftovers round**: the hold's record by L-B, the discard's by
+   L-A (`lines/L-B-to-L-A.md`).
 10. **A job's gate step run names its gate's id** (`lines/9-A-unowned.md` item 3): a change of the gate run manifest's and
     the step verdict's formats. Owner: a follow-up of the gate run's formats.
 
