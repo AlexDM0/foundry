@@ -1,7 +1,6 @@
 /**
- * A script hook's run as the pass's hold settles it: a hand-over the Board refuses ends the run on what its row holds and never stops the
- * hold, a no carries the tail of the script's output, a run whose ticket's record cannot be used waits, and the line of a run that ended
- * while it still ran is stopped before its files go.
+ * A script hook's run as the hold settles it: a refused hand-over ends it on its row, a no carries the output's tail, a held ticket's run
+ * waits, and an ended run's live line stops before its files go; a line that ended or paused after the pass looked is work the pass did not do.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
@@ -202,5 +201,25 @@ describe('a paused line launched again', () => {
     expect(world.board.jobById(RUN_ID)?.childInstance).toBe(2);
     ScriptHookRuns.recordLaunches({ board: world.board, at: AT }, [launchedAs(1)]);
     expect(world.board.jobById(RUN_ID)?.childInstance).toBe(2);
+  });
+});
+
+describe('a line whose state moved after the pass looked at it', () => {
+  const ENDED_LINE: ScriptHookLineState = { state: 'ended', end: EXITED_WITH_YES, output: '' };
+  const linesOf = (entries: readonly (readonly [string, ScriptHookLineState])[]): ReadonlyMap<string, ScriptHookLineState> => new Map(entries);
+
+  test.each([
+    ['launched by the pass and ended at once', linesOf([]), ENDED_LINE],
+    ['running when the pass looked and ended since', linesOf([[RUN_ID, { state: 'running' }]]), ENDED_LINE],
+    ['running when the pass looked and paused since', linesOf([[RUN_ID, { state: 'running' }]]), { state: 'due-again' } as const],
+  ])('is work the pass left undone: %s', (_claim, seenByThePass, settled) => {
+    expect(ScriptHookRuns.someLineMovedUnjudged(seenByThePass, linesOf([[RUN_ID, settled]]))).toBe(true);
+  });
+
+  test.each([
+    ['still running', linesOf([]), { state: 'running' } as const],
+    ['ended when the pass looked, its run waiting on its ticket\'s record', linesOf([[RUN_ID, ENDED_LINE]]), ENDED_LINE],
+  ])('is no work left undone: %s', (_claim, seenByThePass, settled) => {
+    expect(ScriptHookRuns.someLineMovedUnjudged(seenByThePass, linesOf([[RUN_ID, settled]]))).toBe(false);
   });
 });

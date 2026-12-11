@@ -30,6 +30,7 @@ import {
   RECORDED_FLOW_CONFLICT,
   RECORDED_FLOW_CONFLICT_RESOLUTION,
   RECORDED_FLOW_ELSEWHERE_FOLDER,
+  RECORDED_FLOW_HOOK_INSTRUCTIONS,
   RECORDED_FLOW_IGNORE_FILE_TEXT,
   RECORDED_FLOW_TICKET_BRANCH,
   RECORDED_FLOW_UNNORMALISED_FILE,
@@ -842,6 +843,28 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('review round committed', flow);
     recordFlowCall('review round committed', flow, requireTransitionTo('review round committed', 'reviewed branch landed'));
     recordFlowStage('reviewed branch landed', flow);
+  });
+
+  test('a hook\'s snapshot of the builder\'s commit: added detached once the session committed, read for its launch, and removed', () => {
+    const flow = flowRepository();
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'tree changed');
+    recordFlowCall('tree changed', flow, requireTransitionTo('tree changed', 'hook snapshot made'));
+    recordFlowStage('hook snapshot made', flow);
+    recordFlowCall('hook snapshot made', flow, requireTransitionTo('hook snapshot made', 'tree changed'));
+  });
+
+  test('a main line holding an agent hook\'s instructions: its reads, the ticket worktree on it, the builder\'s commit and the landing', () => {
+    const flow = flowRepository();
+    mkdirSync(join(flow.directory, dirname(RECORDED_FLOW_HOOK_INSTRUCTIONS.path)), { recursive: true });
+    commitOnTheMainLine(flow, RECORDED_FLOW_HOOK_INSTRUCTIONS.path, RECORDED_FLOW_HOOK_INSTRUCTIONS.text);
+    recordFlowStage('hook instructions committed', flow);
+    recordFlowCall('hook instructions committed', flow, requireTransitionTo('hook instructions committed', 'hook instructions worktree made'));
+    recordFlowStage('hook instructions worktree made', flow);
+    commitInTheTicketWorktree(flow, 'hook instructions tree changed');
+    recordFlowStage('hook instructions tree changed', flow);
+    recordFlowCall('hook instructions tree changed', flow, requireTransitionTo('hook instructions tree changed', 'hook instructions branch merged'));
+    recordFlowStage('hook instructions branch merged', flow);
   });
 
   test('a folder tracker\'s flow, stage by stage: its init, the ticket worktree on its namespaced branch, the builder\'s commit, the landing', () => {

@@ -180,11 +180,11 @@ const ALLOWED_TESTING_LINES: Readonly<Record<string, string>> = {
   'src/testing/RecordBoundary.ts: vendor-name: if (system === \'claude\') return recordClaude(boundary);':
     'Permanent: records, stamps or traps the real program.',
   [
-  'src/testing/RecordedGitFlow.ts: vendor-name: \'tree changed with trailer\': { path: \'built.txt\', message: \'Build the example\\n\\nCo-Authored-By: Claude '
+  'src/testing/RecordedGitFlow.ts: vendor-name: \'tree changed with trailer\':      { path: \'built.txt\', message: \'Build the example\\n\\nCo-Authored-By: Claude '
     + '<noreply@example.com>\' },'
   ]:
     'Permanent: a fixture plants the vendor\'s files the fake agent\'s adapter and Customs read.',
-  'src/testing/RecordedGitFlow.ts: vendor-name: \'agent config changed\':      { path: \'.claude/settings.json\', message: \'Build the example\' },':
+  'src/testing/RecordedGitFlow.ts: vendor-name: \'agent config changed\':           { path: \'.claude/settings.json\', message: \'Build the example\' },':
     'Permanent: a fixture plants the vendor\'s files the fake agent\'s adapter and Customs read.',
   'src/testing/RecordedGitFlow.ts: vendor-name: const RECORDED_FLOW_SKILLS_FOLDER = \'.claude/skills\';':
     'Permanent: a fixture plants the vendor\'s files the fake agent\'s adapter and Customs read.',

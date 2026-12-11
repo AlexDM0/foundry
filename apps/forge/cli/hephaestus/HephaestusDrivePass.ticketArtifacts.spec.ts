@@ -1,9 +1,10 @@
 /**
- * A ticket's artifacts end to end, behind the Talos boundary: a builder hands its job folder over twice, a file named missing then one withdrawn,
- * and the ticket is delivered with every expected file; a run short of a file fails its pass. The Ticket step's agent proposes on `ticket.md`
- * from its own snapshot, and its edit waits for User. Only the sessions are fakes.
+ * A ticket's artifacts behind the Talos boundary: a builder's hand-overs, a file missing then withdrawn, and the delivery; a run short of a file
+ * fails its pass; the Ticket step's agent proposes from its snapshot and User applies it; User's findings on `ticket.md` launch its agent, and
+ * findings on a file no document step makes are refused. Only the sessions are fakes.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join }                     from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -58,6 +59,9 @@ function ticketStatus(): unknown {
 
 /** The Ticket step's agent proposes on `ticket.md` in its turn, its request written to its Hatch folder. */
 const TICKET_AGENT_PROPOSES = 'ticket agent proposes';
+
+/** The Ticket step's agent takes its turn on User's findings and changes nothing. */
+const TICKET_AGENT_READS_THE_FINDINGS = 'ticket agent reads the findings';
 
 const ACCEPTANCE_LINE_NUMBER = 7;
 
@@ -160,6 +164,30 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s artifacts end to 
     });
     const versions = (await boardHoldingTheTicket()).artifactSessions().versionsOf(SCENARIO_TICKET_ID, 'ticket.md');
     expect(versions.map((version) => [version.number, version.author, version.jobId])).toEqual([[1, 'person', undefined], [2, 'agent', launched?.jobId]]);
+  });
+
+  test('User\'s findings on ticket.md launch the Ticket step\'s agent on them, and findings on a file no document step makes are refused', async () => {
+    const findings = 'Example findings: the sheet names no column for the owner of a role.';
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await run(['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+    await run(['artifact', 'edit', SCENARIO_TICKET_ID, 'ticket.md', '--text', TICKET_DOCUMENT_TEXT]);
+    await postCommand(buildCase.repositoryDirectory, {
+      kind: 'artifact-findings-send', ticketReference: SCENARIO_TICKET_ID, fileName: 'ticket.md', text: findings
+    });
+    world.scriptShell(TICKET_AGENT_READS_THE_FINDINGS, () => undefined);
+    const drivePass = await drive.drivePassPlaying(sessionTakingOneTurn('fake-ticket-agent', TICKET_AGENT_READS_THE_FINDINGS));
+    const linesTheAgentWasSent = (): string => {
+      const [launched] = drive.loggedEntries('job-launched').filter((entry) => entry.fields['kind'] === 'document-agent');
+      const eventLog = join(buildCase.repositoryDirectory, '.forge', 'jobs', String(launched?.jobId), 'events-1.ndjson');
+      return existsSync(eventLog) ? readFileSync(eventLog, 'utf8') : '';
+    };
+    await drive.passUntil(drivePass, () => linesTheAgentWasSent().includes(findings), 'the findings sent to the Ticket step\'s agent');
+
+    const [launched] = drive.loggedEntries('job-launched').filter((entry) => entry.fields['kind'] === 'document-agent');
+    expect(launched?.fields).toMatchObject({ role: 'ticket-writer', fileName: 'ticket.md' });
+    await expect(postCommand(buildCase.repositoryDirectory, {
+      kind: 'artifact-findings-send', ticketReference: SCENARIO_TICKET_ID, fileName: 'summary.md', text: findings
+    })).rejects.toThrow('findings-without-their-agent');
   });
 
   test('a run that ends with an expected file missing fails its pass at Customs, naming the file', async () => {

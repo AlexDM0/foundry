@@ -1,0 +1,9 @@
+{
+  "stamp": {
+    "boundary": "setup.sh",
+    "system": "setup tools",
+    "version": "bun 1.4.2, git 2.55.0",
+    "os": "darwin"
+  },
+  "answers": []
+}

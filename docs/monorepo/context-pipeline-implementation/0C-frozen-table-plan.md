@@ -334,8 +334,13 @@ retaken: a later run's observation is not today's behaviour.
 A later package that changes, by a decision, what the table holds adds an amendment; it never edits `base`. Each
 amendment has: `package`, `decision` (as `[N]`), `reason` (one sentence), `variants` (one or more), `point` (its number
 and status), `entry` (`git call`, `record`, `status` or `point`), `before` and `after` (either may be absent, for an
-added or a removed entry). The spec applies the amendments to the base in order and compares the result. An amendment
-whose `before` is not where it says fails, so a stale or wrong amendment cannot pass. Hot-file rule (handoff section
+added or a removed entry). A variant renamed where a decision retired the move it was named for is an amendment of
+its own: `package`, `decision`, `reason`, `entry` `variant name`, and `before` and `after`, the variant's old and new
+names, both required; it names no point and changes none (`FrozenRouteVariantRenaming` in
+`apps/forge/src/testing/FrozenRouteTable.ts`). Every amendment before it names the old name, every one after it the
+new. The spec applies the amendments to the base in order and compares the result. An amendment whose `before` is not
+where it says fails, and a renaming whose `before` names no variant or whose `after` names one already there fails,
+so a stale or wrong amendment cannot pass. Hot-file rule (handoff section
 7): the frozen tables are taken again by one package, last in the stage; that package writes the stage's amendments,
 each naming the package whose change made it.
 

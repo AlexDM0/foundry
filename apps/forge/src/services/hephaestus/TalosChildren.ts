@@ -251,6 +251,7 @@ export function createTalosChildren(facts: TalosChildrenFacts): BoardChildren {
     recordOf,
     newestInstanceIn,
     eventsAfter,
+    standardErrorOf:     (childFolder, instance) => textOf(childFilesOf(boardFolder, launchFolderOf(childFolder), instance).standardErrorPath) ?? '',
     recognisedEndingsOf: (childFolder, instance) => recordOf(childFolder, instance)?.recognisedEndings ?? [],
     launchAgent,
     launchLine,

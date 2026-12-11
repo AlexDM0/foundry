@@ -143,6 +143,17 @@ function someEndedRunWaitsOnAHeldTicket(board: Board, lines: ReadonlyMap<string,
   return board.jobs().some((job) => isScriptHookJob(job) && lines.get(job.id)?.state === 'ended' && ticketIdsWithAnUnusableRecord.includes(job.ticketIds[0] ?? ''));
 }
 
+/** The line states a pass acts on: an end it judges, and a paused line it launches again. */
+const LINE_STATES_A_PASS_ACTS_ON: readonly ScriptHookLineState['state'][] = ['ended', 'due-again'];
+
+/**
+ * Whether a line stands ended or paused now that the pass did not see so when it looked before its hold, as a line that ends at once
+ * after its launch does: the pass did not act on it, so the state its settled look saw is no state the next wake may skip.
+ */
+function someLineMovedUnjudged(seenByThePass: ReadonlyMap<string, ScriptHookLineState>, settled: ReadonlyMap<string, ScriptHookLineState>): boolean {
+  return [...settled].some(([jobId, line]) => LINE_STATES_A_PASS_ACTS_ON.includes(line.state) && seenByThePass.get(jobId)?.state !== line.state);
+}
+
 /** After the hold: each run whose line is due launches, a hook that reads code in a read-only snapshot of the commit handed over. */
 async function launchDue(context: ScriptHookRunsContext, board: Board, lines: ReadonlyMap<string, ScriptHookLineState>): Promise<ScriptHookLaunched[]> {
   const launched: ScriptHookLaunched[] = [];
@@ -202,5 +213,6 @@ export const ScriptHookRuns = Object.freeze({
   requestOf,
   settle,
   someEndedRunWaitsOnAHeldTicket,
+  someLineMovedUnjudged,
   stopAndClearEndedRuns,
 });

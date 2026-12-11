@@ -1,15 +1,15 @@
 /**
- * The stamp check with planted recordings and installed versions: an agreeing stamp passes, claude's on its major and minor alone; a stale or
- * foreign stamp, an unreadable recording and a recording of no boundary fail, naming the record command; a boundary with no recording for
- * this OS is listed as not finished; and every boundary of `BOUNDARY_SPECS` names the system that stamps it, both lists exact.
+ * The stamp check with planted recordings: an agreeing stamp passes, claude's on its major and minor; a stale, foreign or unreadable stamp and a
+ * recording of no boundary fail with the record command; a missing recording is listed unfinished; `BOUNDARY_SPECS` and the systems agree
+ * exactly; and every boundary has its darwin recording.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { RecordedSystem, RecordingStamp }     from './BoundaryRecordings.ts';
-import { recordingFileNameOf, SYSTEM_OF_BOUNDARY } from './BoundaryRecordings.ts';
-import { BOUNDARY_SPECS }                          from './BoundarySpecs.ts';
-import type { RecordingStampInput }                from './RecordingStamps.ts';
-import { recordingStampReportOf }                  from './RecordingStamps.ts';
+import type { RecordedSystem, RecordingStamp }                            from './BoundaryRecordings.ts';
+import { boundaryIsRecordedFor, recordingFileNameOf, SYSTEM_OF_BOUNDARY } from './BoundaryRecordings.ts';
+import { BOUNDARY_SPECS }                                                 from './BoundarySpecs.ts';
+import type { RecordingStampInput }                                       from './RecordingStamps.ts';
+import { recordingStampReportOf }                                         from './RecordingStamps.ts';
 
 const GIT_BOUNDARY = 'src/lib/git/GitProcess.ts';
 const OS_BOUNDARY = 'src/lib/process-identity/';
@@ -146,5 +146,10 @@ describe('the systems of the boundaries', () => {
   test('no two boundaries share a recording file', () => {
     const fileNames = BOUNDARY_SPECS.map(({ boundary }) => recordingFileNameOf(boundary));
     expect(new Set(fileNames).size).toBe(fileNames.length);
+  });
+
+  test('every boundary of BOUNDARY_SPECS has its darwin recording, so none is unfinished on the platform forge is built on', () => {
+    const unrecorded = BOUNDARY_SPECS.map(({ boundary }) => boundary).filter((boundary) => !boundaryIsRecordedFor(boundary, 'darwin'));
+    expect(unrecorded).toEqual([]);
   });
 });

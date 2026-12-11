@@ -831,8 +831,10 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     };
     const settled = PassObservation.observe(request, jobLaunchContext);
     const settledScriptHookLines = ScriptHookRuns.observe(scriptHookRunsContext, request.boardStore.reads.requireProgress().jobs ?? []);
-    // An event Talos logged after this pass read its events is unapplied work, never a settled state an unforced wake may skip.
+    // An event Talos logged after this pass read its events is unapplied work, never a settled state an unforced wake may skip; so is a
+    // script hook's line that ended or paused after this pass looked at it, which no event of Talos reports.
     lastFingerprint = settled.childObservations.some((childObservation) => childObservation.events.length > 0)
+      || ScriptHookRuns.someLineMovedUnjudged(scriptHookLines, settledScriptHookLines)
       ? null
       : `${settled.fingerprint} ${scriptHookFingerprintOf(settledScriptHookLines)}`;
     // A job the merge sweep launched after this pass launched children needs one more pass, which its settled fingerprint would skip.

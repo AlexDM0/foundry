@@ -53,9 +53,9 @@ export const HEPHAESTUS_SITUATIONS = [
 export type HephaestusSituation = typeof HEPHAESTUS_SITUATIONS[number];
 
 /**
- * Example Storefront's board as the relay reads it, each situation one outcome of a call whose shape another shares: the board, its stream,
- * a refused token, commands and pictures applied or refused, an intake, a profile run, the Assistant off and on, a setup at Billing, a step
- * left, a job not launched; and Example Checkout's run to Approve the code, one ticket approved there and one moved past it by hand.
+ * Example Storefront's board as the relay reads it, each situation one outcome of a shared call shape: board, stream, token, commands, pictures,
+ * intake, profile run, Assistant, setup and a job not launched; and Example Checkout's run: one ticket approved, one moved past Approve the
+ * code by hand, and a third halted by a code-reading hook's no, its red accepted and its code being brought up to date.
  */
 export const BOARD_SITUATIONS = [
   'board-at-work',
@@ -84,6 +84,9 @@ export const BOARD_SITUATIONS = [
   'board-at-code-approval',
   'board-code-approved',
   'board-approval-moved-past',
+  'board-hook-said-no',
+  'board-red-accepted',
+  'board-bringing-up',
 ] as const;
 
 export type BoardSituation = typeof BOARD_SITUATIONS[number];

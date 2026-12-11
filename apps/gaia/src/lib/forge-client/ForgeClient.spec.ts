@@ -570,6 +570,10 @@ const BOARD_STREAM_EVENT_OF_THE_HANDSHAKE = { id: null, eventName: 'handshake', 
 
 const FIRST_VERSION = expect.objectContaining({ versionNumber: 1 });
 const EXAMPLE_MOVE_PAST_APPROVAL = { kind: 'ticket-approval-move-past', ticketReference: '002', reason: 'Example: reviewed outside forge.' } as const;
+const EXAMPLE_RED_ACCEPT = {
+  kind: 'ticket-hook-red-accept', ticketReference: '003', hookId: 'hook-1', reason: 'Example: the receipt page loads on staging.'
+} as const;
+const RED_ACCEPTED_OF_THE_THIRD_TICKET = expect.objectContaining({ kind: 'hook-red-accepted', ticketId: '003' });
 const MOVED_PAST_APPROVE_THE_CODE = expect.objectContaining({ move: 'move-past-approval', approval: 'approve-the-code', by: 'USER' });
 const CODE_APPROVAL_IN_REVIEW = expect.objectContaining({ status: 'in-review', codeApproval: expect.objectContaining({ stage: 'in-review' }) });
 const APPLIED_VERSION = expect.objectContaining({ appliedVersion: expect.objectContaining({ readingVerdict: 'readable', version: FIRST_VERSION }) });
@@ -757,7 +761,78 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
           tickets: [
             expect.objectContaining({ id: '001', status: 'delivered' }),
             expect.objectContaining({ id: '002', movesByHand: [MOVED_PAST_APPROVE_THE_CODE] }),
+            expect.objectContaining({ id: '003', status: 'in-progress' }),
           ],
+        }),
+      }),
+    },
+  },
+  {
+    call:      'boardOf',
+    situation: 'board-hook-said-no',
+    callShape: 'GET /api/v6/board with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
+    expected:  {
+      verdict:  'answered',
+      document: expect.objectContaining({
+        page: expect.objectContaining({
+          tickets: expect.arrayContaining([
+            expect.objectContaining({ id: '003', hookPoint: expect.objectContaining({ hooks: [expect.objectContaining({ standing: 'said-no' })] }) }),
+          ]),
+        }),
+      }),
+    },
+  },
+  {
+    call:      'sendBoardCommand',
+    situation: 'board-red-accepted',
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, EXAMPLE_RED_ACCEPT),
+    expected:  {
+      verdict: 'answered',
+      status:  200,
+      body:    expect.objectContaining({ outcome: 'done', result: expect.objectContaining({ logged: expect.arrayContaining([RED_ACCEPTED_OF_THE_THIRD_TICKET]) }) }),
+    },
+  },
+  {
+    call:      'boardOf',
+    situation: 'board-red-accepted',
+    callShape: 'GET /api/v6/board with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
+    expected:  {
+      verdict:  'answered',
+      document: expect.objectContaining({
+        page: expect.objectContaining({
+          tickets: expect.arrayContaining([
+            expect.objectContaining({ id: '003', movesByHand: [expect.objectContaining({ move: 'accept-red', hookId: 'hook-1', by: 'USER' })] }),
+          ]),
+        }),
+      }),
+    },
+  },
+  {
+    call:      'sendBoardCommand',
+    situation: 'board-bringing-up',
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, { kind: 'code-bring-up', ticketReference: '003' }),
+    expected:  {
+      verdict: 'answered',
+      status:  200,
+      body:    expect.objectContaining({ outcome: 'done', result: { logged: [expect.objectContaining({ kind: 'code-bring-up-asked', ticketId: '003' })] } }),
+    },
+  },
+  {
+    call:      'boardOf',
+    situation: 'board-bringing-up',
+    callShape: 'GET /api/v6/board with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
+    expected:  {
+      verdict:  'answered',
+      document: expect.objectContaining({
+        page: expect.objectContaining({
+          tickets: expect.arrayContaining([
+            expect.objectContaining({ id: '003', codeApproval: expect.objectContaining({ stage: 'bringing-up', bringUpGates: expect.objectContaining({ phase: 'build' }) }) }),
+          ]),
         }),
       }),
     },
