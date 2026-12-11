@@ -4609,3 +4609,37 @@ here: the package, the question, the options, the reading built, and why.
 - **Flint's stills for the README (M-28).** `ComposePanels.ts` read the stills from the checkout it ran in, so a worktree's render
   drew empty tiles; it now finds the main checkout through git. The stills were captured again (the set of 2026-11-16 kept
   beside them as `root-readme-2026-11-16`), since Flint changed after them; the panel did not change.
+
+### M-E
+
+- **A hook alone at its point that hands a file over and says yes crashed the pass (M-E, found taking item 13's recording).** A
+  hook's hand-over skipped the step check a step's hand-over makes, so it never noted where its file stood when queued; the run's
+  yes then moved the ticket past the hook point in the same hold, and the storage, judging the file where it stood after the
+  change, refused it as past its step, which ends the hold unrepaired and crashes Hephaestus. A hook beside another that held
+  the ticket, as every end to end case had, kept it at its point and hid it. Options: skip the storage's step check for a hook's
+  file; note the hook file's standing when queued, as a step's file and a withdrawal note theirs. Built: the latter
+  (`TicketArtifactMoves.standingOfHookFile`), held by `ArtifactSessions.spec.ts` and a case of
+  `HephaestusDrivePass.hooks.spec.ts` on the recorded stages. Why: the storage's check stays whole, and the standing it judges
+  is the one the Board's docblock already promises, where the file stood when the change queued it.
+- **The ticket-artifacts recording driven past a run (M-E, item 13).** Built: Example Tailoring, a second board of
+  `hephaestus-fetch-ticket-artifacts`, whose run's fake builder commits and whose script hook after the build reads the
+  ticket's own document and hands its report over; the ticket waits at Approve the code with both. The report's `madeFrom`
+  names the version of `ticket.md` the hook read; the builder's commit's `madeBy` names the step and its job. Both are played
+  by `TicketArtifactsIngestion.spec.ts` and `ForgeClient.spec.ts`. A script hook's `madeFrom` names no main line commit, as its
+  hand-over carries none though its launch read the main line's tip; recommendation: leave it until a screen draws the commit
+  a hook's file was made from, as no decision asks for it and the contract allows `null`.
+- **Two tickets at Approve the code end to end (M-E, item 14).** Built on new flow stages of a second ticket (`second worktree
+  made`, `second tree changed`, `first of two landed`, `second main merged in`, `second merged branch landed`), its calls the
+  first ticket's asked of `ticket-002` (`asTheSecondTicket`). With one agent at a time, each ticket's script hook says no; User
+  accepts both reds and both reviews start at wakes that are not forced (M-26's fix); User approves the first, which lands,
+  and the second, whose review stood started while the first landed, has the moved main line merged in and lands after it.
+  Observed, not changed: the second stays in review once the main line moves past it rather than going back to choosing, so
+  "Bring it up to date" is not offered then; the Airlock's merge-in brings it up instead. No decision asks for a review
+  started on an up-to-date branch to be asked again when the main line moves; recommendation: leave it, as the merge's gates
+  judge the merged tree.
+- **9.J's second ticket end to end (M-E, item 14).** Built in `HephaestusDrivePass.versions.spec.ts` on the same stages: a
+  version that adds a Build gate is written while the first ticket's builder works, as `pipeline update` writes it, since no
+  command can wait for the board inside a session; the first is told and runs only its version's gate, its manifest names no
+  new gate and nothing gates it again; the second, filed after, is told and runs both. Not built: 9.J's crash case in
+  `CrashMatrix.spec.ts`, whose session rows launch builders that commit nothing, so a `gating` row needs the builder's
+  commit flow brought into that harness; 9.J's unit specs hold it.

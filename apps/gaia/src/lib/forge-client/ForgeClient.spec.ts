@@ -1532,6 +1532,20 @@ const TICKET_ARTIFACTS_OUTCOME_CASES: readonly TicketArtifactsOutcomeCase[] = [
     expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ reading: { verdict: 'no-branch' } }) },
   },
   {
+    call:      'ticketArtifactsOf',
+    situation: 'ticket-artifacts-made-by-a-run',
+    callShape: LISTED_TICKET_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, '001'),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ currentStep: 'approve-the-code' }) },
+  },
+  {
+    call:      'ticketCodeChangeOf',
+    situation: 'ticket-code-change-made-by-a-run',
+    callShape: CODE_CHANGE_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketCodeChangeOf(ACCESS, '001'),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ branch: 'ticket-001' }) },
+  },
+  {
     call:      'ticketCodeChangeOf',
     situation: 'ticket-code-change-read',
     callShape: CODE_CHANGE_PATH,

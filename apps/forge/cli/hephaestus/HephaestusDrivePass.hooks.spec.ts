@@ -1,7 +1,7 @@
 /**
- * A ticket's hooks behind the Talos boundary: a script hook says yes, the next could not run until User runs it again; a line that ends at once
- * ends at an unforced wake; a hook reading the code runs in a snapshot and its no waits for User's accepted red; an agent hook whose
- * instructions the main line holds gets no secret and lets the ticket land. Only the lines' ends and the sessions are fakes.
+ * A ticket's hooks behind Talos: a script hook's yes, a run again, a line that ends at once ends at an unforced wake, a lone hook keeps its yes's
+ * report, a code-reading hook runs in a snapshot and its no waits for User's accepted red, an agent hook whose instructions the main line
+ * holds gets no secret. Only the lines' ends and the sessions are fakes.
  */
 import { existsSync } from 'node:fs';
 import { join }       from 'node:path';
@@ -50,6 +50,16 @@ const CODE_CHECK_HOOK = {
   command:      `true ${CODE_CHECK_WORD}`,
   codeAccess:   'snapshot',
   delivers:     [{ fileName: 'code-check-report.md', expects: { kind: 'exactly-one' } }],
+  whenItSaysNo: { kind: 'halts-for-you' },
+} as HookFields;
+
+/** A hook alone after the build that hands its report over and says yes, so its ticket leaves the hook point in the hold that takes the report. */
+const FITTING_CHECK_WORD = 'fitting-check';
+const FITTING_CHECK_REPORT = { 'fitting-report.md': '# Example fitting check\n\nThe hem holds.\n' };
+const FITTING_CHECK_HOOK = {
+  ...PipelineDefinitionUtil.newHookFieldsOf('script', 'Fitting check'),
+  command:      `true ${FITTING_CHECK_WORD}`,
+  delivers:     [{ fileName: 'fitting-report.md', expects: { kind: 'exactly-one' } }],
   whenItSaysNo: { kind: 'halts-for-you' },
 } as HookFields;
 
@@ -127,6 +137,22 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s hooks end to end'
       return hookRunEndings('hook-1').length > 0;
     }, 'the first check\'s run ended at a wake that is not forced');
     expect(hookRunEndings('hook-1')).toEqual(['said-yes']);
+  });
+
+  test('a hook alone at its point hands its report over and says yes, and the report is kept though the ticket leaves the point in that hold', async () => {
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await drive.updatePipelineWith([{ kind: 'add-hook', hookPoint: 'after-the-build', hook: FITTING_CHECK_HOOK }]);
+    world.scriptLine(FITTING_CHECK_WORD, { deliveredFiles: FITTING_CHECK_REPORT });
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+
+    const drivePass = await drive.drivePassPlaying(drive.buildingSession());
+    await drive.passUntil(drivePass, () => ticketStatus() === 'delivered', 'the ticket delivered past the fitting check');
+    expect(hookRunEndings('hook-1')).toEqual(['said-yes']);
+    const [runId] = hookRunIdsOf('hook-1');
+    expect(drive.loggedEntries('artifact-handed-over').map((entry) => entry.fields)).toEqual([
+      expect.objectContaining({ jobId: runId, rowId: 'hook-1', stored: ['fitting-report.md'] }),
+    ]);
+    expect(drive.loggedEntries('crashed-staying-off')).toEqual([]);
   });
 
   test('a hook that reads the code runs in a snapshot of the commit handed over, says no with its output and its file, and the ticket lands '

@@ -13,6 +13,8 @@ import { SCRATCH_COMMIT_IDENTITY_ARGUMENTS }                                from
 
 export const RECORDED_FLOW_MAIN_LINE = 'master';
 export const RECORDED_FLOW_TICKET_BRANCH = 'ticket-001';
+/** The branch of the board's second ticket, which builds once the first waits. */
+export const RECORDED_FLOW_SECOND_TICKET_BRANCH = 'ticket-002';
 /** The `.gitignore` of the recorded repository, as `init` writes it: the data folder and the worktrees folder ignored. */
 export const RECORDED_FLOW_IGNORE_FILE_TEXT = `${PRODUCT_NAMES.DATA_FOLDER}/\n${PRODUCT_NAMES.WORKTREES_FOLDER}/\n`;
 
@@ -38,6 +40,9 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   /** The commit of a setup's Apply in its own worktree, on the main line's tip, before the main line takes it. */
   CONSTITUTION_TIP:     '<constitution tip>',
   CONSTITUTION_TREE:    '<constitution tree>',
+  /** The second ticket's builder's commit on its own branch, and its tree. */
+  SECOND_TICKET_TIP:    '<second ticket tip>',
+  SECOND_TICKET_TREE:   '<second ticket tree>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -59,12 +64,15 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP]:         'c'.repeat(40),
   [RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TIP]:     'd'.repeat(40),
   [RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE]:    'e'.repeat(40),
+  [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TIP]:    'ab'.repeat(20),
+  [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TREE]:   'cd'.repeat(20),
 };
 
 export const RECORDED_FLOW_PLACES = {
   MAIN_CHECKOUT:           'main checkout',
   SESSION_FOLDER:          'session folder',
   TICKET_WORKTREE:         'ticket worktree',
+  SECOND_TICKET_WORKTREE:  'second ticket worktree',
   PIPELINE_AGENT_WORKTREE: 'pipeline agent worktree',
   DOCUMENT_AGENT_WORKTREE: 'document agent worktree',
   PLAN_AGENT_WORKTREE:     'plan agent worktree',
@@ -80,6 +88,7 @@ export type RecordedFlowPlace = typeof RECORDED_FLOW_PLACES[keyof typeof RECORDE
 
 const WORKTREES = join(RECORDED_FLOW_PLACEHOLDERS.REPOSITORY, PRODUCT_NAMES.WORKTREES_FOLDER);
 const TICKET_WORKTREE_FOLDER = join(WORKTREES, RECORDED_FLOW_TICKET_BRANCH);
+const SECOND_TICKET_WORKTREE_FOLDER = join(WORKTREES, RECORDED_FLOW_SECOND_TICKET_BRANCH);
 /** The first setup's snapshot, which its pipeline agent reads. */
 const PIPELINE_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'pipeline-agent', 'S1');
 /** The first ticket's spec snapshot, which its spec agent reads. */
@@ -109,6 +118,7 @@ export const RECORDED_FLOW_PLACE_FOLDERS: readonly (readonly [RecordedFlowPlace,
   [RECORDED_FLOW_PLACES.PROJECT_SESSION_FOLDER, join(PROJECT_WORKTREES, 'sessions')],
   [RECORDED_FLOW_PLACES.PROJECT_FOLDER, PROJECT_FOLDER],
   [RECORDED_FLOW_PLACES.TICKET_WORKTREE, TICKET_WORKTREE_FOLDER],
+  [RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE, SECOND_TICKET_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.PIPELINE_AGENT_WORKTREE, PIPELINE_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.DOCUMENT_AGENT_WORKTREE, DOCUMENT_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.PLAN_AGENT_WORKTREE, PLAN_AGENT_WORKTREE_FOLDER],
@@ -128,6 +138,11 @@ export type RecordedFlowStageName =
   | 'ticket agent worktree made'
   | 'worktree made'
   | 'tree changed'
+  | 'second worktree made'
+  | 'second tree changed'
+  | 'first of two landed'
+  | 'second main merged in'
+  | 'second merged branch landed'
   | 'hook snapshot made'
   | 'hook instructions committed'
   | 'hook instructions worktree made'
@@ -462,6 +477,7 @@ export const RECORDED_FLOW_COMMITS = {
   'agent config changed':           { path: '.claude/settings.json', message: 'Build the example' },
   'constitution tree changed':      { path: 'built.txt', message: 'Build the example' },
   'hook instructions tree changed': { path: 'built.txt', message: 'Build the example' },
+  'second tree changed':            { path: 'second-built.txt', message: 'Build the second example' },
 } as const;
 
 type CommitStageName = keyof typeof RECORDED_FLOW_COMMITS;
@@ -538,6 +554,26 @@ function codeApprovalReadsOf(tip: string): RecordedFlowCall[] {
   ];
 }
 
+const { SECOND_TICKET_TIP, SECOND_TICKET_TREE, TICKET_TREE } = RECORDED_FLOW_PLACEHOLDERS;
+
+/** The first ticket's calls asked of the second: its branch, its worktree and its commit in place of the first's, each next stage as named. */
+function asTheSecondTicket(calls: readonly RecordedFlowCall[], nextStageOf: Readonly<Partial<Record<RecordedFlowStageName, RecordedFlowStageName>>> = {}): RecordedFlowCall[] {
+  const secondArgumentOf = (argument: string): string => argument.replaceAll(RECORDED_FLOW_TICKET_BRANCH, RECORDED_FLOW_SECOND_TICKET_BRANCH)
+    .replaceAll(TICKET_TIP, SECOND_TICKET_TIP).replaceAll(TICKET_TREE, SECOND_TICKET_TREE);
+  return calls.map((call) => {
+    const place = call.place === RECORDED_FLOW_PLACES.TICKET_WORKTREE ? RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE : call.place;
+    const { nextStage: firstNextStage, leavesFolder, ...rest } = call;
+    const nextStage = firstNextStage === undefined ? undefined : nextStageOf[firstNextStage];
+    return {
+      ...rest,
+      place,
+      gitArguments: call.gitArguments.map(secondArgumentOf),
+      ...(nextStage === undefined ? {} : { nextStage }),
+      ...(leavesFolder === undefined ? {} : { leavesFolder: secondArgumentOf(leavesFolder) }),
+    };
+  });
+}
+
 function callKeyOf(call: RecordedFlowCall): string {
   return `${call.place}\0${JSON.stringify(call.gitArguments)}`;
 }
@@ -548,6 +584,50 @@ function withCallsReplaced(calls: readonly RecordedFlowCall[], replacements: rea
   const keysOfCalls = new Set(calls.map(callKeyOf));
   return [...calls.map((call) => replacementByKey.get(callKeyOf(call)) ?? call), ...replacements.filter((call) => !keysOfCalls.has(callKeyOf(call)))];
 }
+
+/** The board's second ticket, which builds once the first's builder committed and its ticket waits, each call asked of its own branch. */
+const SECOND_TICKET_BRANCH_MISSING = asTheSecondTicket(TICKET_BRANCH_MISSING);
+const SECOND_TICKET_WORKTREE_ADD = asTheSecondTicket(TICKET_WORKTREE_ADD, { 'worktree made': 'second worktree made' });
+const SECOND_WORKTREE_STANDING = asTheSecondTicket([...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS]);
+const SECOND_COMMITTED_STANDING = asTheSecondTicket([...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)]);
+
+/** The first ticket's landing while the second waits, which moves the main line to the first's commit. */
+const FIRST_OF_TWO_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', TICKET_TIP], nextStage: 'first of two landed' }]);
+
+/**
+ * The second ticket's calls once the main line moved to the first's commit, which they name in place of the main line's first tip or a moved
+ * one; the second's own commit is mapped first, so the first's commit stays the main line's.
+ */
+function asTheSecondTicketBehindTheFirst(
+  calls: readonly RecordedFlowCall[], nextStageOf: Readonly<Partial<Record<RecordedFlowStageName, RecordedFlowStageName>>> = {},
+): RecordedFlowCall[] {
+  const { MAIN_TREE: FIRST_MAIN_TREE, MOVED_MAIN_TREE } = RECORDED_FLOW_PLACEHOLDERS;
+  const movedArgumentOf = (argument: string): string => argument.replaceAll(MOVED_MAIN_TIP, TICKET_TIP).replaceAll(MOVED_MAIN_TREE, TICKET_TREE)
+    .replaceAll(MAIN_TIP, TICKET_TIP).replaceAll(FIRST_MAIN_TREE, TICKET_TREE);
+  return asTheSecondTicket(calls, nextStageOf).map((call) => ({ ...call, gitArguments: call.gitArguments.map(movedArgumentOf) }));
+}
+
+/** The calls that ask whether the first ticket's commit is an ancestor of one of `descendants`, answered no. */
+function withTheFirstCommitNotAnAncestorOf(calls: readonly RecordedFlowCall[], descendants: readonly string[]): RecordedFlowCall[] {
+  return calls.map((call) => {
+    const [command, option, ancestor, descendant = ''] = call.gitArguments;
+    const asksTheFirst = command === 'merge-base' && option === '--is-ancestor' && ancestor === TICKET_TIP && descendants.includes(descendant);
+    return asksTheFirst ? { ...call, exitCode: NEGATIVE } : call;
+  });
+}
+
+const SECOND_BEHIND_THE_FIRST_STANDING = withTheFirstCommitNotAnAncestorOf(
+  asTheSecondTicketBehindTheFirst([...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)]),
+  ['HEAD', SECOND_TICKET_TIP],
+);
+
+/** The Airlock merges the main line, now the first ticket's commit, into the second's branch, and lands the merge. */
+const SECOND_MERGE_IN = asTheSecondTicketBehindTheFirst([...MOVED_MAIN_PREDICTION, ...MOVED_MAIN_MERGE_IN], { 'main merged in': 'second main merged in' });
+const SECOND_MERGED_IN_STANDING = withTheFirstCommitNotAnAncestorOf(
+  asTheSecondTicketBehindTheFirst([...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS, ...MERGED_IN_READS]),
+  [SECOND_TICKET_TIP],
+);
+const SECOND_MERGED_FAST_FORWARD = asTheSecondTicketBehindTheFirst(MERGED_FAST_FORWARD, { 'merged branch landed': 'second merged branch landed' });
 
 /** Once the ticket's commit landed on the main line, as the main checkout, the session folder and the ticket's worktree answer. */
 const BRANCH_MERGED_STANDING = [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS];
@@ -954,8 +1034,20 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   ],
   'worktree made': [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...RECORDED_FLOW_SESSION_COMMIT],
   'tree changed':  [
-    ...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...LANDING_READS, ...FAST_FORWARD, ...REVIEW_ROUND_COMMIT, ...HOOK_SNAPSHOT_ADD,
+    ...COMMITTED_STAGE_CALLS,
+    ...codeApprovalReadsOf(TICKET_TIP),
+    ...LANDING_READS,
+    ...FAST_FORWARD,
+    ...REVIEW_ROUND_COMMIT,
+    ...HOOK_SNAPSHOT_ADD,
+    ...SECOND_TICKET_BRANCH_MISSING,
+    ...SECOND_TICKET_WORKTREE_ADD,
   ],
+  'second worktree made':         [...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...SECOND_WORKTREE_STANDING],
+  'second tree changed':          [...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...LANDING_READS, ...FIRST_OF_TWO_FAST_FORWARD, ...SECOND_COMMITTED_STANDING],
+  'first of two landed':          [...BRANCH_MERGED_STANDING, ...SECOND_BEHIND_THE_FIRST_STANDING, ...SECOND_MERGE_IN],
+  'second main merged in':        [...BRANCH_MERGED_STANDING, ...SECOND_MERGED_IN_STANDING, ...SECOND_MERGED_FAST_FORWARD],
+  'second merged branch landed':  [...BRANCH_MERGED_STANDING, ...SECOND_MERGED_IN_STANDING],
   'hook snapshot made':           [...COMMITTED_STAGE_CALLS, ...HOOK_SNAPSHOT_READS, ...HOOK_SNAPSHOT_REMOVE],
   'tree changed with trailer':    COMMITTED_STAGE_CALLS,
   'agent config changed':         COMMITTED_STAGE_CALLS,

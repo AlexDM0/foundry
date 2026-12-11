@@ -164,7 +164,7 @@ export type PipelineRecordSituation = typeof PIPELINE_RECORD_SITUATIONS[number];
 /**
  * Example Atelier's ticket artifacts and storages: Files before and after the first version is applied, a filed ticket's list, its own
  * document not delivered yet, an unknown ticket, its code change before and after its branch has a commit, and the ticket held once its
- * `meta.json` is changed by hand.
+ * `meta.json` is changed by hand; and Example Tailoring's ticket a run brought to Approve the code, its hook's report and its builder's commit.
  */
 export const TICKET_ARTIFACTS_SITUATIONS = [
   'artifact-storages-before-apply',
@@ -179,6 +179,8 @@ export const TICKET_ARTIFACTS_SITUATIONS = [
   'ticket-code-change-read',
   'ticket-code-change-unknown-ticket',
   'ticket-artifacts-held',
+  'ticket-artifacts-made-by-a-run',
+  'ticket-code-change-made-by-a-run',
 ] as const;
 
 export type TicketArtifactsSituation = typeof TICKET_ARTIFACTS_SITUATIONS[number];
