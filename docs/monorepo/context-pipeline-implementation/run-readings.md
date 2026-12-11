@@ -4366,7 +4366,6 @@ here: the package, the question, the options, the reading built, and why.
   `gateId` and whose prepare step run names none; a file of format 1 is refused, not migrated, as before 1.0, so a job
   mid-run at the upgrade opens `system-file-unreadable` on its manifest or verdict. The gate's id reaches the
   `pipeline-step-ran` record, so a run of a ticket on an earlier version names its own gate where a later version gave
-  the run name to another. Not taken: an Airlock's merged tree run and a gate Hephaestus runs itself still carry only the
-  run name, which `TrackerChanges.recordPipelineStepsRan` maps by the newest version that gave it; their gates come from
+  the run name to another. Not taken: an Airlock's merged tree run still carries only the run name, which `TrackerChanges.recordPipelineStepsRan` maps by the newest version that gave it; their gates come from
   `AppliedPipelineUtil.gatesOfPhase` through `GateRun.runPipeline`, whose request this change leaves as it is. The `gate`
   command's answer keeps its gates without ids, so no contract changes.
