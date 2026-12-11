@@ -492,12 +492,11 @@ function findingsOf(approval: BoardTicketApprovalDocument, surroundings: Approva
   return null;
 }
 
-/** The files the approval of the code asks for beside the code, what it also shows, and the sign-off of every file still open. */
+/** The files the approval of the code asks for beside the code, and what it also shows. */
 export interface CodeApprovalFilesModel {
   readonly mustSignOff:     readonly ApprovalEntryModel[];
   readonly alsoAvailable:   readonly ApprovalFileRowModel[];
   readonly signedCountText: string | null;
-  readonly signOffAll:      readonly BoardTicketSignOffDocument[] | null;
   readonly showMe:          BoardShowMeDocument;
 }
 
@@ -519,12 +518,10 @@ function codeApprovalFilesOf(
     return row === null ? [] : [{ ...row, versionLine: line }];
   });
   const signedCount = artifactFiles.filter((file) => file.standing === 'signed-off').length;
-  const openSignOffs = mustRows.flatMap((row) => (row.changedWhileOpen ? [] : row.signOff ?? []));
   return {
     mustSignOff:     entriesOf(mustRows, surroundings),
     alsoAvailable:   [...alsoAvailableRowsOf(lists, mustKeys, surroundings), ...notesRows],
     signedCountText: artifactFiles.length === 0 ? null : `${String(signedCount)} of ${String(artifactFiles.length)} files signed off`,
-    signOffAll:      openSignOffs.length === 0 ? null : openSignOffs,
     showMe:          lists?.showMe ?? 'what-changed-since-signed-off',
   };
 }

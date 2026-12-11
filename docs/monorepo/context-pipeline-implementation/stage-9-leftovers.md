@@ -34,7 +34,8 @@ and are not built here.
    `code review-as-it-is`, `bring-up` and `bring-up-abandon` are not refused for a held ticket, the Playbook's
    `start-code-review` does not pass over it, and the merge candidates do not leave it out; with it, one control that
    signs all open files at Approve the code [80] (`lines/5-G-to-5-B.md` item 15). Owner: a follow-up of forge. **Built by L-A of
-   the leftovers round** (`run-readings.md`, "Leftovers"); Gaia's second button is `lines/L-A-to-L-G.md`.
+   the leftovers round** (`run-readings.md`, "Leftovers"); Gaia's second button is `lines/L-A-to-L-G.md`,
+   **removed by L-G**.
 2. **User's run at a hook done by User only where it holds the code** (`stage-5-leftovers.md` item 28):
    `Board.startPersonRunsAtSignOffHooks` still starts a `person` run at every halt. Owner: the same follow-up, with item 1. **Built
    by L-A.**
