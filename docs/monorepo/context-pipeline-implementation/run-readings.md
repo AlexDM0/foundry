@@ -4321,3 +4321,16 @@ here: the package, the question, the options, the reading built, and why.
   and `TicketAnswersModel.ts` beside the three the row names. No stage 9 package owns these files; each serves an item of 9.M's entry.
 - **A closed-off ticket's hook points (9.M, review).** The form read from the ticket's own lists drew an abandoned ticket's hook points,
   where the applied version's reading shows none. Built: none for a closed-off ticket, read or not.
+
+## 9.P
+
+- **The page contract's unread facts (9.P).** `lines/9-D-to-9-P.md` item 3 offered removing them from Gaia or handing the contract
+  part to 9.C, which is merged. Built: removed from Gaia's model, the page's types, both map utils and the fixtures:
+  `pipeline.agentDefaults`, `pipeline.gateCacheMarks` and the draft's `changes`; forge still serves them, so the shapes that check
+  forge's documents keep them, and the specs now claim they are not carried. Why: no screen reads them and the specification draws
+  none; the page and the server ship together, so no page contract version changes. Forge's side of serving them stays 9.A's
+  (`stage-8-leftovers.md` item 16).
+- **PV8's "Help" (9.P).** Options: hand `GaiaShell` a help panel offered on every painted screen; only on a screen painted with its
+  panel open. Built: the latter, so every other screen still draws "Help" from its route, and `PipelineScreens.visual.spec.ts`
+  claims only PV8 says `aria-expanded="true"`. The open panel lies over the bar's "Help" at 1440 px, as the panel lies over the page's
+  right edge (a listed deviation).

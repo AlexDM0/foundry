@@ -966,4 +966,9 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   glossary, `forge.md` and `gaia.md` lines applied. Took `lines/9-A-to-9-C.md`, `9-B-to-9-C.md`, `9-E-to-9-C.md`,
   `9-F-to-9-C.md` and `9-Q-to-9-C.md`; readings in `run-readings.md`, "9.C"; open: `lines/9-C-unowned.md` (a script hook that never
   runs its line on a scratch board, and the recordings of a run that need it). `bun run verify` green.
-- 9.P The by-eye pass closed: the shared page files and the deviations: open, after 9.D and 9.M.
+- 9.P The by-eye pass closed: the shared page files and the deviations: built on `claude/forge-context-pipeline-eb2941-9-P`, cut
+  after 9.D and 9.M. PV8 paints "Help" expanded; a board document's earlier commit no version made names git's author and its time;
+  `pipeline.agentDefaults`, `pipeline.gateCacheMarks` and the draft's `changes` are no longer carried by Gaia. `pipeline.md`'s
+  deviations list holds every argued difference of 9.D and 9.M, the form's hook points corrected. PV8 painted again in both themes
+  (evidence in the main checkout's `.claude/.evidence/stage-9-9P/`). Took `lines/9-D-to-9-P.md` and `9-M-to-9-P.md`; readings in
+  `run-readings.md`, "9.P". `bun run verify:gaia` green.
