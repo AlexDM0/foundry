@@ -17,6 +17,7 @@ import type { Ticket }                                              from '../../
 import type { Board }                                               from '../../domain/tracker-model/Board.ts';
 import { scriptHookOf }                                             from '../../domain/tracker-model/testing/HookRunWorld.ts';
 import { FIXTURE_LIMITS, FIXTURE_OBSERVATIONS }                     from '../../domain/tracker-model/testing/LifecycleFixtures.ts';
+import { MergeQueueUtil }                                           from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
 import { ArtifactVersionUtil }                                      from '../../shared/utils/ArtifactVersionUtil.ts';
 import { ticketFixture }                                            from '../../testing/BoardFixtures.ts';
 import { createScratchDrivePass }                                   from '../../testing/DrivePassHarness.ts';
@@ -237,7 +238,8 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'tickets that reach Approve th
     await onTheBoard((board, at) => {
       for (const ticketId of ['003', '001', '002']) approveTheCode(board, ticketId, at);
       const candidates = board.mergeCandidatesOf(MAIN_LINE, () => MAIN_LINE, (ticketId) => plantedTreeOf(branchOf(ticketId)), (ticketId) => plantedCommitOf(branchOf(ticketId)));
-      candidateIds = candidates.toSorted((a, b) => a.readiness - b.readiness).map((candidate) => candidate.ticketId);
+      candidateIds = MergeQueueUtil.pressOrderOf(candidates.map((candidate) => ({ ...candidate, queuedLogPosition: candidate.readiness })))
+        .map((candidate) => candidate.ticketId);
     });
     expect(candidateIds).toEqual(['003', '001', '002']);
   });
