@@ -1,8 +1,7 @@
 /**
- * A merged-tree gate's kept outcome both ways. What matters: what the writer stores, every optional field included, reads back as the same
- * gate, under its own `formatVersion` key, a refused line's refusal worded as its output and a gate's step run with its gate's id; a missing
- * file is absent; anything else, the earlier format whose step runs named no gate id too, is unreadable, never a throw, since an Airlock
- * settled on a malformed gate could merge a tree no gate judged.
+ * A merged-tree gate's kept outcome both ways: what the writer stores, a gate's step run with its gate's id and a refused line's output too,
+ * reads back the same under its `formatVersion`; a missing file is absent; anything else, format 1 too, is unreadable, never a throw, since
+ * an Airlock settled on a malformed gate could merge a tree no gate judged.
  */
 import { writeFileSync } from 'node:fs';
 import { join }          from 'node:path';
