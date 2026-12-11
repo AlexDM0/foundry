@@ -1,7 +1,7 @@
 /**
  * A document's versions are its file's commits on the main line, newest first; who applied it is the version whose commit is the newest,
  * else that commit with its author and time, the one case git is asked for them; a copy's origin is the draft's while the draft makes the
- * copy. Git answers from `src/testing/RecordedGit.ts`; the author's reading is given, as its call shape is not recorded yet.
+ * copy. Git answers from `src/testing/RecordedGit.ts`, the author of a commit and of one the repository does not hold included.
  */
 import {
   afterEach,
@@ -51,6 +51,25 @@ testWhenGitIsRecorded('of a main line git cannot read are unreadable, never an e
     gitArguments: ['rev-list', '--end-of-options', MAIN_LINE, '--', BOARD_CONSTITUTION_PATH],
     answeredAs:   GIT_CALL_SHAPES.COMMITS_OF_A_PATH_AT_A_MISSING_LINE,
   }], async () => BoardDocumentVersions.versionsOf(projectDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH));
+
+  expect(reading.verdict).toBe('unreadable');
+});
+
+testWhenGitIsRecorded('the author of a commit is its name, address and the time it was committed, as git gives them', async () => {
+  const reading = await recordedGit.playStage([{
+    gitArguments: ['log', '-1', '--no-show-signature', '--format=%an%x00%ae%x00%cI', '--end-of-options', OLDER_COMMIT, '--'],
+    answeredAs:   GIT_CALL_SHAPES.AUTHORSHIP_OF_A_COMMIT,
+    filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: OLDER_COMMIT },
+  }], async () => BoardDocumentVersions.authorshipOf(projectDirectory, OLDER_COMMIT));
+
+  expect(reading).toEqual({ verdict: 'read', authorship: { authorName: 'Alex Example', authorEmail: 'alex.example@example.com', committedAt: '2026-12-05T23:28:39+01:00' } });
+});
+
+testWhenGitIsRecorded('the author of a commit the repository does not hold is unreadable, never a commit with no author', async () => {
+  const reading = await recordedGit.playStage([{
+    gitArguments: ['log', '-1', '--no-show-signature', '--format=%an%x00%ae%x00%cI', '--end-of-options', OLDER_COMMIT, '--'],
+    answeredAs:   GIT_CALL_SHAPES.AUTHORSHIP_OF_AN_UNKNOWN_COMMIT,
+  }], async () => BoardDocumentVersions.authorshipOf(projectDirectory, OLDER_COMMIT));
 
   expect(reading.verdict).toBe('unreadable');
 });
