@@ -163,31 +163,6 @@ const DRAFT_PURPOSE = { edit: 'edit', setup: 'setup' } as const satisfies BothWa
 
 const PHASE_WITH_A_SWITCH = { ticket: 'ticket', review: 'review', merge: 'merge' } as const satisfies BothWays<Gaia.BoardPhaseWithASwitch, Gaia.BoardPhaseWithASwitch>;
 
-const DRAFT_EDIT_KIND = {
-  'set-ticket-route':               'set-ticket-route',
-  'set-review-phase':               'set-review-phase',
-  'set-code-approver':              'set-code-approver',
-  'set-step-switch':                'set-step-switch',
-  'save-agent-step':                'save-agent-step',
-  'save-gate-step':                 'save-gate-step',
-  'save-approval-step':             'save-approval-step',
-  'define-gate':                    'define-gate',
-  'save-gate':                      'save-gate',
-  'remove-gate':                    'remove-gate',
-  'add-prepare-step':               'add-prepare-step',
-  'save-prepare-step':              'save-prepare-step',
-  'remove-prepare-step':            'remove-prepare-step',
-  'order-prepare-steps':            'order-prepare-steps',
-  'set-ticket-artifact-storage':    'set-ticket-artifact-storage',
-  'add-hook':                       'add-hook',
-  'save-hook':                      'save-hook',
-  'move-hook':                      'move-hook',
-  'remove-hook':                    'remove-hook',
-  'write-board-document':           'write-board-document',
-  'copy-instructions':              'copy-instructions',
-  'return-instructions-to-default': 'return-instructions-to-default',
-} as const satisfies BothWays<DraftEditDocument['kind'], Gaia.BoardPipelineDraftEditKind>;
-
 const HOOK_POINT_NAME = {
   'after-the-spec-or-ticket-step': 'after-the-spec-or-ticket-step',
   'after-the-plan':                'after-the-plan',
@@ -281,7 +256,6 @@ const RECORD_VOCABULARIES = {
   appliedThrough:        APPLIED_THROUGH,
   draftPurpose:          DRAFT_PURPOSE,
   phaseWithASwitch:      PHASE_WITH_A_SWITCH,
-  draftEditKind:         DRAFT_EDIT_KIND,
   recordCommandKind:     RECORD_COMMAND_KIND,
   agentHookCodeAccess:   AGENT_HOOK_CODE_ACCESS,
   scriptHookCodeAccess:  SCRIPT_HOOK_CODE_ACCESS,
