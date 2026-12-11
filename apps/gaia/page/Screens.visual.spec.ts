@@ -43,6 +43,7 @@ import {
   screenDocumentOf,
   SCREEN_THEMES,
   screenMarkupOf,
+  SLIDE_SIDE_PANELS_IN_SCRIPT,
   SPLASH_MARK_SIZE_PIXELS,
   SPLASH_PAGE_PATH,
   SPLASH_SCREENS,
@@ -271,6 +272,13 @@ describe('each screen shows the state its artboard draws', () => {
     const markup = screenMarkupOf(screenOf('B1'), 'dark');
     expect(markup).toContain('How long should a password reset link stay valid?');
     expect([markup.includes('Waiting for the forge\'s first board.'), markup.includes('>Connecting<')]).toEqual([false, false]);
+  });
+
+  test('B1: the document slides the question panel of E2 in beside the Questions view, as the page does once it has drawn', () => {
+    const tree = MarkupTree.parse(screenMarkupOf(screenOf('B1'), 'light'));
+    const questionPanel = MarkupTree.onlyElementIn(tree, (element) => element.tag === 'aside' && element.attributes['aria-label'] === 'Question E2 from J3');
+    expect(questionPanel.attributes['data-motion']).toBe('out');
+    expect(screenDocumentOf(screenOf('B1'), 'light')).toContain(`</div>\n${SLIDE_SIDE_PANELS_IN_SCRIPT}\n</body>`);
   });
 
   test('B2: the Stop dialog under Example Storefront, the refusal under Example Mobile App, and Design System starting', () => {

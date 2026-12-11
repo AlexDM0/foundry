@@ -1,8 +1,12 @@
 /**
  * The editor against a fake relay and fake controls: it reads the artifacts and the file's text again on each `board` and `documents`
  * event, signs the spec off at the head it shows, keeps User's text through a failed read, opens a file past its step read only, shows
- * a hook's file with its changes since the version signed off and their toggle, and shows the agent's questions where they were asked.
+ * a hook's file with its changes since the version signed off and their toggle, shows the agent's questions where they were asked, and
+ * keeps its primary at the head's right edge where the head wraps.
  */
+import { readFileSync } from 'node:fs';
+import { join }         from 'node:path';
+
 import {
   act,
   cleanup,
@@ -21,6 +25,7 @@ import type { BoardDocument }                               from '../../../@type
 import type { BoardEventDocument }                          from '../../../@types/board/BoardEventDocument.ts';
 import type { GaiaTicketArtifactsDocument }                 from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { BoardRouter, type BoardRoute }                     from '../../../shared/BoardRouter.ts';
+import { stylesheetRulesOf }                                from '../../../testing/BoardStyleChecks.ts';
 import { silentBoardServicesOf }                            from '../../../testing/ShellSurroundingsAt.ts';
 import type { BoardServices }                               from '../../@types/BoardServices.ts';
 import type { EventStreamHandlers }                         from '../../api/BoardEventStreamClient.ts';
@@ -545,5 +550,14 @@ describe('the spec agent asks User on the spec (artboard 11)', () => {
     renderDocuments(SPEC_ASKS_DOCUMENTS, { board, route: BoardRouter.documentsRouteOf('004', 'spec', 2, 'E10') });
     await settled();
     expect([screen.queryByRole('region', { name: 'Question E10' }) !== null, screen.queryByRole('region', { name: 'Question E7' })]).toEqual([true, null]);
+  });
+});
+
+describe('the head on a narrow line', () => {
+  test('where the head wraps, the primary keeps to the right edge by an auto margin, as the gap keeps it on one line', () => {
+    const stylesheetPath = join(import.meta.dir, '..', '..', '..', 'styles', 'board', 'documents.css');
+    const primaryRules = stylesheetRulesOf('documents.css', readFileSync(stylesheetPath, 'utf8')).filter((rule) => rule.selector === '.board-document-primary');
+    const declarations = primaryRules.flatMap((rule) => rule.declarations.map((declaration) => `${declaration.property}: ${declaration.value}`));
+    expect(declarations).toContain('margin-left: auto');
   });
 });

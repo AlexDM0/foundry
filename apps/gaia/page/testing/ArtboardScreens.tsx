@@ -686,13 +686,24 @@ export function screenMarkupOf(
   );
 }
 
+/** The side panel slides in and docks under the tab bar once the page has drawn, which a server render cannot, so the document does it. */
+export const SLIDE_SIDE_PANELS_IN_SCRIPT = [
+  '<script>',
+  'const tabBarBottom = document.querySelector(\'.board-tab-bar\')?.getBoundingClientRect().bottom ?? 0;',
+  'for (const panel of document.querySelectorAll(\'aside[data-motion="out"]\')) {',
+  '  panel.removeAttribute(\'data-motion\');',
+  '  panel.style.setProperty(\'--side-panel-top\', `${tabBarBottom}px`);',
+  '}',
+  '</script>',
+].join('\n');
+
 /**
  * A whole page for a browser: the theme set on the root as the page sets it before its first paint, motion off as before the first document
  * has painted, so no fade or pulse is caught mid-way, and the stylesheets inline in the page's order, the design system's fonts and
- * stylesheet, then the brand's, before Gaia's and the board's.
+ * stylesheet, then the brand's, before Gaia's and the board's. A side panel the route opens is slid in.
  */
 export function screenDocumentOf(screen: ArtboardScreen, theme: ScreenTheme): string {
-  return documentAround(`${screen.artboard} ${screen.title}, ${theme}`, theme, `<div id="gaia-root">${screenMarkupOf(screen, theme)}</div>`);
+  return documentAround(`${screen.artboard} ${screen.title}, ${theme}`, theme, `<div id="gaia-root">${screenMarkupOf(screen, theme)}</div>\n${SLIDE_SIDE_PANELS_IN_SCRIPT}`);
 }
 
 /** A whole page around a body, the theme on its root and the stylesheets inline in the page's order, for a browser to open. */
@@ -1346,16 +1357,6 @@ export function boardPartScreenMarkupOf(screen: BoardPartScreen, theme: ScreenTh
   return screenMarkupOf(storefrontInPlace, theme, screen.board);
 }
 
-/** The side panel slides in and docks under the tab bar once the page has drawn, which a server render cannot, so the document does it. */
-const SLIDE_SIDE_PANELS_IN_SCRIPT = [
-  '<script>',
-  'const tabBarBottom = document.querySelector(\'.board-tab-bar\')?.getBoundingClientRect().bottom ?? 0;',
-  'for (const panel of document.querySelectorAll(\'aside[data-motion="out"]\')) {',
-  '  panel.removeAttribute(\'data-motion\');',
-  '  panel.style.setProperty(\'--side-panel-top\', `${tabBarBottom}px`);',
-  '}',
-  '</script>',
-].join('\n');
 
 export function boardPartScreenDocumentOf(screen: BoardPartScreen, theme: ScreenTheme): string {
   return documentAround(`${screen.title}, ${theme}`, theme, `<div id="gaia-root">${boardPartScreenMarkupOf(screen, theme)}</div>\n${SLIDE_SIDE_PANELS_IN_SCRIPT}`);
