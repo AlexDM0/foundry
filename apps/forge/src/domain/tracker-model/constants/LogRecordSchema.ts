@@ -456,8 +456,8 @@ export const LOG_RECORD_SCHEMA = {
       tree: 'text', outcome: 'gate-outcome', cached: 'flag', cacheReports: 'optional-cache-reports'
     }
   },
-  // One pipeline step line that ran and its run time, a sleep not counted: recorded and shown only. `gateId` is a gate's id by its run name,
-  // absent for a prepare step and in older logs; `phase` is absent for a job's install step.
+  // One pipeline step line that ran and its run time, a sleep not counted: recorded and shown only. `gateId` is the id the run carried, else
+  // the gate's id by its run name, absent for a prepare step and in older logs; `phase` is absent for a job's install step.
   'pipeline-step-ran': {
     subject: 'board',
     fields:  {
