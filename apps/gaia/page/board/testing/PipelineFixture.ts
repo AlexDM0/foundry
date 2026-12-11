@@ -32,7 +32,7 @@ import type {
 } from '../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument }                       from '../../@types/board/BoardTicketDocuments.ts';
 import { HelpPanelChannelContext, type HelpPanelChannel } from '../../shared/HelpPanelChannel.ts';
-import type { ProfileLogFollower, TranscriptFollower }    from '../@types/BoardServices.ts';
+import type { TranscriptFollower }                        from '../@types/BoardServices.ts';
 import type { PipelineRecordClient }                      from '../api/PipelineRecordClient.ts';
 import { BoardClockContext, type BoardClock }             from '../shared/BoardClock.ts';
 import { PipelineRecordReaderContext }                    from '../views/pipeline/PipelineRecordReading.ts';
@@ -102,15 +102,13 @@ const PIPELINE_AGENT_LAUNCHED_AT = '2026-11-12T09:27:20Z';
 /** What the Pipeline view takes beside its facts and route: followers that stream nothing, and a clock that stands still. */
 export function pipelineViewServicesOf(followTranscript: TranscriptFollower = () => ({ close: () => undefined })): {
   readonly followTranscript: TranscriptFollower;
-  readonly followProfileLog: ProfileLogFollower;
   readonly clock:            BoardClock;
   readonly boardStore:       null;
 } {
   return {
     followTranscript,
-    followProfileLog: () => () => undefined,
-    clock:            { now: () => PIPELINE_FIXTURE_NOW, everySecond: () => () => undefined, after: () => () => undefined },
-    boardStore:       null,
+    clock:      { now: () => PIPELINE_FIXTURE_NOW, everySecond: () => () => undefined, after: () => () => undefined },
+    boardStore: null,
   };
 }
 

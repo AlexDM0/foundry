@@ -444,7 +444,6 @@ const RELAY_PATHS: readonly { readonly method: 'GET' | 'POST'; readonly endpoint
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/board' },
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/board/events' },
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/jobs/J4/stream' },
-  { method: 'GET', endpoint: 'forges/example-storefront-7c41/profiles/P1/stream' },
   { method: 'POST', endpoint: 'forges/example-storefront-7c41/pictures' },
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/pictures/6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0' },
   { method: 'POST', endpoint: 'forges/example-storefront-7c41/commands' },
@@ -562,7 +561,7 @@ describe('the versioned paths', () => {
     const response = await answerOf(pageServer, '/api/versions');
     expect([response.status, response.headers.get('cache-control')]).toEqual([200, 'no-store']);
     expect(await response.json()).toEqual({ current: GAIA_SYSTEM_VERSION, minimumSupported: MINIMUM_SUPPORTED_GAIA_VERSION });
-    expect([GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION]).toEqual([{ major: 4, minor: 21 }, { major: 4, minor: 21 }]);
+    expect([GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION]).toEqual([{ major: 4, minor: 22 }, { major: 4, minor: 21 }]);
   });
 
   test('serve /api/versions at no versioned path', async () => {

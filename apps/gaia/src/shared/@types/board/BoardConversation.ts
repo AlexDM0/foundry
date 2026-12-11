@@ -34,7 +34,3 @@ export interface BoardTranscriptEntry {
   readonly incidentIds:     readonly string[];
   readonly pictures:        readonly BoardTranscriptPicture[];
 }
-
-export interface BoardProfileLine {
-  readonly text: string;
-}

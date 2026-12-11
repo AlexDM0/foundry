@@ -36,7 +36,7 @@ import type {
 } from '../../../page/@types/board/BoardTicketDocuments.ts';
 import type { BoardTranscriptEntryDocument, ConversationDocument } from '../../../page/@types/board/ConversationDocument.ts';
 import type { MarkdownRendering }                                  from '../../lib/markdown-render/MarkdownRenderer.ts';
-import type { BoardProfileLine, BoardTranscriptEntry }             from '../../shared/@types/board/BoardConversation.ts';
+import type { BoardTranscriptEntry }                               from '../../shared/@types/board/BoardConversation.ts';
 import type { BoardDecision, BoardQuestionHistoryEntry }           from '../../shared/@types/board/BoardDecision.ts';
 import type { BoardEvent }                                         from '../../shared/@types/board/BoardEvent.ts';
 import type { BoardAttentionEntry, BoardLimits, BoardNotice }      from '../../shared/@types/board/BoardFacts.ts';
@@ -683,10 +683,6 @@ function messageDocumentOf(entry: BoardTranscriptEntry): ConversationDocument {
   return { ...BOARD_VERSION, kind: 'message', entry: transcriptEntryOut(entry) };
 }
 
-function profileLineDocumentOf(line: BoardProfileLine): ConversationDocument {
-  return { ...BOARD_VERSION, kind: 'line', line: { text: line.text } };
-}
-
 /** The forge's sentence in `text`, byte for byte: a refusal is never reworded, even one that names a command (decision 45). */
 function refusalDocumentOf(refusal: BoardRefusal): BoardForgeRefusalDocument {
   return PipelineDocumentMapUtil.refusalOut(refusal);
@@ -697,6 +693,5 @@ export const BoardDocumentMapUtil = {
   eventDocumentOf,
   historyDocumentOf,
   messageDocumentOf,
-  profileLineDocumentOf,
   refusalDocumentOf,
 } as const;

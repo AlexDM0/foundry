@@ -16,7 +16,6 @@ describe('the relay\'s addresses', () => {
       BoardApiPaths.boardPathOf('example-tracker'),
       BoardApiPaths.boardEventsPathOf('example-tracker'),
       BoardApiPaths.jobStreamPathOf('example-tracker', 'J12', null),
-      BoardApiPaths.profileStreamPathOf('example-tracker', 'P3', 0),
       BoardApiPaths.picturesPathOf('example-tracker'),
       BoardApiPaths.picturePathOf('example-tracker', 'a'.repeat(64)),
       BoardApiPaths.commandsPathOf('example-tracker'),
@@ -30,7 +29,6 @@ describe('the relay\'s addresses', () => {
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeBoard}/forges/example-tracker/board`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeBoardEvents}/forges/example-tracker/board/events`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeJobStream}/forges/example-tracker/jobs/J12/stream`,
-      `/api/v${GAIA_ENDPOINT_VERSIONS.forgeProfileStream}/forges/example-tracker/profiles/P3/stream`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePictureUpload}/forges/example-tracker/pictures`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgePicture}/forges/example-tracker/pictures/${'a'.repeat(64)}`,
       `/api/v${GAIA_ENDPOINT_VERSIONS.forgeCommands}/forges/example-tracker/commands`,
@@ -50,7 +48,6 @@ describe('the relay\'s addresses', () => {
       { endpointName: 'forgeBoard', path: BoardApiPaths.boardPathOf(trackerId), itemId: null },
       { endpointName: 'forgeBoardEvents', path: BoardApiPaths.boardEventsPathOf(trackerId), itemId: null },
       { endpointName: 'forgeJobStream', path: BoardApiPaths.jobStreamPathOf(trackerId, 'J12', '1.4'), itemId: 'J12' },
-      { endpointName: 'forgeProfileStream', path: BoardApiPaths.profileStreamPathOf(trackerId, 'P3', 2), itemId: 'P3' },
       { endpointName: 'forgePictureUpload', path: BoardApiPaths.picturesPathOf(trackerId), itemId: null },
       { endpointName: 'forgePicture', path: BoardApiPaths.picturePathOf(trackerId, 'b'.repeat(64)), itemId: 'b'.repeat(64) },
       { endpointName: 'forgeCommands', path: BoardApiPaths.commandsPathOf(trackerId), itemId: null },
@@ -73,7 +70,6 @@ describe('the relay\'s addresses', () => {
 
   test('a stream asks after its cursor only when it has one', () => {
     expect(BoardApiPaths.jobStreamPathOf('example-tracker', 'J12', '1.4')).toEndWith('/jobs/J12/stream?after=1.4');
-    expect(BoardApiPaths.profileStreamPathOf('example-tracker', 'P3', 2)).toEndWith('/profiles/P3/stream?after=2');
   });
 
   test('a ticket\'s file asks for a version only when it names one', () => {

@@ -128,8 +128,8 @@ version rule.
 
 ### V10. Declare the board stream's documents and the conversation entries in the contract (Should)
 
-The board event stream's events carry forge's internal board state, and the job stream's entries, the profile stream's lines and a
-command's applied and refused answers have no type in `forge-contracts`. Gaia reads the event stream as change signals and reads the
+The board event stream's events carry forge's internal board state, and the job stream's entries and a command's applied and refused
+answers have no type in `forge-contracts`. Gaia reads the event stream as change signals and reads the
 board document anew on each `board` event, and types the rest against its own copy (`src/adapters/forge-api/@types/ForgeStreamDocuments.ts`).
 Declaring them in the contract, and carrying the board document in the `board` event, lets Gaia type every shape against the contract
 and skip the extra read.

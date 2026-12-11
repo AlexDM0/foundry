@@ -27,7 +27,7 @@ import { artifactFrameAnswerFor, isArtifactFramePath }                          
 import { boardCommandAnswerFor }                                                      from './routes/BoardCommandRoute.ts';
 import { pictureAnswerFor, pictureUploadAnswerFor }                                   from './routes/BoardPictureRoutes.ts';
 import { createBoardStateRoute, type BoardStateRoute }                                from './routes/BoardStateRoute.ts';
-import { boardEventsAnswerFor, jobStreamAnswerFor, profileStreamAnswerFor }           from './routes/BoardStreamRoutes.ts';
+import { boardEventsAnswerFor, jobStreamAnswerFor }                                   from './routes/BoardStreamRoutes.ts';
 import { commandAnswerFor, type CommandCarrier }                                      from './routes/CommandsRoute.ts';
 import { diagramFrameAnswerFor, isDiagramFramePath }                                  from './routes/DiagramFrameRoute.ts';
 import { createForgeCrashLogRoute, type ForgeCrashLogRoute }                          from './routes/ForgeCrashLogRoute.ts';
@@ -182,10 +182,6 @@ function boardRelayRoutesOf(context: RouteContext): readonly PageServerRoute[] {
     relayRoute('GET', 'forgeJobStream', (request, endpoint) => {
       const { trackerId, itemId } = relayValuesOf('forgeJobStream', endpoint);
       return jobStreamAnswerFor(request, trackerId, itemId, streamSources);
-    }, { isStream: true }),
-    relayRoute('GET', 'forgeProfileStream', (request, endpoint) => {
-      const { trackerId, itemId } = relayValuesOf('forgeProfileStream', endpoint);
-      return profileStreamAnswerFor(request, trackerId, itemId, streamSources);
     }, { isStream: true }),
     relayRoute('POST', 'forgePictureUpload', (request, endpoint, maximumBodyBytes) => {
       return pictureUploadAnswerFor(request, relayValuesOf('forgePictureUpload', endpoint).trackerId, forgeAccess, maximumBodyBytes);

@@ -9,7 +9,7 @@ import type { SystemVersion } from 'system-versions/VersionsDocument';
  * Raised in its minor when a route or the fleet stream only adds, so every page and launcher of this major keeps
  * working; in its major when one changes in a way a client built for the older major cannot read.
  */
-export const GAIA_SYSTEM_VERSION: SystemVersion = { major: 4, minor: 21 };
+export const GAIA_SYSTEM_VERSION: SystemVersion = { major: 4, minor: 22 };
 
 /**
  * The oldest Gaia a page or a launcher may have been built for and still be served: none before 4.21, since the page of 4.20 was the last
@@ -32,7 +32,6 @@ export const GAIA_ENDPOINT_VERSIONS = {
   forgeBoard:                 1,
   forgeBoardEvents:           1,
   forgeJobStream:             1,
-  forgeProfileStream:         1,
   forgePictureUpload:         1,
   forgePicture:               1,
   forgeCommands:              1,

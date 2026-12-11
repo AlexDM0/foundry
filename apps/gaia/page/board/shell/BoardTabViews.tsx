@@ -30,7 +30,6 @@ function PipelineTabView({
       facts={board}
       route={route}
       followTranscript={services.followTranscript}
-      followProfileLog={services.followProfileLog}
       clock={clock}
       boardStore={boardStore}
       constitutionEditor={(surroundings) => <SetupConstitutionEditor board={board} followTranscript={services.followTranscript} {...surroundings} />}

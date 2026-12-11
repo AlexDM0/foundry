@@ -8,7 +8,6 @@ import type { BoardCommandClient }                   from '../api/BoardCommandCl
 import type { ConnectionState, EventStreamHandlers } from '../api/BoardEventStreamClient.ts';
 import type { BoardRead }                            from '../api/BoardReadClient.ts';
 import type { PictureUploadClient }                  from '../api/PictureUploadClient.ts';
-import type { ProfileOutputLine }                    from '../api/ProfileStreamClient.ts';
 import type { TicketArtifactsClient }                from '../api/TicketArtifactsClient.ts';
 import type { TranscriptStreamHandlers }             from '../api/TranscriptStreamClient.ts';
 import type { FlintFrameSource }                     from '../flint/BoardFlint.tsx';
@@ -22,9 +21,6 @@ export type TranscriptFollower = (jobId: string, handlers: TranscriptStreamHandl
 export interface TranscriptFollowOptions {
   readonly after?: string | null;
 }
-
-/** Follows one gate profile run's output until the returned function is called. */
-export type ProfileLogFollower = (profileRunId: string, onLines: (lines: readonly ProfileOutputLine[]) => void) => () => void;
 
 /** The board already read, if any, and the stream's state, which the board shows from its first paint until its own reads answer. */
 export interface BoardReadingAtMount {
@@ -43,7 +39,6 @@ export interface BoardServices {
   readonly readBoard:              () => Promise<BoardRead>;
   readonly openEventStream:        (handlers: EventStreamHandlers) => { close: () => void };
   readonly followTranscript:       TranscriptFollower;
-  readonly followProfileLog:       ProfileLogFollower;
   readonly storage:                () => PreferenceStorage;
   readonly now:                    () => Date;
   /** The browser's notifications for questions, which the header's inbox lets User allow. */

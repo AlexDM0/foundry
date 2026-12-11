@@ -37,16 +37,8 @@ export interface BoardTranscriptEntryDocument {
   readonly pictures:        readonly BoardTranscriptPictureDocument[];
 }
 
-export interface BoardProfileLineDocument {
-  readonly text: string;
-}
-
-/**
- * One event of a conversation stream Gaia relays: a job stream's `history`, every entry after the cursor asked for, and each `message`, and
- * a profile stream's `line`.
- */
+/** One event of a job stream Gaia relays: its `history`, every entry after the cursor asked for, and each `message`. */
 export type ConversationDocument = { readonly boardVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaBoard } & (
   | { readonly kind: 'history'; readonly entries: readonly BoardTranscriptEntryDocument[] }
   | { readonly kind: 'message'; readonly entry: BoardTranscriptEntryDocument }
-  | { readonly kind: 'line'; readonly line: BoardProfileLineDocument }
 );

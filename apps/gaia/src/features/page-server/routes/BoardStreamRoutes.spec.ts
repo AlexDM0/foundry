@@ -1,5 +1,5 @@
 /**
- * The three relayed streams over Example Storefront's recorded streams: each opens with Gaia's handshake in place of the forge's, re-emits every
+ * The two relayed streams over Example Storefront's recorded streams: each opens with Gaia's handshake in place of the forge's, re-emits every
  * event under the forge's name and id mapped to the page's contract, resumes from the page's cursor, ends and closes with its other side, drops and
  * logs what does not ingest, and never shows the token.
  */
@@ -38,8 +38,8 @@ import {
   stoppedForgeAnswering,
   type ExampleRelayForgeOptions,
 } from '../testing/ExampleRelayForge.ts';
-import { relayEventReaderOf }                                               from '../testing/RelayEventReader.ts';
-import { boardEventsAnswerFor, jobStreamAnswerFor, profileStreamAnswerFor } from './BoardStreamRoutes.ts';
+import { relayEventReaderOf }                       from '../testing/RelayEventReader.ts';
+import { boardEventsAnswerFor, jobStreamAnswerFor } from './BoardStreamRoutes.ts';
 
 const EVENTS_CALL_SHAPE = 'STREAM /api/v4/events with bearer';
 const EVENTS_FROM_LAST_ID_CALL_SHAPE = 'STREAM /api/v4/events with bearer from a last event id';
@@ -47,7 +47,6 @@ const RELAY_URL = 'http://127.0.0.1:4790/api/v1/forges/example-storefront-7c41';
 const EXAMPLE_LAST_EVENT_ID = recordedBoardEventIdOf('board-at-work', 'afresh');
 
 const JOB_ID = recordedPathSegmentOf('intake-conversation', /\/jobs\/([^/]+)\/stream/);
-const PROFILE_RUN_ID = recordedPathSegmentOf('gate-profile-run', /\/profiles\/([^/]+)\/stream/);
 
 let scratchFolder = '';
 let tokenPath = '';
@@ -177,33 +176,17 @@ describe('a job\'s stream', () => {
   });
 });
 
-describe('a profile run\'s stream', () => {
-  test('re-emits each output line under its name and id', async () => {
-    const request = pageRequest(`profiles/${PROFILE_RUN_ID}/stream`);
-    const answer = await profileStreamAnswerFor(request, STOREFRONT_TRACKER_ID, PROFILE_RUN_ID, sourcesOver(boardAnswering('gate-profile-run')));
-    const events = relayEventReaderOf(answer);
-    await events.nextEvent();
-    const line = await events.nextEvent();
-    expect([line.eventName, line.lastEventId, JSON.parse(line.data)]).toEqual(['line', '1', { boardVersion: 6, kind: 'line', line: { text: 'Example e2e passed\n' } }]);
-    await events.leave();
-  });
-});
-
 describe('an event that does not ingest', () => {
   test('is dropped, never forwarded raw, and logged with the keys it lacks', async () => {
-    const recordedLine = recordedBoardAnswersOf('gate-profile-run');
-    const withoutText = recordedLine.map(({ callShape, answer }) => ({
+    const withoutRole = answersEndingStreams('intake-conversation').map(({ callShape, answer }) => ({
       callShape,
-      answer: answer.verdict === 'streaming'
-        ? { ...answer, ending: 'closed' as const, chunks: answer.chunks.map((chunk) => chunk.replace(/data: \{"text":.*\}/, 'data: {"line":"Example gate passed"}')) }
-        : answer,
+      answer: answer.verdict === 'streaming' ? { ...answer, chunks: answer.chunks.map((chunk) => chunk.replace('"role":"hephaestus",', '')) } : answer,
     }));
-    const request = pageRequest(`profiles/${PROFILE_RUN_ID}/stream`);
-    const answer = await profileStreamAnswerFor(request, STOREFRONT_TRACKER_ID, PROFILE_RUN_ID, sourcesOver(recordedHephaestusFetch(withoutText)));
+    const answer = await jobStreamAnswerFor(pageRequest(`jobs/${JOB_ID}/stream`), STOREFRONT_TRACKER_ID, JOB_ID, sourcesOver(recordedHephaestusFetch(withoutRole)));
     expect((await relayEventReaderOf(answer).untilEnd()).map((event) => event.eventName)).toEqual(['handshake']);
     expect(boardStreams.droppedEventCount()).toBe(1);
     expect(logEntries).toEqual([{
-      kind: 'event-dropped', trackerId: STOREFRONT_TRACKER_ID, stream: `/api/v1/profiles/${PROFILE_RUN_ID}/stream`, eventName: 'line', invalidKeys: ['text'],
+      kind: 'event-dropped', trackerId: STOREFRONT_TRACKER_ID, stream: `/api/v1/jobs/${JOB_ID}/stream`, eventName: 'history', invalidKeys: ['entries[0].role'],
     }]);
   });
 });

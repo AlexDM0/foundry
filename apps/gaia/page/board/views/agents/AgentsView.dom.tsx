@@ -760,7 +760,6 @@ describe('the Agents tab on the board', () => {
           return { close: () => undefined };
         },
         followTranscript: () => ({ close: () => undefined }),
-        followProfileLog: () => () => undefined,
         storage:          () => ({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined }),
         now:              () => new Date('2026-10-29T20:00:05Z'),
         questionNotifier: {
