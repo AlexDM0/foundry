@@ -4353,7 +4353,7 @@ here: the package, the question, the options, the reading built, and why.
   one change, each file of Approve the code's "You must sign off" still open at its current version, then the code; a file signed by
   itself before stays as signed; `code-approval-files-not-signed-off` is gone. Why: the screen draws "the one control that approves",
   and no agent changes a file of that list while the ticket waits at Approve the code, so the current version is the one on screen.
-  Gaia's second button, "Sign off all files", is `lines/L-A-to-L-F.md` item 1.
+  Gaia's second button, "Sign off all files", is `lines/L-A-to-L-G.md` item 1.
 - **User's run at a hook done by User (L-A, item 2).** Built: `Board.startPersonRunsAtSignOffHooks` starts a run only where the hook
   point holds handed-over code and is not after the merge, so after the build, the review and Approve the code; a regate, which
   hands the code over by its tree alone, starts it at no commit (review L-A-C1). Why: the note review's reading 10; before the

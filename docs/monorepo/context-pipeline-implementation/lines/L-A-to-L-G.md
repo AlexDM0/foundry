@@ -1,6 +1,6 @@
-# Lines from L-A to L-F
+# Lines from L-A to L-G
 
-Paths are from `apps/gaia/`.
+Paths are from `apps/gaia/`. Addressed to L-G, which takes Gaia's page code after L-F; L-F merged without them.
 
 1. **Approve the code has one control.** Forge's `code approve` (the board command `code-approve`) now signs off, in its one
    change, each file of Approve the code's "You must sign off" still open, at its current version, with the code (decision 80,
