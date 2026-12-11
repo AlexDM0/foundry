@@ -756,8 +756,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + `or it is not queued to merge. ${NOTHING_WAS_WRITTEN}`;
     case 'code-review-not-started':
       return `The review of the code of #${detail.ticketId} has not started (${detail.stage}), so its code was not approved. ${NOTHING_WAS_WRITTEN}`;
-    case 'code-approval-files-not-signed-off':
-      return `The code of #${detail.ticketId} is signed off last: sign off ${detail.fileNames.join(', ')} first. ${NOTHING_WAS_WRITTEN}`;
     case 'code-bring-up-not-offered':
       return `Ticket #${detail.ticketId} stands at ${detail.stage} at Approve the code, where ${detail.move} is not offered. ${NOTHING_WAS_WRITTEN}`;
     case 'code-branch-unreadable':

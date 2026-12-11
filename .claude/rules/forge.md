@@ -615,7 +615,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   stop abandon it, and its branch goes back to where the job started, never over uncommitted changes.
 - Under merge approval a ticket that lands on the main line is queued whatever its green and waits at Approve the code;
   where it stands there is computed from the log since it was queued (`CodeApprovals.standingOf`), never stored. User's
-  `code approve` signs the branch's commit off with the review's notes as `code-approval-notes-N.md` in one change, and
+  `code approve`, the one control there, signs off in one change each file of its list still open, the branch's commit
+  and the review's notes as `code-approval-notes-N.md`, and
   the order of approving is the order of merging; a branch that moved since its approval is no candidate. A move by
   hand past Approve the code stands in for the approval in this pass: it counts no review, enters the hook point after
   Approve the code, and is a candidate in the order of its move whatever its branch did since, taken at the branch's

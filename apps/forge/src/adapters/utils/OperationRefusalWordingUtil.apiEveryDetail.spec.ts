@@ -234,7 +234,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'merge-queue-without-a-current-green':   { reason: 'merge-queue-without-a-current-green', ticketId: '004', headTree: 'abc123' },
   'code-approval-off':                     { reason: 'code-approval-off', ticketId: '004' },
   'code-review-not-started':               { reason: 'code-review-not-started', ticketId: '004', stage: 'choosing' },
-  'code-approval-files-not-signed-off':    { reason: 'code-approval-files-not-signed-off', ticketId: '004', fileNames: ['review.md'] },
   'code-bring-up-not-offered':             {
     reason: 'code-bring-up-not-offered', ticketId: '004', move: 'bring-up', stage: 'in-review'
   },

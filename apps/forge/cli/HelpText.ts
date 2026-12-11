@@ -793,16 +793,16 @@ never carries it.
       [--confirm uncommitted-changes|not-descending]... [--json]
                               Approve the code of a ticket at Approve the code whose review
                               started: the commit of the ticket's branch in the repository is
-                              signed off (sign-off), the notes are kept exactly as given as
+                              signed off (sign-off) with each file of Approve the code's list
+                              still open, the notes are kept exactly as given as
                               code-approval-notes-N.md (empty without notes), and the ticket
                               enters the hook point after Approve the code. Neither a stale
                               green nor a predicted conflict refuses it. Uncommitted changes in
                               the ticket's worktree and a commit that does not descend from the
                               review's start each ask one --confirm. Refused at exit 1
                               code-approval-off, code-review-not-started,
-                              code-approval-files-not-signed-off, code-branch-unreadable,
-                              code-approval-needs-a-confirm or, at a held ticket,
-                              ticket-record-unusable.
+                              code-branch-unreadable, code-approval-needs-a-confirm or, at a held
+                              ticket, ticket-record-unusable.
   code review-as-it-is <id> [--json]
                               While User chooses (the branch behind its target): start the review
                               of the code on the branch as it is (code-review-started). Refused at

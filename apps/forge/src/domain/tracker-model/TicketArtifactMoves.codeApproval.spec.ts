@@ -1,13 +1,16 @@
 /**
  * A hook's file that Approve the code must sign off: it stays at its step, so User can still change it, until that approval signed its
  * current version in this pass, and only where the approval holds the ticket's landing; once signed it is past its step, and a new pass at
- * Approve the code puts it back at its step, since that pass asks for it again.
+ * Approve the code puts it back at its step, since that pass asks for it again. The approval of the code is the one control that signs it
+ * too, where it is still open, and leaves a file signed by itself before as signed.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { queueOnCurrentGreen } from '../../testing/GreenQueue.ts';
-import type { Board }          from './Board.ts';
-import { NO_BODY_GAPS }        from './testing/HookPointWorld.ts';
+import { approveTheCodeOf, EXAMPLE_APPROVED_COMMIT } from '../../testing/CodeApprovalQueue.ts';
+import { queueOnCurrentGreen }                       from '../../testing/GreenQueue.ts';
+import type { LogRecord }                            from './@types/LogRecord.ts';
+import type { Board }                                from './Board.ts';
+import { NO_BODY_GAPS }                              from './testing/HookPointWorld.ts';
 import {
   agentHookOf,
   HOOK_RUN_AT,
@@ -77,5 +80,28 @@ describe('a hook\'s file signed off at Approve the code', () => {
 
   test('is past its step where merge approval is off, since no approval of the code holds the ticket', () => {
     expect(standingOfTheHookFile(queuedBoard(false))).toBe('past-its-step');
+  });
+});
+
+describe('the approval of the code with a file to sign off', () => {
+  function signOffsOf(logged: readonly LogRecord[]): unknown[] {
+    return logged.flatMap((record) => (record.kind === 'sign-off' ? [record.fields] : []));
+  }
+
+  test('signs the open file at its current version with the code, in the one change', () => {
+    const board = queuedBoard(true);
+    const { logged } = approveTheCodeOf(board, TICKET_ID, HOOK_RUN_AT);
+    expect(signOffsOf(logged)).toEqual([
+      { approval: 'approve-the-code', file: HOOK_FILE, version: 'hook one' },
+      { approval: 'approve-the-code', file: null, version: EXAMPLE_APPROVED_COMMIT },
+    ]);
+    expect(standingOfTheHookFile(board)).toBe('past-its-step');
+  });
+
+  test('leaves a file signed by itself before as signed, and signs only the code', () => {
+    const board = queuedBoard(true);
+    signTheHookFile(board);
+    const { logged } = approveTheCodeOf(board, TICKET_ID, HOOK_RUN_AT);
+    expect(signOffsOf(logged)).toEqual([{ approval: 'approve-the-code', file: null, version: EXAMPLE_APPROVED_COMMIT }]);
   });
 });

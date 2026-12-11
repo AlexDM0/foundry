@@ -235,8 +235,9 @@ export class CodeApprovalMoves {
 
   /**
    * User approves the code at the branch's commit, the notes of the review beside it, in one change, and the ticket enters the hook point
-   * after Approve the code. Refused where the approval does not hold the ticket, for a held ticket, before its review started, and while
-   * another file of the approval's list is not signed off; a second approval at the same commit changes nothing.
+   * after Approve the code. The one control signs off with the code each file of the approval's list still open, at its current version; a
+   * file signed by itself before stays as signed. Refused where the approval does not hold the ticket, for a held ticket, and before its
+   * review started; a second approval at the same commit changes nothing.
    */
   approve(ticketId: string, approval: CodeApproval, at: string): Logged & { changed: boolean } {
     if (!this.appliesTo(ticketId)) throw new BoardRefusal({ reason: 'code-approval-off', ticketId });
@@ -245,8 +246,8 @@ export class CodeApprovalMoves {
     if (standing.stage === 'signed-off' && standing.signedCommit === approval.commit) return { logged: [], changed: false };
     if (standing.stage !== 'in-review') throw new BoardRefusal({ reason: 'code-review-not-started', ticketId, stage: standing.stage });
     const { files } = this.approvalSignOffs.waitOf(ticketId, APPROVE_THE_CODE_STEP_KEY);
-    const unsigned = files.flatMap((file) => (file.subject.kind === 'artifact' && file.standing !== 'signed-off' ? [file.subject.fileName] : []));
-    if (unsigned.length > 0) throw new BoardRefusal({ reason: 'code-approval-files-not-signed-off', ticketId, fileNames: unsigned });
+    const filesAreOpen = files.some((file) => file.standing !== 'signed-off');
+    const filesSignedOff = filesAreOpen ? this.approvalSignOffs.signOffAt(ticketId, APPROVE_THE_CODE_STEP_KEY, 'every-open-file', at).logged : [];
     const signedOff = this.approvalSignOffs.recordSignOff(ticketId, APPROVE_THE_CODE_STEP_KEY, { kind: 'code' }, approval.commit, at);
     const notesFileName = notesFileNameOf(standing.review);
     const { notes } = approval;
@@ -262,7 +263,7 @@ export class CodeApprovalMoves {
     }]);
     const handedOver = { commit: approval.commit, tree: approval.tree, target: approval.target };
     const entered = this.hookPointMoves.enterHookPoint(ticketId, { hookPoint: 'after-approve-the-code', entry: 'accepted', handedOver }, at);
-    return { logged: [signedOff, ...entered.logged], changed: true };
+    return { logged: [...filesSignedOff, signedOff, ...entered.logged], changed: true };
   }
 
   /**

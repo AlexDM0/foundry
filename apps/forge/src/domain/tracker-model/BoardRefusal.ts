@@ -248,7 +248,6 @@ export type BoardRefusalDetail =
   /** User approves the code only once its review started; `stage` is where the ticket stands. */
   | { reason: 'code-review-not-started'; ticketId: string; stage: CodeApprovalStage }
   /** The code is signed off last: the files of Approve the code's list must be signed off first. */
-  | { reason: 'code-approval-files-not-signed-off'; ticketId: string; fileNames: readonly string[] }
   /** A choice of the approval of the code offered at another stage only. */
   | { reason: 'code-bring-up-not-offered'; ticketId: string; move: 'bring-up' | 'review-as-it-is' | 'bring-up-abandon'; stage: CodeApprovalStage }
   /** Git cannot read the commit of the ticket's branch. */
