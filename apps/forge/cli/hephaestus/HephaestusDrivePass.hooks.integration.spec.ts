@@ -199,6 +199,7 @@ test('a script hook whose line ends at once says no on wakes that are not forced
     return hookRunEndings('hook-1').length > 0;
   }, () => `the check's run ended:\n${hephaestusLog.join('\n')}`);
   const [ending] = hookRunEndingFields('hook-1');
-  expect(ending).toMatchObject({ outcome: 'said-no', cause: 'exit-status-1' });
+  // `ls` of a missing path exits 1 on macOS and 2 under GNU, so only a nonzero status is held.
+  expect(ending).toMatchObject({ outcome: 'said-no', cause: expect.stringMatching(/^exit-status-[1-9]\d*$/u) });
   expect(String(ending?.['findings'])).toContain(MISSING_PROGRAM);
 }, 180_000);

@@ -72,8 +72,8 @@ and are not built here.
     recordings that wait on it or on a bring-up's agent (item 2). Owner: a follow-up of forge's hook runs, then the board
     and artifacts recordings. **Built by L-E** (`run-readings.md`, "Leftovers"): the line ran and ended at once, and the
     pass's settled fingerprint took that end in, so no unforced wake ended the run; a no's findings now carry the script's
-    standard error. The board recording holds a code-reading hook's no, its accepted red and a bring-up's gates; the run's
-    version and commit on a ticket's artifacts are not recorded yet.
+    standard error. The board recording holds a code-reading hook's no, its accepted red and a bring-up's gates; a hook's
+    file and the run's version and commit on a ticket's artifacts are not recorded yet.
 14. **The end to end's cases 9.N did not build** (`lines/9-N-unowned.md` items 1 to 4, 6, 7, 8's
     `artifact-findings-send` and 11): the agent hook, after-the-merge hooks on a track board, the approval of the code's
     cases, the reviewer's own fix and the bring-up in the closing walk, a constitution changed between launch and resume,
@@ -114,6 +114,12 @@ and are not built here.
     whoever next edits the research.
 25. **The docs' figures** that still draw a group and release ticket or the status `pending` (`lines/9-B-unowned.md`
     items 2 and 3). Owner: whoever next renders the docs' figures.
+
+### Found in the leftovers round
+
+26. **A second ticket at Approve the code that never starts its review**, found by L-E (`run-readings.md`, "Leftovers"): of
+    two tickets whose reds were accepted in the same second, the second stood `choosing`, 0 commits behind, through the
+    sweeps. Owner: a follow-up of forge's code approval, reproduced in `HephaestusDrivePass.approvals.spec.ts`.
 
 ### Argued deviations, no work
 

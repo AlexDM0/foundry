@@ -4525,7 +4525,7 @@ here: the package, the question, the options, the reading built, and why.
   code behind and stands choosing, and User's bring-up stands with its gates (`board-bringing-up`). The Checkout forge runs the
   fake agent that reports and keeps working, so a bring-up, which the reporting sessions do not play, stays at work. The ticket
   moved past by hand is not awaited to land: under merge approval it waits for User's merge, and a wait on the board's stream
-  for it ran out the spec's bound. Not built: the run's version and commit on a ticket's artifacts
+  for it ran out the spec's bound. Not built: a hook's file and the run's version and commit on a ticket's artifacts
   (`hephaestus-fetch-ticket-artifacts`, `madeFrom` and the code change's `madeBy`), whose recording drives Example Atelier by
   hand and would need a run of its own; left for the next change of that recording.
 - **Found, not fixed: a second ticket at Approve the code that never starts its review (L-E).** In two scratch runs, two
