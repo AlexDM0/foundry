@@ -1,8 +1,7 @@
 /**
- * A hook's file that Approve the code must sign off: it stays at its step, so User can still change it, until that approval signed its
- * current version in this pass, and only where the approval holds the ticket's landing; once signed it is past its step, and a new pass at
- * Approve the code puts it back at its step, since that pass asks for it again. The approval of the code is the one control that signs it
- * too, where it is still open, and leaves a file signed by itself before as signed.
+ * A hook's file that Approve the code must sign off stays at its step, so User can still change it, until that approval signed its current
+ * version in this pass, and only where the approval holds the landing; a new pass puts it back at its step. The approval of the code signs
+ * it too where it is still open, and leaves a file signed by itself before as signed.
  */
 import { describe, expect, test } from 'bun:test';
 

@@ -234,10 +234,9 @@ export class CodeApprovalMoves {
   }
 
   /**
-   * User approves the code at the branch's commit, the notes of the review beside it, in one change, and the ticket enters the hook point
-   * after Approve the code. The one control signs off with the code each file of the approval's list still open, at its current version; a
-   * file signed by itself before stays as signed. Refused where the approval does not hold the ticket, for a held ticket, and before its
-   * review started; a second approval at the same commit changes nothing.
+   * User approves the code at the branch's commit with each file of the approval's list still open, at its current version, and the notes
+   * of the review, in one change; the ticket enters the hook point after Approve the code. Refused where the approval does not hold the
+   * ticket, for a held ticket, and before its review started; a second approval at the same commit changes nothing.
    */
   approve(ticketId: string, approval: CodeApproval, at: string): Logged & { changed: boolean } {
     if (!this.appliesTo(ticketId)) throw new BoardRefusal({ reason: 'code-approval-off', ticketId });

@@ -80,10 +80,9 @@ export class AirlockClaims {
   }
 
   /**
-   * A queued ticket is a candidate only while its green is current under the current pipeline. Where Approve the code holds the target, a
-   * candidate is one whose code User approved in this pass at its branch's current commit, or moved by hand past it in this pass, whatever
-   * its green; its readiness is the place of its first approval or of its move, so a later sign-off keeps it. A ticket whose record is held
-   * is no candidate while it is held: it stays queued, so it keeps its place.
+   * A queued ticket is a candidate only while its green is current and its record is not held, which leaves it queued in its place. Where
+   * Approve the code holds the target, a candidate is one whose code User approved in this pass at its branch's current commit, or moved by
+   * hand past it in this pass, whatever its green; its readiness is the place of its first approval or move, kept by a later sign-off.
    */
   mergeCandidatesOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, branchCommitOf: BranchCommitOf): MergeCandidate[] {
     const candidates = this.mergeApprovalAppliesTo(target, targetOf)
