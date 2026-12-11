@@ -253,6 +253,38 @@ describe('boardOf, on a board a run drove past a build and a review', () => {
   });
 });
 
+describe('boardOf, on a board whose hook reads the code and says no', () => {
+  test('reads the ticket halted at the hook with the script\'s output as its findings and the move that accepts its red', async () => {
+    const board = boardOf(INGESTION.boardOf(RECORDED_RUN_TRACKER_ID, await recordedBoardDocumentOf('board-hook-said-no')));
+    const halted = board.page.tickets.find((ticket) => ticket.hookPoint !== undefined);
+    expect(halted?.hookPoint?.hookPoint).toBe('after-the-build');
+    const hooks = halted?.hookPoint?.hooks ?? [];
+    expect(hooks.map(({ hook }) => hook)).toEqual([expect.objectContaining({ workDoneBy: 'script', codeAccess: 'snapshot' })]);
+    expect(hooks.map(({ standing, findings, offers }) => ({ standing, findings, offers }))).toEqual([{
+      standing: 'said-no',
+      findings: ['Example smoke test: the receipt page did not load.'],
+      offers:   expect.arrayContaining(['ticket-hook-red-accept']),
+    }]);
+  });
+
+  test('reads the red User accepted as a move by hand of the ticket, with the run whose no it let through, and the ticket choosing at Approve the code', async () => {
+    const board = boardOf(INGESTION.boardOf(RECORDED_RUN_TRACKER_ID, await recordedBoardDocumentOf('board-red-accepted')));
+    const accepted = board.page.tickets.find((ticket) => ticket.movesByHand.some((move) => move.move === 'accept-red'));
+    expect(accepted?.movesByHand).toMatchObject([{
+      move: 'accept-red', hookId: 'hook-1', jobId: expect.any(String), by: 'USER', reason: 'Example: the receipt page loads on staging.'
+    }]);
+    expect(accepted?.codeApproval?.stage).toBe('choosing');
+    expect(accepted?.codeApproval?.offers).toContain('code-bring-up');
+  });
+
+  test('reads a bring-up at work with the gates it runs again, each waiting while its session works', async () => {
+    const board = boardOf(INGESTION.boardOf(RECORDED_RUN_TRACKER_ID, await recordedBoardDocumentOf('board-bringing-up')));
+    const bringingUp = board.page.tickets.find((ticket) => ticket.codeApproval?.stage === 'bringing-up');
+    expect(bringingUp?.codeApproval?.bringUpJobId).toEqual(expect.any(String));
+    expect(bringingUp?.codeApproval?.bringUpGates).toEqual({ phase: 'build', gates: [{ name: 'unit', standing: 'waiting' }] });
+  });
+});
+
 describe('boardOf, on a forge\'s agent', () => {
   test('reads a first setup record at its billing step, started with its agent and no billing chosen, and each vendor\'s ways to bill', async () => {
     const document = await recordedBoardDocumentOf('setup-choosing-billing') as MutableDocument;

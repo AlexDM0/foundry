@@ -3,7 +3,8 @@
  * hook that could not run until User runs it again, and then lands. Every move is a command User runs; only the lines' ends and the
  * sessions are fakes. A line that ends before its launching pass settles is ended by the next wake a watch or sweep gives, which is not
  * forced, as Hephaestus's own wakes are. A hook that reads the code runs in a snapshot of the commit handed over, which goes once its run
- * ended; its no halts the ticket with its output and the file it delivered until User accepts the red, and the ticket lands.
+ * ended; its no halts the ticket with its output and the file it delivered until User accepts the red, and the ticket lands. An agent hook
+ * whose instructions the main line holds is applied at once, reads them there, gets no secret, and its yes lets the ticket land.
  */
 import { existsSync } from 'node:fs';
 import { join }       from 'node:path';
@@ -18,6 +19,7 @@ import type { DraftEdit, HookFields }                        from '../../src/dom
 import { PipelineDefinitionUtil }                            from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { jobFolderIn }                                       from '../../src/services/hephaestus/HephaestusFiles.ts';
 import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
+import { fakeResultLine, fakeStartedLine }                   from '../../src/testing/FakeAgentAdapter.ts';
 import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
 import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
@@ -31,6 +33,9 @@ import { storedTicketStateTextIn }                           from '../testing/St
 const FIRST_CHECK_WORD = 'first-check';
 const SMOKE_TEST_WORD = 'smoke-test';
 const CODE_CHECK_WORD = 'code-check';
+
+/** An agent hook that reads no code, whose instructions the main line of the stage "hook instructions committed" holds. */
+const ROLES_CHECK_HOOK = { ...PipelineDefinitionUtil.newHookFieldsOf('agent', 'Roles check'), whenItSaysNo: { kind: 'halts-for-you' } } as HookFields;
 
 /** What the code check prints and delivers when it says no. */
 const CODE_CHECK_OUTPUT = 'Example code check: the roles sheet has no header row.\n';
@@ -149,5 +154,27 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s hooks end to end'
         hookId: 'hook-1', jobId: runId, by: 'USER', reason: 'The header row comes with the next ticket'
       }),
     ]);
+  });
+
+  test('an agent hook whose instructions the main line holds applies at once, reads them there, gets no secret, and its yes lets the ticket land', async () => {
+    recordedGit.enterFlowStage('hook instructions committed', buildCase.repositoryDirectory);
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await drive.updatePipelineWith([{ kind: 'add-hook', hookPoint: 'after-the-build', hook: ROLES_CHECK_HOOK }]);
+    buildCase.sessionStepsOfReportTitle = {
+      'hook agent report': [
+        { kind: 'print', line: fakeStartedLine('fake-hook-session') },
+        { kind: 'print', line: fakeResultLine({ verdict: 'yes', findings: [], gatesNotRun: [] }) },
+        { kind: 'await-line' },
+      ],
+    };
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+
+    const drivePass = await drive.drivePassPlaying(drive.buildingSession('hook instructions tree changed'));
+    await drive.passUntil(drivePass, () => ticketStatus() === 'delivered', 'the ticket delivered past the agent hook');
+    expect(hookRunEndings('hook-1')).toEqual(['said-yes']);
+    const hookLaunch = buildCase.launchRequests.find((request) => (request.reportSchema as { title?: string } | null)?.title === 'hook agent report');
+    expect(hookLaunch?.firstMessage).toContain('Say yes when the roles sheet names every role.');
+    expect(hookLaunch?.workingDirectory).toMatch(/\/\.forge-worktrees\/sessions\/J2$/u);
+    expect(Object.keys(hookLaunch?.environment ?? {}).filter((name) => /SECRET|TOKEN|KEY/u.test(name))).toEqual([]);
   });
 });

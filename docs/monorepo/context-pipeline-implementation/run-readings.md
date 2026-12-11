@@ -4503,3 +4503,35 @@ here: the package, the question, the options, the reading built, and why.
   boundary has its darwin recording. Built: the latter, in `RecordingStamps.spec.ts`, the rule in `.claude/rules/forge.md`. Why: the
   machine forge is built and released from is darwin, so a boundary built without its darwin recording is unfinished work that
   `verify` only listed, which is how these six stayed open through a stage; another OS is still listed, not failed.
+- **Why a script hook on a scratch board never ran its line (L-E, item 13).** It did run: under the real Talos the line ran and
+  ended at once, in milliseconds, and its record said so. The pass that launched it took its settled look after that end, so
+  its settled fingerprint already held the line ended, and every later wake that is not forced, which the data folder's watch
+  and the sweep give, skipped the pass as nothing had changed; forge's own end to end specs force every pass, so none saw it.
+  Options: force the pass after every launch; leave the settled fingerprint unset when a line stands ended or paused that the
+  pass did not see so before its hold. Built: the latter (`ScriptHookRuns.someLineMovedUnjudged`), held by a default spec on
+  the recorded Talos stages and a real Talos case, both waking unforced. Why: no event of Talos reports a line's end, as an
+  agent's result does, so the check names exactly the state the pass leaves undone; forcing every launch's next pass would
+  rerun passes with nothing to do.
+- **A script hook's findings and its standard error (L-E, item 13).** Talos keeps a line's standard error apart from its
+  events, and a script hook runs with no shell to join the two, as a gate's line does; a script that failed on standard error
+  said no with no findings. Options: run the command under a shell that joins them, which a script hook's command avoids by
+  design and Windows has no such shell for; read Talos's standard error log beside the events. Built: the latter, standard
+  error after standard output, the last 20 lines as before (`BoardChildren.standardErrorOf`). The order between the two
+  streams is not kept.
+- **The board recording's hook, red and bring-up (L-E, item 13).** Built on Example Checkout after its approved ticket landed:
+  the pipeline gains a script hook after the build that reads a snapshot of the code, runs a script committed on the main
+  line, delivers `smoke-report.md` and says no on standard output; a third ticket is halted by it (`board-hook-said-no`), its
+  red is accepted (`board-red-accepted`) once User's own commit moved the main line past its branch, so it reaches Approve the
+  code behind and stands choosing, and User's bring-up stands with its gates (`board-bringing-up`). The Checkout forge runs the
+  fake agent that reports and keeps working, so a bring-up, which the reporting sessions do not play, stays at work. The ticket
+  moved past by hand is not awaited to land: under merge approval it waits for User's merge, and a wait on the board's stream
+  for it ran out the spec's bound. Not built: the run's version and commit on a ticket's artifacts
+  (`hephaestus-fetch-ticket-artifacts`, `madeFrom` and the code change's `madeBy`), whose recording drives Example Atelier by
+  hand and would need a run of its own; left for the next change of that recording.
+- **Found, not fixed: a second ticket at Approve the code that never starts its review (L-E).** In two scratch runs, two
+  tickets whose reds were accepted in the same second both reached Approve the code; the first started its review, the second
+  stood `choosing` with its branch 0 commits behind for over three minutes, through the sweeps. A forced wake after each
+  command did not change it, so the cause is not the settled fingerprint of the script hooks. Recommendation: a follow-up of
+  forge's code approval reproduces it in `HephaestusDrivePass.approvals.spec.ts` with two tickets entering in one hold and
+  reads `codeBranchReadingsOf` and `CodeApprovalMoves.reviewToStartOf` for the second; the board recording avoids it by letting
+  one ticket at a time reach Approve the code.

@@ -74,6 +74,35 @@ const RUN_TIMEOUT_MILLISECONDS = 300_000;
 /** The fake agent reports no gate it ran, so only a gate forge runs alone passes. */
 const RUN_GATE_ARGUMENTS = ['gate', 'add', 'unit', '--forge-only', '--json', '--', 'echo Example unit passed'] as const;
 const RUN_TICKET_TITLES = ['Example payment form', 'Example order summary'] as const;
+/** The ticket readied once the hook is in the pipeline, which its no halts and whose code User brings up to date. */
+const HOOKED_TICKET_TITLE = 'Example receipt';
+/** A script on Example Checkout's main line that delivers its report and says no, which a hook after the build runs in a snapshot of the code. */
+const SMOKE_TEST_SCRIPT = {
+  path: 'scripts/example-smoke-test.ts',
+  text: [
+    'import { writeFileSync } from \'node:fs\';',
+    'import { join } from \'node:path\';',
+    '',
+    'writeFileSync(join(process.env[\'FORGE_DELIVERIES_FOLDER\'] ?? \'.\', \'smoke-report.md\'), \'# Example smoke test\\n\\nThe receipt page did not load.\\n\');',
+    'console.log(\'Example smoke test: the receipt page did not load.\');',
+    'process.exit(1);',
+    '',
+  ].join('\n'),
+} as const;
+/** User's change on Example Checkout's main line once the third ticket is built. */
+const MAIN_LINE_CHANGE = { path: 'apps/web/CHANGELOG.md', text: '# Example changelog\n\nThe payment form takes cards.\n' } as const;
+const SMOKE_TEST_HOOK = {
+  name:         'Example smoke test',
+  workDoneBy:   'script',
+  command:      `bun ${SMOKE_TEST_SCRIPT.path}`,
+  reads:        [],
+  codeAccess:   'snapshot',
+  delivers:     [{ fileName: 'smoke-report.md', expects: { kind: 'exactly-one' } }],
+  network:      { kind: 'does-not-reach' },
+  boundMinutes: 1,
+  secrets:      [],
+  whenItSaysNo: { kind: 'halts-for-you' },
+} as const;
 /** Room for the Assistant, both setups' pipeline agents and the intake's product owner at once. */
 const RAISED_CONCURRENCY_LIMIT = 6;
 const EVENTS_LOOKED_AT_MOST = 60;
@@ -345,13 +374,25 @@ function noticeKindsOf(board: Record<string, unknown>): unknown[] {
   return listOf(board['notices']).map((notice) => notice['kind']);
 }
 
-async function commitTheApps(forge: ScratchForge, appsRepository: string): Promise<void> {
+async function commitTheApps(forge: ScratchForge, appsRepository: string, scripts: readonly { path: string; text: string }[] = []): Promise<void> {
   for (const appFolder of APP_FOLDERS) {
     const appPackage = { name: appFolder.replace('apps/', 'example-'), version: '1.0.0' };
     await Bun.write(join(appsRepository, appFolder, 'package.json'), `${JSON.stringify(appPackage)}\n`);
   }
+  for (const script of scripts) await Bun.write(join(appsRepository, script.path), script.text);
   const gitIdentity = ['-c', 'user.name=Alex Example', '-c', 'user.email=alex@example.com'];
   for (const gitArguments of [['add', '.'], [...gitIdentity, 'commit', '--quiet', '-m', 'Add the example apps']]) {
+    const answer = await forge.processRun.run({
+      program: 'git', programArguments: gitArguments, workingDirectory: appsRepository, timeoutMilliseconds: GENEROUS_BOUND_MILLISECONDS,
+    });
+    if (answer.verdict !== 'finished' || answer.exitCode !== 0) throw new Error(`git ${gitArguments.join(' ')} answered ${JSON.stringify(answer)}`);
+  }
+}
+
+async function commitOnTheMainLine(forge: ScratchForge, appsRepository: string, change: { path: string; text: string }): Promise<void> {
+  await Bun.write(join(appsRepository, change.path), change.text);
+  const gitIdentity = ['-c', 'user.name=Alex Example', '-c', 'user.email=alex@example.com'];
+  for (const gitArguments of [['add', '--', change.path], [...gitIdentity, 'commit', '--quiet', '-m', `Change ${change.path}`]]) {
     const answer = await forge.processRun.run({
       program: 'git', programArguments: gitArguments, workingDirectory: appsRepository, timeoutMilliseconds: GENEROUS_BOUND_MILLISECONDS,
     });
@@ -489,10 +530,9 @@ function codeApprovalStageOf(board: Record<string, unknown>, ticketId: string): 
  * Example Checkout: a board whose one gate forge runs alone and whose code User approves, with two tickets readied, served by a Hephaestus
  * that runs every builder and reviewer as the fake agent that reports. Answers the two tickets' ids.
  */
-async function startExampleCheckoutWithTwoTickets(forge: ScratchForge): Promise<readonly string[]> {
-  const checkoutRepository = await forge.createRepository('example-checkout');
+async function startExampleCheckoutWithTwoTickets(forge: ScratchForge, checkoutRepository: string): Promise<readonly string[]> {
   forge.exampleValueFor({ drawn: checkoutRepository, example: CHECKOUT.root });
-  await commitTheApps(forge, checkoutRepository);
+  await commitTheApps(forge, checkoutRepository, [SMOKE_TEST_SCRIPT]);
   const initialised = await forge.runForDocument(checkoutRepository, ['init', '--project', 'Example Checkout', '--no-hooks', '--json']);
   const checkoutTrackerId = String(initialised['trackerId']);
   forge.exampleValueFor({ drawn: checkoutTrackerId, example: CHECKOUT.trackerId });
@@ -514,6 +554,21 @@ async function startExampleCheckoutWithTwoTickets(forge: ScratchForge): Promise<
   expect(await sendCommand({ kind: 'pipeline-agent-set', agent: agentAtTheFoundPlaceOf(await boardDocument()) })).toMatchObject({ status: SUCCESS_STATUS });
   expect(await sendCommand({ kind: 'hephaestus-unpause' })).toMatchObject({ status: SUCCESS_STATUS });
   return ticketIds;
+}
+
+function hookOfTicket(board: Record<string, unknown>, ticketId: string): Record<string, unknown> {
+  return listOf(recordOf(ticketOf(board, ticketId)['hookPoint'])['hooks'])[0] ?? {};
+}
+
+/** Adds the smoke test after the build and readies a ticket on that version, whose hook then says no; answers the ticket's id. */
+async function readyATicketTheHookHalts(forge: ScratchForge, checkoutRepository: string): Promise<string> {
+  const edited = await sendCommand({ kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: SMOKE_TEST_HOOK }] });
+  expect(edited).toMatchObject({ status: SUCCESS_STATUS });
+  expect(await sendCommand({ kind: 'pipeline-update' })).toMatchObject({ status: SUCCESS_STATUS });
+  const added = await forge.runForDocument(checkoutRepository, ['ticket', 'add', HOOKED_TICKET_TITLE, '--type', 'ticket', '--body', READY_TICKET_BODY, '--json']);
+  const ticketId = String(recordOf(added['ticket'])['id'] ?? added['id']);
+  await forge.runForDocument(checkoutRepository, ['ticket', 'ready', ticketId, '--json']);
+  return ticketId;
 }
 
 beforeAll(async () => {
@@ -757,10 +812,13 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
       .some((job) => job['notLaunched'] !== null) && recordOf(agentOf(board)['check'])['verdict'] === 'does-not-run');
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('drives a second board\'s two tickets past a build and a review to Approve the code, approves one, and moves the other past by hand', async () => {
-    runForge = createScratchForge(RECORDING_NAME, { forgeVariables: { [FAKE_AGENT_REPORTS_VARIABLE]: '1' } });
+  test('drives a second board\'s two tickets past a build and a review to Approve the code, approves one, and moves the other past by hand; '
+    + 'halts a third at a hook\'s no, accepts its red, and brings its code up to date', async () => {
+    // A bring-up reports nothing under the fake agent, so its session keeps working and the bring-up stands with its gates.
+    runForge = createScratchForge(RECORDING_NAME, { forgeVariables: { [FAKE_AGENT_REPORTS_VARIABLE]: '1', [FAKE_AGENT_KEEPS_WORKING_VARIABLE]: '1' } });
     answeringForge = runForge;
-    const [approvedTicketId = '', movedTicketId = ''] = await startExampleCheckoutWithTwoTickets(runForge);
+    const checkoutRepository = await runForge.createRepository('example-checkout');
+    const [approvedTicketId = '', movedTicketId = ''] = await startExampleCheckoutWithTwoTickets(runForge, checkoutRepository);
     const atApproveTheCode = await keepTheBoardOnceItShows('board-at-code-approval', 'both tickets at Approve the code after a build and a review', (board) => (
       codeApprovalStageOf(board, approvedTicketId) === 'in-review' && codeApprovalStageOf(board, movedTicketId) === 'in-review'
     ));
@@ -769,11 +827,33 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
       kind: 'code-approve', ticketReference: approvedTicketId, notes: 'Example notes: the payment form reads well.', confirmed: []
     })).toMatchObject({ status: SUCCESS_STATUS });
     await boardOnceItShows('the approved ticket delivered', (board) => ticketOf(board, approvedTicketId)['status'] === 'delivered');
+    const hookedTicketId = await readyATicketTheHookHalts(runForge, checkoutRepository);
+    const halted = await keepTheBoardOnceItShows('board-hook-said-no', 'the third ticket halted by the smoke test\'s no', (board) => (
+      hookOfTicket(board, hookedTicketId)['standing'] === 'said-no'
+    ));
+    const haltingHook = hookOfTicket(halted, hookedTicketId);
+    expect(haltingHook['findings']).toEqual(['Example smoke test: the receipt page did not load.']);
+    expect(haltingHook['offers']).toContain('ticket-hook-red-accept');
     const movePastCommand = { kind: 'ticket-approval-move-past', ticketReference: movedTicketId, reason: 'Example: reviewed outside forge.' };
     expect(await keepCommand('board-approval-moved-past', movePastCommand)).toMatchObject({ status: SUCCESS_STATUS });
     const movedPast = await keepTheBoardOnceItShows('board-approval-moved-past', 'the other ticket moved past Approve the code by hand', (board) => (
       listOf(ticketOf(board, movedTicketId)['movesByHand']).some((move) => move['move'] === 'move-past-approval')
     ));
     expect(listOf(ticketOf(movedPast, movedTicketId)['movesByHand'])[0]).toMatchObject({ move: 'move-past-approval', commit: expect.any(String) });
+    // User's own commit moves the main line past the third ticket's branch, so its bring-up is User's to choose.
+    await commitOnTheMainLine(runForge, checkoutRepository, MAIN_LINE_CHANGE);
+
+    const redAccept = {
+      kind: 'ticket-hook-red-accept', ticketReference: hookedTicketId, hookId: 'hook-1', reason: 'Example: the receipt page loads on staging.'
+    };
+    expect(await keepCommand('board-red-accepted', redAccept)).toMatchObject({ status: SUCCESS_STATUS });
+    await keepTheBoardOnceItShows('board-red-accepted', 'the red accepted, and the ticket behind the main line at Approve the code', (board) => (
+      listOf(ticketOf(board, hookedTicketId)['movesByHand']).some((move) => move['move'] === 'accept-red') && codeApprovalStageOf(board, hookedTicketId) === 'choosing'
+    ));
+    expect(await keepCommand('board-bringing-up', { kind: 'code-bring-up', ticketReference: hookedTicketId })).toMatchObject({ status: SUCCESS_STATUS });
+    const bringingUp = await keepTheBoardOnceItShows('board-bringing-up', 'the bring-up with its gates', (board) => (
+      recordOf(ticketOf(board, hookedTicketId)['codeApproval'])['bringUpGates'] !== null && codeApprovalStageOf(board, hookedTicketId) === 'bringing-up'
+    ));
+    expect(recordOf(ticketOf(bringingUp, hookedTicketId)['codeApproval'])['bringUpGates']).toMatchObject({ phase: 'build', gates: [{ name: 'unit' }] });
   }, RUN_TIMEOUT_MILLISECONDS);
 });

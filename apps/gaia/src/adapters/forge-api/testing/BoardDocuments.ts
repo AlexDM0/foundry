@@ -30,6 +30,9 @@ type BoardDocumentSituation = Extract<
   | 'job-not-launched'
   | 'board-at-code-approval'
   | 'board-approval-moved-past'
+  | 'board-hook-said-no'
+  | 'board-red-accepted'
+  | 'board-bringing-up'
 >;
 
 /** The parsed board document the forge answered in one situation; a spec fails when it answered none. */

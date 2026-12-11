@@ -5,11 +5,11 @@
  */
 import { join } from 'node:path';
 
-import { CONSTITUTION_COMMITS_FOLDER }              from '../services/hephaestus/ConstitutionCommits.ts';
-import { branchNamesOf }                            from '../shared/BranchNames.ts';
-import { BOARD_CONSTITUTION_PATH, boardCopyPathOf } from '../shared/constants/BoardDocuments.ts';
-import { PRODUCT_NAMES }                            from '../shared/constants/ProductNames.ts';
-import { SCRATCH_COMMIT_IDENTITY_ARGUMENTS }        from './ScratchWorkspace.ts';
+import { CONSTITUTION_COMMITS_FOLDER }                                      from '../services/hephaestus/ConstitutionCommits.ts';
+import { branchNamesOf }                                                    from '../shared/BranchNames.ts';
+import { BOARD_CONSTITUTION_PATH, boardCopyPathOf, hookInstructionsPathOf } from '../shared/constants/BoardDocuments.ts';
+import { PRODUCT_NAMES }                                                    from '../shared/constants/ProductNames.ts';
+import { SCRATCH_COMMIT_IDENTITY_ARGUMENTS }                                from './ScratchWorkspace.ts';
 
 export const RECORDED_FLOW_MAIN_LINE = 'master';
 export const RECORDED_FLOW_TICKET_BRANCH = 'ticket-001';
@@ -129,6 +129,10 @@ export type RecordedFlowStageName =
   | 'worktree made'
   | 'tree changed'
   | 'hook snapshot made'
+  | 'hook instructions committed'
+  | 'hook instructions worktree made'
+  | 'hook instructions tree changed'
+  | 'hook instructions branch merged'
   | 'tree changed with trailer'
   | 'agent config changed'
   | 'branch merged'
@@ -187,6 +191,12 @@ export const RECORDED_FLOW_BUILDER_FILE = { path: 'example-builder.md', text: 'B
 
 /** A board's copy of the builder's instructions, on the main line from the stage "builder copy committed" on. */
 export const RECORDED_FLOW_BUILDER_COPY = { path: boardCopyPathOf('builder'), text: '# Example Agency builder\n\nBuild in small, tested steps.\n' } as const;
+
+/** An agent hook's own instructions, on the main line from the stage "hook instructions committed" on, so its update applies at once. */
+export const RECORDED_FLOW_HOOK_INSTRUCTIONS = {
+  path: hookInstructionsPathOf('hook-1'),
+  text: '# Example roles check\n\nSay yes when the roles sheet names every role.\n',
+} as const;
 
 /** A file stored with CRLF line endings, which `* text` in `.gitattributes` converts at checkout. */
 export const RECORDED_FLOW_UNNORMALISED_FILE = { path: 'example.txt', text: 'first line\r\nsecond line\r\n', attributes: '* text\n' } as const;
@@ -447,10 +457,11 @@ const MERGED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitAr
 
 /** A stage of the session's commit, entered by the spec when the session commits, since the fake session makes no git call. */
 export const RECORDED_FLOW_COMMITS = {
-  'tree changed':              { path: 'built.txt', message: 'Build the example' },
-  'tree changed with trailer': { path: 'built.txt', message: 'Build the example\n\nCo-Authored-By: Claude <noreply@example.com>' },
-  'agent config changed':      { path: '.claude/settings.json', message: 'Build the example' },
-  'constitution tree changed': { path: 'built.txt', message: 'Build the example' },
+  'tree changed':                   { path: 'built.txt', message: 'Build the example' },
+  'tree changed with trailer':      { path: 'built.txt', message: 'Build the example\n\nCo-Authored-By: Claude <noreply@example.com>' },
+  'agent config changed':           { path: '.claude/settings.json', message: 'Build the example' },
+  'constitution tree changed':      { path: 'built.txt', message: 'Build the example' },
+  'hook instructions tree changed': { path: 'built.txt', message: 'Build the example' },
 } as const;
 
 type CommitStageName = keyof typeof RECORDED_FLOW_COMMITS;
@@ -537,6 +548,9 @@ function withCallsReplaced(calls: readonly RecordedFlowCall[], replacements: rea
   const keysOfCalls = new Set(calls.map(callKeyOf));
   return [...calls.map((call) => replacementByKey.get(callKeyOf(call)) ?? call), ...replacements.filter((call) => !keysOfCalls.has(callKeyOf(call)))];
 }
+
+/** Once the ticket's commit landed on the main line, as the main checkout, the session folder and the ticket's worktree answer. */
+const BRANCH_MERGED_STANDING = [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS];
 
 const BUILDER_FILE_SHOWN = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [['show', `${RECORDED_FLOW_MAIN_LINE}:${RECORDED_FLOW_BUILDER_FILE.path}`]]);
 const MAIN_LINE_STANDING = [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_MISSING];
@@ -871,6 +885,27 @@ const FOLDER_FIXED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
   { gitArguments: ['merge', '--ff-only', '--quiet', FIXED_TIP], nextStage: 'folder fixed branch landed' },
 ]);
 
+/** An agent hook's launch, and the update that names it, read its instructions at the main line's tip: their blob, then their text. */
+const HOOK_INSTRUCTIONS_READS = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
+  ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${RECORDED_FLOW_HOOK_INSTRUCTIONS.path}`],
+  ['show', `${MAIN_TIP}:${RECORDED_FLOW_HOOK_INSTRUCTIONS.path}`],
+]);
+
+/** The ticket's flow on a main line that holds an agent hook's instructions, each stage named for the one it follows on a main line without. */
+const HOOK_INSTRUCTIONS_STAGE_NAMES: Readonly<Partial<Record<RecordedFlowStageName, RecordedFlowStageName>>> = {
+  'worktree made': 'hook instructions worktree made',
+  'tree changed':  'hook instructions tree changed',
+  'branch merged': 'hook instructions branch merged',
+};
+
+function hookInstructionsStageOf(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  const renamed = calls.map((call) => {
+    const nextStage = call.nextStage === undefined ? undefined : HOOK_INSTRUCTIONS_STAGE_NAMES[call.nextStage];
+    return nextStage === undefined ? call : { ...call, nextStage };
+  });
+  return [...renamed, ...HOOK_INSTRUCTIONS_READS];
+}
+
 const FOLDER_FLOW_STAGES: Readonly<Record<RecordedFolderFlowStageName, readonly RecordedFlowCall[]>> = {
   'folder tracker ready':                [...FOLDER_INIT_READS, ...FOLDER_MAIN_CHECKOUT_READS, ...FOLDER_TICKET_BRANCH_MISSING, ...FOLDER_TICKET_WORKTREE_ADD],
   'folder worktree made':                [...FOLDER_MAIN_CHECKOUT_READS, ...FOLDER_TICKET_BRANCH_PRESENT, ...FOLDER_TICKET_WORKTREE_READS],
@@ -922,7 +957,7 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   'hook snapshot made':           [...COMMITTED_STAGE_CALLS, ...HOOK_SNAPSHOT_READS, ...HOOK_SNAPSHOT_REMOVE],
   'tree changed with trailer':    COMMITTED_STAGE_CALLS,
   'agent config changed':         COMMITTED_STAGE_CALLS,
-  'branch merged':                [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS],
+  'branch merged':                BRANCH_MERGED_STANDING,
   'review round committed':       [...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS, ...codeApprovalReadsOf(REVIEWED_TIP), ...REVIEWED_LANDING_READS, ...REVIEWED_FAST_FORWARD],
   'reviewed branch landed':       [...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS],
   'builder file committed':       withCallsReplaced(WORKTREE_STANDING, BUILDER_FILE_SHOWN),
@@ -939,6 +974,10 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   ],
   'conflict resolved':                   [...COMMITTED_STAGE_CALLS, ...SESSION_FOLDER_CONFLICT_ADD, ...MERGED_IN_READS, ...RESOLUTION_READS, ...RESOLVED_FAST_FORWARD],
   'resolved branch landed':              [...COMMITTED_STAGE_CALLS, ...SESSION_FOLDER_CONFLICT_ADD, ...MERGED_IN_READS, ...RESOLUTION_READS],
+  'hook instructions committed':         hookInstructionsStageOf([...MAIN_LINE_STANDING, ...MAIN_CONSTITUTION_READ, ...TICKET_WORKTREE_ADD]),
+  'hook instructions worktree made':     hookInstructionsStageOf(WORKTREE_STANDING),
+  'hook instructions tree changed':      hookInstructionsStageOf([...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...LANDING_READS, ...FAST_FORWARD]),
+  'hook instructions branch merged':     hookInstructionsStageOf(BRANCH_MERGED_STANDING),
   'line endings normalised':             [...MAIN_LINE_STANDING, ...ticketWorktreeAddTo('unnormalised worktree made')],
   'unnormalised worktree made':          WORKTREE_STANDING,
   'builder copy committed':              [...MAIN_LINE_STANDING, ...MAIN_CONSTITUTION_READ, ...BUILDER_COPY_READS, ...ticketWorktreeAddTo('builder copy worktree made')],
