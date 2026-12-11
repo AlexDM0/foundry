@@ -4287,3 +4287,25 @@ here: the package, the question, the options, the reading built, and why.
 - **The glossary's sentences 9.A made untrue (9.C).** `lines/9-B-unowned.md` item 1 proposed 9.A; 9.A left them. Built: 9.C, which
   took the glossary for 9.Q's line, rewrote the entries "pipeline" and "prepare step"; the "dispatch" row stays, as
   `DISPATCH_PROTOCOL` still exists.
+
+## 9.M
+
+- **The ticket form's hook points from the ticket's own lists (9.M).** Options: a hook in the form that reads the ticket's artifacts
+  through `TicketArtifactsClient.ts`; the board document serving each ticket's pipeline. Built: the read, as a board service
+  (`ticketArtifactsReader`) the shell hands to `TicketPipelineRead.ts`, read again whenever the ticket's status, hook point or approval
+  changes; until it answers, when it fails and where the board has no reader, the form names its hooks from the applied version. Why:
+  the contract already serves the ticket's own lists on the artifacts endpoint, and a view imports no other view's reads.
+- **The artifact frame's navigation gap (9.M).** Options: close it by a message from the frame after the artifact is written; keep it
+  and say so. Built: kept, named in `apps/gaia/docs/architecture.md`'s security review. Why: the page reads nothing of the frame's
+  opaque origin, and anything the frame sends after the artifact is written the artifact can send too, so no message tells the two
+  loads apart. The 2.H probe, run again in headless Chrome, shows the navigation's request made and the refused page's own requests
+  not made, with two loads counted for a navigation made while the artifact is written and three for one made after.
+- **"Open the ticket's folder" (9.M).** Checked: "Show the ticket's folder" folds the path out, as 2.H built and `pipeline.md` lists;
+  Gaia still has no command that opens a folder.
+- **The editor's gutter and the Flint habitats (9.M).** Checked: the gutter takes comments only where `onCommentLines` is given
+  (Code shows numbers and signs elsewhere), and the setup's unused habitats are gone; nothing left to build.
+- **The ticket form's state at a hook wait (9.M).** Options: head the form "Waiting on you" as the artifacts page does; keep forge's
+  display state. Built: kept, handed to 9.P as a deviation. Why: the form's pill and card show forge's state of the ticket, and its
+  "Hooks" block says where it waits.
+- **The inbox over a side panel (9.M).** The inbox's holder stood at the side panels' z-index, so an open question panel covered the
+  inbox it opened beside. Built: the holder stands above them.
