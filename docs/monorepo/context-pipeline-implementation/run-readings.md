@@ -4334,3 +4334,12 @@ here: the package, the question, the options, the reading built, and why.
   panel open. Built: the latter, so every other screen still draws "Help" from its route, and `PipelineScreens.visual.spec.ts`
   claims only PV8 says `aria-expanded="true"`. The open panel lies over the bar's "Help" at 1440 px, as the panel lies over the page's
   right edge (a listed deviation).
+
+## Leftovers
+
+### L-B
+
+- **A Compact after a Clear (L-B, item 5).** The agent after User's Compact is given the messages delivered after the launch
+  base of the first agent launched since User's newest Clear, and the proposals of the agents since that Clear. Where that
+  first agent's launch file cannot be read, its successor is given the proposals and no message, rather than a message from
+  before the Clear, which User's Clear took away.

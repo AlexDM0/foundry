@@ -200,7 +200,7 @@ function documentAgentProfileOf(sessionProfile: WorkerProfile, hatchDirectory: s
 }
 
 /** `null` for every other job, and for an agent whose file it cannot name. */
-function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFacts | null {
+function documentAgentFactsOf(board: Board, trackerDirectory: string, job: Readonly<Job>): DocumentAgentFacts | null {
   const fileName = fileNameOfJob(board, job);
   if (!isDocumentAgentJob(job) || fileName === null) return null;
   const ticketId = ticketIdOf(job);
@@ -217,29 +217,51 @@ function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFa
     request:      head === null ? 'write' : 'read',
     head:         head === null ? null : { versionNumber: head.number, text: board.artifactSessions().versionTextOf(ticketId, fileName, head.number) },
     approvedSpec: approvedSpecText === null ? null : { versionNumber: job.attempt, text: approvedSpecText },
-    conversation: previousAgentWasCompacted(board, job) && session !== null ? conversationOf(session) : null,
+    conversation: session === null ? null : conversationAfterCompactOf(board, trackerDirectory, job, session),
     ...(document === 'plan' ? { howThePlanIsMade: board.ticketPipelineViewOfJob(job)?.ticketPhase.plan.howThePlanIsMade ?? DEFAULT_HOW_THE_PLAN_IS_MADE } : {}),
   };
 }
 
-/** The newest agent of the same role and file on the ticket before this job ended as User's Compact ends it. */
-function previousAgentWasCompacted(board: Board, job: Readonly<Job>): boolean {
-  const records = board.logRecordsSoFar();
-  const earlierAgentIds = new Set(records.flatMap((record) => (
-    record.kind === 'job-launched' && record.jobId !== job.id && record.fields.kind === job.kind && record.fields.role === job.role
-      && record.fields.ticketIds[0] === job.ticketIds[0] && record.fields.fileName === job.fileName ? [record.jobId] : []
-  )));
-  const newestEnd = records.findLast((record) => record.kind === 'job-ended' && earlierAgentIds.has(record.jobId));
-  return newestEnd?.kind === 'job-ended' && newestEnd.fields.cause === FRESH_START_CAUSES.compact;
+/** The earlier agents of the same role and file on the ticket, in launch order, each with the cause its end named; `null` while it runs. */
+function earlierAgentsOf(board: Board, job: Readonly<Job>): { jobId: string; endCause: string | null }[] {
+  const agents: { jobId: string; endCause: string | null }[] = [];
+  for (const record of board.logRecordsSoFar()) {
+    if (record.kind === 'job-launched' && record.jobId !== job.id && record.fields.kind === job.kind && record.fields.role === job.role
+      && record.fields.ticketIds[0] === job.ticketIds[0] && record.fields.fileName === job.fileName) agents.push({ jobId: record.jobId, endCause: null });
+    if (record.kind !== 'job-ended') continue;
+    const ended = agents.find((agent) => agent.jobId === record.jobId);
+    if (ended !== undefined) ended.endCause = record.fields.cause ?? null;
+  }
+  return agents;
 }
 
-/** User's and the board's messages the agents took, and each of their proposals' summary, in the order they came; a hook's offer is none. */
-function conversationOf(session: Readonly<ArtifactSessionOfFile>): ConversationLine[] {
+/**
+ * The conversation the agent after User's Compact is given: what the agents since User's newest Clear took, its messages from the first of
+ * them on. `null` when the agent before this one was not compacted.
+ */
+function conversationAfterCompactOf(board: Board, trackerDirectory: string, job: Readonly<Job>, session: Readonly<ArtifactSessionOfFile>): ConversationLine[] | null {
+  const earlierAgents = earlierAgentsOf(board, job);
+  const newestEnded = earlierAgents.findLast((agent) => agent.endCause !== null);
+  if (newestEnded?.endCause !== FRESH_START_CAUSES.compact) return null;
+  const newestClearIndex = earlierAgents.findLastIndex((agent) => agent.endCause === FRESH_START_CAUSES.clear);
+  if (newestClearIndex === -1) return conversationOf(session, { deliveryBase: 0, jobIds: null });
+  const agentsSinceClear = earlierAgents.slice(newestClearIndex + 1);
+  const firstAgentSinceClear = agentsSinceClear[0];
+  // A launch file that cannot be read gives no message rather than one from before User's Clear.
+  const deliveryBase = firstAgentSinceClear === undefined ? null : deliveryBaseOf(jobFolderIn(trackerDirectory, firstAgentSinceClear.jobId));
+  return conversationOf(session, { deliveryBase: deliveryBase ?? Number.POSITIVE_INFINITY, jobIds: new Set(agentsSinceClear.map((agent) => agent.jobId)) });
+}
+
+/**
+ * User's and the board's messages the agents took after `deliveryBase`, and the summary of each proposal of `jobIds`' agents, every agent's
+ * when `null`, in the order they came; a hook's offer is none.
+ */
+function conversationOf(session: Readonly<ArtifactSessionOfFile>, since: { deliveryBase: number; jobIds: ReadonlySet<string> | null }): ConversationLine[] {
   const said = session.messages
-    .filter((message) => (message.state === 'sent' || message.state === 'applied') && message.deliveryNumber !== undefined)
+    .filter((message) => (message.state === 'sent' || message.state === 'applied') && message.deliveryNumber !== undefined && message.deliveryNumber > since.deliveryBase)
     .map((message) => ({ at: message.queuedAt, line: { from: message.from, text: message.text } }));
   const proposed = session.proposals
-    .filter((proposal) => proposal.offer === undefined)
+    .filter((proposal) => proposal.offer === undefined && (since.jobIds === null || since.jobIds.has(proposal.jobId)))
     .map((proposal) => ({ at: proposal.at, line: { from: 'agent' as const, text: proposal.summary } }));
   return [...said, ...proposed].sort((a, b) => a.at.localeCompare(b.at)).map((entry) => entry.line);
 }

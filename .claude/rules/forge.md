@@ -560,8 +560,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   while its ticket is held the ready is refused `ticket-record-unusable` and the job keeps running. While the ticket is
   held a worker's job waits in Customs; once the record is usable, a run that was held hands its folder over before it
   is judged. A spec or plan agent is bound in turns only until it first delivers its document; after that User manages
-  its context: Compact ends it and its successor gets the conversation so far, Clear ends it and its successor starts
-  with the document alone. A person's version of a file a hook made, or its edit session's, pins it: the hook's later
+  its context: Compact ends it and its successor gets the conversation since User's newest Clear, Clear ends it and its
+  successor starts with the document alone. A person's version of a file a hook made, or its edit session's, pins it: the hook's later
   hand-over keeps it, and one from changed inputs is offered in the file's session. An edit of the ticket's text at a
   hook point is a return that enters the hook point again.
 - A ticket at an approval, or at a hook done by User, waits for each file of "You must sign off" that its record holds,

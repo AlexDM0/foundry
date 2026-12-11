@@ -123,7 +123,7 @@ describe('the first message of a file\'s agent', () => {
   test('names the file, which the agent reads at its current version', () => {
     const session = ticketFileSession();
     const agent = runningAgentOf(session);
-    expect(DocumentAgentSessions.documentAgentFactsOf(session.world.board, agent)).toMatchObject({
+    expect(DocumentAgentSessions.documentAgentFactsOf(session.world.board, session.trackerDirectory, agent)).toMatchObject({
       document: null, fileName: 'ticket.md', request: 'read', head: { versionNumber: 1 }, approvedSpec: null, conversation: null,
     });
   });
@@ -200,6 +200,7 @@ describe('the end of a file\'s agent', () => {
     const { job: successor } = session.world.board.launchJob({
       kind: 'document-agent', role: 'editing-agent', ticketIds: ['001'], parentJobId: null, attempt: 1, target: null, fileName: HOOK_FILE
     }, HOOK_RUN_AT);
-    expect(DocumentAgentSessions.documentAgentFactsOf(session.world.board, successor)?.conversation).toEqual([{ from: 'person', text: 'Name the owner.' }]);
+    const facts = DocumentAgentSessions.documentAgentFactsOf(session.world.board, session.trackerDirectory, successor);
+    expect(facts?.conversation).toEqual([{ from: 'person', text: 'Name the owner.' }]);
   });
 });
