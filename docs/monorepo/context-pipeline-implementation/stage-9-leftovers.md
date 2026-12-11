@@ -97,7 +97,9 @@ and are not built here.
     standard error. The board recording holds a code-reading hook's no, its accepted red and a bring-up's gates; a hook's
     file and the run's version and commit on a ticket's artifacts are not recorded yet. **Partly done:** the fix and the
     board recording are done; open is `hephaestus-fetch-ticket-artifacts` with `madeFrom` and `madeBy`, since that recording
-    drives Example Atelier by hand and needs a run of its own.
+    drives Example Atelier by hand and needs a run of its own. **Done by M-E:** Example Tailoring in that recording, a run whose
+    script hook hands its report over (`madeFrom`, the version of `ticket.md` it read) and whose builder commits (`madeBy`);
+    taking it found and fixed a crash of a hook's yes that hands a file over (`run-readings.md`, "Leftovers", M-E).
 14. **The end to end's cases 9.N did not build** (`lines/9-N-unowned.md` items 1 to 4, 6, 7, 8's
     `artifact-findings-send` and 11): the agent hook, after-the-merge hooks on a track board, the approval of the code's
     cases, the reviewer's own fix and the bring-up in the closing walk, a constitution changed between launch and resume,
@@ -107,7 +109,11 @@ and are not built here.
     holds (its yes, its reads, no secret), each on recorded flow stages; `artifact-findings-send`; the authorship and code change
     shapes. Left: the agent hook's no passed on the next version, "May change the code", after-the-merge hooks on a track
     board, the approval of the code's cases, the reviewer's own fix and the bring-up in the closing walk, item 6 and 9.J's cases.
-    **Partly done;** each case left needs flow stages of its own. Owner: a follow-up of forge's end to end.
+    **Partly done;** each case left needs flow stages of its own. Owner: a follow-up of forge's end to end. **M-E built**, on a
+    second ticket's flow stages, two tickets at Approve the code through their accepted reds to both landings, and 9.J's second
+    ticket on the version it was filed under. Still left: after-the-merge hooks on a track board, the approval of the code's
+    other cases (a person's commit, three reviews, `resolvedFiles`, the crash rows), the reviewer's own fix and the bring-up in
+    the closing walk, item 6, 9.J's crash case, the agent hook's no passed on the next version and "May change the code".
 15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
     gate G1. **Open:** it needs User.
 16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,

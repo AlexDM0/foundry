@@ -4628,3 +4628,18 @@ here: the package, the question, the options, the reading built, and why.
   by `TicketArtifactsIngestion.spec.ts` and `ForgeClient.spec.ts`. A script hook's `madeFrom` names no main line commit, as its
   hand-over carries none though its launch read the main line's tip; recommendation: leave it until a screen draws the commit
   a hook's file was made from, as no decision asks for it and the contract allows `null`.
+- **Two tickets at Approve the code end to end (M-E, item 14).** Built on new flow stages of a second ticket (`second worktree
+  made`, `second tree changed`, `first of two landed`, `second main merged in`, `second merged branch landed`), its calls the
+  first ticket's asked of `ticket-002` (`asTheSecondTicket`). With one agent at a time, each ticket's script hook says no; User
+  accepts both reds and both reviews start at wakes that are not forced (M-26's fix); User approves the first, which lands,
+  and the second, whose review stood started while the first landed, has the moved main line merged in and lands after it.
+  Observed, not changed: the second stays in review once the main line moves past it rather than going back to choosing, so
+  "Bring it up to date" is not offered then; the Airlock's merge-in brings it up instead. No decision asks for a review
+  started on an up-to-date branch to be asked again when the main line moves; recommendation: leave it, as the merge's gates
+  judge the merged tree.
+- **9.J's second ticket end to end (M-E, item 14).** Built in `HephaestusDrivePass.versions.spec.ts` on the same stages: a
+  version that adds a Build gate is written while the first ticket's builder works, as `pipeline update` writes it, since no
+  command can wait for the board inside a session; the first is told and runs only its version's gate, its manifest names no
+  new gate and nothing gates it again; the second, filed after, is told and runs both. Not built: 9.J's crash case in
+  `CrashMatrix.spec.ts`, whose session rows launch builders that commit nothing, so a `gating` row needs the builder's
+  commit flow brought into that harness; 9.J's unit specs hold it.
