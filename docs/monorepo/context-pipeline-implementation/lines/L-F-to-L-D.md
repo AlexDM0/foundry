@@ -11,3 +11,6 @@ Paths are from `apps/gaia/`.
    `utils/BoardRelayEndpointUtil.ts`'s docblocks, and in the adapters `forge-api/ConversationIngestion.ts`,
    `forge-api/@types/ForgeStreamDocuments.ts`, `forge-api/testing/BoardDocuments.ts` and `page-api/BoardDocumentMapUtil.ts` (the
    profile line's reading and mapping gone). The forge client's `followProfileStream` and its recording are untouched.
+3. **`gaia.md`'s boundary list** (`.claude/rules/gaia.md`, section Boundaries, the row of other programs reached through
+   `src/lib/process-run/ProcessRun.ts`): L-F's folder opener (`src/adapters/folder-opener/FolderOpener.ts`) runs
+   `/usr/bin/open -a Finder .` through process-run, recorded as `folder-opener`. Add "the Finder's `open`" to that row's programs.
