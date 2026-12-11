@@ -304,7 +304,7 @@ function launchFactsOf(
     intake:                 IntakeSessions.intakeFactsOf(board, job, request.agentAdapter),
     assistant:              AssistantBoot.assistantFactsOf(board, job),
     pipelineAgent:          PipelineAgentSessions.pipelineAgentFactsOf(board, job, pipelineAgentLaunch),
-    documentAgent:          DocumentAgentSessions.documentAgentFactsOf(board, job),
+    documentAgent:          DocumentAgentSessions.documentAgentFactsOf(board, request.workspace.trackerDirectory, job),
     ...handOverFactsOf(board, request, job, redHandoff),
     ...(launch.runContext === undefined || RunContextFiles.runContextIsEmpty(launch.runContext) ? {} : { runContext: launch.runContext }),
   };
