@@ -4535,3 +4535,14 @@ here: the package, the question, the options, the reading built, and why.
   forge's code approval reproduces it in `HephaestusDrivePass.approvals.spec.ts` with two tickets entering in one hold and
   reads `codeBranchReadingsOf` and `CodeApprovalMoves.reviewToStartOf` for the second; the board recording avoids it by letting
   one ticket at a time reach Approve the code.
+- **The end to end's cases of item 14 (L-E).** Built on new recorded flow stages: `hook snapshot made` (a hook's snapshot of
+  the builder's commit at `sessions/J2/code`, its launch reads, its removal), and the four `hook instructions` stages, a main
+  line that holds `forge/agents/hook-1.md` from the start, so the update that adds the agent hook applies at once with no
+  constitution commit, and the ticket's flow on it to the landing. Options for the agent hook's instructions: an Apply or update
+  that commits them through the main line's Airlock, a second constitution commit flow; a main line that holds them already.
+  Built: the latter. Why: the case is the hook's run, and a main line holding the file is a state a board reaches either way;
+  the commit's own flow is the setup's, recorded already. `artifact-findings-send` runs on the Ticket step's agent's recorded
+  snapshot, with no stage of its own. Left, each a flow of its own no stage holds yet: an agent hook's no passed on the next
+  version (a second builder commit on the returned work), "May change the code" (the hook's commit in the ticket's worktree
+  and its regate), a track branch, the approval of the code's further cases, the reviewer's own fix and a bring-up in the
+  closing walk, item 6 and 9.J's second ticket and crash case.

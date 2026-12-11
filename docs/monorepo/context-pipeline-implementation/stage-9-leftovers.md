@@ -70,19 +70,28 @@ and are not built here.
 
 13. **A script hook on a scratch board under the fake agent never runs its line** (`lines/9-C-unowned.md` item 1), and the
     recordings that wait on it or on a bring-up's agent (item 2). Owner: a follow-up of forge's hook runs, then the board
-    and artifacts recordings.
+    and artifacts recordings. **Built by L-E** (`run-readings.md`, "Leftovers"): the line ran and ended at once, and the
+    pass's settled fingerprint took that end in, so no unforced wake ended the run; a no's findings now carry the script's
+    standard error. The board recording holds a code-reading hook's no, its accepted red and a bring-up's gates; the run's
+    version and commit on a ticket's artifacts are not recorded yet.
 14. **The end to end's cases 9.N did not build** (`lines/9-N-unowned.md` items 1 to 4, 6, 7, 8's
     `artifact-findings-send` and 11): the agent hook, after-the-merge hooks on a track board, the approval of the code's
     cases, the reviewer's own fix and the bring-up in the closing walk, a constitution changed between launch and resume,
     9.J's second ticket and crash case, and the recorded authorship shapes no spec plays. Each needs flow stages in
-    `RecordedGitAnswers.integration.spec.ts`. Owner: a follow-up of forge's end to end.
+    `RecordedGitAnswers.integration.spec.ts`. Owner: a follow-up of forge's end to end. **Partly built by L-E:** a script hook
+    that reads the code in its snapshot, says no and has its red accepted, and an agent hook whose instructions the main line
+    holds (its yes, its reads, no secret), each on recorded flow stages; `artifact-findings-send`; the authorship and code change
+    shapes. Left: the agent hook's no passed on the next version, "May change the code", after-the-merge hooks on a track
+    board, the approval of the code's cases, the reviewer's own fix and the bring-up in the closing walk, item 6 and 9.J's cases.
 15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
     gate G1.
 16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,
     `agent-progress.ts`, `cli/testing/CliProcess.ts`, `setup.sh`, `setup.ts`, `src/shared/ToolRuntimeUtil.ts`;
-    `bun run check` lists them as not finished, and verify does not fail on it. Owner: the next install recording.
+    `bun run check` lists them as not finished, and verify does not fail on it. Owner: the next install recording. **Built by
+    L-E:** each recorded on darwin in this checkout under a scratch home; `RecordingStamps.spec.ts` now holds every boundary's
+    darwin recording.
 17. **`0C-frozen-table-plan.md` section 7** does not list the amendment entry `variant name` (`lines/9-N-unowned.md`
-    item 9). Owner: whoever next edits the frozen route table.
+    item 9). Owner: whoever next edits the frozen route table. **Built by L-E.**
 
 ### Gaia
 
