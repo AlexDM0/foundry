@@ -4348,3 +4348,7 @@ here: the package, the question, the options, the reading built, and why.
   `PipelineDraftMoves` for each held write, a later one replacing it logging again. Why: the audit trail wants every write of a
   board document and its fate, and an apply already logs `pipeline-draft-changed`. The discard's record needs a move of
   `Board.ts`, L-A's file this round: `lines/L-B-to-L-A.md`.
+- **The files the editing agent of a hook's file reads (L-B, item 6).** It reads what the hook that made the file named, its
+  Context for an agent hook and its Reads for a script hook, from the version its ticket's wait entered with. Once no wait of
+  the ticket names that hook, as after the ticket moved past it, the agent reads no row's files, rather than a hook of a
+  later version that did not make the file.

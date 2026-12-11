@@ -19,3 +19,9 @@ Paths are from `apps/forge/`. L-B logs the held write of the pipeline agent besi
      `Board.logRecords.spec.ts`'s frozen table after `pipeline-document-edit-held`;
    - `src/services/control/PipelineDocumentAgentControls.spec.ts`: the discard test claims the record; `docs/cli.md`'s
      `pipeline document-agent-proposal` row names it.
+2. **The held write's record in the command's result** (review L-B-D2). `PipelineDraftMoves.holdProposedDocumentEdit` logs
+   `pipeline-document-edit-held`, but `Board.holdProposedDocumentEdit` returns the document agent alone, so
+   `PipelineDraftControls.heldDocumentAgentWriteOf` answers `logged: []` and the agent's `pipeline write` prints no logged
+   sentence. In the same change as item 1: `PipelineDraftMoves.holdProposedDocumentEdit` returns `Logged` (the one record),
+   `Board.ts`'s delegate returns it, and `heldDocumentAgentWriteOf` returns `{ logged: held.logged, draft: ... }`; the test
+   in `PipelineDocumentAgentControls.spec.ts` that claims the held records also claims the result's `logged`.
