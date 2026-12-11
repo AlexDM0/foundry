@@ -9,6 +9,10 @@ decision and then not built, except items 1 to 3, which the close lists as after
 The leftovers round (packages L-A to L-H and L-S, merged `bee685d6b` to `fad8511d9`) took items 1 to 14 and 16 to 25. Each
 item below ends with its state after that round: **done**, **partly done** or **open**, with the reason.
 
+The second leftovers round (packages M-26, M-27, M-28 and M-E, merged `f78b21718` to `850124a41`) took items 13, 14, 26, 27
+and 28, and with item 27 the rest of item 10. After it, items 10, 13, 27 and 28 are done, item 26 is done but for a ticket
+behind the main line, item 14 is partly done with the cases it leaves open, and item 15 stays the owner's gate G1.
+
 ## The checks at the run's close
 
 - `bun install --frozen-lockfile`: no changes.
@@ -24,6 +28,13 @@ item below ends with its state after that round: **done**, **partly done** or **
   `LogRecordSchema.ts`'s comment on `pipeline-step-ran` (`lines/L-C-to-L-B.md` item 1, which no package applied).
 - `cd apps/forge && bun run verify:integration`: green at `ee3d617dd`, 898 pass, 1 skip (item 15, the owner's gate G1),
   0 fail, in 335 seconds.
+
+## The checks at the second leftovers round's close
+
+- `bun install --frozen-lockfile`: no changes.
+- `bun run verify` at the root: green, 19 of 19, at `850124a41`.
+- `cd apps/forge && bun run verify:integration`: green at `850124a41`, 899 pass, 1 skip (item 15, the owner's gate G1),
+  0 fail, in 339 seconds. No fix was needed.
 
 ## Closed at the close
 
@@ -165,6 +176,9 @@ and are not built here.
     the hold that brings a ticket to Approve the code read the branches there before the Playbook moved it, so not its own, and
     only a next pass could start its review, and every later wake skipped that pass as nothing it reads had changed; such a hold now runs the next pass itself.
     Held by `DrivePass.codeApproval.spec.ts`, with a third ticket and the merge order, on unforced wakes (`run-readings.md`, M-26).
+    **Left:** a ticket behind the main line at Approve the code is held by the domain specs only, since the git recording holds
+    no `rev-list --count` above zero; User's own merge of the main line into such a branch is noticed only at the next pass
+    that runs for another reason (`run-readings.md`, M-26). Owner: a follow-up of forge's end to end, with item 14's stages.
 27. **An Airlock's merged tree run names its gates by their run names** (`lines/L-C-unowned.md` item 1): a merge of a
     ticket filed under an earlier version can be counted for another gate. Setting the id needs the merged tree gate
     outcome's format to change. Owner: a follow-up of the gate run's formats. **Done by M-27:** the run hands each gate with its
@@ -191,5 +205,5 @@ None of it is done:
 - merging the run's branch `claude/forge-context-pipeline-eb2941` into `main` (still at `feb77846d`);
 - pushing;
 - removing the merged package worktrees (`.claude/worktrees/<stage>-<letter>` and the leftovers round's
-  `.claude/worktrees/L-<letter>`) and their branches, with `design-ahead` and the `cut-<stage>` branches;
+  `.claude/worktrees/L-<letter>`, and the second round's `.claude/worktrees/M-26`, `M-27`, `M-28` and `M-E`) and their branches, with `design-ahead` and the `cut-<stage>` branches;
 - item 15, the owner's gate G1.

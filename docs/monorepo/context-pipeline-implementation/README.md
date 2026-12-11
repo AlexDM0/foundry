@@ -15,8 +15,10 @@ The run is done: every package of stages 0 to 6, 8 and 9 is merged on the run's 
 11 December 2026 with `bun run verify` and `verify:integration` green. What the run leaves open, each item with the later
 round that owns it, is [`stage-9-leftovers.md`](stage-9-leftovers.md). The leftovers round (L-A to L-H and L-S, merged
 `bee685d6b` to `fad8511d9`) is done too: it built items 1 to 14 and 16 to 25, items 10, 13 and 14 partly, and its close
-checked `bun run verify` and `verify:integration` green; open are items 15 (the owner's gate G1), 26, 27 and 28 and the
-parts of 10, 13 and 14, each with its reason in that file. Left for User, none of it done: merging the run's
+checked `bun run verify` and `verify:integration` green. The second leftovers round (M-26, M-27, M-28 and M-E, merged
+`f78b21718` to `850124a41`) is done as well: items 10, 13, 27 and 28 done, 26 done but for a ticket behind the main line, 14
+partly; its close checked both green again. Open are item 15 (the owner's gate G1), 14's cases left and 26's ticket behind
+the main line, each with its reason in that file. Left for User, none of it done: merging the run's
 branch into `main`, pushing, and removing the merged package worktrees and branches. The state and User's standing
 instructions are in [`continuation.md`](continuation.md).
 
@@ -997,3 +999,17 @@ checked `bun run verify` and `verify:integration` green and marked each item the
 - L-A Forge's domain: done (items 1, 2, 7, the discard of item 9). Merged `9cfa11336`.
 - L-G The by-eye pass of the fleet, the editor and the questions panel: done (item 23). Merged `deeed5538`.
 - L-E Hook runs, recordings and the end to end: items 16 and 17 done, 13 and 14 partly; found item 26. Merged `fad8511d9`.
+
+### The second leftovers round
+
+Done on 11 December 2026: four packages, each in `.claude/worktrees/M-<key>`, took items 13, 14, 26, 27 and 28 of
+[`stage-9-leftovers.md`](stage-9-leftovers.md); readings in [`run-readings.md`](run-readings.md), "Leftovers". The close
+checked `bun run verify` (19 of 19) and `verify:integration` (899 pass, 1 skip, 0 fail) green and marked each item there.
+
+- M-28 The root README's panels rendered again: done (item 28), held by `ReadmePanelBoard.spec.ts`. Merged `f78b21718`.
+- M-27 An Airlock's merged tree run names its gates by their ids: done (item 27, the rest of item 10), the merged tree
+  gate outcome's format 2. Merged `50e0a2ac8`.
+- M-26 A second ticket at Approve the code starts its review: done (item 26), but for a ticket behind the main line, which
+  the git recording cannot show. Merged `b5e3bd869`.
+- M-E Recordings and the end to end: item 13 done (`madeFrom` and `madeBy` recorded), item 14 partly (two tickets at
+  Approve the code, 9.J's second ticket); found and fixed a crash of a hook's yes that hands a file over. Merged `850124a41`.

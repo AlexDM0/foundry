@@ -2,7 +2,7 @@
 
 Written on 2 December 2026, when User paused the run in stage 3, brought up to date on 6 December 2026, when User
 paused it again in stage 9, and on 11 December 2026, when the run ended: every package is merged and stage 9 is
-closed. The leftovers round after it is done too (section 3). What is left is in
+closed. The leftovers round after it and a second leftovers round are done too (section 3). What is left is in
 [`stage-9-leftovers.md`](stage-9-leftovers.md) and section 6. It is a
 map of the run's state and of User's standing instructions; the behaviour stays in
 [`../context-pipeline.md`](../context-pipeline.md) section 2 (decisions 1 to 183), the plan in
@@ -64,6 +64,11 @@ L-S, each in `.claude/worktrees/L-<letter>` on `claude/forge-context-pipeline-eb
 `verify:integration` green and marked each item done, partly done or open; its readings are in `run-readings.md`,
 "Leftovers".
 
+**The second leftovers round**, also on 11 December, took items 13, 14, 26, 27 and 28 in four packages, M-26, M-27,
+M-28 and M-E, each in `.claude/worktrees/M-<key>` on `claude/forge-context-pipeline-eb2941-M-<key>`, merged one at a time
+(`f78b21718` to `850124a41`). Its close ran `bun run verify` (19 of 19) and `verify:integration` (899 pass, 1 skip, 0
+fail) green with no fix, and marked each item in `stage-9-leftovers.md`; its readings are in `run-readings.md`, "Leftovers".
+
 Never resume a stopped workflow run of this pipeline (`resumeFromRunId`): its cache is positional, and the stage workflow
 starts agents in parallel, so on 6 December such a resume ran stages 3 to 6 again instead of reusing them.
 
@@ -121,11 +126,12 @@ branch while the current stage builds.
 
 - **For User, none of it done:** merging the run's branch `claude/forge-context-pipeline-eb2941` into `main` (still at
   `feb77846d`), pushing, and removing the merged package worktrees and branches (`git worktree remove`, then
-  `git branch -d`), the leftovers round's `L-<letter>` ones included, with `design-ahead` and the `cut-<stage>` branches.
-- **For later rounds:** the items of `stage-9-leftovers.md` still open or partly done after the leftovers round, each
-  with its owner: 10 (an Airlock's merged tree run, item 27), 13 (the ticket artifacts recording), 14 (the end to end's
-  cases left), 15 (the owner's gate G1), 26 (a second ticket at Approve the code that never starts its review) and 28 (the
-  root README's Kanban panel); and the open items of the earlier leftovers files whose owners are rounds after the run.
+  `git branch -d`), the leftovers rounds' `L-<letter>` and `M-<key>` ones included, with `design-ahead` and the `cut-<stage>` branches.
+- **For later rounds:** the items of `stage-9-leftovers.md` still open or partly done after the second leftovers round,
+  each with its owner: 14 (the end to end's cases left: after-the-merge hooks on a track board, the approval of the code's
+  other cases, the reviewer's own fix and the bring-up in the closing walk, item 6, 9.J's crash case, the agent hook's no on
+  the next version and "May change the code"), 26's ticket behind the main line at Approve the code, and 15 (the owner's
+  gate G1); and the open items of the earlier leftovers files whose owners are rounds after the run.
 
 Added to the plan on 2 December by User, as decision 183: **the gates are each code agent's definition of done.**
 Every agent that works on the code is given the gates of the next gate step that runs on its commits, and runs them
@@ -147,6 +153,6 @@ Mined from the workflows of stages 0 to 2 and the design notes (22 units):
 
 ## 8. The next session
 
-The run and its leftovers round need no further session. A round that takes an open item of `stage-9-leftovers.md`
+The run and its two leftovers rounds need no further session. A round that takes an open item of `stage-9-leftovers.md`
 starts from that item, the
 decisions of `../context-pipeline.md` section 2 and `~/coding-conventions-new.md`, on a branch of its own.
