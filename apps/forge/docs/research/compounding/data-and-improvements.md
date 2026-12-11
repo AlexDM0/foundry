@@ -297,9 +297,10 @@ fails `V15` in every job points at a brief; one that fails the same gate points 
 
 ### G3. The configuration a job ran under
 
-- The content hash of the pipeline at launch, on `job-launched`. `PipelineUtil.contentHashOf` exists; its result is
-  stored only as the base of a pipeline setup. A row's `pipelineHash` is the hash of a gate phase, not of the
-  pipeline.
+- The content hash of the pipeline at launch, on `job-launched`. The hash exists, and at the commit above its result
+  was stored only as the base of a pipeline setup; it is `PipelineDefinitionUtil.contentHashOf` now, the hash of a
+  pipeline version's definition, and each ticket records the version it was filed under. A row's `pipelineHash` is
+  the hash of a gate phase, not of the pipeline.
 - Each stored pipeline, kept by that hash. `pipeline.json` is ignored by git and overwritten; `pipeline-applied`
   keeps the names of the fields an Apply changed and not their values.
 - Each instruction file's content, kept by the hash `instructions-<n>.json` already records. A tracked file can be
@@ -513,7 +514,7 @@ and most of them exist.
 
 | Element | Its version | State |
 | --- | --- | --- |
-| The pipeline | `PipelineUtil.contentHashOf` | Computed; kept nowhere per job: G3 |
+| The pipeline | `PipelineDefinitionUtil.contentHashOf` | Computed; kept nowhere per job: G3 |
 | An instruction file: a brief, the constitution | The hash in `instructions-<n>.json` | Recorded per launch; the content is not kept: G3 |
 | The constitution on the main line | Its commit | Recorded on `pipeline-applied` |
 | A gate phase | The phase hash on a row's green | Recorded |
@@ -790,7 +791,7 @@ package from the repository root.
 | The Airlock's reading of `gate-ran` | `src/services/hephaestus/MergedTreeGating.ts` |
 | The transcript classifier | `src/lib/claude-code/utils/TranscriptUsageUtil.ts`, `docs/cli.md` ("`usage`") |
 | Review figures | `src/domain/tracker-model/ReviewStatistics.ts`, `src/domain/tracker-model/constants/ReviewRecordVocabulary.ts` |
-| Pipeline, roles, entities, billing, approvals | `src/domain/tracker-model/@types/Pipeline.ts`, `src/domain/tracker-model/utils/PipelineUtil.ts` |
+| Pipeline, roles, entities, billing, approvals | `src/domain/tracker-model/@types/Pipeline.ts`, `src/domain/tracker-model/utils/PipelineDefinitionUtil.ts` |
 | Instruction files and their hashes | `src/services/hephaestus/InstructionFiles.ts` |
 | Model and effort at launch | `src/services/hephaestus/LaunchSettings.ts`, `docs/cli.md` ("Tickets") |
 | Committed content by hash, and the pictures | `src/adapters/tickets/CommittedContentFile.ts`, `src/domain/tracker-model/utils/TicketBodyHashUtil.ts`, `docs/cli.md` ("`<data>/committed-content/<hash>.json`", "`<data>/pictures/`") |

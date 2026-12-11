@@ -4353,3 +4353,27 @@ here: the package, the question, the options, the reading built, and why.
   later hook point too while that version still holds the hook. Once the ticket waits at no hook point, or its wait's
   version holds no such hook, the agent reads no row's files, rather than a hook of a later version that did not make the
   file.
+
+### L-H
+
+- **Which figures item 25 redraws (L-H).** `lines/9-B-unowned.md` names four figures; two more drew what it names:
+  `running-a-board/lane-versus-view.png` (a reviewed ticket waiting for its release) and `ticket-lifecycle/four-axes.png`
+  (`pending`). Built: all six redrawn as SVG sources beside their PNGs and rendered through `render-diagrams.py`, which now takes a
+  `<folder>/<name>` of `docs/figures/`; `ways-back.png`, rendered at another scale than its source, was rendered again.
+  `architecture/DocumentFigures.spec.ts` holds the sources and alt texts free of the retired words, and each PNG at its source's size.
+- **Where a draft ticket stands (L-H).** The redrawn status-to-lane figure follows Gaia's Kanban (`KanbanModel.ts`, `board-menu.md`
+  "The Kanban without drafts"): `draft` and `ready-for-review` are on no lane, Tickets' In draft holds them, and a track's `reviewed`
+  ticket sits in Done. The operations documents said the Ready lane held a Drafts and a Ready for review group; their sentences in
+  `getting-started.md` and `running-a-board.md` now say In draft. Why: the figure and the text beside it must agree, and the code and
+  Gaia's design agree with each other.
+- **The queued ticket's pill (L-H).** The status-to-lane figure keeps "Reviewing, bar open until it lands" for a queued `in-review`
+  ticket, as `running-a-board.md` says and the code does (a passing review leaves the status `in-review`, so `TicketMoves` closes no
+  review bar). The glossary's "Careful" under Status words says such a badge reads Awaiting review; left as it is, since no item of
+  this round names it. Recommendation: correct the glossary's note with the next change to the glossary.
+- **What the research names (L-H).** `data-and-improvements.md` and `compounding-v2.html` are dated to a commit; the G3 sentence now
+  says the hash is `PipelineDefinitionUtil.contentHashOf` today and keeps what was true at that commit. Their Sources lists still
+  name other files that have moved since (`cli/OpenTrackerForWriting.ts`, `src/services/overseer/`, `src/lib/talos/EventLog.ts`
+  among them); `architecture/ResearchCodeNames.spec.ts` holds only util names, so those wait for the research's next version.
+- **The root README's Kanban panel (L-H).** `docs/images/forge-kanban.png` still paints a Drafts group in Ready from an older page; it
+  draws no retired status, so item 25 does not reach it. Rendering it again needs the panel scripts' Chrome run in
+  `.readme-graphics/`, and its board screens need a live mount; left for the next render of the panels.
