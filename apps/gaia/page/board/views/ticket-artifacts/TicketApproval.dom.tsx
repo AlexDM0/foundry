@@ -172,9 +172,11 @@ describe('a ticket at an approval', () => {
     expect([...new Set(fileReads)].sort()).toEqual([`test-criteria.md@${criteriaFirst}`, `test-criteria.md@${criteriaAgain}`].sort());
   });
 
-  test('"Open" leads a markdown file to the editor, and an HTML file has none', async () => {
+  test('"Open" leads a markdown file to the editor with a chevron after it, and an HTML file has none', async () => {
     await renderApproval('waiting');
-    expect(screen.getByRole('link', { name: 'Open test-criteria.md' }).getAttribute('href')).toContain('documents/ticket/142/file/test-criteria.md');
+    const open = screen.getByRole('link', { name: 'Open test-criteria.md' });
+    expect(open.getAttribute('href')).toContain('documents/ticket/142/file/test-criteria.md');
+    expect(open.querySelector('svg')?.getAttribute('data-icon')).toBe('chevron-right');
     expect(screen.queryByRole('link', { name: 'Open illustration-1.html' })).toBeNull();
   });
 

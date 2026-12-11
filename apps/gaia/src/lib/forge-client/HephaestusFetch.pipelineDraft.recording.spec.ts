@@ -183,7 +183,7 @@ describe('Example Catalogue\'s pipeline draft and its commands, read as the rela
     revision = draftRevisionOf(edited);
     expect(bodyOf(await keptDraft('pipeline-draft-edited'))).toMatchObject({
       readingVerdict: 'readable',
-      draft:          { purpose: 'edit', baseVersionNumber: 1, changes: [{ changeNumber: 1, through: 'api', editKinds: ['define-gate', 'set-step-switch'] }] },
+      draft:          { purpose: 'edit', baseVersionNumber: 1, changeCount: 1 },
     });
     expect(bodyOf(await keptBoard('pipeline-draft-edited'))).toMatchObject({ pipelineRecord: { draft: { readingVerdict: 'readable', draft: { changeCount: 1, differs: true } } } });
   });
@@ -198,7 +198,7 @@ describe('Example Catalogue\'s pipeline draft and its commands, read as the rela
     expect(bodyOf(refused)).toMatchObject({ refusal: 'unknown-gate-identifier', fields: { place: { row: { kind: 'gate', gateId: UNKNOWN_GATE_ID } } } });
   });
 
-  test('adds a script hook after the build, which the draft holds by its id with the hook\'s row in its change', async () => {
+  test('adds a script hook after the build, which the draft holds by its id and counts as a second change', async () => {
     const addedAfterTheBuild = { kind: 'add-hook', hookPoint: 'after-the-build', hook: SCAN_SCRIPT_HOOK };
     const added = await keptCommand('pipeline-draft-hook-added', { kind: 'pipeline-edit', revision, edits: [addedAfterTheBuild] });
     expect(bodyOf(added)).toMatchObject({
@@ -206,7 +206,7 @@ describe('Example Catalogue\'s pipeline draft and its commands, read as the rela
       result:  { kind: 'pipeline-edit', draft: { definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1', ...SCAN_SCRIPT_HOOK }] } } } },
     });
     revision = draftRevisionOf(added);
-    expect(bodyOf(await keptDraft('pipeline-draft-hook-added'))).toMatchObject({ draft: { changes: [{}, { rows: [{ kind: 'hook', hookId: 'hook-1' }] }] } });
+    expect(bodyOf(await keptDraft('pipeline-draft-hook-added'))).toMatchObject({ draft: { changeCount: 2 } });
   });
 
   test('refuses a hook that reads the code before it exists, at the hook\'s row and field', async () => {

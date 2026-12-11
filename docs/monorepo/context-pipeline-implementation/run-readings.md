@@ -4418,6 +4418,43 @@ here: the package, the question, the options, the reading built, and why.
   `AppliedPipelineUtil.gatesOfPhase` through `GateRun.runPipeline`, whose request this change leaves as it is. The `gate`
   command's answer keeps its gates without ids, so no contract changes.
 
+### L-D
+
+- **Which of the board's limits are the old lists (L-D, items 11 and 12).** Options: remove every default of `limits`; remove only
+  the retired pipeline file's figures. Built: the latter, `defaultInstructionsOfRole`, `defaultDocumentsOfRole` and
+  `fixedDocumentsOfRole` with `InstructionEntryDocument`, `DocumentReadingRule` and the standing `out-of-date`; `defaultAgentPairOfRole`,
+  `defaultApprovals` and `defaultTicketWritingRoute` stay. Why: forge still applies the three that stay where no version is applied
+  (`LaunchSettings`, `AppliedPipelineUtil`) and the merge queue reads `defaultApprovals`; the three removed name nothing forge reads.
+- **The shape of a recorded commit on the board document (L-D, item 3).** Options: the code change's `CommitMakerDocument`; every
+  `commit-recorded` entry as the record holds it. Built: the latter, `recordedCommits` on every ticket, each entry's moment, maker with
+  its round and job, commit, what returned the work and time, a person's run naming its approval, a move by hand its move; no run
+  identity, which is forge's own key. Empty for a record that cannot be used. Why: the item asks for the entries where Gaia draws a
+  ticket's runs, and a round's start and end are what a run's drawing needs; the code change's maker answers a different question,
+  who made a commit of the branch.
+- **Gaia and the recorded commits (L-D, item 3).** Options: map them into Gaia's model and the page now; pass them over. Built: the
+  server's shape names `recordedCommits` as passed over. Why: no screen draws them yet, and 9.P removed the page's unread facts for the
+  same reason; the screen that draws them adds the mapping with its page contract.
+- **The unversioned forge of `hephaestus-fetch-versions` (L-D).** The recording was retaken from a detached worktree at `9dd3ee295`,
+  the last commit before forge served `/api/versions` (install version 28), since an earlier one's `init` takes no `--json`.
+
+### L-F
+
+- **The profile stream's removal and Gaia's version (L-F, item 18).** Options: keep `forgeProfileStream` in the compatibility registry
+  with a last version; drop it. Built: dropped, and Gaia raised to 4.22 with its minimum kept at 4.21, since no page of 4.21 ever opened
+  the route (the follower reached no screen), so no client needs it. The forge client's `followProfileStream` and its recording stay:
+  they read forge's own route, which forge still serves.
+- **How "Open the ticket's folder" names its folder (L-F, item 21).** Options: the page posts the path it shows and Gaia compares it with
+  the forge's; the route takes no body and Gaia opens the path the forge names for the ticket, read afresh. Built: the latter, at
+  `POST forges/<trackerId>/tickets/<ticketId>/folder-opening`; a request cannot name another path at all, and no page contract is
+  added. Gaia runs `open -a Finder .` in the folder, so the path is never an argument, and refuses a path that is relative, steps
+  through `.` or `..`, or ends in a name with an extension, also once its links are followed, since macOS runs a package such as an `.app`
+  folder instead of showing it.
+  A folder that is gone or refused answers `not-found`; `open` failing answers `answer-failed`; the page then names the path under the
+  alert so User can still find it.
+- **The chevron on "Preview" (L-F, item 22).** A row of a ticket's artifacts whose file is HTML offers "Preview", which leads to the
+  file's own page as "Open" does. Built: the same right chevron on both, since each leaves for another page; the approval's "Preview",
+  which unfolds in place, has none.
+
 ### L-H
 
 - **Which figures item 25 redraws (L-H).** `lines/9-B-unowned.md` names four figures; two more drew what it names:

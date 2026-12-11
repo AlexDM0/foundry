@@ -7,7 +7,6 @@ import type {
   BoardBillingDocument,
   BoardCheckResultDocument,
   BoardConstitutionOutlineDocument,
-  BoardInstructionDocument,
   BoardPipelineCheckDocument,
   BoardPipelineFactsDocument,
   BoardPipelineSetupDocument,
@@ -24,7 +23,6 @@ import type {
   BoardBilling,
   BoardCheckResult,
   BoardConstitutionOutline,
-  BoardInstruction,
   BoardPipelineCheck,
   BoardPipelineFacts,
   BoardPipelineSetup,
@@ -53,17 +51,6 @@ function refusalOut(refusal: BoardRefusal): BoardForgeRefusalDocument {
     fields:    refusal.fields,
     text:      refusal.sentence,
   };
-}
-
-function instructionOut(instruction: BoardInstruction): BoardInstructionDocument {
-  switch (instruction.kind) {
-    case 'constitution':
-      return { kind: 'constitution' };
-    case 'default-brief':
-      return { kind: 'default-brief', role: instruction.role };
-    case 'file':
-      return { kind: 'file', path: instruction.path };
-  }
 }
 
 function billingOut(billing: BoardBilling): BoardBillingDocument {
@@ -233,7 +220,6 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
 
 export const PipelineDocumentMapUtil = {
   pipelineFactsOut,
-  instructionOut,
   questionOptionOut,
   questionAnswerOut,
   refusalOut,

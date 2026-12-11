@@ -137,12 +137,12 @@ describe('the brand bar', () => {
     expect(ReactElementTree.hostElementsIn(unfolded, (element) => element.props['className'] === 'gaia-brand-bar-update-note')).toEqual([]);
   });
 
-  test('"Help" stands before the theme button only where it is given, says whether the panel is open, and hands its press on', () => {
+  test('"Help" stands before the theme button only where it is given, says whether the panel is open and its key, and hands its press on', () => {
     const presses: string[] = [];
     const helpButton = { isExpanded: true, onPress: () => presses.push('help') };
     const unfolded = ReactElementTree.unfolded(<BrandBar status={RUNNING} themeButton={{ choice: 'auto', onCycle: () => undefined }} helpButton={helpButton} />);
     const help = ReactElementTree.onlyOfComponent(unfolded, Button);
-    expect([help.props['label'], help.props['expanded']]).toEqual(['Help', true]);
+    expect([help.props['label'], help.props['expanded'], help.props['keyShortcuts']]).toEqual(['Help', true, '?']);
     const theme = ReactElementTree.onlyOfComponent(unfolded, ThemeCycleButton);
     expect(ReactElementTree.hostElementsIn(unfolded, (element) => element === help || element === theme)).toEqual([help, theme]);
     (help.props['onPress'] as () => void)();

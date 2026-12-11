@@ -92,10 +92,6 @@ export async function recordedJobStreamEventsOf(jobId: string): Promise<readonly
   return recordedEventsOf((onEvent) => clientOf('intake-conversation').followJobStream(EXAMPLE_ACCESS, jobId, null, null, onEvent));
 }
 
-export async function recordedProfileStreamEventsOf(profileRunId: string): Promise<readonly ForgeStreamEvent[]> {
-  return recordedEventsOf((onEvent) => clientOf('gate-profile-run').followProfileStream(EXAMPLE_ACCESS, profileRunId, null, null, onEvent));
-}
-
 /** The id the recording drew for a path segment, read from the paths it was called at. */
 export function recordedPathSegmentOf(situation: BoardSituation, pattern: RegExp): string {
   for (const { callShape } of recordedBoardAnswersOf(situation)) {

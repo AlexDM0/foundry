@@ -1,7 +1,7 @@
 /**
  * The pipeline record mapped into the contract: a definition with equal fields and no shared array, the applied version the highest, an
- * unreadable record its verdict, a draft with its changes, forge's own hook rules, the gates' statistics as read (no run, a benchmark
- * only, 30 runs) beside when prepare steps run, and a command's result naming the draft or the version.
+ * unreadable record its verdict, a draft with the count of its changes and not the changes, forge's own hook rules, the gates' statistics
+ * as read (no run, a benchmark only, 30 runs) beside when prepare steps run, and a command's result naming the draft or the version.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -169,27 +169,25 @@ describe('the versions', () => {
 });
 
 describe('the draft', () => {
-  test('carries its definition, its changes, their count and whether it differs as the Board judges it', () => {
+  test('carries its definition, the count of its changes and whether it differs as the Board judges it, and not the changes themselves', () => {
     const reading = PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: DRAFT }, () => true);
 
     expect(reading).toMatchObject({
       readingVerdict: 'readable',
       draft:          {
-        purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: true, changes: DRAFT.changes
+        purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: true
       },
     });
+    expect(reading.readingVerdict === 'readable' && 'changes' in reading.draft).toBe(false);
     expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'absent' }, () => true)).toEqual({ readingVerdict: 'absent' });
   });
 
-  test('serves a change of a hook with its edit kinds and the hook\'s row by its id', () => {
-    const change = {
-      changeNumber: 1, by: 'user', through: 'api', editKinds: ['add-hook', 'move-hook'], rows: [{ kind: 'hook', hookId: 'hook-1' }], at: '2026-12-02T10:00:00+01:00'
-    } as const;
-    const draft = pipelineDraftFixture({ revision: 2, definition: definitionWithHooks(), changes: [{ ...change, editKinds: [...change.editKinds], rows: [...change.rows] }] });
+  test('serves a draft with hooks by their ids in its definition', () => {
+    const draft = pipelineDraftFixture({ revision: 2, definition: definitionWithHooks() });
 
     const reading = PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft }, () => true);
 
-    expect(reading).toMatchObject({ readingVerdict: 'readable', draft: { changes: [change], definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1' }] } } } });
+    expect(reading).toMatchObject({ readingVerdict: 'readable', draft: { definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1' }] } } } });
   });
 });
 
@@ -387,19 +385,6 @@ describe('the draft\'s board documents, left dialogs and waiting update', () => 
         },
       },
     });
-  });
-
-  test('serves a board document\'s change with its edit kind and a row that names the document', () => {
-    const change = {
-      changeNumber: 1,
-      by:           'pipeline-agent',
-      through:      'command-line',
-      editKinds:    ['write-board-document'],
-      rows:         [{ kind: 'board-document', document: { kind: 'constitution' } }],
-      at:           '2026-12-02T10:00:00+01:00',
-    } as const;
-    const written = pipelineDraftFixture({ changes: [{ ...change, editKinds: [...change.editKinds], rows: [...change.rows] }] });
-    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: written }, () => true)).toMatchObject({ draft: { changes: [change] } });
   });
 
   test('carries the pipeline agent beside a board document with how it writes and its held write, and none while none was started', () => {

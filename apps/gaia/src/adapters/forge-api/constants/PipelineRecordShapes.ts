@@ -18,8 +18,6 @@ import type {
   DeliversEntryDocument,
   DeliversExpectationDocument,
   DocumentAgentStepDocument,
-  DraftChangeDocument,
-  DraftChangeRowDocument,
   GateDefinitionDocument,
   GateFailureActionDocument,
   GateStatisticsDocument,
@@ -355,25 +353,6 @@ const UPDATE_REQUEST_SHAPE = {
   gitFailure:    TEXT_OR_NULL,
 } as const satisfies ShapeOf<PipelineUpdateRequestDocument>;
 
-type BoardDocumentRowOf = Extract<DraftChangeRowDocument, { kind: 'board-document' }>;
-
-/** A change's row: a row of the definition, or the board document a write, a copy or a return changed. */
-const DRAFT_CHANGE_ROW_RULE: FieldRule = {
-  anyShapeOf: [
-    ...ROW_REFERENCE_SHAPES,
-    { kind: { oneOf: ['board-document'] }, document: BOARD_DOCUMENT_RULE } as const satisfies ShapeOf<BoardDocumentRowOf>,
-  ],
-};
-
-const DRAFT_CHANGE_SHAPE = {
-  changeNumber: 'whole-number',
-  by:           vocabularyRule('changeAuthor'),
-  through:      vocabularyRule('appliedThrough'),
-  editKinds:    { eachOf: vocabularyRule('draftEditKind') },
-  rows:         { eachOf: DRAFT_CHANGE_ROW_RULE },
-  at:           'text',
-} as const satisfies ShapeOf<DraftChangeDocument>;
-
 const DOCUMENT_AGENT_SHAPE = {
   jobId:        'text',
   document:     BOARD_DOCUMENT_RULE,
@@ -384,7 +363,6 @@ const DOCUMENT_AGENT_SHAPE = {
 const DRAFT_SHAPE = {
   ...DRAFT_SUMMARY_SHAPE,
   definition:           { object: DEFINITION_SHAPE },
-  changes:              { listOf: DRAFT_CHANGE_SHAPE },
   boardDocumentChanges: { listOf: { document: BOARD_DOCUMENT_RULE, change: vocabularyRule('artifactChangeKind') } as const satisfies ShapeOf<BoardDocumentChangeDocument>, },
   leftDialogs:          { listOf: { dialog: LEFT_DIALOG_ORIGIN_RULE, unsavedEdit: { recordOf: 'json' } } as const satisfies ShapeOf<LeftDialogDocument> },
   updateRequest:        { nullable: { object: UPDATE_REQUEST_SHAPE } },

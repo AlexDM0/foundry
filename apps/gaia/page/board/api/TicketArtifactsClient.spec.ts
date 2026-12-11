@@ -1,7 +1,7 @@
 /**
  * The ticket artifacts' read client. What matters: it reads each of the relay's three routes at its version with the session cookie and no
  * `Authorization` header; a document of this page's version is read and another version is `unreadable`; a file's bytes are read as they
- * came; a refusal reads as its sentence; a 401 is `no-session` and nothing answering `unreachable`.
+ * came; a refusal reads as its sentence; a 401 is `no-session` and nothing answering `unreachable`; a folder opening names no path.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -75,6 +75,20 @@ describe('the ticket artifacts\' read client', () => {
       { verdict: 'refused', refusal: 'Gaia has nothing at this address.' },
       { verdict: 'no-session' },
       { verdict: 'unreachable' },
+    ]);
+  });
+
+  test('asks Gaia to open a ticket\'s folder with a POST that names no path, and opened only on an answer with no content', async () => {
+    const relay = fakeRelayRequests();
+    const client = TicketArtifactsClient.create('example-tracker', relay.sendRequest);
+    relay.answerWith(new Response(null, { status: 204 }));
+    relay.answerWith(Response.json({ refusedBy: 'gaia', code: 'not-found' }, { status: 404 }));
+    relay.answerWith(new Response('Gaia failed to answer this request.\n', { status: 500 }));
+    relay.answerWith(new Response(null, { status: 401 }));
+    const openings = [await client.openFolder('004'), await client.openFolder('004'), await client.openFolder('004'), await client.openFolder('004')];
+    expect(openings).toEqual(['opened', 'not-opened', 'not-opened', 'no-session']);
+    expect([relay.sent[0]?.path, relay.sent[0]?.requestOptions.method, relay.sent[0]?.requestOptions.body]).toEqual([
+      `/api/v${GAIA_ENDPOINT_VERSIONS.forgeTicketFolderOpening}/forges/example-tracker/tickets/004/folder-opening`, 'POST', undefined,
     ]);
   });
 });

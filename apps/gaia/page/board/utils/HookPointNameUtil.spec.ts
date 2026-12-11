@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { STAGING_SMOKE_HOOK }                                                         from '../testing/ExampleHooksFixture.ts';
 import { exampleRecordDefinition, pipelineBoardStateOf, REVIEW_OFF_DRAFT_DEFINITION } from '../testing/PipelineFixture.ts';
+import { exampleTicketPipelineAt }                                                    from '../testing/TicketPipelineFixture.ts';
 import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }                                from './HookPointNameUtil.ts';
 
 const DEFINITION = exampleRecordDefinition();
@@ -20,6 +21,13 @@ describe('the hook points in words', () => {
     ]);
     expect(HookPointNameUtil.hookPointNameOf('after-the-spec-or-ticket-step', SINGLE_TICKET)).toBe('after the ticket step');
     expect(HookPointNameUtil.hookPointNameOf('after-the-spec-or-ticket-step', null)).toBe('after the spec');
+  });
+
+  test('name the first one by a ticket\'s own pipeline as by a definition, since only its phases decide', () => {
+    const ticketPipeline = exampleTicketPipelineAt('builder');
+    const singleTicketPipeline = { ...ticketPipeline, ticketPhase: { ...ticketPipeline.ticketPhase, route: 'single-ticket' as const } };
+    expect(HookPointNameUtil.hookPointNameOf('after-the-spec-or-ticket-step', ticketPipeline)).toBe('after the spec');
+    expect(HookPointNameUtil.hookPointNameOf('after-the-spec-or-ticket-step', singleTicketPipeline)).toBe('after the ticket step');
   });
 
   test('each belong to the phase they close, and what runs after the merge to none', () => {

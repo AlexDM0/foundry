@@ -1,12 +1,11 @@
 /**
- * The ingestion of what a forge's conversation streams carry: a job stream's `history` (every entry after the cursor) and `message` (one
- * entry), and a profile stream's `line`. Each is checked for the keys Gaia reads and mapped; a malformed one maps to nothing and names its
- * keys, so the caller passes it over.
+ * The ingestion of what a forge's job stream carries: its `history` (every entry after the cursor) and `message` (one entry). Each is
+ * checked for the keys Gaia reads and mapped; a malformed one maps to nothing and names its keys, so the caller passes it over.
  */
-import { DocumentShapeUtil, type ShapeOf }                                                             from '../../lib/json-value/DocumentShapeUtil.ts';
-import type { BoardProfileLine, BoardTranscriptEntry }                                                 from '../../shared/@types/board/BoardConversation.ts';
-import type { DocumentReadingFailure }                                                                 from './@types/ForgeDocumentReading.ts';
-import type { ForgeProfileLineDocument, ForgeTranscriptEntryDocument, ForgeTranscriptPictureDocument } from './@types/ForgeStreamDocuments.ts';
+import { DocumentShapeUtil, type ShapeOf }                                   from '../../lib/json-value/DocumentShapeUtil.ts';
+import type { BoardTranscriptEntry }                                         from '../../shared/@types/board/BoardConversation.ts';
+import type { DocumentReadingFailure }                                       from './@types/ForgeDocumentReading.ts';
+import type { ForgeTranscriptEntryDocument, ForgeTranscriptPictureDocument } from './@types/ForgeStreamDocuments.ts';
 
 const OPTIONAL_TEXT = { optional: 'text' } as const;
 
@@ -36,15 +35,11 @@ const TRANSCRIPT_ENTRY_SHAPE = {
   pictures:        { optional: { listOf: TRANSCRIPT_PICTURE_SHAPE } },
 } as const satisfies ShapeOf<ForgeTranscriptEntryDocument>;
 
-const PROFILE_LINE_SHAPE = { text: 'text' } as const satisfies ShapeOf<ForgeProfileLineDocument>;
-
 export type TranscriptHistoryReading =
   | { readonly entries: readonly BoardTranscriptEntry[] }
   | { readonly entries: null; readonly reason: DocumentReadingFailure };
 
 export type TranscriptMessageReading = { readonly entry: BoardTranscriptEntry } | { readonly entry: null; readonly reason: DocumentReadingFailure };
-
-export type ProfileLineReading = { readonly line: BoardProfileLine } | { readonly line: null; readonly reason: DocumentReadingFailure };
 
 function transcriptEntryOf(entry: ForgeTranscriptEntryDocument): BoardTranscriptEntry {
   return {
@@ -81,11 +76,5 @@ export class ConversationIngestion {
     const invalidKeys = DocumentShapeUtil.invalidKeysOf(data, TRANSCRIPT_ENTRY_SHAPE);
     if (invalidKeys.length > 0) return { entry: null, reason: { invalidKeys } };
     return { entry: transcriptEntryOf(data as ForgeTranscriptEntryDocument) };
-  }
-
-  public profileLineOf(data: unknown): ProfileLineReading {
-    const invalidKeys = DocumentShapeUtil.invalidKeysOf(data, PROFILE_LINE_SHAPE);
-    if (invalidKeys.length > 0) return { line: null, reason: { invalidKeys } };
-    return { line: { text: (data as ForgeProfileLineDocument).text } };
   }
 }

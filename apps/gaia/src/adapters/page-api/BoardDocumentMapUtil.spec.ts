@@ -268,11 +268,9 @@ describe('the conversation documents', () => {
     expect(document).toEqual({ boardVersion: PAGE_CONTRACT_VERSIONS.gaiaBoard, kind: 'history', entries: [EXAMPLE_TRANSCRIPT_ENTRY] });
   });
 
-  test('carry a message as its one entry, and a profile line as its text', () => {
+  test('carry a message as its one entry', () => {
     const message = BoardDocumentMapUtil.messageDocumentOf(EXAMPLE_TRANSCRIPT_ENTRY);
     expect(message).toEqual({ boardVersion: PAGE_CONTRACT_VERSIONS.gaiaBoard, kind: 'message', entry: EXAMPLE_TRANSCRIPT_ENTRY });
-    const profileLine = BoardDocumentMapUtil.profileLineDocumentOf({ text: 'bun test v1.4.2' });
-    expect(profileLine).toEqual({ boardVersion: PAGE_CONTRACT_VERSIONS.gaiaBoard, kind: 'line', line: { text: 'bun test v1.4.2' } });
   });
 
   test('pass over a key the model entry carries that the contract does not name', () => {

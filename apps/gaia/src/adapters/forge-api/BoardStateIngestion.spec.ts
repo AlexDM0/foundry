@@ -133,12 +133,7 @@ describe('boardOf, on the board of a forge at work', () => {
       reReviewThresholdStepLines: 50,
       minimumBarWidthPercent:     0.6,
     });
-    expect(limits.defaultInstructionsOfRole.builder).toEqual([{ kind: 'constitution' }, { kind: 'default-brief', role: 'builder' }]);
-    expect(Object.keys(limits.defaultInstructionsOfRole)).toHaveLength(9);
-    expect([limits.defaultInstructionsOfRole.specAgent, limits.defaultInstructionsOfRole.planAgent]).toEqual([
-      [{ kind: 'constitution' }, { kind: 'default-brief', role: 'specAgent' }],
-      [{ kind: 'constitution' }, { kind: 'default-brief', role: 'planAgent' }],
-    ]);
+    expect(['defaultInstructionsOfRole', 'defaultDocumentsOfRole', 'fixedDocumentsOfRole'].filter((key) => Object.hasOwn(limits, key))).toEqual([]);
   });
 
   test('keeps the defaults a pipeline means where it says nothing, as the forge serves them', async () => {
@@ -149,8 +144,6 @@ describe('boardOf, on the board of a forge at work', () => {
       { model: 'sonnet', effort: 'medium' },
       { model: 'opus', effort: 'high' },
     ]);
-    expect(limits.defaultDocumentsOfRole).toEqual({ builder: { spec: 'always', plan: 'always' }, reviewer: { spec: 'always', plan: 'always' } });
-    expect(limits.fixedDocumentsOfRole).toEqual({ builder: [], reviewer: ['spec'] });
     expect(limits.defaultApprovals).toEqual({
       tickets: true, merge: false, spec: true, plan: true
     });

@@ -14,8 +14,6 @@ import type { BoardLimitsDocument }                                             
 import type { BoardMergeQueueDocument }                                              from './BoardMergeQueueDocument.ts';
 import type { BoardPageDocument }                                                    from './BoardPageDocuments.ts';
 import type {
-  AgentPairDocument,
-  BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
@@ -78,53 +76,49 @@ export interface BoardUsageDocument {
 }
 
 export interface ForgeBoardDocument {
-  readonly project:               string;
-  readonly hephaestus:            BoardHephaestusDocument;
-  readonly concurrency:           BoardConcurrencyDocument;
-  readonly launchSlots:           BoardLaunchSlotsDocument;
-  readonly confinement:           BoardConfinement;
-  readonly usage:                 BoardUsageDocument;
-  readonly page:                  BoardPageDocument;
-  readonly mergeQueue:            BoardMergeQueueDocument;
-  readonly jobs:                  readonly BoardJobDocument[];
+  readonly project:              string;
+  readonly hephaestus:           BoardHephaestusDocument;
+  readonly concurrency:          BoardConcurrencyDocument;
+  readonly launchSlots:          BoardLaunchSlotsDocument;
+  readonly confinement:          BoardConfinement;
+  readonly usage:                BoardUsageDocument;
+  readonly page:                 BoardPageDocument;
+  readonly mergeQueue:           BoardMergeQueueDocument;
+  readonly jobs:                 readonly BoardJobDocument[];
   /** The newest jobs that left the board, oldest first. */
-  readonly endedJobs:             readonly BoardEndedJobDocument[];
+  readonly endedJobs:            readonly BoardEndedJobDocument[];
   /** The open decisions, in opening order. */
-  readonly decisions:             readonly BoardDecisionDocument[];
+  readonly decisions:            readonly BoardDecisionDocument[];
   /** The open incidents, in opening order. */
-  readonly incidents:             readonly BoardIncidentDocument[];
+  readonly incidents:            readonly BoardIncidentDocument[];
   /** What a settled decision or incident, or a session job, left in the log. */
-  readonly questionHistory:       readonly BoardQuestionHistoryEntryDocument[];
+  readonly questionHistory:      readonly BoardQuestionHistoryEntryDocument[];
   /** Each open ticket's steps to its landing and the tickets waiting on it. */
-  readonly ticketForecasts:       readonly BoardTicketForecastDocument[];
+  readonly ticketForecasts:      readonly BoardTicketForecastDocument[];
   /** From forge 6.0: the applied version with its definition, and where the one draft stands with its count of changes. */
-  readonly pipelineRecord:        BoardPipelineRecordDocument;
+  readonly pipelineRecord:       BoardPipelineRecordDocument;
   /** From forge 7.8: the billing and the Assistant's switch the board keeps beside its pipeline. */
-  readonly boardSettings:         BoardSettingsDocument;
+  readonly boardSettings:        BoardSettingsDocument;
   /** `null` with no open setup record. */
-  readonly pipelineSetup:         BoardPipelineSetupDocument | null;
+  readonly pipelineSetup:        BoardPipelineSetupDocument | null;
   /** The newest profile run of each gate in each phase. */
-  readonly profileRuns:           readonly BoardGateProfileRunDocument[];
-  /** The cache mark of each gate in each phase whose newest run reported one. */
-  readonly gateCacheMarks:        readonly BoardGateCacheMarkDocument[];
+  readonly profileRuns:          readonly BoardGateProfileRunDocument[];
   /** The newest run time of each step line, for the pipeline overview. */
-  readonly stepRunTimes:          readonly BoardPipelineStepRunTimeDocument[];
-  /** The pipeline agent's model and effort while no draft names them. */
-  readonly pipelineAgentDefaults: AgentPairDocument;
+  readonly stepRunTimes:         readonly BoardPipelineStepRunTimeDocument[];
   /** `null` while no picture can be sent. */
-  readonly pictureLimits:         BoardPictureLimitsDocument | null;
+  readonly pictureLimits:        BoardPictureLimitsDocument | null;
   /** The forge's agent, its program and its tools. From forge 4.1. */
-  readonly agent:                 BoardAgentDocument;
-  readonly limits:                BoardLimitsDocument;
+  readonly agent:                BoardAgentDocument;
+  readonly limits:               BoardLimitsDocument;
   /** The forge's open notices, each worded. */
-  readonly notices:               readonly BoardNoticeDocument[];
+  readonly notices:              readonly BoardNoticeDocument[];
   /** What the header warns of, derived from the notices and the forge's own facts, each worded. */
-  readonly warnings:              readonly BoardNoticeDocument[];
+  readonly warnings:             readonly BoardNoticeDocument[];
   /** What waits on the user. */
-  readonly attention:             readonly BoardAttentionEntryDocument[];
-  readonly today:                 BoardTodayDocument;
+  readonly attention:            readonly BoardAttentionEntryDocument[];
+  readonly today:                BoardTodayDocument;
   /** The open decisions in the order the user answers them: an agent's questions first. */
-  readonly openDecisionIds:       readonly string[];
+  readonly openDecisionIds:      readonly string[];
   /** The open decisions an Assistant put to the user unchanged. */
-  readonly escalatedDecisionIds:  readonly string[];
+  readonly escalatedDecisionIds: readonly string[];
 }

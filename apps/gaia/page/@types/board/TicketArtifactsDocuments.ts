@@ -218,7 +218,7 @@ export interface GaiaTicketArtifactsDocument {
   readonly ticketArtifactsVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaTicketArtifacts;
   readonly ticketId:               string;
   readonly storageAdapterId:       string;
-  /** Where a person finds the ticket's stored files; `null` offers no "Show the ticket's folder". */
+  /** Where a person finds the ticket's stored files; `null` offers no "Open the ticket's folder". */
   readonly folder:                 string | null;
   readonly currentStep:            BoardTicketFlowPositionDocument;
   readonly pipeline:               BoardTicketPipelineDocument;

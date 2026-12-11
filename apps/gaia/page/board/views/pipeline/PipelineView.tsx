@@ -2,18 +2,17 @@
  * The Pipeline tab: the screen `PipelineViewModel.screenOf` picks, the setup's welcome, an open setup's step in its frame, view or edit
  * mode, or the forge's settings; the help panel opens over every screen.
  */
-import { useEffect }                                   from 'react';
-import type { BoardRoute }                             from '../../../shared/BoardRouter.ts';
-import type { ProfileLogFollower, TranscriptFollower } from '../../@types/BoardServices.ts';
-import type { PreferenceStore }                        from '../../preferences/PreferenceStore.ts';
-import type { BoardClock }                             from '../../shared/BoardClock.ts';
-import { BoardDocumentRoute }                          from '../../shared/routing/BoardDocumentRoute.ts';
-import { useBoardNavigation }                          from '../../shared/routing/BoardRouteLinks.ts';
+import { useEffect }               from 'react';
+import type { BoardRoute }         from '../../../shared/BoardRouter.ts';
+import type { TranscriptFollower } from '../../@types/BoardServices.ts';
+import type { PreferenceStore }    from '../../preferences/PreferenceStore.ts';
+import type { BoardClock }         from '../../shared/BoardClock.ts';
+import { BoardDocumentRoute }      from '../../shared/routing/BoardDocumentRoute.ts';
+import { useBoardNavigation }      from '../../shared/routing/BoardRouteLinks.ts';
 
 import { PipelinePreferencesContext }                                     from './PipelinePreferencesContext.ts';
 import { usePaintedPipelineScreen }                                       from './PipelineRecordReading.ts';
 import { PipelineViewModel, type PipelineScreen, type PipelineViewFacts } from './PipelineViewModel.ts';
-import { ProfileLogFollowerContext }                                      from './ProfileLogFollowerContext.ts';
 import { PipelineEditMode }                                               from './edit/PipelineEditMode.tsx';
 import { ForgeSettings }                                                  from './live/ForgeSettings.tsx';
 import type { SetupConstitutionEditorSlot }                               from './setup/ConstitutionStep.tsx';
@@ -27,8 +26,6 @@ export interface PipelineViewProps {
   readonly route:               BoardRoute;
   /** Follows the pipeline agent's transcript for its chat. */
   readonly followTranscript:    TranscriptFollower;
-  /** Follows a gate profile's output on its stream route for the gate dialog's log. */
-  readonly followProfileLog:    ProfileLogFollower;
   readonly clock:               BoardClock;
   /** Keeps User's choices on the pipeline pages; null keeps them only while a page is mounted. */
   readonly boardStore:          PreferenceStore | null;
@@ -85,7 +82,7 @@ function ScreenContent({
 }
 
 export function PipelineView({
-  facts, route, followTranscript, followProfileLog, clock, boardStore, constitutionEditor = null
+  facts, route, followTranscript, clock, boardStore, constitutionEditor = null
 }: PipelineViewProps) {
   const screen = PipelineViewModel.screenOf(facts, route);
   const setupRouteIsLeft = PipelineViewModel.setupRouteIsLeftOf(screen, route);
@@ -96,18 +93,16 @@ export function PipelineView({
   }, [setupRouteIsLeft, navigateTo]);
   return (
     <section className="board-pipeline" aria-label={PipelineViewModel.screenTitleOf(screen)} data-screen={screen.screen}>
-      <ProfileLogFollowerContext.Provider value={followProfileLog}>
-        <PipelinePreferencesContext.Provider value={boardStore}>
-          <ScreenContent
-            facts={facts}
-            route={route}
-            screen={screen}
-            followTranscript={followTranscript}
-            clock={clock}
-            constitutionEditor={constitutionEditor}
-          />
-        </PipelinePreferencesContext.Provider>
-      </ProfileLogFollowerContext.Provider>
+      <PipelinePreferencesContext.Provider value={boardStore}>
+        <ScreenContent
+          facts={facts}
+          route={route}
+          screen={screen}
+          followTranscript={followTranscript}
+          clock={clock}
+          constitutionEditor={constitutionEditor}
+        />
+      </PipelinePreferencesContext.Provider>
       {help.state === 'closed' ? null : <PipelineHelpPanel isClosing={help.state === 'closing'} onClosed={help.onClosed} onClose={help.close} />}
     </section>
   );

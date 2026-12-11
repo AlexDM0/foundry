@@ -3,8 +3,13 @@
  * a hook of a definition by its id; and the applied definition a board names them by. The pipeline's views and a ticket's views name a hook
  * point alike.
  */
-import type { BoardDocument }                                                                        from '../../@types/board/BoardDocument.ts';
-import type { BoardHookDocument, BoardHookPointNameDocument, BoardPipelineRecordDefinitionDocument } from '../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardDocument }             from '../../@types/board/BoardDocument.ts';
+import type {
+  BoardHookDocument,
+  BoardHookPointNameDocument,
+  BoardPipelinePhasesDocument,
+  BoardPipelineRecordDefinitionDocument
+} from '../../@types/board/BoardPipelineRecordDocuments.ts';
 
 /** The seven hook points in the order a ticket passes them. */
 export const HOOK_POINTS_IN_RUN_ORDER: readonly BoardHookPointNameDocument[] = [
@@ -38,12 +43,12 @@ const PHASE_NAMES: Readonly<Record<BoardHookPointNameDocument, string>> = {
 };
 
 /**
- * "after the build"; the first hook point reads "after the spec", or "after the ticket step" on the route Single ticket. With no definition
+ * "after the build"; the first hook point reads "after the spec", or "after the ticket step" on the route Single ticket. With no phases
  * read, the first reads as on the forge's proposed route.
  */
-function hookPointNameOf(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument | null): string {
+function hookPointNameOf(hookPoint: BoardHookPointNameDocument, phases: BoardPipelinePhasesDocument | null): string {
   if (hookPoint !== 'after-the-spec-or-ticket-step') return HOOK_POINT_NAMES[hookPoint];
-  return definition?.ticketPhase.route === 'single-ticket' ? 'after the ticket step' : 'after the spec';
+  return phases?.ticketPhase.route === 'single-ticket' ? 'after the ticket step' : 'after the spec';
 }
 
 function phaseNameOf(hookPoint: BoardHookPointNameDocument): string {

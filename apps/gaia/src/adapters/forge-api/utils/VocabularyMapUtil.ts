@@ -54,7 +54,6 @@ import type {
   DisplayState,
   DocumentMessageState,
   DocumentProposalState,
-  DocumentReadingRule,
   DocumentStanding,
   DraftStage,
   DraftState,
@@ -428,12 +427,6 @@ const TICKET_WRITING_ROUTE = { 'one-ticket': 'one-ticket', 'spec-then-plan': 'sp
 
 const TICKET_DOCUMENT_KIND = { spec: 'spec', plan: 'plan' } as const satisfies Record<TicketDocumentKind, Gaia.BoardTicketDocumentKind>;
 
-const DOCUMENT_READING_RULE = {
-  'always':             'always',
-  'if-person-approved': 'if-person-approved',
-  'never':              'never',
-} as const satisfies Record<DocumentReadingRule, Gaia.BoardDocumentReadingRule>;
-
 const PROPOSAL_MODE = { 'ask-first': 'ask-first', 'auto-apply': 'auto-apply' } as const satisfies Record<ProposalMode, Gaia.BoardProposalMode>;
 
 const DOCUMENT_STANDING = {
@@ -442,7 +435,6 @@ const DOCUMENT_STANDING = {
   'awaiting-review':        'awaiting-review',
   'approved':               'approved',
   'changed-since-approval': 'changed-since-approval',
-  'out-of-date':            'out-of-date',
 } as const satisfies Record<DocumentStanding, Gaia.BoardDocumentStanding>;
 
 const DRAFT_STAGE = {
@@ -635,7 +627,6 @@ const BOARD_VOCABULARIES = {
   pipelineApproval:         PIPELINE_APPROVAL,
   ticketWritingRoute:       TICKET_WRITING_ROUTE,
   ticketDocumentKind:       TICKET_DOCUMENT_KIND,
-  documentReadingRule:      DOCUMENT_READING_RULE,
   proposalMode:             PROPOSAL_MODE,
   documentStanding:         DOCUMENT_STANDING,
   draftStage:               DRAFT_STAGE,

@@ -120,19 +120,10 @@ const BUILDER_COPY = { kind: 'instructions-copy', agentStep: 'builder' } as cons
 
 const PROPOSED_EDIT = { markdown: '# Builder\n\nExample rule.\n', at: '2026-12-02T10:00:00+01:00' } as const;
 
-/** The recorded draft with one change that wrote the builder's copy, and the pipeline agent beside that copy holding a write. */
+/** The recorded draft with the pipeline agent beside the builder's copy holding a write. */
 async function draftWithTheAgentBesideACopy(): Promise<PipelineDraftDocument> {
-  const change = {
-    changeNumber: 1,
-    by:           'pipeline-agent',
-    through:      'command-line',
-    editKinds:    ['write-board-document'],
-    rows:         [{ kind: 'board-document', document: BUILDER_COPY }],
-    at:           PROPOSED_EDIT.at,
-  } as const;
   return {
     ...await recordedDraft(),
-    changes:       [change],
     documentAgent: {
       jobId: 'J7', document: BUILDER_COPY, writes: 'ask-first', proposedEdit: PROPOSED_EDIT
     },

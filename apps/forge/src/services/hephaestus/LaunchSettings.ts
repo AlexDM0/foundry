@@ -5,7 +5,6 @@
 
 import type { Job, JobRole }                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { PipelineAgentRole }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { AgentPair }                                          from '../../domain/tracker-model/@types/Ticket.ts';
 import { DEFAULT_AGENT_PAIR_OF_STEP }                              from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import type { TicketPipelinePhases }                               from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { JobAgentStepUtil }                                        from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
@@ -42,11 +41,6 @@ function defaultLaunchSettingsOf(role: PipelineAgentRole): SessionLaunchSettings
   return DEFAULT_AGENT_PAIR_OF_ROLE[role];
 }
 
-/** A role's default in the facts' vocabulary, which the flow shows on a step whose pipeline names no model or effort. */
-function defaultAgentPairOf(role: PipelineAgentRole): AgentPair {
-  return DEFAULT_AGENT_PAIR_OF_ROLE[role];
-}
-
 /** The role whose default pair the job's sessions fall back on; `null` for a hook's agent and for a merge or refresh job, which runs no agent. */
 function pipelineRoleOf(job: Readonly<Pick<Job, 'role'>>): PipelineAgentRole | null {
   return job.role === null || job.role === 'hook-agent' ? null : PIPELINE_ROLE_OF_JOB_ROLE[job.role];
@@ -70,6 +64,5 @@ function launchSettingsOf(
 
 export const LaunchSettings = Object.freeze({
   defaultLaunchSettingsOf,
-  defaultAgentPairOf,
   launchSettingsOf,
 });

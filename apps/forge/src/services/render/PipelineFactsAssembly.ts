@@ -5,12 +5,10 @@
  */
 import type { GatePhase }           from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { GateProfilesReading } from '../../domain/tracker-model/@types/GateProfile.ts';
-import type { GateCacheReport }     from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }           from '../../domain/tracker-model/@types/LogRecord.ts';
 import type {
   BoardDocument,
   BoardSettingsRecord,
-  PipelineAgentRole,
   PipelineDefinition,
   PipelineDraftRecord
 } from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -19,7 +17,6 @@ import type {
   ApplyRefusalFacts,
   ApplyStateFacts,
   ConstitutionOutline,
-  GateCacheMarkFacts,
   GateProfileRunFacts,
   PipelineRecordFacts,
   PipelineSetupFacts,
@@ -36,7 +33,6 @@ import type {
   ResearchFinding,
   SetupQuestion
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { AgentPair }         from '../../domain/tracker-model/@types/Ticket.ts';
 import type { Board }             from '../../domain/tracker-model/Board.ts';
 import { applyVersionNumberOf }   from '../../domain/tracker-model/TrackerChanges.ts';
 import { PipelineDefinitionUtil } from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
@@ -61,8 +57,6 @@ export interface PipelineFactsInput {
   /** The branch the main checkout lands on; null leaves no ticket holding main. */
   mainLine:             string | null;
   mainLineTexts:        MainLineTexts;
-  /** The model and effort a role runs on where the pipeline names none. */
-  defaultSettingsOf:    (role: PipelineAgentRole) => AgentPair;
   /** Whether the setup's billing has its API key in Hephaestus's environment; absent reads no key, so none holds Billing back. */
   billingKeyReadingOf?: BillingKeyReadingOf;
 }
@@ -71,14 +65,11 @@ const NO_BILLING_KEY_READ: BillingKeyReadingOf = () => null;
 
 export interface PipelineFacts {
   /** The board settings as stored; `null` while none are stored or they cannot be read. */
-  boardSettings:         BoardSettingsRecord | null;
-  pipelineRecord:        PipelineRecordFacts;
-  pipelineSetup:         PipelineSetupFacts | null;
-  profileRuns:           GateProfileRunFacts[];
-  gateCacheMarks:        GateCacheMarkFacts[];
-  stepRunTimes:          PipelineStepRunTimeFacts[];
-  /** The pipeline agent's model and effort while no draft names them, which the setup steps show. */
-  pipelineAgentDefaults: AgentPair;
+  boardSettings:  BoardSettingsRecord | null;
+  pipelineRecord: PipelineRecordFacts;
+  pipelineSetup:  PipelineSetupFacts | null;
+  profileRuns:    GateProfileRunFacts[];
+  stepRunTimes:   PipelineStepRunTimeFacts[];
 }
 
 function unreadableRecordFactsOf(reading: UnreadablePipelineRecordReading): UnreadablePipelineRecordFacts {
@@ -252,37 +243,6 @@ function profileRunsOf(reading: GateProfilesReading): GateProfileRunFacts[] {
   }));
 }
 
-/** A gate of one phase, with what its newest run reported; null while that reported nothing. */
-interface NewestCacheReport {
-  gateName:    string;
-  phase:       GatePhase;
-  cacheReport: GateCacheReport | null;
-}
-
-/**
- * Walks the log in order: a job's gate run sets the report of each gate it ran in its phase, and a profile run that ended sets the report
- * the profile file keeps for its gate and phase, so the run that ended last stands. A profile run the log does not name stands until a
- * job's run of its gate does.
- */
-function gateCacheMarksOf(logRecords: readonly LogRecord[], profileRuns: readonly GateProfileRunFacts[]): GateCacheMarkFacts[] {
-  const keyOf = (gateName: string, phase: GatePhase): string => JSON.stringify([gateName, phase]);
-  const profileReportOf = (gateName: string, phase: GatePhase): GateCacheReport | null => profileRuns
-    .find((run) => keyOf(run.gateName, run.phase) === keyOf(gateName, phase))?.cacheReport ?? null;
-  const newestByGate = new Map<string, NewestCacheReport>(profileRuns.map((run) => [
-    keyOf(run.gateName, run.phase), { gateName: run.gateName, phase: run.phase, cacheReport: run.cacheReport },
-  ]));
-  for (const record of logRecords) {
-    if (record.kind === 'gate-profiled') {
-      const { gateName, phase } = record.fields;
-      newestByGate.set(keyOf(gateName, phase), { gateName, phase, cacheReport: profileReportOf(gateName, phase) });
-    }
-    if (record.kind !== 'gate-ran' || record.fields.cacheReports === undefined) continue;
-    const { phase, gates } = record.fields.cacheReports;
-    for (const gate of gates) newestByGate.set(keyOf(gate.gateName, phase), { gateName: gate.gateName, phase, cacheReport: gate.cacheReport });
-  }
-  return [...newestByGate.values()].flatMap(({ gateName, phase, cacheReport }) => (cacheReport === null ? [] : [{ gateName, phase, cacheReport }]));
-}
-
 /** The newest run of each step line in the log, by step kind, step name and phase, in the order each was first recorded. */
 function stepRunTimesOf(logRecords: readonly LogRecord[]): PipelineStepRunTimeFacts[] {
   const newestByStep = new Map<string, PipelineStepRunTimeFacts>();
@@ -302,12 +262,10 @@ export function pipelineFactsOf(input: PipelineFactsInput): PipelineFacts {
   const setup = input.pipelineSetupReading.verdict === 'readable' ? input.pipelineSetupReading.setup : null;
   const profileRuns = profileRunsOf(input.gateProfilesReading);
   return {
-    boardSettings:         input.pipelineRecords.boardSettingsReading.verdict === 'readable' ? input.pipelineRecords.boardSettingsReading.boardSettings : null,
-    pipelineRecord:        pipelineRecordOf(input),
-    pipelineSetup:         setup === null ? null : setupFactsOf(input, setup),
+    boardSettings:  input.pipelineRecords.boardSettingsReading.verdict === 'readable' ? input.pipelineRecords.boardSettingsReading.boardSettings : null,
+    pipelineRecord: pipelineRecordOf(input),
+    pipelineSetup:  setup === null ? null : setupFactsOf(input, setup),
     profileRuns,
-    gateCacheMarks:        gateCacheMarksOf(input.logRecords, profileRuns),
-    stepRunTimes:          stepRunTimesOf(input.logRecords),
-    pipelineAgentDefaults: input.defaultSettingsOf('pipelineAgent'),
+    stepRunTimes:   stepRunTimesOf(input.logRecords),
   };
 }

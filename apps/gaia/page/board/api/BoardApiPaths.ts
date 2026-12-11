@@ -32,13 +32,6 @@ function jobStreamPathOf(trackerId: string, jobId: string, after: string | null)
   return withAfter(path, after);
 }
 
-/** `afterLineNumber` is the last output line received; 0 asks for every line. */
-function profileStreamPathOf(trackerId: string, profileRunId: string, afterLineNumber: number): string {
-  const endpoint = forgeEndpointOf(trackerId, `/profiles/${encodeURIComponent(profileRunId)}/stream`);
-  const path = ApiPathUtil.versionedPathOf(endpoint, GAIA_ENDPOINT_VERSIONS.forgeProfileStream);
-  return withAfter(path, afterLineNumber === 0 ? null : String(afterLineNumber));
-}
-
 function picturesPathOf(trackerId: string): string {
   return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/pictures'), GAIA_ENDPOINT_VERSIONS.forgePictureUpload);
 }
@@ -94,6 +87,10 @@ function ticketCodeChangePathOf(trackerId: string, ticketId: string): string {
   return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, `/tickets/${encodeURIComponent(ticketId)}/code-change`), GAIA_ENDPOINT_VERSIONS.forgeTicketCodeChange);
 }
 
+function ticketFolderOpeningPathOf(trackerId: string, ticketId: string): string {
+  return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, `/tickets/${encodeURIComponent(ticketId)}/folder-opening`), GAIA_ENDPOINT_VERSIONS.forgeTicketFolderOpening);
+}
+
 function artifactStoragesPathOf(trackerId: string): string {
   return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/artifact-storages'), GAIA_ENDPOINT_VERSIONS.forgeArtifactStorages);
 }
@@ -102,7 +99,6 @@ export const BoardApiPaths = {
   boardPathOf,
   boardEventsPathOf,
   jobStreamPathOf,
-  profileStreamPathOf,
   picturesPathOf,
   picturePathOf,
   commandsPathOf,
@@ -116,4 +112,5 @@ export const BoardApiPaths = {
   ticketArtifactFilePathOf,
   artifactStoragesPathOf,
   ticketCodeChangePathOf,
+  ticketFolderOpeningPathOf,
 } as const;

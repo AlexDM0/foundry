@@ -117,11 +117,12 @@ const TICKET_READINGS = {
   answeredQuestions: [],
   codeApproval:      null,
   movesByHand:       [],
+  recordedCommits:   [],
 } as const;
 
 const DOCUMENTS_SUMMARY = {
   spec:      { standing: 'approved', headNumber: 5, approvedNumber: 5 },
-  plan:      { standing: 'out-of-date', headNumber: 3, approvedNumber: 3 },
+  plan:      { standing: 'changed-since-approval', headNumber: 3, approvedNumber: 2 },
   buildHeld: true,
 } as const;
 
@@ -154,6 +155,7 @@ describe('BoardPageMappingUtil.pageOf', () => {
       waivers:           [],
       answeredQuestions: [],
       movesByHand:       [],
+      recordedCommits:   [],
     }]);
     const fieldsNoReaderNames = [
       'model', 'effort', 'extra', 'contentHash', 'filePath', 'size', 'track', 'trackMerge', 'trackProposal', 'documents', 'commit', 'approval', 'codeApproval',
@@ -173,6 +175,31 @@ describe('BoardPageMappingUtil.pageOf', () => {
     const withDocuments = (): TicketReadings => ({ ...TICKET_READINGS, documents: DOCUMENTS_SUMMARY });
     const pageWithDocuments = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, withDocuments, NO_TRACK_READINGS);
     expect(pageWithDocuments.tickets[0]?.documents).toEqual(DOCUMENTS_SUMMARY);
+  });
+
+  test('a ticket carries the commits its record holds as read, in their order', () => {
+    const recordedCommits = [
+      {
+        moment: 'start',
+        madeBy: {
+          kind: 'step', step: 'builder', round: 1, jobId: 'J1'
+        },
+        commit:     'a'.repeat(40),
+        returnedBy: null,
+        at:         AT
+      },
+      {
+        moment: 'end',
+        madeBy: {
+          kind: 'step', step: 'builder', round: 1, jobId: 'J1'
+        },
+        commit:     'b'.repeat(40),
+        returnedBy: null,
+        at:         AT
+      },
+    ] as const;
+    const pageWithCommits = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, () => ({ ...TICKET_READINGS, recordedCommits }), NO_TRACK_READINGS);
+    expect(pageWithCommits.tickets[0]?.recordedCommits).toEqual(recordedCommits);
   });
 
   test('a ticket at an approval carries each file it asks for with both versions, and since when it waits', () => {

@@ -63,6 +63,12 @@ export const RECORDED_BOUNDARIES: readonly RecordedBoundary[] = [
     system:         'macos',
   },
   {
+    recordingName:  'folder-opener',
+    boundaryModule: 'src/adapters/folder-opener/FolderOpener.ts',
+    recordingSpec:  'src/adapters/folder-opener/FolderOpener.recording.spec.ts',
+    system:         'macos',
+  },
+  {
     recordingName:  'browser-window-watch',
     boundaryModule: 'src/features/launcher/BrowserWindowWatch.ts',
     recordingSpec:  'src/features/launcher/BrowserWindowWatch.recording.spec.ts',

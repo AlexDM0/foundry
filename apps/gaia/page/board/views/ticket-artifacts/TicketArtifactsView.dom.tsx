@@ -1,7 +1,7 @@
 /**
- * A ticket's artifacts page in a happy-dom document: the list by phase with each row's state, the alert of a file changed outside forge with
- * the ticket's folder, a held ticket's alert alone, a markdown file opened read only in a sandboxed frame, and an HTML file run in the
- * artifact frame, which gets the artifact only once its own frame says it is ready.
+ * A ticket's artifacts page in a happy-dom document: the list by phase with each row's state, the alert of a file changed outside forge that
+ * has Gaia open the ticket's folder and names it where Gaia could not, a held ticket's alert alone, a markdown file opened read only in a
+ * sandboxed frame, and an HTML file run in the artifact frame, which gets the artifact only once its own frame says it is ready.
  */
 import {
   act,
@@ -21,6 +21,7 @@ import { PAGE_CONTRACT_VERSIONS }              from '../../../../src/shared/cons
 import { ArtifactFramePolicyUtil }             from '../../../../src/shared/utils/ArtifactFramePolicyUtil.ts';
 import { ARTIFACT_FRAME_PROTOCOL }             from '../../../shared/@types/ArtifactFrameMessages.ts';
 import { BoardRouter, type ArtifactFileRoute } from '../../../shared/BoardRouter.ts';
+import type { TicketFolderOpening }            from '../../api/TicketArtifactsClient.ts';
 import { BoardClockContext, type BoardClock }  from '../../shared/BoardClock.ts';
 import { boardRouteSurroundings }              from '../../testing/BoardRouteSurroundings.tsx';
 import { clickSettled }                        from '../../testing/FakeControls.ts';
@@ -83,8 +84,14 @@ async function readyFrame(frame: HTMLIFrameElement): Promise<unknown[]> {
   return received;
 }
 
-async function renderArtifacts(name: TicketArtifactsFixtureName, file: ArtifactFileRoute | null = null, clock: BoardClock = pipelineViewServicesOf().clock) {
-  const client = fakeTicketArtifactsClient(name);
+interface ArtifactsRendering {
+  readonly clock?:         BoardClock;
+  readonly folderOpening?: TicketFolderOpening;
+}
+
+async function renderArtifacts(name: TicketArtifactsFixtureName, file: ArtifactFileRoute | null = null, rendering: ArtifactsRendering = {}) {
+  const clock = rendering.clock ?? pipelineViewServicesOf().clock;
+  const client = fakeTicketArtifactsClient(name, undefined, rendering.folderOpening ?? 'opened');
   const surroundings = boardRouteSurroundings();
   const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'));
   const route = BoardRouter.artifactsRouteOf(ARTIFACTS_TICKET_ID, file);
@@ -141,21 +148,24 @@ describe('a ticket\'s artifacts', () => {
     expect(rowNamed('security-report.md').textContent).toContain('Version 5e6f · Security scan, today 08:58');
   });
 
-  test('opens a markdown file in the editor and previews an HTML one, and folds out a file\'s earlier versions', async () => {
+  test('opens a markdown file in the editor and previews an HTML one, each with a chevron after it, and folds out a file\'s earlier versions', async () => {
     await renderArtifacts('building');
-    expect(within(rowNamed('spec.md')).getByRole('link', { name: 'Open spec.md' }).getAttribute('href')).toBe('#forge/example-tracker/documents/ticket/142/file/spec.md');
+    const open = within(rowNamed('spec.md')).getByRole('link', { name: 'Open spec.md' });
+    expect(open.getAttribute('href')).toBe('#forge/example-tracker/documents/ticket/142/file/spec.md');
+    expect(open.querySelector('svg')?.getAttribute('data-icon')).toBe('chevron-right');
     expect(within(rowNamed('illustration-retry-flow.html')).getByRole('link', { name: 'Preview illustration-retry-flow.html' })).toBeDefined();
     await clickSettled(within(rowNamed('spec.md')).getByRole('button', { name: '2 earlier versions' }));
     const earlier = screen.getByRole('list', { name: 'Earlier versions of spec.md' });
     expect(within(earlier).getAllByRole('link').map((link) => link.textContent)).toEqual(['8e44 · Spec, yesterday 15:10', '1a90 · Spec, yesterday 14:02']);
   });
 
-  test('a file changed outside forge stands over the list as an alert that offers the ticket\'s folder; its row says Damaged', async () => {
-    await renderArtifacts('file-damaged');
+  test('a file changed outside forge stands over the list as an alert that opens the ticket\'s folder through Gaia; its row says Damaged', async () => {
+    const client = await renderArtifacts('file-damaged');
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('test-criteria.md no longer matches its record');
-    await clickSettled(within(alert).getByRole('button', { name: 'Show the ticket\'s folder' }));
-    expect(alert.textContent).toContain('/Users/example/storefront/.forge/tickets/142');
+    await clickSettled(within(alert).getByRole('button', { name: 'Open the ticket\'s folder' }));
+    expect(client.folderOpenings).toEqual([ARTIFACTS_TICKET_ID]);
+    expect(within(alert).queryByRole('status')).toBeNull();
     expect(within(rowNamed('test-criteria.md')).getByText('Damaged')).toBeDefined();
     expect(within(rowNamed('test-criteria.md')).queryByRole('link')).toBeNull();
   });
@@ -164,7 +174,14 @@ describe('a ticket\'s artifacts', () => {
     await renderArtifacts('storage-unreachable');
     expect(screen.getByRole('alert').textContent).toContain(STORAGE_UNREACHABLE_REASON);
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Show the ticket\'s folder' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open the ticket\'s folder' })).toBeNull();
+  });
+
+  test('a folder Gaia could not open is named under the alert, so User can find it', async () => {
+    await renderArtifacts('file-damaged', null, { folderOpening: 'not-opened' });
+    const alert = screen.getByRole('alert');
+    await clickSettled(within(alert).getByRole('button', { name: 'Open the ticket\'s folder' }));
+    expect(within(alert).getByRole('status').textContent).toBe('Gaia could not open the folder. It is at /Users/example/storefront/.forge/tickets/142');
   });
 });
 
@@ -213,7 +230,7 @@ describe('an opened file', () => {
 
   test('a second load no witness follows within the grace time is a navigation made while the artifact was written, and is taken down', async () => {
     const movingClock = movingClockOf();
-    await renderArtifacts('building', { fileName: 'illustration-retry-flow.html', version: null }, movingClock.clock);
+    await renderArtifacts('building', { fileName: 'illustration-retry-flow.html', version: null }, { clock: movingClock.clock });
     const frame = screen.getByTitle('illustration-retry-flow.html') as HTMLIFrameElement;
     await readyFrame(frame);
     await loadFrame(frame);

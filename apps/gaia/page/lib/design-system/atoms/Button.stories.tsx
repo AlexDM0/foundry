@@ -27,4 +27,6 @@ export const Busy: Story = { args: { emphasis: 'primary', busy: true, label: 'Ex
 export const Pressed: Story = { args: { pressed: true } };
 export const Leading: Story = { args: { leading: <Icon name="hammer" label={null} /> } };
 export const Trailing: Story = { args: { trailing: <Icon name="arrow-out-of-square" label={null} /> } };
+export const TrailingChevron: Story = { args: { label: 'Open', trailing: <Icon name="chevron-right" label={null} /> } };
+export const KeyShortcut: Story = { args: { label: 'Example help', keyShortcuts: '?', expanded: false } };
 export const AsLink: Story = { args: { href: '#example' } };

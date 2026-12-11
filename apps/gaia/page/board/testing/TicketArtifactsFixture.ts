@@ -14,10 +14,10 @@ import type {
   GaiaArtifactStoragesDocument,
   GaiaTicketArtifactsDocument
 } from '../../@types/board/TicketArtifactsDocuments.ts';
-import type { TicketArtifactsClient, TicketArtifactsRead } from '../api/TicketArtifactsClient.ts';
-import { exampleTicket }                                   from './BoardStateFixture.ts';
-import { EXAMPLE_HOOK_POINTS }                             from './ExampleHooksFixture.ts';
-import { exampleTicketPipelineAt }                         from './TicketPipelineFixture.ts';
+import type { TicketArtifactsClient, TicketArtifactsRead, TicketFolderOpening } from '../api/TicketArtifactsClient.ts';
+import { exampleTicket }                                                        from './BoardStateFixture.ts';
+import { EXAMPLE_HOOK_POINTS }                                                  from './ExampleHooksFixture.ts';
+import { exampleTicketPipelineAt }                                              from './TicketPipelineFixture.ts';
 
 export const ARTIFACTS_TICKET_ID = '142';
 
@@ -292,16 +292,22 @@ export function withArtifactsTicket(board: BoardDocument, ticket: BoardTicketDoc
   return { ...board, page: { ...board.page, tickets: [...board.page.tickets.filter((candidate) => candidate.id !== ticket.id), ticket] } };
 }
 
-/** A stand-in for the relay's reads: the named list, each file's text by its name, the storages and no branch; it notes every file read. */
+/**
+ * A stand-in for the relay's reads: the named list, each file's text by its name, the storages and no branch; it notes every file read and
+ * every ticket whose folder it was asked to open, each answered with `folderOpening`.
+ */
 export function fakeTicketArtifactsClient(
   name: TicketArtifactsFixtureName = 'building',
   storages: GaiaArtifactStoragesDocument = ARTIFACT_STORAGES_FIXTURE,
-): TicketArtifactsClient & { readonly fileReads: string[] } {
+  folderOpening: TicketFolderOpening = 'opened',
+): TicketArtifactsClient & { readonly fileReads: string[]; readonly folderOpenings: string[] } {
   const fileReads: string[] = [];
+  const folderOpenings: string[] = [];
   const encoder = new TextEncoder();
   const read = <Reading>(reading: Reading): Promise<TicketArtifactsRead<Reading>> => Promise.resolve({ verdict: 'read', reading });
   return {
     fileReads,
+    folderOpenings,
     readArtifacts: () => read(ticketArtifactsOf(name)),
     readFile:      (_ticketId, fileName, version) => {
       fileReads.push(version === null ? fileName : `${fileName}@${version.slice(0, 4)}`);
@@ -311,5 +317,9 @@ export function fakeTicketArtifactsClient(
     readCodeChange: (ticketId) => read({
       ticketCodeChangeVersion: PAGE_CONTRACT_VERSIONS.gaiaTicketCodeChange, ticketId, branch: `ticket-${ticketId}`, target: 'main', reading: { verdict: 'no-branch' },
     }),
+    openFolder: (ticketId) => {
+      folderOpenings.push(ticketId);
+      return Promise.resolve(folderOpening);
+    },
   };
 }

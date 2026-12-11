@@ -1,6 +1,6 @@
 /**
  * The endpoints of Gaia's relay of a forge's board, below `/api/` and its version: each names the forge by its tracker id, percent-decoded
- * once, and some an item of it, a job, a profile run, a picture, a crash log or a ticket, and a ticket's file, each a segment the forge's
+ * once, and some an item of it, a job, a picture, a crash log or a ticket, and a ticket's file, each a segment the forge's
  * path template takes.
  */
 import { GAIA_ENDPOINTS } from '../../../shared/constants/GaiaCompatibilityRegistry.ts';
@@ -10,7 +10,7 @@ export type BoardRelayEndpointName = Extract<keyof typeof GAIA_ENDPOINTS, `forge
 
 export interface BoardRelayEndpointValues {
   readonly trackerId: string;
-  /** The job, profile run, picture, crash log or ticket the endpoint names; `null` for an endpoint that names the forge alone. */
+  /** The job, picture, crash log or ticket the endpoint names; `null` for an endpoint that names the forge alone. */
   readonly itemId:    string | null;
   /** The file a ticket's file endpoint names after its ticket; `null` for every other endpoint. */
   readonly fileName:  string | null;
