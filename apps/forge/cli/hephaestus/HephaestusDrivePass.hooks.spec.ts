@@ -35,6 +35,11 @@ const CODE_CHECK_WORD = 'code-check';
 /** An agent hook that reads no code, whose instructions the main line of the stage "hook instructions committed" holds. */
 const ROLES_CHECK_HOOK = { ...PipelineDefinitionUtil.newHookFieldsOf('agent', 'Roles check'), whenItSaysNo: { kind: 'halts-for-you' } } as HookFields;
 
+/** A script hook beside the agent hook that gets the board's one secret, so the board names a secret the agent hook could be given. */
+const DEPLOY_CHECK_WORD = 'deploy-check';
+const DEPLOY_TOKEN_SECRET = 'EXAMPLE_DEPLOY_TOKEN';
+const DEPLOY_CHECK_HOOK = { ...scriptHookOf('Deploy check', DEPLOY_CHECK_WORD), secrets: [DEPLOY_TOKEN_SECRET] } as HookFields;
+
 /** What the code check prints and delivers when it says no. */
 const CODE_CHECK_OUTPUT = 'Example code check: the roles sheet has no header row.\n';
 const CODE_CHECK_REPORT = { 'code-check-report.md': '# Example code check\n\nThe roles sheet has no header row.\n' };
@@ -154,10 +159,15 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s hooks end to end'
     ]);
   });
 
-  test('an agent hook whose instructions the main line holds applies at once, reads them there, gets no secret, and its yes lets the ticket land', async () => {
+  test('an agent hook whose instructions the main line holds applies at once, reads them there, gets no secret where a script hook beside it gets one, '
+    + 'and its yes lets the ticket land', async () => {
     recordedGit.enterFlowStage('hook instructions committed', buildCase.repositoryDirectory);
     await run(['gate', 'add', 'checks', '--', 'true']);
-    await drive.updatePipelineWith([{ kind: 'add-hook', hookPoint: 'after-the-build', hook: ROLES_CHECK_HOOK }]);
+    await drive.updatePipelineWith([
+      { kind: 'add-hook', hookPoint: 'after-the-build', hook: ROLES_CHECK_HOOK },
+      { kind: 'add-hook', hookPoint: 'after-the-build', hook: DEPLOY_CHECK_HOOK },
+    ]);
+    world.scriptLine(DEPLOY_CHECK_WORD, {});
     buildCase.sessionStepsOfReportTitle = {
       'hook agent report': [
         { kind: 'print', line: fakeStartedLine('fake-hook-session') },
@@ -173,7 +183,13 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s hooks end to end'
     const hookLaunch = buildCase.launchRequests.find((request) => (request.reportSchema as { title?: string } | null)?.title === 'hook agent report');
     expect(recordedGit.flowCalls()).toContainEqual(['show', `${RECORDED_FLOW_MAIN_LINE}:${RECORDED_FLOW_HOOK_INSTRUCTIONS.path}`]);
     expect(hookLaunch?.workingDirectory).toMatch(/\/\.forge-worktrees\/sessions\/J2$/u);
+    const { trackerDirectory } = requireWorkspace(buildCase.repositoryDirectory);
     const [hookRunId] = hookRunIdsOf('hook-1');
-    expect(world.launchOf(jobFolderIn(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory, String(hookRunId)), 1)?.environmentFromTalos).toEqual({});
+    const [deployCheckRunId] = hookRunIdsOf('hook-2');
+    expect(world.launchOf(join(jobFolderIn(trackerDirectory, String(deployCheckRunId)), 'script-hook'), 1)?.environmentFromTalos)
+      .toEqual({ [DEPLOY_TOKEN_SECRET]: DEPLOY_TOKEN_SECRET });
+    const agentHookLaunch = world.launchOf(jobFolderIn(trackerDirectory, String(hookRunId)), 1);
+    expect(agentHookLaunch?.environmentFromTalos).toEqual({});
+    expect(Object.keys(agentHookLaunch?.environment ?? {})).not.toContain(DEPLOY_TOKEN_SECRET);
   });
 });
