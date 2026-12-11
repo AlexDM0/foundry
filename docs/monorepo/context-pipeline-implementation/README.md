@@ -11,32 +11,33 @@ before a package changes it.
 
 ## Next
 
-Paused on 6 December 2026 in stage 9, with 9.M's by-eye pass unfinished on its branch and 9.P not started. Go on
-from [`continuation.md`](continuation.md), which holds the state, User's standing instructions, the review loop and
-the prompt of the next session.
+The run is done: every package of stages 0 to 6, 8 and 9 is merged on the run's branch, and stage 9 closed on
+11 December 2026 with `bun run verify` and `verify:integration` green. What the run leaves open, each item with the later
+round that owns it, is [`stage-9-leftovers.md`](stage-9-leftovers.md). Left for User, none of it done: merging the run's
+branch into `main`, pushing, and removing the merged package worktrees and branches. The state and User's standing
+instructions are in [`continuation.md`](continuation.md).
 
 On 6 December the stage workflow started again from stage 3 by mistake; its second pass of 3.B is merged and
-checked green (`stage-3-leftovers.md`, items 14 to 17). It changes nothing above: resume in stage 9 with 9.M.
+checked green (`stage-3-leftovers.md`, items 14 to 17).
 
 The same restart then cut stage 4 again. `cut-stage-4.md` is kept as it was committed (`c690853ef`, with decision 183
 in 4.E and the dependency graph of its section 2): every branch `claude/forge-context-pipeline-eb2941-4-A` to `-4-J` is
 fully merged, the draft cut's branch was merged before (`9995b6f9d`), and what stage 4 left is owned by stage 9
 (`stage-4-leftovers.md`, the agent hook's end to end by 9.N). The second pass of 4.A to 4.J reviewed each package again
-and merged its small fixes (`9bf3b3e92` to `a9b56d64e`), checked green (`stage-4-leftovers.md`, items 26 to 31). It
-changes nothing above: resume in stage 9 with 9.M.
+and merged its small fixes (`9bf3b3e92` to `a9b56d64e`), checked green (`stage-4-leftovers.md`, items 26 to 31).
 
 The same restart then cut stage 5 again. `cut-stage-5.md` is kept as it was committed (`d5c94202c`, with decision 183
 in 5.G and 5.I and the dependency graph of its section 2): the draft cut's branch was merged before (`1d40b41ae`), every
 branch `claude/forge-context-pipeline-eb2941-5-A` to `-5-O` is fully merged, and what stage 5 left has its owner in
 `stage-5-leftovers.md`. The second pass of 5.A to 5.O reviewed each package again and merged its small fixes
 (`c7d123c32` to `544fa5c3c`), checked green (`stage-5-leftovers.md`, items 27 to 33); its three new forge and contract
-items go to stage 9's close. It changes nothing above: resume in stage 9 with 9.M.
+items went to stage 9's close.
 
 The same restart then cut stage 6 again. `cut-stage-6.md` is kept as it was made final (`5ca98df1b`, with decision 183
 and the dependency graph of its section 2), with its section 9 for this check: the draft cut's branch was merged before
 (`26269f9c0`), every branch `claude/forge-context-pipeline-eb2941-6-A` to `-6-P` is fully merged, the stage closed at
 `4ebbb84d7` (`stage-6-leftovers.md`), and stage 5's second pass sent no item to stage 6. A second pass of 6.A to 6.P
-reviews each package again in the cut's order. It changes nothing above: resume in stage 9 with 9.M.
+reviewed each package again in the cut's order.
 
 ## Status
 
@@ -847,6 +848,9 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
 ### Stage 9. Closing
 
 The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-stage-9.md).
+
+Closed on 11 December 2026 after 9.P's merge (`d562dabb1`); the checks and what is left are in
+[`stage-9-leftovers.md`](stage-9-leftovers.md).
 
 - 9.B Forge's documents and the run's: done. The glossary (the ticket and its state, the constitution
   at `forge/constitution.md`, instructions under `<data>/agents/` and `forge/agents/`, gate steps and the retired checks

@@ -1,0 +1,119 @@
+# Stage 9: what is left after the run
+
+Stage 9 is the run's last stage. Its 17 packages are merged on the run's branch, the last two being 9.M and 9.P
+(`d562dabb1`). This page lists what the run leaves open: what the packages' reports and their `lines/9-*-unowned.md`
+name, and the earlier leftovers items whose owner was stage 9's close. Each item has the later round that owns it.
+"A follow-up of forge" or "of Gaia" is a round after the run, which User starts. Nothing here was settled by a
+decision and then not built, except items 1 to 3, which the close lists as after the run.
+
+## The checks at the run's close
+
+- `bun install --frozen-lockfile`: no changes.
+- `bun run verify` at the root: green, 19 of 19, at `d562dabb1` and again after the close's doc commit.
+- `cd apps/forge && bun run verify:integration`, run at User's word: green at `d562dabb1`, 895 pass, 1 skip
+  (the fake agent's network-outage session, not recorded yet, the owner's gate G1), 0 fail, in 394 seconds. No fix was
+  needed.
+
+## Closed at the close
+
+- `lines/9-G-unowned.md` items 1 and 2: `docs/design/README.md` and `screens.md` name `PipelineArtboards.tsx`,
+  `SetupArtboards.ts` and `PipelineScreens.visual.spec.ts` for the pipeline's, the setup's and the board documents'
+  screens; `docs/design/board.md` no longer describes the old flow, lists the fixtures `PipelineFixture.ts` holds, and
+  names `DocumentAgentStrip.tsx` alone as the strip that draws Flint's slot.
+- `lines/9-M-to-9-P.md`'s six deviations and the form's hook points: taken by 9.P in `apps/gaia/docs/design/pipeline.md`.
+- 9.P's reviewers and its merge, which its report named as the workflow's next step: done (`784d18b7a`, `d562dabb1`).
+
+## Left open
+
+### Forge's domain: items stage 9's close was given, listed as after the run
+
+The close ran the checks and wrote this page; these are code changes of `Board.ts` and its neighbours, each with specs,
+and are not built here.
+
+1. **A held ticket at the approval of the code** [182] (`stage-5-leftovers.md` item 27, `lines/5-G-unowned.md` item 10):
+   `code review-as-it-is`, `bring-up` and `bring-up-abandon` are not refused for a held ticket, the Playbook's
+   `start-code-review` does not pass over it, and the merge candidates do not leave it out; with it, one control that
+   signs all open files at Approve the code [80] (`lines/5-G-to-5-B.md` item 15). Owner: a follow-up of forge.
+2. **User's run at a hook done by User only where it holds the code** (`stage-5-leftovers.md` item 28):
+   `Board.startPersonRunsAtSignOffHooks` still starts a `person` run at every halt. Owner: the same follow-up, with item 1.
+3. **The board document's record of a ticket carries its recorded commits** (`stage-5-leftovers.md` item 29): no field
+   of the contract carries `meta.json`'s `commit-recorded` entries. Owner: the contract's next owner, with a raise.
+4. **One list of the file agents' roles** (`lines/6-P-unowned.md` item 5): `Bouncer.ts` keeps its own
+   `DOCUMENT_AGENT_ROLES` beside `DocumentAgentJobUtil`'s. Owner: a follow-up of forge.
+5. **A Compact after a Clear** gives the next agent the file session's messages from before the Clear
+   (`lines/6-P-unowned.md` item 6). Owner: a follow-up of forge's file agents.
+6. **The editing agent of a hook's file reads no row's files** (`lines/9-H-unowned.md` item 6, `lines/6-P-unowned.md`
+   item 4). Owner: a follow-up of forge's file agents.
+7. **`TicketDocuments.approve`**, reached by no control, with `document-review-is-off`, `document-version-moved` and the
+   hook point action `approve-document` (`lines/9-A-unowned.md` item 2). Owner: a follow-up of forge's domain.
+8. **9.A's last looks it did not take**: `lines/9-J-unowned.md` items 5 (Customs' gate catalogue: the applied version's
+   or the union), 6 (the line environment and the search path), 7 (`BringUps.ts`'s fallback) and 9 (`passUntilLanded`'s
+   copy). Owner: a follow-up of forge's gate steps.
+9. **Holding or discarding a proposed edit beside a document** writes no log record (`stage-8-leftovers.md` item 3).
+   Owner: the same follow-up, if a record is wanted.
+10. **A job's gate step run names its gate's id** (`lines/9-A-unowned.md` item 3): a change of the gate run manifest's and
+    the step verdict's formats. Owner: a follow-up of the gate run's formats.
+
+### Contract and versions
+
+11. **The contract's old lists and `out-of-date`** (`lines/9-A-unowned.md` item 1): `defaultInstructionsOfRole` and its
+    siblings in `BoardLimitsDocument.ts`, and `out-of-date` in `DOCUMENT_STANDINGS`. Owner: the contract's next owner, as
+    one change with a raise and Gaia's mirrors.
+12. **Fields forge serves that Gaia ignores**: `pipelineAgentDefaults`, `gateCacheMarks` and the draft's `changes`
+    (9.P's report). Owner: the same change as item 11.
+
+### Recordings and the end to end
+
+13. **A script hook on a scratch board under the fake agent never runs its line** (`lines/9-C-unowned.md` item 1), and the
+    recordings that wait on it or on a bring-up's agent (item 2). Owner: a follow-up of forge's hook runs, then the board
+    and artifacts recordings.
+14. **The end to end's cases 9.N did not build** (`lines/9-N-unowned.md` items 1 to 4, 6, 7, 8's
+    `artifact-findings-send` and 11): the agent hook, after-the-merge hooks on a track board, the approval of the code's
+    cases, the reviewer's own fix and the bring-up in the closing walk, a constitution changed between launch and resume,
+    9.J's second ticket and crash case, and the recorded authorship shapes no spec plays. Each needs flow stages in
+    `RecordedGitAnswers.integration.spec.ts`. Owner: a follow-up of forge's end to end.
+15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
+    gate G1.
+16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,
+    `agent-progress.ts`, `cli/testing/CliProcess.ts`, `setup.sh`, `setup.ts`, `src/shared/ToolRuntimeUtil.ts`;
+    `bun run check` lists them as not finished, and verify does not fail on it. Owner: the next install recording.
+17. **`0C-frozen-table-plan.md` section 7** does not list the amendment entry `variant name` (`lines/9-N-unowned.md`
+    item 9). Owner: whoever next edits the frozen route table.
+
+### Gaia
+
+18. **The profile log's follower**, read by no screen (`lines/9-D-unowned.md` item 2): `ProfileLogFollowerContext.ts`, its
+    provider, the hand-over through `BoardTabViews.tsx` and `BoardServices`, `ProfileStreamClient`, the specs' stand-ins
+    and Gaia's profile stream route. Remove the chain in one change. Owner: a follow-up of Gaia.
+19. **One rule for the name of the hook point after the spec** (`lines/9-M-unowned.md` item 1, review 9.M-C4):
+    `TicketHooksModel.titleOf` repeats `HookPointNameUtil.hookPointNameOf`'s single-ticket rule; widen
+    `hookPointNameOf`'s second parameter to `BoardPipelinePhasesDocument | null`. Owner: whoever next changes
+    `page/board/utils/`.
+20. **The artifact frame's navigation gap**: a navigation made while the artifact is being written is not caught, as the
+    security review in `apps/gaia/docs/architecture.md` documents. Owner: a follow-up of Gaia's security review.
+21. **No command opens a folder in Finder**, so "Show the ticket's folder" reveals the path only (`stage-2-leftovers.md`
+    item 10, 9.M). Owner: a follow-up of Gaia.
+22. **A right-pointing chevron icon** and **a key shortcut on `Button`** (`aria-keyshortcuts` for "Help",
+    `lines/9-D-unowned.md` item 1): both listed as deviations in `pipeline.md`. Owner: the design system's next owner.
+23. **Screens not compared again side by side**: the fleet's other screens, the editor and the questions panel rest on the
+    earlier after-shots and the visual specs' word checks (9.M). Owner: the next by-eye pass.
+24. **The research documents** name the removed `PipelineUtil.contentHashOf` (`lines/9-A-unowned.md` item 4). Owner:
+    whoever next edits the research.
+25. **The docs' figures** that still draw a group and release ticket or the status `pending` (`lines/9-B-unowned.md`
+    items 2 and 3). Owner: whoever next renders the docs' figures.
+
+### Argued deviations, no work
+
+- The board's header differs from the ticket artboards' one-line head (9.M), and on PV8 at 1440 px the open help panel
+  covers the bar's Help button (9.P); both fall under the deviations listed in `apps/gaia/docs/design/pipeline.md`.
+- `context-pipeline.md` decision 58 words edit mode's tag "Editing a copy of version N" where the screens draw
+  "Draft · from version N" (`lines/9-F-unowned.md` item 2); `pipeline.md` notes it. Owner: whoever next edits section 2.
+
+## What is left for User
+
+None of it is done:
+
+- merging the run's branch `claude/forge-context-pipeline-eb2941` into `main` (still at `feb77846d`);
+- pushing;
+- removing the merged package worktrees (`.claude/worktrees/<stage>-<letter>`) and their branches, with `design-ahead`
+  and the `cut-<stage>` branches.
