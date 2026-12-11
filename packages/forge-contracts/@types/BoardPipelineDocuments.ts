@@ -6,8 +6,7 @@ import type {
   AgentEffort,
   AgentModel,
   GatePhase,
-  JobState,
-  PipelineAgentRole,
+  JobState
 } from '../constants/BoardVocabulary.ts';
 import type { AgentToolDocument, PipelineAgentDocument }            from './BoardAgentDocuments.ts';
 import type { ForgeRefusalDocument }                                from './ForgeRefusalDocument.ts';
@@ -18,11 +17,6 @@ export interface AgentPairDocument {
   readonly model:  AgentModel;
   readonly effort: AgentEffort;
 }
-
-export type InstructionEntryDocument =
-  | { readonly kind: 'constitution' }
-  | { readonly kind: 'default-brief'; readonly role: PipelineAgentRole }
-  | { readonly kind: 'file'; readonly path: string };
 
 /**
  * A human gate: `tickets` is the ticket review before an agent can pick a ticket up; `merge` the user's accept before the Airlock; `spec`
@@ -313,13 +307,6 @@ export interface BoardGateProfileRunDocument {
   readonly elapsedMilliseconds: number | null;
   /** `null` while the gate reported nothing of its cache. */
   readonly cacheReport:         GateCacheReport | null;
-}
-
-/** What the newest run of a gate in a phase reported of its cache, a job's gate run or a profile run, whichever ended last. */
-export interface BoardGateCacheMarkDocument {
-  readonly gateName:    string;
-  readonly phase:       GatePhase;
-  readonly cacheReport: GateCacheReport;
 }
 
 /**

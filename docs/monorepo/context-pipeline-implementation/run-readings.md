@@ -4387,6 +4387,25 @@ here: the package, the question, the options, the reading built, and why.
   `AppliedPipelineUtil.gatesOfPhase` through `GateRun.runPipeline`, whose request this change leaves as it is. The `gate`
   command's answer keeps its gates without ids, so no contract changes.
 
+### L-D
+
+- **Which of the board's limits are the old lists (L-D, items 11 and 12).** Options: remove every default of `limits`; remove only
+  the retired pipeline file's figures. Built: the latter, `defaultInstructionsOfRole`, `defaultDocumentsOfRole` and
+  `fixedDocumentsOfRole` with `InstructionEntryDocument`, `DocumentReadingRule` and the standing `out-of-date`; `defaultAgentPairOfRole`,
+  `defaultApprovals` and `defaultTicketWritingRoute` stay. Why: forge still applies the three that stay where no version is applied
+  (`LaunchSettings`, `AppliedPipelineUtil`) and the merge queue reads `defaultApprovals`; the three removed name nothing forge reads.
+- **The shape of a recorded commit on the board document (L-D, item 3).** Options: the code change's `CommitMakerDocument`; every
+  `commit-recorded` entry as the record holds it. Built: the latter, `recordedCommits` on every ticket, each entry's moment, maker with
+  its round and job, commit, what returned the work and time, a person's run naming its approval, a move by hand its move; no run
+  identity, which is forge's own key. Empty for a record that cannot be used. Why: the item asks for the entries where Gaia draws a
+  ticket's runs, and a round's start and end are what a run's drawing needs; the code change's maker answers a different question,
+  who made a commit of the branch.
+- **Gaia and the recorded commits (L-D, item 3).** Options: map them into Gaia's model and the page now; pass them over. Built: the
+  server's shape names `recordedCommits` as passed over. Why: no screen draws them yet, and 9.P removed the page's unread facts for the
+  same reason; the screen that draws them adds the mapping with its page contract.
+- **The unversioned forge of `hephaestus-fetch-versions` (L-D).** The recording was retaken from a detached worktree at `9dd3ee295`,
+  the last commit before forge served `/api/versions` (install version 28), since an earlier one's `init` takes no `--json`.
+
 ### L-F
 
 - **The profile stream's removal and Gaia's version (L-F, item 18).** Options: keep `forgeProfileStream` in the compatibility registry

@@ -1,8 +1,6 @@
 /** The board's pipeline facts mapped into the contract's board document: the board settings, the open setup record and the gates' runs. */
 import type {
-  AgentPairDocument,
   ApplyRequestDocument,
-  BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
@@ -23,7 +21,6 @@ import type { BoardSettingsRecord, PipelineBilling } from '../../../domain/track
 import type {
   ApplyRefusalFacts,
   ApplyStateFacts,
-  GateCacheMarkFacts,
   GateProfileRunFacts,
   PipelineSetupFacts,
   PipelineSetupSummary,
@@ -37,7 +34,6 @@ import type {
   SetupContinueHold,
   SetupQuestion
 } from '../../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { AgentPair }        from '../../../domain/tracker-model/@types/Ticket.ts';
 import type { ToolFacts }        from '../../../shared/@types/AgentFacts.ts';
 import { OperationRefusal }      from '../../../shared/OperationRefusal.ts';
 import { RefusalDocumentUtil }   from '../../utils/RefusalDocumentUtil.ts';
@@ -213,10 +209,6 @@ function boardSettingsOf(settings: Readonly<BoardSettingsRecord> | null): BoardS
   return { billing: settings?.billing === undefined ? null : billingOf(settings.billing), assistantIsOn: settings?.assistant === true };
 }
 
-function agentPairOf(pair: AgentPair): AgentPairDocument {
-  return { model: pair.model, effort: pair.effort };
-}
-
 function profileRunOf(run: GateProfileRunFacts): BoardGateProfileRunDocument {
   return {
     profileRunId:        run.profileRunId,
@@ -226,14 +218,6 @@ function profileRunOf(run: GateProfileRunFacts): BoardGateProfileRunDocument {
     state:               run.state,
     elapsedMilliseconds: run.elapsedMilliseconds,
     cacheReport:         run.cacheReport,
-  };
-}
-
-function gateCacheMarkOf(mark: GateCacheMarkFacts): BoardGateCacheMarkDocument {
-  return {
-    gateName:    mark.gateName,
-    phase:       mark.phase,
-    cacheReport: mark.cacheReport,
   };
 }
 
@@ -252,7 +236,5 @@ export const BoardPipelineMappingUtil = Object.freeze({
   pipelineSetupOf,
   boardSettingsOf,
   profileRunOf,
-  gateCacheMarkOf,
   stepRunTimeOf,
-  agentPairOf,
 });

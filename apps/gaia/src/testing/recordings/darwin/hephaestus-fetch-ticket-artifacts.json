@@ -6,7 +6,7 @@
     "operatingSystem": "darwin",
     "system": "forge",
     "source": "recorded",
-    "systemVersion": "install version 59, code f3ca0db32ad3"
+    "systemVersion": "install version 59, code 0349cc1e49bb"
   },
   "answers": [
     {
@@ -115,7 +115,7 @@
         "verdict": "answered",
         "status": 200,
         "contentType": "application/json;charset=utf-8",
-        "bodyText": "{\"ticketId\":\"001\",\"branch\":\"ticket-001\",\"target\":\"master\",\"reading\":{\"verdict\":\"read\",\"fromCommit\":\"dc503c5d70669d10c1c6781c3e85ac80656d03e6\",\"toCommit\":\"b08bece2af79e45206aba0222bccf5b7bc7a6dc2\",\"commits\":[{\"commit\":\"b08bece2af79e45206aba0222bccf5b7bc7a6dc2\",\"subject\":\"Add the fitting rooms\",\"authorName\":\"Example Builder\",\"madeBy\":null}],\"files\":[{\"path\":\"fitting-rooms.ts\",\"linesAdded\":1,\"linesRemoved\":0}],\"diffText\":\"diff --git a/fitting-rooms.ts b/fitting-rooms.ts\\nnew file mode 100644\\nindex 0000000..627e8b9\\n--- /dev/null\\n+++ b/fitting-rooms.ts\\n@@ -0,0 +1 @@\\n+export const fittingRooms = 2;\\n\"}}",
+        "bodyText": "{\"ticketId\":\"001\",\"branch\":\"ticket-001\",\"target\":\"master\",\"reading\":{\"verdict\":\"read\",\"fromCommit\":\"83a7b841f4d01ee05fc464f6a06f8bb34e683f14\",\"toCommit\":\"aa2b24922f5ed0008481ef6b0d63618e86edca06\",\"commits\":[{\"commit\":\"aa2b24922f5ed0008481ef6b0d63618e86edca06\",\"subject\":\"Add the fitting rooms\",\"authorName\":\"Example Builder\",\"madeBy\":null}],\"files\":[{\"path\":\"fitting-rooms.ts\",\"linesAdded\":1,\"linesRemoved\":0}],\"diffText\":\"diff --git a/fitting-rooms.ts b/fitting-rooms.ts\\nnew file mode 100644\\nindex 0000000..627e8b9\\n--- /dev/null\\n+++ b/fitting-rooms.ts\\n@@ -0,0 +1 @@\\n+export const fittingRooms = 2;\\n\"}}",
         "bodyBytes": null
       }
     },

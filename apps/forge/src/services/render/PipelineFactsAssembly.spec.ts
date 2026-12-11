@@ -1,14 +1,13 @@
 /**
  * The pipeline facts of the board state (`docs/reference/hephaestus-api.md`, "BoardState"): the board settings, the setup facts with the
- * Apply's refusal and the version it makes, the pipeline agent's defaults, gate cache marks and step run times; no case runs git.
+ * Apply's refusal and the version it makes, the gates' profile runs and step run times; no case runs git.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Draft }                                     from '../../domain/tracker-model/@types/Draft.ts';
-import type { GatePhase }                                 from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { GateProfilesReading }                       from '../../domain/tracker-model/@types/GateProfile.ts';
-import type { GateCacheReport, GateRunCacheReports, Job } from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord, LogRecordFieldsOf }              from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Draft }                        from '../../domain/tracker-model/@types/Draft.ts';
+import type { GateProfilesReading }          from '../../domain/tracker-model/@types/GateProfile.ts';
+import type { Job }                          from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord, LogRecordFieldsOf } from '../../domain/tracker-model/@types/LogRecord.ts';
 import {
   type BoardDocumentChange,
   PIPELINE_DEFINITION_FORMAT_VERSION,
@@ -186,7 +185,6 @@ function inputOf(changes: Partial<PipelineFactsInput> = {}, example: ExampleBoar
     logRecords,
     mainLine:             'main',
     mainLineTexts:        NO_TEXTS,
-    defaultSettingsOf:    () => ({ model: 'opus', effort: 'medium' }),
     ...changes,
   };
 }
@@ -404,12 +402,7 @@ describe('the Apply\'s refusal and the version it makes', () => {
   });
 });
 
-describe('the defaults and the gates\' runs', () => {
-  test('the pipeline agent\'s default pair, as the launch resolves it, with no draft to name one', () => {
-    const facts = pipelineFactsOf(inputOf({ defaultSettingsOf: (role) => (role === 'pipelineAgent' ? { model: 'fable', effort: 'max' } : { model: 'haiku', effort: 'low' }) }));
-    expect(facts.pipelineAgentDefaults).toEqual({ model: 'fable', effort: 'max' });
-  });
-
+describe('the gates\' runs', () => {
   test('each stored profile run as its state and elapsed time; none from a file the board cannot use', () => {
     const gateProfilesReading: GateProfilesReading = {
       verdict:  'readable',
@@ -435,84 +428,6 @@ describe('the defaults and the gates\' runs', () => {
       profileRunId: 'P1', gateId: 'gate-1', gateName: 'test', phase: 'build', state: 'passed', elapsedMilliseconds: 1200, cacheReport: null
     }]);
     expect(pipelineFactsOf(inputOf({ gateProfilesReading: { verdict: 'malformed', problem: { code: 'missing', field: 'runs' } } })).profileRuns).toEqual([]);
-  });
-
-  describe('the gates\' cache marks', () => {
-    function gateRanRecordOf(phase: GatePhase, gates: GateRunCacheReports['gates']): LogRecord {
-      return {
-        kind:   'gate-ran',
-        at:     AT,
-        fields: {
-          tree: 'example-tree', outcome: 'passed', cached: false, cacheReports: { phase, gates }
-        }
-      };
-    }
-
-    function profiledRecordOf(gateName: string, phase: GatePhase): LogRecord {
-      return {
-        kind:         'gate-profiled',
-        at:           AT,
-        profileRunId: 'P1',
-        fields:       {
-          gateName, phase, state: 'passed', elapsedMilliseconds: 400
-        }
-      };
-    }
-
-    function profilesReadingOf(gateName: string, phase: GatePhase, cacheReport: GateCacheReport | null): GateProfilesReading {
-      return {
-        verdict:  'readable',
-        profiles: {
-          formatVersion: 2,
-          nextRunNumber: 2,
-          runs:          [{
-            profileRunId:        'P1',
-            gateId:              'gate-1',
-            fromDraft:           false,
-            phase,
-            gate:                { name: gateName, run: 'bun run verify' },
-            gateHash:            'h',
-            prepare:             [],
-            state:               'passed',
-            stopRequested:       false,
-            elapsedMilliseconds: 400,
-            ...(cacheReport === null ? {} : { cacheReport }),
-          }],
-          extra: [],
-        },
-      };
-    }
-
-    test('mark each gate whose newest job run reported a hit, a partial or a miss in its phase, and no gate that reported nothing', () => {
-      const logRecords = [
-        gateRanRecordOf('build', [{ gateName: 'verify', cacheReport: 'miss' }, { gateName: 'lint', cacheReport: 'hit' }]),
-        gateRanRecordOf('build', [{ gateName: 'verify', cacheReport: 'hit' }, { gateName: 'lint', cacheReport: null }]),
-        gateRanRecordOf('merge', [{ gateName: 'audit', cacheReport: 'partial' }]),
-      ];
-
-      expect(pipelineFactsOf(inputOf({ logRecords })).gateCacheMarks).toEqual([
-        { gateName: 'verify', phase: 'build', cacheReport: 'hit' },
-        { gateName: 'audit', phase: 'merge', cacheReport: 'partial' },
-      ]);
-    });
-
-    test('take the run that ended last, a profile run or a job\'s, and keep a profile\'s mark the log does not name', () => {
-      const gateProfilesReading = profilesReadingOf('verify', 'build', 'partial');
-      const jobRun = gateRanRecordOf('build', [{ gateName: 'verify', cacheReport: 'hit' }]);
-      const profiled = profiledRecordOf('verify', 'build');
-      const marksOf = (logRecords: LogRecord[]) => pipelineFactsOf(inputOf({ logRecords, gateProfilesReading })).gateCacheMarks;
-
-      expect([marksOf([]), marksOf([profiled, jobRun]), marksOf([jobRun, profiled])]).toEqual([
-        [{ gateName: 'verify', phase: 'build', cacheReport: 'partial' }],
-        [{ gateName: 'verify', phase: 'build', cacheReport: 'hit' }],
-        [{ gateName: 'verify', phase: 'build', cacheReport: 'partial' }],
-      ]);
-    });
-
-    test('mark nothing on a board whose gates never reported', () => {
-      const unreported: LogRecord = { kind: 'gate-ran', at: AT, fields: { tree: 'example-tree', outcome: 'passed', cached: false } };
-      expect(pipelineFactsOf(inputOf({ logRecords: [unreported], gateProfilesReading: profilesReadingOf('verify', 'build', null) })).gateCacheMarks).toEqual([]);
-    });
   });
 
   describe('the step run times', () => {

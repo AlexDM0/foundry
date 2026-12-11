@@ -93,10 +93,6 @@ export type TicketWritingRoute = (typeof TICKET_WRITING_ROUTES)[number];
 export const TICKET_DOCUMENT_KINDS = ['spec', 'plan'] as const;
 export type TicketDocumentKind = (typeof TICKET_DOCUMENT_KINDS)[number];
 
-/** Which version of a document a builder or reviewer reads: the approved head, the version a person approved, or none. */
-export const DOCUMENT_READING_RULES = ['always', 'if-person-approved', 'never'] as const;
-export type DocumentReadingRule = (typeof DOCUMENT_READING_RULES)[number];
-
 /** Whether a document agent's edit waits for the user's Apply or applies on arrival. */
 export const PROPOSAL_MODES = ['ask-first', 'auto-apply'] as const;
 export type ProposalMode = (typeof PROPOSAL_MODES)[number];
@@ -112,8 +108,8 @@ export type DraftStage = (typeof DRAFT_STAGES)[number];
 export const DRAFT_WAITS = ['answer', 'proposal', 'approval'] as const;
 export type DraftWait = (typeof DRAFT_WAITS)[number];
 
-/** Where a document stands: `out-of-date` is a plan approved on a spec version that is no longer the spec's approved head. */
-export const DOCUMENT_STANDINGS = ['unwritten', 'drafting', 'awaiting-review', 'approved', 'changed-since-approval', 'out-of-date'] as const;
+/** Where a document stands. */
+export const DOCUMENT_STANDINGS = ['unwritten', 'drafting', 'awaiting-review', 'approved', 'changed-since-approval'] as const;
 export type DocumentStanding = (typeof DOCUMENT_STANDINGS)[number];
 
 /** A message to a document agent: `queued` until Hephaestus writes it to the session; only a queued one can be withdrawn. */

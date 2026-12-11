@@ -13,7 +13,6 @@ import type {
   BoardTicketOffersDocument,
   BoardTodayDocument
 } from 'forge-contracts/BoardReadingDocuments';
-import type { PipelineAgentRole as ServedAgentRole } from 'forge-contracts/BoardVocabulary';
 
 import type { PipelineAgentRole }                                                                              from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { Task }                                                                                           from '../../../domain/tracker-model/@types/Task.ts';
@@ -44,11 +43,8 @@ export type BoardRuleLimitsDocument = Pick<BoardLimitsDocument,
   | 'reworkRoundThresholdLines'
   | 'defaultTicketPriority'
   | 'firstRepeatReviewRound'
-  | 'defaultInstructionsOfRole'
   | 'reReviewThresholdStepLines'
   | 'defaultAgentPairOfRole'
-  | 'defaultDocumentsOfRole'
-  | 'fixedDocumentsOfRole'
   | 'defaultApprovals'
   | 'defaultTicketWritingRoute'>;
 
@@ -133,27 +129,6 @@ function jobStopHoldsOf(jobId: string): BoardJobStopHoldsDocument {
   return { stop: jobStopHoldOf('stop', jobId), windDown: jobStopHoldOf('wind-down', jobId) };
 }
 
-/**
- * The instruction lists and reading rules of the retired pipeline file, which the contract's limits still carry: no version holds them and
- * forge reads none of them, so they are served as the figures they always were.
- */
-function defaultInstructionsOfRoleOf(): BoardLimitsDocument['defaultInstructionsOfRole'] {
-  const constitutionAnd = (...roles: readonly ServedAgentRole[]): Array<BoardLimitsDocument['defaultInstructionsOfRole'][ServedAgentRole][number]> => [
-    { kind: 'constitution' }, ...roles.map((role) => ({ kind: 'default-brief' as const, role })),
-  ];
-  return {
-    productOwner:       [{ kind: 'default-brief', role: 'productOwner' }],
-    specAgent:          constitutionAnd('specAgent'),
-    planAgent:          constitutionAnd('planAgent'),
-    builder:            constitutionAnd('builder'),
-    reviewer:           constitutionAnd('reviewer'),
-    reReviewer:         constitutionAnd('reviewer', 'reReviewer'),
-    conflictReReviewer: constitutionAnd('reviewer', 'conflictReReviewer'),
-    pipelineAgent:      constitutionAnd('pipelineAgent'),
-    assistant:          [{ kind: 'default-brief', role: 'assistant' }],
-  };
-}
-
 function defaultAgentPairOfRoleOf(): BoardLimitsDocument['defaultAgentPairOfRole'] {
   const pairOf = (role: PipelineAgentRole) => ({ model: DEFAULT_AGENT_PAIR_OF_ROLE[role].model, effort: DEFAULT_AGENT_PAIR_OF_ROLE[role].effort });
   return {
@@ -167,14 +142,6 @@ function defaultAgentPairOfRoleOf(): BoardLimitsDocument['defaultAgentPairOfRole
     pipelineAgent:      pairOf('pipelineAgent'),
     assistant:          pairOf('assistant'),
   };
-}
-
-function defaultDocumentsOfRoleOf(): BoardLimitsDocument['defaultDocumentsOfRole'] {
-  return { builder: { spec: 'always', plan: 'always' }, reviewer: { spec: 'always', plan: 'always' } };
-}
-
-function fixedDocumentsOfRoleOf(): BoardLimitsDocument['fixedDocumentsOfRole'] {
-  return { builder: [], reviewer: ['spec'] };
 }
 
 function defaultApprovalsOf(): BoardLimitsDocument['defaultApprovals'] {
@@ -198,11 +165,8 @@ function ruleLimitsOf(): BoardRuleLimitsDocument {
     reworkRoundThresholdLines:  DISPATCH_PROTOCOL.REWORK_ROUND_THRESHOLD_LINES,
     defaultTicketPriority:      DEFAULT_TICKET_PRIORITY,
     firstRepeatReviewRound:     FIRST_REPEAT_REVIEW_ROUND,
-    defaultInstructionsOfRole:  defaultInstructionsOfRoleOf(),
     reReviewThresholdStepLines: RE_REVIEW_THRESHOLD_STEP_LINES,
     defaultAgentPairOfRole:     defaultAgentPairOfRoleOf(),
-    defaultDocumentsOfRole:     defaultDocumentsOfRoleOf(),
-    fixedDocumentsOfRole:       fixedDocumentsOfRoleOf(),
     defaultApprovals:           defaultApprovalsOf(),
     defaultTicketWritingRoute:  DEFAULT_TICKET_WRITING_ROUTE,
   };

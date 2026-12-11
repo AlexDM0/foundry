@@ -358,8 +358,6 @@ export interface BoardPipelineDraftRefusalPlace {
   readonly field: string | null;
 }
 
-export type BoardDraftChangeAuthor = 'user' | 'pipeline-agent';
-
 export type BoardPipelineDraftPurpose = 'edit' | 'setup';
 
 /** A board artifact the draft may change: the constitution, a step's copy of the forge's default instructions, or an agent hook's own. */
@@ -581,8 +579,6 @@ export type BoardPipelineDraftEdit =
   | { readonly kind: 'copy-instructions'; readonly agentStep: BoardCopyableAgentStep }
   /** "Back to forge's default": the draft holds the step's copy no longer. */
   | { readonly kind: 'return-instructions-to-default'; readonly agentStep: BoardCopyableAgentStep };
-
-export type BoardPipelineDraftEditKind = BoardPipelineDraftEdit['kind'];
 
 /** The commands of the one draft and its versions, each under the forge's own kind name. */
 export type BoardPipelineRecordCommand =

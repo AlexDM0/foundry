@@ -185,17 +185,6 @@ describe('BoardReadingMappingUtil.ruleLimitsOf', () => {
     expect(limits.concurrency).toEqual({ lowest: 1, ceiling: CONCURRENCY_LIMIT_CEILING_AGENTS, default: DEFAULT_CONCURRENCY_LIMIT_AGENTS });
     expect([limits.workerModel, limits.workerEffort, limits.reworkRoundThresholdLines]).toEqual([WORKER_MODEL, WORKER_EFFORT, DISPATCH_PROTOCOL.REWORK_ROUND_THRESHOLD_LINES]);
     expect([limits.defaultTicketPriority, limits.firstRepeatReviewRound, limits.reReviewThresholdStepLines]).toEqual(['normal', 2, RE_REVIEW_THRESHOLD_STEP_LINES]);
-    expect(limits.defaultInstructionsOfRole).toEqual({
-      productOwner:       [{ kind: 'default-brief', role: 'productOwner' }],
-      specAgent:          [{ kind: 'constitution' }, { kind: 'default-brief', role: 'specAgent' }],
-      planAgent:          [{ kind: 'constitution' }, { kind: 'default-brief', role: 'planAgent' }],
-      builder:            [{ kind: 'constitution' }, { kind: 'default-brief', role: 'builder' }],
-      reviewer:           [{ kind: 'constitution' }, { kind: 'default-brief', role: 'reviewer' }],
-      reReviewer:         [{ kind: 'constitution' }, { kind: 'default-brief', role: 'reviewer' }, { kind: 'default-brief', role: 'reReviewer' }],
-      conflictReReviewer: [{ kind: 'constitution' }, { kind: 'default-brief', role: 'reviewer' }, { kind: 'default-brief', role: 'conflictReReviewer' }],
-      pipelineAgent:      [{ kind: 'constitution' }, { kind: 'default-brief', role: 'pipelineAgent' }],
-      assistant:          [{ kind: 'default-brief', role: 'assistant' }],
-    });
   });
 
   test('serves each role\'s default model and effort as the launch takes them, the document agents\' own beside the worker pair', () => {
@@ -206,10 +195,9 @@ describe('BoardReadingMappingUtil.ruleLimitsOf', () => {
     expect(limits.defaultAgentPairOfRole.builder).toEqual({ model: WORKER_MODEL, effort: WORKER_EFFORT });
   });
 
-  test('serves the pipeline\'s defaults: the documents each reading role reads, the reviewer\'s fixed spec, the approvals and the route', () => {
+  test('serves the pipeline\'s defaults, the approvals and the route, and none of the retired pipeline file\'s instruction lists or reading rules', () => {
     const limits = BoardReadingMappingUtil.ruleLimitsOf();
-    expect(limits.defaultDocumentsOfRole).toEqual({ builder: { spec: 'always', plan: 'always' }, reviewer: { spec: 'always', plan: 'always' } });
-    expect(limits.fixedDocumentsOfRole).toEqual({ builder: [], reviewer: ['spec'] });
+    expect(['defaultInstructionsOfRole', 'defaultDocumentsOfRole', 'fixedDocumentsOfRole'].filter((key) => key in limits)).toEqual([]);
     expect(limits.defaultApprovals).toEqual(DEFAULT_APPROVALS);
     expect(limits.defaultTicketWritingRoute).toBe(DEFAULT_TICKET_WRITING_ROUTE);
   });

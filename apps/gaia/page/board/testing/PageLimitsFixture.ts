@@ -28,17 +28,6 @@ export const EXAMPLE_BOARD_LIMITS: BoardLimitsDocument = {
   reworkRoundThresholdLines:  40,
   defaultTicketPriority:      'normal',
   firstRepeatReviewRound:     2,
-  defaultInstructionsOfRole:  {
-    productOwner:       [{ kind: 'default-brief', role: 'productOwner' }],
-    specAgent:          [{ kind: 'constitution' }, { kind: 'default-brief', role: 'specAgent' }],
-    planAgent:          [{ kind: 'constitution' }, { kind: 'default-brief', role: 'planAgent' }],
-    builder:            [{ kind: 'constitution' }, { kind: 'default-brief', role: 'builder' }],
-    reviewer:           [{ kind: 'constitution' }, { kind: 'default-brief', role: 'reviewer' }],
-    reReviewer:         [{ kind: 'constitution' }, { kind: 'default-brief', role: 'reReviewer' }],
-    conflictReReviewer: [{ kind: 'constitution' }, { kind: 'default-brief', role: 'conflictReReviewer' }],
-    pipelineAgent:      [{ kind: 'default-brief', role: 'pipelineAgent' }],
-    assistant:          [{ kind: 'default-brief', role: 'assistant' }],
-  },
   reReviewThresholdStepLines: 10,
   defaultAgentPairOfRole:     {
     productOwner:       { model: 'opus', effort: 'high' },
@@ -51,12 +40,7 @@ export const EXAMPLE_BOARD_LIMITS: BoardLimitsDocument = {
     pipelineAgent:      { model: 'opus', effort: 'high' },
     assistant:          { model: 'sonnet', effort: 'medium' },
   },
-  defaultDocumentsOfRole: {
-    builder:  { spec: 'always', plan: 'always' },
-    reviewer: { spec: 'always', plan: 'if-person-approved' },
-  },
-  fixedDocumentsOfRole: { builder: [], reviewer: ['spec'] },
-  defaultApprovals:     {
+  defaultApprovals: {
     tickets: true, merge: false, spec: true, plan: true
   },
   defaultTicketWritingRoute: 'one-ticket',

@@ -496,14 +496,14 @@ describe('the documents', () => {
       status:    'committed',
       documents: {
         spec:      { standing: 'approved', headNumber: 6, approvedNumber: 6 },
-        plan:      { standing: 'out-of-date', headNumber: 3, approvedNumber: 3 },
+        plan:      { standing: 'changed-since-approval', headNumber: 3, approvedNumber: 2 },
         buildHeld: true,
       },
     });
     const { documents } = overviewOf(exampleDetailBoard({ tickets: [ticket] }), '004');
     expect(documents?.rows.map((row) => [row.title, row.standingText, row.route.item])).toEqual([
       ['Spec', 'Approved v6', 'ticket/004/spec'],
-      ['Plan', 'Out of date: the spec changed · v3', 'ticket/004/plan'],
+      ['Plan', 'Changed since its approval · v3', 'ticket/004/plan'],
     ]);
     expect(documents?.buildHeldText).toBe('The build waits until the spec and plan are in order.');
   });

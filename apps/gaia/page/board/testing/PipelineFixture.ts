@@ -309,11 +309,6 @@ function pipelineBoardState(pipelineChanges: Partial<BoardPipelineFactsDocument>
         reReviewer:         WORKER_SETTINGS,
         conflictReReviewer: WORKER_SETTINGS,
       },
-      defaultInstructionsOfRole: {
-        ...base.limits.defaultInstructionsOfRole,
-        reReviewer:         [{ kind: 'constitution' }, { kind: 'default-brief', role: 'reviewer' }, { kind: 'default-brief', role: 'reReviewer' }],
-        conflictReReviewer: [{ kind: 'constitution' }, { kind: 'default-brief', role: 'reviewer' }, { kind: 'default-brief', role: 'conflictReReviewer' }],
-      },
     },
     concurrency: { limit: 2, agentsInFlight: 0 },
     page:        { ...base.page, tickets, facts: { ...base.page.facts, tickets: tickets.map(examplePageTicketFacts) } },

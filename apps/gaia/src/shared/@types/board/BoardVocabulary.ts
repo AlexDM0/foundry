@@ -255,11 +255,9 @@ export type BoardTicketWritingRoute = 'one-ticket' | 'spec-then-plan';
 /** In pipeline order: where two documents disagree, the later one wins. */
 export type BoardTicketDocumentKind = 'spec' | 'plan';
 
-export type BoardDocumentReadingRule = 'always' | 'if-person-approved' | 'never';
-
 export type BoardProposalMode = 'ask-first' | 'auto-apply';
 
-export type BoardDocumentStanding = 'unwritten' | 'drafting' | 'awaiting-review' | 'approved' | 'changed-since-approval' | 'out-of-date';
+export type BoardDocumentStanding = 'unwritten' | 'drafting' | 'awaiting-review' | 'approved' | 'changed-since-approval';
 
 /** Where a ticket being written stands: the spec-then-plan route's stages, then a ticket that waits for its review on either route. */
 export type BoardDraftStage = 'spec' | 'spec-review' | 'plan' | 'plan-review' | 'ticket-review';

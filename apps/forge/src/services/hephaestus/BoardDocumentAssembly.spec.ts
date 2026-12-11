@@ -128,6 +128,50 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(Object.hasOwn(document.mergeQueue, 'slots')).toBe(false);
   });
 
+  test('serves no gate cache mark and no pipeline agent default, which no client reads', () => {
+    expect(['gateCacheMarks', 'pipelineAgentDefaults'].filter((field) => Object.hasOwn(document, field))).toEqual([]);
+  });
+
+  test('serves each ticket\'s recorded commits from its record, and none on a ticket whose record cannot be used', () => {
+    const [recordedId, heldId] = source.state.page.tickets.map((ticket) => ticket.id);
+    const commit = 'c'.repeat(40);
+    const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      ticketRecordReadingsAsWritten: () => new Map([
+        [recordedId ?? '', {
+          verdict: 'read',
+          record:  {
+            formatVersion: 2,
+            ticketNumber:  recordedId ?? '',
+            entries:       [{
+              entry:  'commit-recorded',
+              moment: 'start',
+              madeBy: {
+                kind: 'step', rowId: 'builder', runIdentity: 'run-1', round: 1, jobId: 'J1'
+              },
+              commit,
+              returnedBy: null,
+              at:         '2026-11-19T09:30:00+01:00',
+            }],
+          },
+        }],
+        [heldId ?? '', { verdict: 'older-format', formatVersion: 1 }],
+      ]),
+    });
+    const withCommits = BoardDocumentAssembly.boardDocumentOf({ ...source, board });
+    expect(withCommits.page.tickets.map((ticket) => ticket.recordedCommits)).toEqual([
+      [{
+        moment: 'start',
+        madeBy: {
+          kind: 'step', step: 'builder', round: 1, jobId: 'J1'
+        },
+        commit,
+        returnedBy: null,
+        at:         '2026-11-19T09:30:00+01:00'
+      }],
+      [],
+    ]);
+  });
+
   test('serves each ticket\'s facts and the commands it accepts now, as the Board offers them', () => {
     const firstTicketOfferKinds = ['ticket-hold', 'ticket-park', 'ticket-network', 'ticket-priority', 'ticket-track-set', 'ticket-deliver-by-hand'] as const;
     expect(document.page.tickets.map((ticket) => [ticket.id, ticket.facts.resolvedPriority, ticket.facts.noAgentHasPickedItUp, ticket.offers])).toEqual([

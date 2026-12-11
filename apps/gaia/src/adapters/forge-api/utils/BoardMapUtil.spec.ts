@@ -246,9 +246,9 @@ describe('the board in the spec-then-plan route', () => {
     expect([decision?.document, decision?.anchor, decision?.placement]).toEqual([null, null, null]);
   });
 
-  test('reads the default instructions of the spec and plan agents as of every other role', async () => {
+  test('reads the default model and effort of the spec and plan agents as of every other role', async () => {
     const reading = new BoardStateIngestion().boardOf(RECORDED_BOOKSHOP_TRACKER_ID, await recordedSpecThenPlanBoardDocument());
-    expect(reading.board?.limits.defaultInstructionsOfRole.planAgent).toEqual([{ kind: 'constitution' }, { kind: 'default-brief', role: 'planAgent' }]);
+    expect(reading.board?.limits.defaultAgentPairOfRole.planAgent).toEqual({ model: 'opus', effort: 'high' });
   });
 });
 

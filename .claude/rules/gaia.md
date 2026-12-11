@@ -194,7 +194,7 @@ page/board/shared/ what the board's views and its shell read alike, hoisted once
 
 | Outside system | Boundary util |
 | --- | --- |
-| Other programs: `forge`, `osascript`, `clang`, `lipo`, `codesign`, `git` and forge's setup in Gaia's own clone, the relaunch shell, the browser | `apps/gaia/src/lib/process-run/ProcessRun.ts` |
+| Other programs: `forge`, `osascript`, `clang`, `lipo`, `codesign`, `git` and forge's setup in Gaia's own clone, the relaunch shell, the browser, the Finder's `open` | `apps/gaia/src/lib/process-run/ProcessRun.ts` |
 | HTTP to a Hephaestus | `apps/gaia/src/lib/forge-client/HephaestusFetch.ts` |
 | The browser's debugging pipe | `apps/gaia/src/features/launcher/BrowserWindowWatch.ts` |
 | The file system's odd corners | `apps/gaia/src/lib/atomic-file/AtomicFile.ts` |
@@ -216,8 +216,8 @@ Verify fails on a stale stamp and on a forge recording stamped `authored`, and l
 the OS as not finished. One recording is stamped `authored`, and verify lists it as a warning: a dialog only a person
 can answer. `bun run record path-chooser` asks the person at a Mac's screen to choose a folder and cancel a file, and
 until someone has, its recording stays authored beside its spec. Every forge recording is recorded. From this
-repository's forge, at `SUPPORTED_FORGE_VERSION` (7.9): `forge-program-done` and `forge-program-refused`, each verb Gaia
-runs done and refused; `forge-registry`, the registry of five boards in the presences Gaia shows;
+repository's forge, at `SUPPORTED_FORGE_VERSION` (7.10): `forge-program-done` and `forge-program-refused`, each verb
+Gaia runs done and refused; `forge-registry`, the registry of five boards in the presences Gaia shows;
 `hephaestus-fetch-supported-forge`, the forge in each
 situation, one with no pipeline and no setup record and one at work with its setup at its research step;
 `hephaestus-fetch-ticket-documents`, a ticket's spec and plan in the spec-then-plan route read from its artifacts,
