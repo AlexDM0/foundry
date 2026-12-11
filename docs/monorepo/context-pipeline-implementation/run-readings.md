@@ -4309,3 +4309,15 @@ here: the package, the question, the options, the reading built, and why.
   "Hooks" block says where it waits.
 - **The inbox over a side panel (9.M).** The inbox's holder stood at the side panels' z-index, so an open question panel covered the
   inbox it opened beside. Built: the holder stands above them.
+- **TK1's previews (9.M).** `stage-5-leftovers.md` item 26: TK1 paints its previews folded, where the artboard shows
+  `illustration-1.html` and `notes-risks.md` open. Checked: neither preview draws in a server render, the HTML one needing the artifact
+  frame's handshake with Gaia's server and the markdown one reading the document's theme (`sandboxed-html/SandboxedHtmlFrame.tsx`, in no
+  stage 9 package's row). Built: none; TK1 paints them folded, as `TicketApprovalFixture.ts` says, and "Preview" opens each in the page.
+  Why: the painting lacks what the browser gives, not the screen; no deviation of the design.
+- **Files outside 9.M's row (9.M).** The form's read of its ticket's lists needs a board service: `page/board/Board.tsx` and
+  `page/board/@types/BoardServices.ts` give it. The by-eye pass also changed `page/board/testing/CodeApprovalFixture.ts` (the spec's
+  sign-off, as the code approval's artboard lists it), added `page/board/testing/PaintedInbox.tsx` and, for `lines/9-L-to-9-M.md` item
+  6, `page/board/utils/WaiverLabelUtil.ts`, and took `detail-panel/`'s `DetailPanel.tsx`, `DetailPanelModel.ts`, `TicketDetailModel.ts`
+  and `TicketAnswersModel.ts` beside the three the row names. No stage 9 package owns these files; each serves an item of 9.M's entry.
+- **A closed-off ticket's hook points (9.M, review).** The form read from the ticket's own lists drew an abandoned ticket's hook points,
+  where the applied version's reading shows none. Built: none for a closed-off ticket, read or not.
