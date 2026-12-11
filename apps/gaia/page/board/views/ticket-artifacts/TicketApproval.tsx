@@ -10,11 +10,16 @@ import {
   useState
 } from 'react';
 
-import { createMarkdownRenderer }            from '../../../../src/lib/markdown-render/MarkdownRenderer.ts';
-import { PAGE_CONTRACT_VERSIONS }            from '../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument }         from '../../../@types/board/BoardCommandDocument.ts';
-import type { BoardApprovalFileDocument }    from '../../../@types/board/BoardTicketDocuments.ts';
-import { Button, Tag, Text }                 from '../../../lib/design-system/DesignSystemInterface.ts';
+import { createMarkdownRenderer }         from '../../../../src/lib/markdown-render/MarkdownRenderer.ts';
+import { PAGE_CONTRACT_VERSIONS }         from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }      from '../../../@types/board/BoardCommandDocument.ts';
+import type { BoardApprovalFileDocument } from '../../../@types/board/BoardTicketDocuments.ts';
+import {
+  Button,
+  Icon,
+  Tag,
+  Text
+} from '../../../lib/design-system/DesignSystemInterface.ts';
 import type { TicketArtifactsClient }        from '../../api/TicketArtifactsClient.ts';
 import { SandboxedHtmlFrame }                from '../../sandboxed-html/SandboxedHtmlFrame.tsx';
 import { CommandButton }                     from '../../shared/commands/CommandButton.tsx';
@@ -100,7 +105,15 @@ function FileChanges({ ticketId, row, startsOpen }: { readonly ticketId: string;
   const label = `Changes since ${changes.signedDigits}${countsText === '' ? '' : `: ${countsText}`}`;
   return (
     <div className="board-approval-changes">
-      <Button label={label} emphasis="ghost" compact expanded={isOpen} onPress={() => setIsOpen(!isOpen)} />
+      <Button
+        label={countsText === '' ? `Changes since ${changes.signedDigits}` : countsText}
+        accessibleName={label}
+        emphasis="ghost"
+        compact
+        expanded={isOpen}
+        trailing={<FoldChevron isOpen={isOpen} />}
+        onPress={() => setIsOpen(!isOpen)}
+      />
       {isOpen && lineChanges !== null
         ? (
           <ul className="board-approval-change" aria-label={`Changes of ${fileName} since ${changes.signedDigits}`}>
@@ -183,13 +196,24 @@ export function FileRow({ ticketId, row, showMe }: { readonly ticketId: string; 
   );
 }
 
+function FoldChevron({ isOpen }: { readonly isOpen: boolean }) {
+  return <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} label={null} />;
+}
+
 type PatternEntryModel = Extract<ApprovalEntryModel, { kind: 'pattern' }>;
 
 function PatternFold({ ticketId, entry, showMe }: { readonly ticketId: string; readonly entry: PatternEntryModel; readonly showMe: ApprovalPageModel['showMe'] }) {
   const [isOpen, setIsOpen] = useState(true);
   return (
     <li className="board-approval-pattern">
-      <Button label={`${entry.pattern} ${entry.countText}`} emphasis="ghost" compact expanded={isOpen} onPress={() => setIsOpen(!isOpen)} />
+      <Button
+        label={`${entry.pattern} ${entry.countText}`}
+        emphasis="ghost"
+        compact
+        expanded={isOpen}
+        trailing={<FoldChevron isOpen={isOpen} />}
+        onPress={() => setIsOpen(!isOpen)}
+      />
       {isOpen
         ? (
           <ul className="board-approval-files" aria-label={entry.pattern}>

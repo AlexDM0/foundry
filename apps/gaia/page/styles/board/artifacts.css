@@ -147,7 +147,14 @@
 
 .board-approval-pattern > .board-approval-files { padding-left: 16px; border-top: 1px solid var(--line); }
 
-.board-approval-pattern { display: flex; flex-direction: column; padding-top: 4px; background: var(--wash); }
+.board-approval-pattern { display: flex; flex-direction: column; background: var(--wash); }
+
+/* The group's fold is its whole head: the pattern and its count from the rows' text column, its chevron at the row's end. */
+.board-approval-pattern > .design-system-button {
+  justify-content: flex-start; width: 100%; height: 38px; padding: 0 16px 0 46px; font: 12.5px/1 var(--font-mono); color: var(--ink-muted); border-radius: 0;
+}
+
+.board-approval-pattern > .design-system-button > .design-system-button-trailing { margin-left: auto; }
 
 /* Fill holds and a ring waits: a signed-off file's check is filled, a file to sign off a plain ring. */
 .board-approval-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-top: 2px; font-size: 12px; font-weight: 700; }
@@ -164,18 +171,24 @@
 
 .board-approval-file-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 8px; }
 
-.board-approval-changes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.board-approval-changes { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; }
 
-.board-approval-change { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+/* The counts are the fold, in the link colour, from the row's text column. */
+.board-approval-changes > .design-system-button { height: 22px; padding: 0; gap: 4px; font-weight: 600; color: var(--link); }
 
-.board-approval-change-line {
-  display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 2px 8px; font: 12.5px/19px var(--font-mono); color: var(--ink);
-  border-left: 2px solid var(--line-strong);
+.board-approval-change {
+  display: flex; flex-direction: column; align-self: stretch; max-width: 540px; margin: 0; padding: 0; overflow: hidden; list-style: none;
+  border: 1px solid var(--line); border-radius: var(--r-2);
 }
 
-.board-approval-change-line[data-sign="added"] { background: var(--pass-tint); border-left-color: var(--tone-success); }
+.board-approval-change-line {
+  display: grid; grid-template-columns: 14px 1fr; gap: 4px; padding: 3px 12px; font: 12.5px/19px var(--font-mono); color: var(--ink);
+  background: var(--wash);
+}
 
-.board-approval-change-line[data-sign="removed"] { background: var(--err-tint); border-left-color: var(--err-edge); }
+.board-approval-change-line[data-sign="added"] { background: var(--pass-tint); }
+
+.board-approval-change-line[data-sign="removed"] { background: var(--err-tint); }
 
 .board-approval-change-line del { color: var(--ink-muted); }
 
