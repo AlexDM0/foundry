@@ -3,10 +3,9 @@
  * stops it from its wait on User; each hook's runs and User's moves from the log since the wait began. Pure, so every reader of one state
  * answers the same.
  */
-import type { TicketAtHookPoint }  from '../@types/HookPoint.ts';
-import type { LogRecord }          from '../@types/LogRecord.ts';
-import type { Hook, HookId }       from '../@types/Pipeline.ts';
-import type { TicketForecastStep } from '../@types/TicketForecast.ts';
+import type { TicketAtHookPoint } from '../@types/HookPoint.ts';
+import type { LogRecord }         from '../@types/LogRecord.ts';
+import type { Hook, HookId }      from '../@types/Pipeline.ts';
 import type {
   TicketHookMoveByHand,
   TicketHookPointView,
@@ -27,17 +26,15 @@ export interface TicketHookWaitFacts {
 }
 
 export interface TicketHookPointFacts {
-  ticketId:       string;
-  state:          Readonly<TicketAtHookPoint>;
+  ticketId:   string;
+  state:      Readonly<TicketAtHookPoint>;
   /** The hooks of the list the ticket entered with, in run order. */
-  hooks:          readonly Readonly<Hook>[];
-  /** Read by no rule: each hook stands as `standings` says. */
-  forecastSteps?: readonly TicketForecastStep[];
+  hooks:      readonly Readonly<Hook>[];
   /** The ticket's wait on User at a hook; `null` while none stops it. */
-  wait:           Readonly<TicketHookWaitFacts> | null;
-  logRecords:     readonly LogRecord[];
+  wait:       Readonly<TicketHookWaitFacts> | null;
+  logRecords: readonly LogRecord[];
   /** Each hook's standing as `Board.hookRunStandingsOf` reads it; a hook it does not name is due. */
-  standings:      readonly TicketHookRunStandingFacts[];
+  standings:  readonly TicketHookRunStandingFacts[];
 }
 
 /** A hook of the wait with where the Board's moves read it to stand. */

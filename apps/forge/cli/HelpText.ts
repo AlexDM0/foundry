@@ -411,8 +411,10 @@ never carries it.
                               ticket that waits at no approval, and while a bring-up works on the
                               branch.
 
-  ticket abandon|reopen <id> [--branch <b>] [--commit <sha>]
+  ticket abandon <id> [--branch <b>] [--commit <sha>]
       [--reason <text>] [--tokens <n>] [--at <when>]
+  ticket reopen <id> [--branch <b>] [--reason <text>] [--tokens <n>]
+      [--at <when>]
                               Move a ticket and its Gantt row together, stamping both: abandon
                               from anything not already delivered or abandoned, reopen from
                               anything but a draft ticket or committed. Hephaestus makes every other
@@ -424,9 +426,9 @@ never carries it.
                               review bar, with one log line each. A move to in-progress warns on
                               standard error, and still moves it, when the ticket is held.
                               \`abandon\` requires --reason; \`reopen\` clears the stamps and returns
-                              the row to committed. --branch and --commit record where the work
-                              landed, and --tokens what it cost; --tokens on a ticket with no
-                              row (a low one never started) is refused at exit 1. --commit goes in
+                              the row to committed. --branch records where the work landed, and
+                              --tokens what it cost; --tokens on a ticket with no row (a low one
+                              never started) is refused at exit 1. An abandon's --commit goes in
                               the ticket's record; one the repository does not hold is refused at
                               exit 1 (commit-does-not-resolve).
 
@@ -456,7 +458,7 @@ never carries it.
   ticket status <id> <status>
                               The same move, naming the target status directly: committed,
                               in-progress, in-review, reviewed, delivered or abandoned. It takes
-                              the same options and is the documented way to make a move the verbs above refuse.
+                              reopen's options and is the documented way to make a move the verbs above refuse.
 
   ticket link <ticketId> <taskId> [--force]
                               Point a ticket at an existing row instead of the one it filed.

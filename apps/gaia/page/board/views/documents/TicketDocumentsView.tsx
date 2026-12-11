@@ -15,7 +15,6 @@ import {
 import { MarkdownBlocks }                                           from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardDecisionDocument }                               from '../../../@types/board/BoardDecisionDocuments.ts';
 import type { BoardDocument }                                       from '../../../@types/board/BoardDocument.ts';
-import type { BoardPipelineRecordDefinitionDocument }               from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument }                                 from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardTranscriptEntryDocument }                        from '../../../@types/board/ConversationDocument.ts';
 import type { BoardLineRangeDocument, GaiaTicketArtifactsDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
@@ -501,11 +500,6 @@ function nextWaitingRouteOf(board: BoardDocument, ticketId: string): BoardRoute 
   return next === undefined || next.ticketId === ticketId ? null : next.actionRoute;
 }
 
-function appliedDefinitionOf(board: BoardDocument): BoardPipelineRecordDefinitionDocument | null {
-  const { appliedVersion } = board.pipeline.record;
-  return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
-}
-
 function ArtifactOfTicket({
   board, services, ticketId, file, focusLine, focusQuestionId
 }: {
@@ -519,14 +513,13 @@ function ArtifactOfTicket({
   // The page is keyed by its file, so the route's file of its first render stands for its whole life, and a new object reads nothing again.
   const [routedFile] = useState(file);
   const { read, lastReading } = useEditedArtifact(services, ticketId, routedFile);
-  const definition = appliedDefinitionOf(board);
   const artifact = useMemo(() => {
     if (lastReading === null || lastReading.artifacts.listing.verdict !== 'listed') return null;
     const listed = lastReading.artifacts.listing.artifacts.find((candidate) => candidate.fileName === lastReading.fileName);
     return listed === undefined ? null : ArtifactEditorModel.editedArtifactOf({
-      ticketId, artifact: listed, markdown: lastReading.markdown, definition
+      ticketId, artifact: listed, markdown: lastReading.markdown, pipeline: lastReading.artifacts.pipeline
     });
-  }, [lastReading, ticketId, definition]);
+  }, [lastReading, ticketId]);
   const { entries } = useTranscript(artifact?.session.agentJobId ?? null, services.followTranscript);
   const ticket = board.page.tickets.find((candidate) => candidate.id === ticketId) ?? null;
   if (ticket === null) return <EmptyState text={`The board has no ticket ${ticketId}.`} />;

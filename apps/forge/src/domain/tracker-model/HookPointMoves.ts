@@ -22,7 +22,6 @@ import type {
 import type { TicketStatus }                        from './@types/Ticket.ts';
 import type { BoardRecords }                        from './BoardRecords.ts';
 import { BoardRefusal, type HookPointGuardedMove }  from './BoardRefusal.ts';
-import { AppliedPipelineUtil }                      from './utils/AppliedPipelineUtil.ts';
 import { ApprovalWaitUtil, type SignOffOfThisPass } from './utils/ApprovalWaitUtil.ts';
 import type { TicketHookPointList }                 from './utils/ArtifactStepUtil.ts';
 import { HookPointStateUtil }                       from './utils/HookPointStateUtil.ts';
@@ -334,7 +333,7 @@ export class HookPointMoves {
   }
 
   private reviewIsSetFor(ticketId: string): boolean {
-    return AppliedPipelineUtil.ticketReviewOf(this.records.appliedPipeline(), this.records.ticketRecordById(ticketId)?.frontmatter.trackMerge) !== null;
+    return this.records.reviewIsSetFor(ticketId);
   }
 
   private versionAt(ticketId: string, hookPoint: HookPointName): Readonly<PipelineVersionRecord> | null {

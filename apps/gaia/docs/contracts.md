@@ -31,7 +31,7 @@ its keys.
   form), each with the version that introduced it and the last version whose clients still need it. The logic is the `system-versions`
   package's (`system-versions/CompatibilityRegistryUtil`), which names no server. Forge's is `forge-contracts/ForgeCompatibilityRegistry`;
   Gaia's own, toward its page and launcher, is `GAIA_COMPATIBILITY_REGISTRY` (`src/shared/constants/GaiaCompatibilityRegistry.ts`). Since
-  Gaia 2.0 and forge 2.0 neither registry holds a compatibility path: only routes; Gaia's minimum is 4.21 and forge's 7.8. `bun run
+  Gaia 2.0 and forge 2.0 neither registry holds a compatibility path: only routes; Gaia's minimum is 4.21 and forge's 7.9. `bun run
   versions:raise-minimum <major.minor>`, in `apps/gaia` for Gaia's and in `packages/forge-contracts` for forge's, is the dry run of a raise
   of the minimum: it lists what becomes removable and what must stay. The raise is then the one-line change of the minimum, after which the
   registry's spec fails until each listed entry, and what it keeps, is removed or its entry corrected.
@@ -194,7 +194,8 @@ setup walks five steps, `billing`, `research`, `constitution`, `pipeline` and `a
 `leftAt` and `agentNotFound`; beside it `continueHold`, the hold of the current step's Continue that the page words, `billingKey`, the
 billing key's variable and whether it is set, and `apply`, the paths Apply commits and the storage the setup's draft names; a draft
 change's row of a board artifact (`{kind: 'artifact', artifact}`) and the draft's `artifactAgent`, the pipeline agent beside a board
-artifact; each forge's `pipeline` on the fleet document, read from its monitor alone; and the commands `pipeline-setup-start` with no
+artifact; in `gateStatistics`, after the applied version's gates, each gate of the setup's draft that the applied version lacks; each
+forge's `pipeline` on the fleet document, read from its monitor alone; and the commands `pipeline-setup-start` with no
 agent, `pipeline-setup-step` with the move `open` and `pipeline-document-agent-start`, `-message`, `-writes` and `-proposal`, relayed as
 the forge's. No route and no page contract version changes. Gaia 4.21 reads forge 7.8, drops what it retired and raises its minimum
 supported to 4.21, after the raise to 4.16 that dropped the route of a ticket's spec and plan, whose page contract `gaiaTicketDocuments`
@@ -206,6 +207,9 @@ and no setup `mode`); the board commands lose the ticket document kinds, `pipeli
 draft's edit, undo and discard and `pipeline-constitution-edit` (`gaiaBoardCommand` 6); the pipeline's record adds each prepare step's
 `prepareStepStatistics` and an Apply's reason `board-document-on-main` (`gaiaPipelineRecord` 2); and a board artifact committed outside
 a version names its commit's author and time (`gaiaBoardArtifacts` 2). No route version changes.
+
+Gaia 4.21 supports forge 7.9, whose one change is its answer to a command that changes the applied pipeline or the board settings,
+which Gaia does not read: no route, no page contract and no Gaia version changes.
 
 ## Versioned contracts
 
@@ -243,7 +247,7 @@ version, major.minor.
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 7.8: `hephaestus-fetch-supported-forge`, the forge in each situation, Example Storefront before any setup with no pipeline and no
+forge 7.9: `hephaestus-fetch-supported-forge`, the forge in each situation, Example Storefront before any setup with no pipeline and no
 record, then at work with its jobs the pipeline agent of a setup started with the agent the board offers and the subscription, at its
 research step, and the product owner of an intake User started, since a new board's Assistant is off; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
 the board document (with a draft ticket and a committed one; a pipeline applied with one gate by a first setup through its five steps,
@@ -258,7 +262,9 @@ there, an approval of the code and a bring-up refused off Approve the code, of a
 board's notice in that hold; a picture accepted and read back, refused as too large and as no picture; a product owner job's stream (its handshake
 and an empty history, since the fake agent writes no conversation) and a gate profile run's output; the first setup record at its billing
 step, started with its agent, with no billing chosen; and an intake's product owner standing not launched once the program its agent was pinned to is gone, with the
-look again and the board after it, whose program check does not run); and `hephaestus-fetch-versions`, the forge answering older (1.0), one minor ahead (5.1) and newer (6.1) through its
+look again and the board after it, whose program check does not run; and Example Checkout, a second board whose one gate forge runs alone
+and whose code User approves, its two tickets driven by the fake agent that reports past a build and a review to Approve the code, then one
+approved and delivered and the other moved past it by hand); and `hephaestus-fetch-versions`, the forge answering older (1.0), one minor ahead (5.1) and newer (6.1) through its
 test setting `FORGE_VERSIONS_ANSWER`, and a forge from before system versions, serving no `/api/versions`;
 `hephaestus-fetch-pipeline-versions`, Example Catalogue's versions, none before one is applied and three after a `gate` verb, an edit and
 Update through the API and a rollback through the API; `hephaestus-fetch-pipeline-version`, the version a `gate` verb applied with its gate

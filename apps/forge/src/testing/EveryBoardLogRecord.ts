@@ -4,12 +4,12 @@
  */
 import type { LogRecord }                                     from '../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                                         from '../domain/tracker-model/Board.ts';
-import { PipelineUtil }                                       from '../domain/tracker-model/utils/PipelineUtil.ts';
 import { TicketLineUtil }                                     from '../domain/tracker-model/utils/TicketLineUtil.ts';
 import { BOARD_CONSTITUTION_PATH }                            from '../shared/constants/BoardDocuments.ts';
 import { boardFixture, ticketFixture }                        from './BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from './ExamplePipelineAgent.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }            from './GreenQueue.ts';
+import { definitionWith, switchedDefinitionOf }               from './PipelineRecordsOfDefinition.ts';
 import { versionOfTextFixture }                               from './TicketDocumentFixtures.ts';
 
 /** The sha256 of an obviously synthetic picture: the Board stores the id as given and never reads the store. */
@@ -23,7 +23,7 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
   const draft = ticketFixture({ id: '004', status: 'draft' });
   const { board, records } = boardFixture({
     tickets:              [draft],
-    pipeline:             { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+    definition:           switchedDefinitionOf({ route: 'spec-then-plan' }),
     ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
   });
   const judges = {
@@ -63,7 +63,7 @@ function everyTicketDocumentRecordOf(at: string): LogRecord[] {
 function everyHookPointRecordOf(at: string): LogRecord[] {
   const { board, records } = boardFixture({
     tickets:        [ticketFixture({ id: '006', status: 'draft' })],
-    pipeline:       PipelineUtil.minimalPipelineOf(),
+    definition:     definitionWith(),
     hookPointHooks: { hooksAtHookPointOf: () => ['hook-1'], hooksPassedOf: () => [] },
   });
   board.submitDraftTickets(['006'], () => [], at);
@@ -206,8 +206,8 @@ const TRACK_RECORD_KINDS: readonly LogRecord['kind'][] = [
  */
 function everyTrackRecordOf(at: string): LogRecord[] {
   const { board, records } = boardFixture({
-    tickets:  [ticketFixture({ id: '010', title: 'Example track work', status: 'draft' })],
-    pipeline: PipelineUtil.minimalPipelineOf(),
+    tickets:    [ticketFixture({ id: '010', title: 'Example track work', status: 'draft' })],
+    definition: definitionWith(),
   });
   board.setTicketLine(['010'], {
     kind:     'new-track',

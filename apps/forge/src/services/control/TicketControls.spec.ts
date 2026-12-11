@@ -9,11 +9,10 @@ import { join }                     from 'node:path';
 import { afterEach, expect, test } from 'bun:test';
 import { TicketStateFile }         from '../../adapters/ticket-states/TicketStateFile.ts';
 
-import type { Pipeline }            from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Ticket }              from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TicketRecordReading } from '../../domain/tracker-model/@types/TicketRecord.ts';
 import type { Board }               from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }             from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommandOf }    from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }         from '../../shared/OperationRefusal.ts';
 import {
@@ -24,6 +23,7 @@ import {
 } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                         from '../../testing/EchoedControlContext.ts';
 import { NO_UNREADABLE_RECORDS }                          from '../../testing/FixtureRecordAllocation.ts';
+import { definitionWith, switchedDefinitionOf }           from '../../testing/PipelineRecordsOfDefinition.ts';
 import { commitResolved, revisionMissing }                from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
@@ -60,14 +60,14 @@ function filingCommand(network: readonly string[]): ControlCommandOf<'ticket-add
 
 function boardWithOneTicket(
   ticket = ticketFixture({ id: '001', status: 'committed' }),
-  pipeline: Pipeline | undefined = undefined,
+  pipeline: PipelineDefinition | undefined = undefined,
   ticketRecordReadings: ReadonlyMap<string, TicketRecordReading> = new Map(),
 ): { board: Board; change: BoardTransaction } {
   const root = createScratchDirectory('ticket-controls');
   scratchDirectories.push(root);
   const workspace = workspacePathsFor(root);
   mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
-  const { board } = boardFixture({ tickets: [ticket], ticketRecordReadings, ...(pipeline === undefined ? {} : { pipeline }) });
+  const { board } = boardFixture({ tickets: [ticket], ticketRecordReadings, ...(pipeline === undefined ? {} : { definition: pipeline }) });
   const change = {
     board, workspace, at: AT, records: createLocalRecordAllocation(workspace, board, NO_UNREADABLE_RECORDS), unreadableRecords: NO_UNREADABLE_RECORDS
   } as unknown as BoardTransaction;
@@ -106,7 +106,7 @@ test('ticket ready readies a draft whatever files its Brief names', () => {
 });
 
 /** Ticket `001` with job `J1` of `role` running on it. */
-function finderAt(pipeline: Pipeline, launch: { role: 'builder' | 'reviewer' }): { board: Board; change: BoardTransaction } {
+function finderAt(pipeline: PipelineDefinition, launch: { role: 'builder' | 'reviewer' }): { board: Board; change: BoardTransaction } {
   const status = launch.role === 'builder' ? 'in-progress' : 'in-review';
   const fixture = boardWithOneTicket(ticketFixture({ id: '001', status }), pipeline);
   fixture.board.setHephaestusState('running', AT);
@@ -130,12 +130,12 @@ function findingOf(bodyText: string): ControlCommandOf<'ticket-add'> {
 
 const DESIGN_SYSTEM_FINDING_BODY = '## Acceptance\n\nA1. The button keeps its focus ring.\n\n## Brief\nWork belongs in: `packages/design-system/Button.ts`.\n';
 
-function withTicketReviewOff(pipeline: Pipeline): Pipeline {
-  return { ...pipeline, approvals: { tickets: false } };
+function withTicketReviewOff(pipeline: PipelineDefinition): PipelineDefinition {
+  return switchedDefinitionOf({ ticketApprovalIsOn: false }, pipeline);
 }
 
 test('a worker\'s finding with ticket review off is filed committed, whatever paths its Brief names', () => {
-  const { board, change } = finderAt(withTicketReviewOff(PipelineUtil.minimalPipelineOf()), { role: 'builder' });
+  const { board, change } = finderAt(withTicketReviewOff(definitionWith()), { role: 'builder' });
   ControlService.apply(findingOf(DESIGN_SYSTEM_FINDING_BODY), change, ECHOED_CONTROL_CONTEXT);
   expect(board.ticketByReference('002')?.frontmatter.status).toBe('committed');
 });

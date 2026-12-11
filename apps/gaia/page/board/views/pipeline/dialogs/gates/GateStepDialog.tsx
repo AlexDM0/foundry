@@ -3,7 +3,7 @@
  * their typical time here, "Add a gate", what a red does, and Airlock merge's re-review after a conflict. Save sends one command of the
  * draft; a refusal of the forge stands under the part it falls at, and the dialog stays open.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import type {
   BoardGateIdDocument,
@@ -60,8 +60,8 @@ const ABOUT_THE_ORDER_OF_THE_GATES = 'The gates run in this order; each must pas
 
 const PENCIL = <Icon name="pencil" label={null} />;
 
-function FieldRefusal({ refusal }: { readonly refusal: string | undefined }) {
-  return refusal === undefined ? null : <p className="board-pipeline-delivers-refusal" role="alert">{refusal}</p>;
+function FieldRefusal({ refusal, elementId }: { readonly refusal: string | undefined; readonly elementId?: string }) {
+  return refusal === undefined ? null : <p id={elementId} className="board-pipeline-delivers-refusal" role="alert">{refusal}</p>;
 }
 
 interface PlacedGateProps {
@@ -93,6 +93,7 @@ export function GateStepDialog({
   const [menuIsOpen, setMenuIsOpen] = useState(menuIsOpenAtMount);
   const [forgeRefusal, setForgeRefusal] = useState<GateStepFieldRefusal | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const nameRefusalId = useId();
   const refusalAt = (field: GateStepField): string | undefined => (forgeRefusal?.field === field ? forgeRefusal.text : undefined);
   const change = (field: GateStepField, changed: Partial<GateStepReconciliation['form']>): void => {
     setReconciled((before) => ({ ...before, form: { ...before.form, ...changed } }));
@@ -102,6 +103,7 @@ export function GateStepDialog({
   const offered = GateStepDialogModel.offeredGatesOf(form, definition);
   const reReviewOffLine = GateStepDialogModel.reReviewOffLineOf(definition);
   const reason = isSending ? 'Saving' : GateStepDialogModel.primaryReasonOf(form, forgeRefusal);
+  const nameRefusal = form.name.trim() === '' ? 'A name is needed.' : refusalAt('name');
   const save = (): void => {
     if (reason !== undefined) return;
     setIsSending(true);
@@ -126,8 +128,13 @@ export function GateStepDialog({
           <span className="board-pipeline-network-switch-label">{shape.switchName}</span>
         </span>
         <FieldRefusal refusal={refusalAt('switch')} />
-        <TextField label="Name" value={form.name} onChange={(name) => change('name', { name })} />
-        <FieldRefusal refusal={form.name.trim() === '' ? 'A name is needed.' : refusalAt('name')} />
+        <TextField
+          label="Name"
+          value={form.name}
+          onChange={(name) => change('name', { name })}
+          {...(nameRefusal === undefined ? {} : { invalid: true, describedBy: nameRefusalId })}
+        />
+        <FieldRefusal refusal={nameRefusal} elementId={nameRefusalId} />
         <div className="board-pipeline-hook-dialog-field">
           <span className="board-pipeline-delivers-label">Work done by</span>
           <Text>Hephaestus</Text>
@@ -136,7 +143,7 @@ export function GateStepDialog({
           <span className="board-pipeline-delivers-head">
             <span className="board-pipeline-delivers-label">Gates</span>
             <Toggletip label="About the order of the gates">{ABOUT_THE_ORDER_OF_THE_GATES}</Toggletip>
-            <Text typeRole="small" muted>Typical time, last 30 runs</Text>
+            <Text typeRole="small" muted>{`Typical time, last ${String(figureSources.statistics.runsCountedAtMost)} runs`}</Text>
           </span>
           {shape.gatesNote === null ? null : <Text typeRole="small" muted>{shape.gatesNote}</Text>}
           {rows.length === 0
@@ -163,6 +170,7 @@ export function GateStepDialog({
             label="Add a gate"
             trigger="outlined"
             align="start"
+            overlays
             isOpen={menuIsOpen}
             onOpenChange={setMenuIsOpen}
             triggerContent={(
@@ -201,7 +209,7 @@ export function GateStepDialog({
           ? (
             <div className="board-pipeline-hook-dialog-field">
               <span className="board-pipeline-delivers-label">Re-review after a conflict</span>
-              <span className="board-pipeline-approval-threshold">
+              <span className="board-pipeline-stepper-line">
                 <Text>when the conflict fix is over</Text>
                 <NumberStepper
                   accessibleName="Re-review after a conflict, in lines"

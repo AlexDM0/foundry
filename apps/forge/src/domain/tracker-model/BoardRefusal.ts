@@ -144,10 +144,6 @@ export type BoardRefusalDetail =
   | { reason: 'unknown-gate-phase'; phase: string; phases: readonly GatePhase[] }
   | { reason: 'phase-order-not-a-reorder'; phase: GatePhase; names: readonly string[]; phaseGateNames: readonly string[] }
   | { reason: 'approval-without-pipeline'; approval: string }
-  | { reason: 'assistant-without-pipeline' }
-  | { reason: 'agent-without-pipeline' }
-  | { reason: 'tools-without-pipeline' }
-  | { reason: 'reach-without-pipeline' }
   | { reason: 'setup-in-progress'; setupId: string }
   | { reason: 'no-setup-open'; setupId: string }
   | { reason: 'pipeline-setup-unreadable'; problem: PipelineSetupProblem }
@@ -159,7 +155,6 @@ export type BoardRefusalDetail =
   | { reason: 'setup-step-needs-recheck'; setupId: string; steps: readonly PipelineSetupStep[] }
   | { reason: 'setup-snapshot-touched'; setupId: string }
   | { reason: 'pipeline-moved'; setupId: string; appliedVersionNumber: number }
-  | { reason: 'constitution-moved'; setupId: string; baseBlob: string | null; mainBlob: string | null }
   /** A board document Apply would write that main holds as another file than the setup's draft started from, or no longer holds. */
   | { reason: 'board-document-on-main'; setupId: string; document: BoardDocument; baseBlob: string | null; mainBlob: string | null }
   | { reason: 'billing-cap-not-positive'; maxBudgetUsd: number }

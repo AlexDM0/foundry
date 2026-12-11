@@ -8,29 +8,30 @@ import { describe, expect, test } from 'bun:test';
 import { boardFixture, epicFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { approveTheCodeOf }                         from '../../testing/CodeApprovalQueue.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }  from '../../testing/GreenQueue.ts';
-import type { JobLaunch }                           from './@types/Job.ts';
-import type { Pipeline }                            from './@types/Pipeline.ts';
-import type { Ticket, TicketStatus }                from './@types/Ticket.ts';
-import type { TicketForecast }                      from './@types/TicketForecast.ts';
-import type { MergeTargetOf }                       from './AirlockClaims.ts';
-import type { Board }                               from './Board.ts';
-import { TicketLineUtil }                           from './utils/TicketLineUtil.ts';
+import {
+  definitionWithGates,
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  switchedDefinitionOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
+import type { JobLaunch }            from './@types/Job.ts';
+import type { PipelineDefinition }   from './@types/Pipeline.ts';
+import type { Ticket, TicketStatus } from './@types/Ticket.ts';
+import type { TicketForecast }       from './@types/TicketForecast.ts';
+import type { MergeTargetOf }        from './AirlockClaims.ts';
+import type { Board }                from './Board.ts';
+import { TicketLineUtil }            from './utils/TicketLineUtil.ts';
 
 const AT = '2026-11-10T10:00:00+01:00';
 
 const targetOf: MergeTargetOf = (line) => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' });
 
-const PIPELINE_WITH_REVIEW: Pipeline = {
-  version: 5,
-  prepare: [],
-  gates:   [{ name: 'typecheck', run: 'bun run typecheck' }, { name: 'test', run: 'bun test' }],
-  phases:  { build: ['typecheck', 'test'], review: ['typecheck', 'test'], merge: ['typecheck', 'test'] },
-  review:  { name: 'Review' },
-};
+const PIPELINE_WITH_REVIEW: PipelineDefinition = switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWithGatesInEveryPhase([
+  exampleGateOf('gate-1', 'typecheck', 'bun run typecheck'),
+  exampleGateOf('gate-2', 'test', 'bun test'),
+]));
 
-const PIPELINE_WITHOUT_REVIEW: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: ['test'], merge: ['test'] }
-};
+const PIPELINE_WITHOUT_REVIEW: PipelineDefinition = definitionWithGatesInEveryPhase([exampleGateOf('gate-1', 'test', 'bun test')]);
 
 function launchOf(kind: 'build' | 'review', ticketId: string, attempt: number): JobLaunch {
   return {
@@ -38,8 +39,8 @@ function launchOf(kind: 'build' | 'review', ticketId: string, attempt: number): 
   };
 }
 
-function boardOf(tickets: Ticket[], pipeline: Pipeline | null = PIPELINE_WITH_REVIEW): Board {
-  return boardFixture({ tickets, epics: [epicFixture({ key: 'account', track: { kind: 'normal' } })], ...(pipeline === null ? {} : { pipeline }) }).board;
+function boardOf(tickets: Ticket[], pipeline: PipelineDefinition | null = PIPELINE_WITH_REVIEW): Board {
+  return boardFixture({ tickets, epics: [epicFixture({ key: 'account', track: { kind: 'normal' } })], ...(pipeline === null ? {} : { definition: pipeline }) }).board;
 }
 
 function forecastOf(board: Board, ticketId: string, rule: MergeTargetOf | null = targetOf): TicketForecast | undefined {
@@ -76,11 +77,10 @@ describe('the steps of a ticket nothing runs on', () => {
   });
 
   test('Customs and its gates name the build phase\'s gates in that phase\'s run order, never a gate only another phase runs', () => {
-    const pipeline: Pipeline = {
-      ...PIPELINE_WITH_REVIEW,
-      gates:  [...PIPELINE_WITH_REVIEW.gates, { name: 'audit', run: 'bun run audit' }],
-      phases: { build: ['test', 'typecheck'], review: ['typecheck', 'test', 'audit'], merge: ['audit'] },
-    };
+    const pipeline = switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWithGates(
+      [...PIPELINE_WITH_REVIEW.gates, exampleGateOf('gate-3', 'audit', 'bun run audit')],
+      { build: ['gate-2', 'gate-1'], review: ['gate-1', 'gate-2', 'gate-3'], merge: ['gate-3'] },
+    ));
     const board = boardOf([ticketFixture({ id: '001', status: 'committed' })], pipeline);
     expect(forecastOf(board, '001')?.steps[1]).toEqual({ kind: 'customs-and-gates', gateNames: ['test', 'typecheck'], jobId: null });
   });

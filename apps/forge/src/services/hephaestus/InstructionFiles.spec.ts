@@ -26,7 +26,6 @@ import type { PipelineDraftRecord }                                             
 import type { PipelineSetup }                                                         from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { DEFAULT_DELIVERS_OF_STEP }                                                   from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { InstructionNamesUtil }                                                       from '../../domain/tracker-model/utils/InstructionNamesUtil.ts';
-import { PipelineUtil }                                                               from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { resourceFilePathOf }                                                         from '../../shared/ResourceFilePath.ts';
 import { BOARD_CONSTITUTION_PATH, boardCopyPathOf, INSTRUCTIONS_FILE_NAMES_OF_STEPS } from '../../shared/constants/BoardDocuments.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }                     from '../../testing/RecordedGit.ts';
@@ -464,32 +463,6 @@ describe('forge\'s six defaults', () => {
     const text = templateOf(agentStep);
 
     expect(text).not.toMatch(/hand-over|handover|review\.md|\bcalls\b|\{\{/i);
-  });
-});
-
-describe('the path an old record\'s entry names', () => {
-  test('a pipeline that names no constitution reads the one agents read on the board, and a draft that names one reads its own', () => {
-    const constitution = { kind: 'constitution' } as const;
-    expect(InstructionFiles.instructionPathOf(null, constitution, BOARD_CONSTITUTION_PATH)).toBe(BOARD_CONSTITUTION_PATH);
-    expect(InstructionFiles.instructionPathOf(null, constitution, null)).toBe(CONSTITUTION_DEFAULT_PATH);
-    expect(InstructionFiles.instructionPathOf({ ...PipelineUtil.minimalPipelineOf(), constitution: { path: 'docs/constitution.md' } }, constitution, BOARD_CONSTITUTION_PATH))
-      .toBe('docs/constitution.md');
-  });
-
-  test('a role\'s default brief is the document the role reads now', () => {
-    expect(InstructionFiles.instructionPathOf(null, { kind: 'default-brief', role: 'conflictReReviewer' }, null)).toBe(defaultInstructionsPathOf('re-review'));
-    expect(InstructionFiles.instructionPathOf(null, { kind: 'default-brief', role: 'assistant' }, null)).toBe(fixedInstructionsPathOf('assistant'));
-  });
-
-  test.each([
-    ['productOwner', 'product-owner'],
-    ['pipelineAgent', 'pipeline-agent'],
-    ['assistant', 'assistant'],
-  ] as const)('the default brief of %s shows the program\'s text, asking git nothing', async (role, agent) => {
-    const path = InstructionFiles.instructionPathOf(null, { kind: 'default-brief', role }, null);
-    const text = await recordedGit.playStage([], async () => InstructionFiles.fileTextOf(repositoryDirectory, MAIN_TIP, path));
-
-    expect(text).toBe(readFileSync(fixedInstructionsPathOf(agent), 'utf8'));
   });
 });
 

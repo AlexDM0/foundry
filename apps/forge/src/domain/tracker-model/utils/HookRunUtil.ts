@@ -34,8 +34,8 @@ export interface HookRunReading {
   logRecords:   readonly LogRecord[];
 }
 
-/** What stands for the commit of a hook that reads code where none was handed over, so its version still names the code. */
-const NO_COMMIT = 'none';
+/** What stands for the code of a hook that reads code where neither a commit nor a tree was handed over, so its version still names the code. */
+const NO_CODE = 'none';
 
 /** The part of a version that names the code a hook reads, before its commit. */
 const CODE_PART_PREFIX = 'code ';
@@ -61,14 +61,22 @@ function couldNotRunPassesOn(hook: Readonly<Hook>): boolean {
   return !hookBlocks(hook) && hook.delivers.length === 0;
 }
 
+/** The code handed over as a version names it: the commit, else the green tree that Approve the code hands over without one. */
+function codeVersionOf(handedOver: Readonly<HandedOverCode> | null): string {
+  const commit = handedOver?.commit ?? null;
+  const tree = handedOver?.tree ?? null;
+  if (commit !== null) return `${CODE_PART_PREFIX}${commit}`;
+  return tree === null ? `${CODE_PART_PREFIX}${NO_CODE}` : `${CODE_PART_PREFIX}tree ${tree}`;
+}
+
 /**
- * The version of what a hook reads: each delivered file it names, at the version the ticket's record holds now, and the commit handed over
+ * The version of what a hook reads: each delivered file it names, at the version the ticket's record holds now, and the code handed over
  * when it reads code. `null` for a hook that reads nothing of the ticket, which runs once for each pass through its hook point; the
  * constitution is read at the main line and is no file of the ticket.
  */
 function readsVersionOf(hook: Readonly<Hook>, handedOver: Readonly<HandedOverCode> | null, record: Readonly<TicketRecord> | null): string | null {
   const parts: string[] = [];
-  if (hook.codeAccess !== 'none') parts.push(`${CODE_PART_PREFIX}${handedOver?.commit ?? NO_COMMIT}`);
+  if (hook.codeAccess !== 'none') parts.push(codeVersionOf(handedOver));
   const recordFileNames = record === null ? [] : [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' ? [entry.fileName] : [])))];
   for (const entry of readEntriesOf(hook)) {
     if (entry.kind !== 'delivered-file') continue;

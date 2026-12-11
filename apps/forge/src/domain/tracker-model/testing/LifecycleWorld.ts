@@ -2,8 +2,13 @@
  * A seeded, clock-free world around one Board: each turn advances the lifecycle, checks the invariants against what the pass derived and
  * left, then lets a fake agent or user act at random on a live job or an open decision. It returns every invariant it saw broken.
  */
-import { pipelineRecordsOf } from '../../../testing/PipelineRecordsOfPipeline.ts';
-import type { Epic }         from '../@types/Epic.ts';
+import {
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  pipelineRecordsOf,
+  switchedDefinitionOf
+} from '../../../testing/PipelineRecordsOfDefinition.ts';
+import type { Epic } from '../@types/Epic.ts';
 import type {
   InterruptionCause,
   Job,
@@ -170,14 +175,9 @@ export class LifecycleWorld {
       tickets:         this.tickets,
       epics:           this.epics,
       logger:          createLogger((record) => this.logRecords.push(record)),
-      pipelineRecords: pipelineRecordsOf({
-        version:   5,
-        prepare:   [],
-        gates:     [{ name: 'verify', run: 'bun run verify' }],
-        phases:    { build: ['verify'], review: ['verify'], merge: ['verify'] },
-        review:    { name: 'Review' },
-        assistant: true,
-      }),
+      pipelineRecords: pipelineRecordsOf(switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWithGatesInEveryPhase([
+        exampleGateOf('gate-1', 'verify', 'bun run verify'),
+      ])), { assistant: true }),
     });
   }
 
@@ -412,7 +412,7 @@ export class LifecycleWorld {
     if (ticketId === undefined) return;
     if (outcome === 'built') this.moveTicketWhenBuilt(ticketId, 'in-progress', 'in-review');
     if (outcome === 'reviewed' && this.ticketStatusOf(ticketId) === 'in-review') {
-      this.board.recordPipelineJudgedBy(ticketId, worldBranchTreeOf(ticketId), this.board.gateRunStampOf('review'), FIXTURE_AT);
+      this.board.recordPipelineJudgedBy(ticketId, worldBranchTreeOf(ticketId), this.board.gateRunStampOf(ticketId, 'review'), FIXTURE_AT);
       this.board.queueTicketForMerge(ticketId, worldMergeTargetOf(this.board.ticketLineOf(ticketId)), worldBranchTreeOf(ticketId), FIXTURE_AT);
     }
     // A review that does not hold leaves its ticket in review: its own reviewer fixes it in the next review job of the round.

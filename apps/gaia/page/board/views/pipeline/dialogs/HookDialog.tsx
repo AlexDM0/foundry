@@ -192,6 +192,7 @@ export function HookDialog({
   const placed = target.kind === 'edit' ? target.hook : null;
   const reservedHookId = target.kind === 'add' ? target.reservedHookId : null;
   const [form, setForm] = useState<HookForm>(() => ({ ...(formAtMount ?? HookDialogModel.formOf(placed, rules)), ...paintedForm }));
+  const minutesWord = form.boundMinutes === 1 ? 'minute' : 'minutes';
   const [forgeRefusal, setForgeRefusal] = useState<HookFieldRefusal | null>(null);
   const [isSending, setIsSending] = useState(false);
   const commandRefusalId = useId();
@@ -369,28 +370,34 @@ export function HookDialog({
         <Field label="Bound">
           {form.workDoneBy === 'agent'
             ? (
-              <NumberStepper
-                accessibleName="Bound in turns"
-                value={form.boundTurns}
-                step={1}
-                minimum={1}
-                unitText="turns"
-                lowerLabel="Fewer turns"
-                raiseLabel="More turns"
-                onChange={(boundTurns) => change('bound', { boundTurns })}
-              />
+              <span className="board-pipeline-stepper-line">
+                <NumberStepper
+                  accessibleName="Bound in turns"
+                  value={form.boundTurns}
+                  step={1}
+                  minimum={1}
+                  unitText="turns"
+                  lowerLabel="Fewer turns"
+                  raiseLabel="More turns"
+                  onChange={(boundTurns) => change('bound', { boundTurns })}
+                />
+                <Text>turns</Text>
+              </span>
             )
             : (
-              <NumberStepper
-                accessibleName="Bound in minutes"
-                value={form.boundMinutes}
-                step={1}
-                minimum={1}
-                unitText={form.boundMinutes === 1 ? 'minute' : 'minutes'}
-                lowerLabel="Fewer minutes"
-                raiseLabel="More minutes"
-                onChange={(boundMinutes) => change('bound', { boundMinutes })}
-              />
+              <span className="board-pipeline-stepper-line">
+                <NumberStepper
+                  accessibleName="Bound in minutes"
+                  value={form.boundMinutes}
+                  step={1}
+                  minimum={1}
+                  unitText={minutesWord}
+                  lowerLabel="Fewer minutes"
+                  raiseLabel="More minutes"
+                  onChange={(boundMinutes) => change('bound', { boundMinutes })}
+                />
+                <Text>{minutesWord}</Text>
+              </span>
             )}
           {form.workDoneBy === 'agent' && form.boundTurns > MANY_TURNS
             ? <Text typeRole="small" muted>{`Over ${String(MANY_TURNS)} turns the context may be full, and every turn spends many tokens.`}</Text>

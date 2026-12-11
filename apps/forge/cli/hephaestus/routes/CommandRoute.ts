@@ -10,6 +10,7 @@ import { BoardCommandReadingUtil }                                            fr
 import { PipelineDraftRefusalMappingUtil }                                    from '../../../src/adapters/board-document/utils/PipelineDraftRefusalMappingUtil.ts';
 import { PipelineRecordMappingUtil, type PipelineRecordCommandOutcome }       from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
 import { MachineConfigFile }                                                  from '../../../src/adapters/machine-config/MachineConfigFile.ts';
+import { AppliedPipelineDocumentUtil }                                        from '../../../src/adapters/pipeline/utils/AppliedPipelineDocumentUtil.ts';
 import { RefusalDocumentUtil }                                                from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
 import type { PipelineChanged, PipelineDraftChanged, PipelineVersionApplied } from '../../../src/domain/tracker-model/@types/BoardChanges.ts';
 import type { PipelineDefinition, PipelineDraftRecord }                       from '../../../src/domain/tracker-model/@types/Pipeline.ts';
@@ -19,7 +20,6 @@ import { refusalIsBoardRefusal }                                              fr
 import { NO_IDENTIFIERS_ISSUED }                                              from '../../../src/domain/tracker-model/constants/PipelineDefaults.ts';
 import { PipelineDefinitionEditUtil }                                         from '../../../src/domain/tracker-model/utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionUtil }                                             from '../../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }                                         from '../../../src/domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import { type AgentCommandPreparationContext, AgentCommandPreparation }       from '../../../src/services/control/AgentCommandPreparation.ts';
 import { AgentPrograms }                                                      from '../../../src/services/control/AgentPrograms.ts';
 import { CONTROL_COMMAND_KINDS }                                              from '../../../src/services/control/ControlService.ts';
@@ -81,11 +81,11 @@ function isPipelineRecordCommandKind(kind: string): kind is PipelineRecordComman
   return (PIPELINE_RECORD_COMMAND_KINDS as readonly string[]).includes(kind);
 }
 
-/** A `gate` verb answers the pipeline it leaves in the shape it always answered, the setup draft's. */
+/** A `gate` verb answers the pipeline it leaves as the `gate` verbs print it. */
 function gateVerbResultOf(result: unknown): unknown {
   if (typeof result !== 'object' || result === null || !('appliedPipeline' in result)) return result;
   const { appliedPipeline, ...rest } = result as PipelineChanged;
-  return { ...rest, pipeline: PipelineFromDefinitionUtil.setupShapeOf(appliedPipeline) };
+  return { ...rest, pipeline: AppliedPipelineDocumentUtil.documentOf(appliedPipeline) };
 }
 
 /** What a command of the one draft left; an update whose board documents wait for their commit leaves the draft, not a version. */

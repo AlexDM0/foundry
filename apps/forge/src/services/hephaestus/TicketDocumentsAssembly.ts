@@ -23,8 +23,7 @@ import { TicketDocumentVersionUtil }      from '../../domain/tracker-model/utils
 /** A committed ticket waits for its build while the readiness rule finds a gap in its documents, the rule Hephaestus holds it by. */
 function buildIsHeld(ticket: Readonly<TicketFrontmatter>, documents: Readonly<EditedDocuments>): boolean {
   if (ticket.status !== 'committed') return false;
-  const builderReadsThePlan = AppliedPipelineUtil.documentReadingRuleOf('builder', 'plan') !== 'never';
-  return TicketDocumentReadinessUtil.documentGapsOf(documents, builderReadsThePlan).length > 0;
+  return TicketDocumentReadinessUtil.documentGapsOf(documents).length > 0;
 }
 
 function documentSummaryOf(document: Readonly<EditedDocument> | undefined, standing: DocumentStanding): TicketDocumentSummaryDocument {

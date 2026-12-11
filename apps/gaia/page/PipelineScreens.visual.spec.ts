@@ -97,7 +97,7 @@ const PIPELINE_VIEW_SCREEN_STATES: Readonly<Record<string, readonly string[]>> =
   PV1: ['Your pipeline', 'Spec, then plan', 'You approve the code', 'Version 3 · applied 08:30 by you · a draft with 4 changes', 'Continue editing', 'lint'],
   PV2: ['Earlier versions', 'Version 2', 'Applied 10 November, 11:40', 'Version 1', 'Applied at setup, 3 November'],
   PV3: ['Artifacts', 'With the ticket', 'Delivered by Spec', 'Delivered by Plan', 'Delivered by Architecture check', 'Expects', 'Exactly one', 'Signed off at', 'Stored in: Files'],
-  PV4: ['Gates', 'Last 30 runs', 'Prepare', 'install', 'lint', '6 red', 'e2e', 'playwright test', 'apps/web', 'All gates'],
+  PV4: ['Gates', 'Last 30 runs', 'Prepare', 'install', 'Typical time: 12 s', 'lint', '6 red', 'e2e', 'playwright test', 'apps/web', 'All gates'],
   PV5: ['Version 2, applied 10 November. Read only.', 'Back to the current version', 'Roll back to this version'],
   PV6: ['Roll back to version 2? It is applied as version 4.', 'The 4 changes of your draft are discarded.', 'Cancel', 'Roll back'],
   PV7: ['Board artifacts', 'Constitution', 'constitution.md', 'Used by Spec, Plan, Builder, Reviewer, Re-review', 'Instructions', 'Your copy', 'Forge\'s default', 'This board\'s'],
@@ -378,7 +378,7 @@ const SETUP_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
   'SU5f':          ['Artifacts', 'Delivered by Plan', 'Stored in: Files'],
   'SU6':           ['Apply this pipeline?', '3 files, as one commit to main', 'forge/agents/reviewer.md', 'Becomes version 1', 'Stored in', 'Apply pipeline'],
   'SU6b':          ['Where tickets\' artifacts are stored', 'Save'],
-  'SU6c':          ['Not applied: A file of the main checkout is held: forge/constitution.md.', 'Apply pipeline'],
+  'SU6c':          ['Pipeline setup S1 was not applied: forge/constitution.md already exists on the main line', 'Apply pipeline'],
   'SU6d':          ['Applying'],
 };
 

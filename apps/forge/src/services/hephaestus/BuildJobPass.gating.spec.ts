@@ -25,7 +25,7 @@ import { createMergeSidesWriter }                       from '../../adapters/mer
 import type { ChildEnd }                                from '../../domain/talos/ChildRecord.ts';
 import type { InterruptionCause, Job }                  from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }                      from '../../domain/tracker-model/@types/Pipeline.ts';
 import { AppliedPipelineUtil }                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { FailedPassUtil }                               from '../../domain/tracker-model/utils/FailedPassUtil.ts';
 import { branchNamesOf }                                from '../../shared/BranchNames.ts';
@@ -33,9 +33,16 @@ import { LINE_TIME_BOUND_MILLISECONDS }                 from '../../shared/const
 import { PRODUCT_NAMES }                                from '../../shared/constants/ProductNames.ts';
 import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { nativePlatformPorts }                          from '../../testing/NativePlatformPorts.ts';
-import { appliedPipelineOf }                            from '../../testing/PipelineRecordsOfPipeline.ts';
-import { PlantedChild }                                 from '../../testing/PlantedChild.ts';
-import { commitResolved }                               from '../../testing/RecordedAirlockGit.ts';
+import {
+  appliedPipelineOf,
+  definitionWithGates,
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  examplePrepareStepOf,
+  runShapeOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
+import { PlantedChild }   from '../../testing/PlantedChild.ts';
+import { commitResolved } from '../../testing/RecordedAirlockGit.ts';
 import {
   GIT_CALL_SHAPES,
   type GitCallShape,
@@ -60,12 +67,7 @@ import { JobPreparation }                                 from './JobPreparation
 import { TARGET_GATE_RUN }                                from './TargetCatchUps.ts';
 import { TicketGatePipelines }                            from './TicketGatePipelines.ts';
 
-const PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [],
-  gates:   [{ name: 'tests', run: 'true' }, { name: 'lint', run: 'true' }],
-  phases:  { build: ['tests', 'lint'], review: ['tests', 'lint'], merge: ['tests', 'lint'] },
-};
+const PIPELINE: PipelineDefinition = definitionWithGatesInEveryPhase([exampleGateOf('gate-1', 'tests', 'true'), exampleGateOf('gate-2', 'lint', 'true')]);
 const START_COMMIT = 'example-start-commit';
 const SETTLED_AT = '2026-10-30T10:00:00+01:00';
 const EXAMPLE_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
@@ -115,7 +117,7 @@ function gatingScene(): GatingScene {
   return { context, jobOf };
 }
 
-function gateOf(scene: GatingScene, kind: 'build' | 'review', stage: RecordedGitStage, pipeline: Pipeline = PIPELINE): Promise<unknown> {
+function gateOf(scene: GatingScene, kind: 'build' | 'review', stage: RecordedGitStage, pipeline: PipelineDefinition = PIPELINE): Promise<unknown> {
   return recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [scene.jobOf(kind)], () => appliedPipelineOf(pipeline))[0]?.gate));
 }
 
@@ -150,7 +152,13 @@ testWhenGitIsRecorded('a build always waits on the first gate, even on the tree 
   expect(await gateOf(gatingScene(), 'build', [HEAD_ON_THE_START_TREE])).toMatchObject({ verdict: 'running', stepIndex: 0 });
 });
 
-const TWO_PREPARE_STEPS: Pipeline = { ...PIPELINE, prepare: [{ name: 'install', run: 'bun install' }, { name: 'generate', run: 'bun run generate' }] };
+const TWO_PREPARE_STEPS: PipelineDefinition = {
+  ...PIPELINE,
+  prepareSteps: [
+    examplePrepareStepOf('prepare-1', 'install', 'bun install'),
+    examplePrepareStepOf('prepare-2', 'generate', 'bun run generate'),
+  ],
+};
 
 /** One instance of a step's line, ended as Talos records the end. */
 function endStepLine(scene: GatingScene, folderName: string, end: Partial<ChildEnd>, instance = 1): void {
@@ -208,7 +216,7 @@ function linkWorktree(scene: GatingScene): void {
 }
 
 /** The setup a later job of the same ticket, `J3`, reads, which has run nothing of its own. */
-function laterJobSetupOf(scene: GatingScene, pipeline: Pipeline = TWO_PREPARE_STEPS): unknown {
+function laterJobSetupOf(scene: GatingScene, pipeline: PipelineDefinition = TWO_PREPARE_STEPS): unknown {
   const laterJob = { ...scene.jobOf('build'), id: 'J3', state: 'preparing' } as Job;
   return BuildJobPass.observeBuildJobs(scene.context, [laterJob], () => appliedPipelineOf(pipeline))[0]?.setup;
 }
@@ -235,7 +243,8 @@ describe('a worktree\'s install', () => {
     linkWorktree(scene);
     installOfJ2Passed(scene);
 
-    const anotherStep: Pipeline = { ...TWO_PREPARE_STEPS, prepare: [...TWO_PREPARE_STEPS.prepare, { name: 'codegen', run: 'bun run codegen' }] };
+    const codegen = examplePrepareStepOf('prepare-3', 'codegen', 'bun run codegen');
+    const anotherStep: PipelineDefinition = { ...TWO_PREPARE_STEPS, prepareSteps: [...TWO_PREPARE_STEPS.prepareSteps, codegen] };
 
     expect(laterJobSetupOf(scene, anotherStep)).toBe('installing');
   });
@@ -263,11 +272,34 @@ describe('a worktree\'s install', () => {
     expect(laterJobSetupOf(scene)).toBe('installed');
   });
 
+  test('runs none again in a job whose line merge conflicted, since the merge was undone and its gate run prepares after the builder\'s', () => {
+    const scene = gatingScene();
+    linkWorktree(scene);
+    installOfJ2Passed(scene);
+    const laterJobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J3');
+    mkdirSync(laterJobFolder, { recursive: true });
+    createMergeSidesWriter(join(laterJobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(laterJobFolder, 'line-merge-settlement.json')).write({ verdict: 'conflicted', conflictedFiles: ['shared.txt'] });
+
+    expect(laterJobSetupOf(scene)).toBe('installed');
+  });
+
   test('is left to the gate run after a review\'s merge of the target, never kept by that review\'s own install', () => {
     const scene = gatingScene();
     linkWorktree(scene);
     const targetMerge = { startTip: START_COMMIT, mergedTip: 'example-target-tip' };
     createMergeSidesWriter(join(jobFolderIn(scene.context.workspace.trackerDirectory, 'J2'), 'target-merge.json')).write(targetMerge);
+    installOfJ2Passed(scene);
+
+    expect(laterJobSetupOf(scene)).toBe('installing');
+  });
+
+  test('is left to the gate run after a conflicted line merge, which the builder merges in after the install', () => {
+    const scene = gatingScene();
+    linkWorktree(scene);
+    const jobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J2');
+    createMergeSidesWriter(join(jobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(jobFolder, 'line-merge-settlement.json')).write({ verdict: 'conflicted', conflictedFiles: ['shared.txt'] });
     installOfJ2Passed(scene);
 
     expect(laterJobSetupOf(scene)).toBe('installing');
@@ -338,7 +370,7 @@ const RUN_AFTER_A_MERGE: GateRunPlace = {
   phase: 'build', childInstance: 1, folderPrefix: '', preparesFirst: true
 };
 
-function gateAfterAMergeOf(scene: GatingScene, stage: RecordedGitStage, pipeline: Pipeline = TWO_PREPARE_STEPS): Promise<unknown> {
+function gateAfterAMergeOf(scene: GatingScene, stage: RecordedGitStage, pipeline: PipelineDefinition = TWO_PREPARE_STEPS): Promise<unknown> {
   return recordedGit.playStage(stage, () => Promise.resolve(
     JobGateRuns.gateRunProgressOf(scene.context, scene.jobOf('build'), EXAMPLE_TREE, RUN_AFTER_A_MERGE, appliedPipelineOf(pipeline))
   ));
@@ -346,7 +378,8 @@ function gateAfterAMergeOf(scene: GatingScene, stage: RecordedGitStage, pipeline
 
 describe('the prepare steps of a gate run', () => {
   const stamp = AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(TWO_PREPARE_STEPS), 'build');
-  const manifest: GateRunManifest = { ...stamp, prepare: TWO_PREPARE_STEPS.prepare, gates: TWO_PREPARE_STEPS.gates };
+  const { prepare, gates } = runShapeOf(TWO_PREPARE_STEPS);
+  const manifest: GateRunManifest = { ...stamp, prepare, gates };
   const stepKindsOf = (place: GateRunPlace): string[] => JobGateRuns.gateStepsOf(manifest, place).map((step) => `${step.kind}:${step.stepName}`);
   const bringUp = {
     id: 'J2', kind: 'bring-up', role: 'builder', state: 'gating', ticketIds: ['001'], childInstance: 1
@@ -356,6 +389,37 @@ describe('the prepare steps of a gate run', () => {
     expect([stepKindsOf(TARGET_GATE_RUN), stepKindsOf(BringUps.gateRunOf(bringUp, appliedPipelineOf(TWO_PREPARE_STEPS)))]).toEqual([
       ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
       ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+    ]);
+  });
+
+  test('run before the first gate of a track build in every round once its line merge conflicted, since its builder merges the main line in', () => {
+    const scene = gatingScene();
+    const jobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J2');
+    createMergeSidesWriter(join(jobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(jobFolder, 'line-merge-settlement.json')).write({ verdict: 'conflicted', conflictedFiles: ['shared.txt'] });
+    const resumed = { ...scene.jobOf('build'), childInstance: 2 } as Job;
+
+    expect([scene.jobOf('build'), resumed].map((job) => stepKindsOf(JobGateRuns.ownGateRunOfJob(scene.context, job)))).toEqual([
+      ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+      ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+    ]);
+  });
+
+  test('run before the first gate of a track build whose line merge cannot be read, and never of one whose line merge went clean', () => {
+    const lineMergeSettledAs = (settle: (settlementPath: string) => void): string[] => {
+      const scene = gatingScene();
+      const jobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J2');
+      createMergeSidesWriter(join(jobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+      settle(join(jobFolder, 'line-merge-settlement.json'));
+      return stepKindsOf(JobGateRuns.ownGateRunOfJob(scene.context, scene.jobOf('build')));
+    };
+
+    expect([
+      lineMergeSettledAs((settlementPath) => writeFileSync(settlementPath, 'not json')),
+      lineMergeSettledAs((settlementPath) => createMergeSettlementWriter(settlementPath).write({ verdict: 'merged', mergeCommit: 'example-merge-commit' })),
+    ]).toEqual([
+      ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+      ['gate:tests', 'gate:lint'],
     ]);
   });
 
@@ -431,12 +495,11 @@ describe('the prepare steps of a gate run', () => {
 });
 
 /** Each phase runs a gate of its own, none of them first in the gate list, so the gate a job's first gate folder runs names its phase. */
-const ONE_GATE_PER_PHASE: Pipeline = {
-  version: 5,
-  prepare: [{ name: 'install', run: 'bun install' }],
-  gates:   [{ name: 'audit', run: 'bun run audit' }, { name: 'tests', run: 'bun test' }, { name: 'lint', run: 'bun run lint' }],
-  phases:  { build: ['lint'], review: ['tests'], merge: ['audit'] },
-};
+const ONE_GATE_PER_PHASE: PipelineDefinition = definitionWithGates([
+  exampleGateOf('gate-1', 'audit', 'bun run audit'),
+  exampleGateOf('gate-2', 'tests', 'bun test'),
+  exampleGateOf('gate-3', 'lint', 'bun run lint'),
+], { build: ['gate-3'], review: ['gate-2'], merge: ['gate-1'] }, (definition) => { definition.prepareSteps = [examplePrepareStepOf('prepare-1', 'install', 'bun install')]; });
 
 testWhenGitIsRecorded('a build job runs only the build phase\'s gates, on the worktree its install prepared', async () => {
   const scene = gatingScene();
@@ -458,7 +521,8 @@ testWhenGitIsRecorded('a review job runs only the review phase\'s gates, on the 
 });
 
 testWhenGitIsRecorded('a phase with no gates passes at once and runs no prepare step, though the pipeline has one', async () => {
-  const noBuildGates: Pipeline = { ...ONE_GATE_PER_PHASE, phases: { ...ONE_GATE_PER_PHASE.phases, build: [] } };
+  const noBuildGates = structuredClone(ONE_GATE_PER_PHASE);
+  noBuildGates.buildPhase.buildGates.placedGateIds = [];
 
   expect(await gateOf(gatingScene(), 'build', [HEAD_ON_THE_START_TREE], noBuildGates)).toMatchObject({
     verdict: 'judged', outcome: 'passed', step: null, ran: true
@@ -474,11 +538,13 @@ function gateNamesOf(progress: unknown): string[] | undefined {
 }
 
 /** `audit` added in front of the build gates, as a `gate add --phases build` and a `gate order` while a run is under way leave it. */
-const AUDIT_ADDED_IN_FRONT: Pipeline = {
-  ...PIPELINE,
-  gates:  [{ name: 'audit', run: 'bun run audit' }, ...PIPELINE.gates],
-  phases: { ...PIPELINE.phases, build: ['audit', 'tests', 'lint'] },
-};
+const AUDIT_ADDED_IN_FRONT: PipelineDefinition = definitionWithGates(
+  [exampleGateOf('gate-1', 'audit', 'bun run audit'), exampleGateOf('gate-2', 'tests', 'true'), exampleGateOf('gate-3', 'lint', 'true')],
+  { build: ['gate-1', 'gate-2', 'gate-3'], review: ['gate-2', 'gate-3'], merge: ['gate-2', 'gate-3'] },
+);
+
+/** The gates of `PIPELINE` as a run executes them. */
+const PIPELINE_RUN_GATES = runShapeOf(PIPELINE).gates;
 
 describe('the gate-run manifest', () => {
   testWhenGitIsRecorded('is written at the run\'s start with its phase, its phase hash and its steps, and never rewritten', async () => {
@@ -487,7 +553,7 @@ describe('the gate-run manifest', () => {
     const writtenAtTheStart = readFileSync(jobFileOf(scene, 'gate-run.json'), 'utf8');
 
     expect(JSON.parse(writtenAtTheStart)).toEqual({
-      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates
+      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE_RUN_GATES
     });
 
     await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE], AUDIT_ADDED_IN_FRONT);
@@ -506,7 +572,7 @@ describe('the gate-run manifest', () => {
     await recordedGit.playStage([HEAD_ON_THE_START_TREE], observe);
 
     const phaseHash = AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build');
-    expect(JSON.parse(readFileSync(jobFileOf(scene, 'gate-run.json'), 'utf8'))).toMatchObject({ phaseHash, gates: PIPELINE.gates });
+    expect(JSON.parse(readFileSync(jobFileOf(scene, 'gate-run.json'), 'utf8'))).toMatchObject({ phaseHash, gates: PIPELINE_RUN_GATES });
   });
 
   testWhenGitIsRecorded('a gate added in front mid-run never passes unrun: the run keeps its manifest\'s gates and its hash', async () => {
@@ -529,7 +595,7 @@ describe('the gate-run manifest', () => {
     await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE]);
     endStepExited(scene, 'gate-1', 0);
     endStepExited(scene, 'gate-2', 1);
-    const reordered: Pipeline = { ...PIPELINE, phases: { ...PIPELINE.phases, build: ['lint', 'tests'] } };
+    const reordered = definitionWithGates(PIPELINE.gates, { build: ['gate-2', 'gate-1'], review: ['gate-1', 'gate-2'], merge: ['gate-1', 'gate-2'] });
 
     const judged = await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE, TRACKED_TREE_UNCHANGED, TRACKED_TREE_UNCHANGED], reordered);
 
@@ -579,12 +645,12 @@ describe('the gate-run manifest', () => {
 
 describe('the gate run\'s settlement', () => {
   test('stamps the manifest\'s phase and hash, not the pipeline\'s now, and queues no green the pipeline changed under', () => {
-    const { board, progress } = boardFixture({ pipeline: AUDIT_ADDED_IN_FRONT, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
+    const { board, progress } = boardFixture({ definition: AUDIT_ADDED_IN_FRONT, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
     const { job } = board.launchJob({
       kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
     }, SETTLED_AT);
     for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(job.id, state, SETTLED_AT);
-    const manifest: GateRunManifest = { ...AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates };
+    const manifest: GateRunManifest = { ...AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE_RUN_GATES };
     const scene = gatingScene();
     const change = { board, at: SETTLED_AT } as unknown as BoardTransaction;
 
@@ -674,12 +740,12 @@ describe('a gate\'s cache report', () => {
   });
 
   test('is logged at the settlement with the phase of the manifest the run judged by', () => {
-    const { board, records } = boardFixture({ pipeline: PIPELINE, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
+    const { board, records } = boardFixture({ definition: PIPELINE, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
     const { job } = board.launchJob({
       kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
     }, SETTLED_AT);
     for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(job.id, state, SETTLED_AT);
-    const manifest: GateRunManifest = { ...AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates };
+    const manifest: GateRunManifest = { ...AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE_RUN_GATES };
     const cacheReports = [{ gateName: 'tests', cacheReport: 'partial' as const }, { gateName: 'lint', cacheReport: null }];
     const change = { board, at: SETTLED_AT } as unknown as BoardTransaction;
 
@@ -706,8 +772,8 @@ describe('a gate\'s cache report', () => {
 
 describe('the step run times', () => {
   /** A job of the fixture board in `state`, which the observation of the scene's job `J2` is applied to as its own. */
-  function boardJobIn(pipeline: Pipeline, state: 'preparing' | 'gating'): { board: ReturnType<typeof boardFixture>['board']; records: LogRecord[]; jobId: string } {
-    const { board, records } = boardFixture({ pipeline, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
+  function boardJobIn(definition: PipelineDefinition, state: 'preparing' | 'gating'): { board: ReturnType<typeof boardFixture>['board']; records: LogRecord[]; jobId: string } {
+    const { board, records } = boardFixture({ definition, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
     const { job } = board.launchJob({
       kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
     }, SETTLED_AT);
@@ -725,7 +791,7 @@ describe('the step run times', () => {
     BuildJobPass.applyBuildJobObservations(change, { ...scene.context, mainLine: 'main', log: () => undefined }, [observation]);
   }
 
-  async function observationOf(scene: GatingScene, job: Job, stage: RecordedGitStage, pipeline: Pipeline): Promise<BuildJobObservation> {
+  async function observationOf(scene: GatingScene, job: Job, stage: RecordedGitStage, pipeline: PipelineDefinition): Promise<BuildJobObservation> {
     const [observation] = await recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], () => appliedPipelineOf(pipeline))));
     if (observation === undefined) throw new Error('The scene observed no job.');
     return observation;
@@ -849,9 +915,7 @@ describe('the step run times', () => {
 
 describe('a gate line a start found lost', () => {
   const HEAD_COMMIT = '5'.repeat(40);
-  const ONE_GATE: Pipeline = {
-    version: 5, prepare: [], gates: [{ name: 'tests', run: 'bun test' }], phases: { build: ['tests'], review: ['tests'], merge: ['tests'] },
-  };
+  const ONE_GATE: PipelineDefinition = definitionWithGatesInEveryPhase([exampleGateOf('gate-1', 'tests', 'bun test')]);
 
   interface LostGateScene {
     board:         ReturnType<typeof boardFixture>['board'];
@@ -867,7 +931,7 @@ describe('a gate line a start found lost', () => {
   /** A build job of #001 in `gating` whose gate `tests` is the step its run is on; every gate slot is busy, so a spawn stops at the slot. */
   function lostGateScene(): LostGateScene {
     const scene = gatingScene();
-    const { board, records } = boardFixture({ pipeline: ONE_GATE, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
+    const { board, records } = boardFixture({ definition: ONE_GATE, tickets: [ticketFixture({ id: '001', status: 'in-progress', task: 1 })] });
     const { job } = board.launchJob({
       kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
     }, SETTLED_AT);

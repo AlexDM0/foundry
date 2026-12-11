@@ -22,7 +22,7 @@ import { JOB_FILES, REVIEW_JOB_KIND, WorktreeJobs }                        from 
  * The default bound of the job's step, for a job whose launch recorded none; a bring-up and an Airlock agent stand in for the worker of
  * their role, a conflict re-reviewer for a reviewer.
  */
-function callBudgetOf(job: Readonly<Job>): number {
+function boundTurnsOf(job: Readonly<Job>): number {
   const standsInForAReviewer = (job.kind === 'bring-up' || job.kind === 'merge-agent') && job.role !== 'builder';
   return job.kind === REVIEW_JOB_KIND || standsInForAReviewer ? DEFAULT_BOUND_TURNS_OF_STEP.reviewer : DEFAULT_BOUND_TURNS_OF_STEP.builder;
 }
@@ -61,11 +61,11 @@ function attemptStartInstanceOf(trackerDirectory: string, jobFolder: string): nu
 }
 
 /** A session working off a red handoff has the short resume budget; the first attempt its step's bound in turns. */
-function attemptCallBudgetOf(trackerDirectory: string, job: Readonly<Job>): number | StoredFileUnreadable {
+function attemptBoundTurnsOf(trackerDirectory: string, job: Readonly<Job>): number | StoredFileUnreadable {
   const jobFolder = jobFolderIn(trackerDirectory, job.id);
   const facts = RedHandoff.redHandoffFactsOf(trackerDirectory, jobFolder);
   if (StoredFileUnreadable.isUnreadableFile(facts)) return facts;
-  return facts === null ? SessionBounds.recordedBoundTurnsOf(jobFolder) ?? callBudgetOf(job) : RED_HANDOFF_RESUME_CALL_BUDGET;
+  return facts === null ? SessionBounds.recordedBoundTurnsOf(jobFolder) ?? boundTurnsOf(job) : RED_HANDOFF_RESUME_CALL_BUDGET;
 }
 
 /** What a build job's frames are worded and filed with. */
@@ -96,8 +96,8 @@ async function stopOnce(request: BuildJobFrameRequest, job: Readonly<Job>, marke
 async function deliverBuildJobFrames(request: BuildJobFrameRequest, job: Readonly<Job>, calls: number): Promise<void> {
   const markerOf = (marker: string): string => instanceMarkerOf(marker, job.childInstance);
   // Red handoff facts that cannot be read give no budget, so no wind-down goes out while the job waits on their incident.
-  const callBudget = attemptCallBudgetOf(request.trackerDirectory, job);
-  if (job.state === 'running' && !StoredFileUnreadable.isUnreadableFile(callBudget) && calls >= callBudget) {
+  const boundTurns = attemptBoundTurnsOf(request.trackerDirectory, job);
+  if (job.state === 'running' && !StoredFileUnreadable.isUnreadableFile(boundTurns) && calls >= boundTurns) {
     await sendOnce(request, job, markerOf(JOB_FILES.windDownSent), [{ act: 'write-line', line: request.agentAdapter.chatLineOf(request.windDownMessage) }]);
   }
   if (job.state === 'in-customs' || job.state === 'gating') await sendOnce(request, job, markerOf(JOB_FILES.inputClosed), [{ act: 'quit-at-turn-end' }]);
@@ -105,8 +105,8 @@ async function deliverBuildJobFrames(request: BuildJobFrameRequest, job: Readonl
 }
 
 export const BuildJobSessions = Object.freeze({
-  callBudgetOf,
+  boundTurnsOf,
   sessionReadingOf,
-  attemptCallBudgetOf,
+  attemptBoundTurnsOf,
   deliverBuildJobFrames,
 });

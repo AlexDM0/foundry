@@ -65,7 +65,7 @@ function summaryOf(ticket: Ticket, statusById: ReadonlyMap<string, TicketStatus>
     `  filed:    ${stampText(frontmatter.filed)}`,
     `  updated:  ${stampText(frontmatter.updated)}`,
     `  branch:   ${frontmatter.branch ?? '-'}`,
-    `  commit:   ${shown.lastRecordedCommit ?? frontmatter.commit ?? '-'}`,
+    `  commit:   ${shown.lastRecordedCommit ?? '-'}`,
     `  reason:   ${frontmatter.reason ?? '-'}`,
     ...TicketMovesByHandTextUtil.movedByHandLinesOf(shown.movesByHand, stampText),
     ...TicketMovesByHandTextUtil.offeredMoveLinesOf(frontmatter.id, shown.movesByHandOffered),

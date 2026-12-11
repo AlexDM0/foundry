@@ -139,12 +139,17 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     }, hold.at);
   }
 
-  /** Each queued ticket of the target whose code User approved in this pass, no slot holding it, with the commit approved last. */
+  /**
+   * Each queued ticket of the target whose code User approved in this pass, no slot and no unusable record holding it, with the commit
+   * approved last. A ticket held by its record is checked again on the first pass after its release.
+   */
   function signedTicketsOf(board: Board, target: string): { ticketId: string; signedCommit: string }[] {
     const heldBySlot = board.airlockHolderOf(target)?.ticketIds ?? [];
+    const heldByTheirRecord = board.ticketIdsWithAnUnusableRecord();
     return board.tickets().flatMap(({ frontmatter }) => {
       const ticketId = frontmatter.id;
-      if (frontmatter.status !== 'in-review' || heldBySlot.includes(ticketId) || !board.ticketIsMergeQueued(ticketId) || !board.codeApprovalAppliesTo(ticketId)) return [];
+      if (frontmatter.status !== 'in-review' || heldBySlot.includes(ticketId) || heldByTheirRecord.includes(ticketId)) return [];
+      if (!board.ticketIsMergeQueued(ticketId) || !board.codeApprovalAppliesTo(ticketId)) return [];
       if (targetOf(board.ticketLineOf(ticketId)) !== target) return [];
       const signedCommit = board.codeApprovalsOfThisPassOf(ticketId).at(-1)?.commit;
       return signedCommit === undefined ? [] : [{ ticketId, signedCommit }];
@@ -161,9 +166,14 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     for (const { ticketId, signedCommit } of signed) {
       const branchCommit = GitProcess.resolvedCommitOf(context.repositoryRoot, `refs/heads/${context.branchNames.ticketBranchOf(ticketId)}`);
       if (branchCommit === null || branchCommit === signedCommit) continue;
-      const logged = await context.hold((hold) => hold.board.askTheCodeAgain(ticketId, {
-        because: 'changed-after-the-sign-off', signedCommit, putBeforeUser: branchCommit, mergeCommit: null, jobId: null
-      }, hold.at).logged);
+      const logged = await context.hold((hold) => {
+        // Git was read outside any hold: a ticket held, taken or signed again since the listing is not asked.
+        const stillSigned = signedTicketsOf(hold.board, target).some((listed) => listed.ticketId === ticketId && listed.signedCommit === signedCommit);
+        if (!stillSigned) return [];
+        return hold.board.askTheCodeAgain(ticketId, {
+          because: 'changed-after-the-sign-off', signedCommit, putBeforeUser: branchCommit, mergeCommit: null, jobId: null
+        }, hold.at).logged;
+      });
       asked = asked || logged.length > 0;
     }
     return asked;

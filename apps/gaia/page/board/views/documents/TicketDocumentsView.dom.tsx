@@ -214,6 +214,22 @@ describe('the editor of the spec', () => {
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' }).readOnly).toBe(true);
   });
 
+  test('Comments counts the file\'s comments and scrolls the agent\'s chat into view', async () => {
+    const scrolled: string[] = [];
+    const scrollIntoViewBefore = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function recordScroll(this: Element) {
+      scrolled.push(this.className);
+    };
+    try {
+      renderDocuments(DOCUMENT_STATES.specWorking);
+      await settled();
+      fireEvent.click(screen.getByRole('button', { name: 'Comments 2' }));
+      expect(scrolled).toEqual(['board-document-chat']);
+    } finally {
+      Element.prototype.scrollIntoView = scrollIntoViewBefore;
+    }
+  });
+
   test('a comment\'s card in the chat jumps to Preview', async () => {
     renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
@@ -354,6 +370,15 @@ describe('a hook\'s file changed since it was signed off', () => {
     expect<unknown[]>(controls.sent).toEqual([{
       ...SENT_COMMAND_VERSION, kind: 'ticket-sign-off', ticketId: '004', signOffs: [{ file: 'test-criteria.md', version: '7d02'.padEnd(64, '0') }]
     }]);
+  });
+
+  test('names its hook and offers its sign-off by the ticket\'s own pipeline, though the board applies no version it can read', async () => {
+    const board = documentsBoardOf();
+    const unreadable = { ...board, pipeline: { ...board.pipeline, record: { ...board.pipeline.record, appliedVersion: { readingVerdict: 'older' } as const } } };
+    renderDocuments(TEST_CRITERIA_STATES.changed, { route, board: unreadable });
+    await settled();
+    expect(screen.getByText('Test criteria ran again · +2, ~1')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign off test-criteria.md' })).toBeTruthy();
   });
 
   test('its agent is the editing agent, with neither Compact nor Clear, and the sign-off waits while the agent\'s edit does', async () => {

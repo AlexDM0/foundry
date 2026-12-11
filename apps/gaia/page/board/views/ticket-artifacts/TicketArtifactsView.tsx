@@ -324,7 +324,7 @@ function storageNameOf(document: GaiaTicketArtifactsDocument, storages: Reading<
   return storages.reading.storages.find((storage) => storage.adapterId === document.storageAdapterId)?.adapterName ?? document.storageAdapterId;
 }
 
-function ArtifactsList({ document, surroundings, hookWait }: {
+function ArtifactsListContent({ document, surroundings, hookWait }: {
   readonly document:     GaiaTicketArtifactsDocument;
   readonly surroundings: ArtifactStampSurroundings;
   readonly hookWait:     HookWaitAlert | null;
@@ -333,14 +333,37 @@ function ArtifactsList({ document, surroundings, hookWait }: {
   const storages = useArtifactsRead('storages', painted.storages, readStorages);
   const model = TicketArtifactsModel.listModelOf(document, surroundings, hookWait?.couldNotRunHookId ?? null);
   return (
-    <section className="board-artifacts-list" aria-label="Artifacts">
-      {hookWait === null ? null : <HookWaitAlertBox key={hookWait.hookId} ticketId={document.ticketId} alert={hookWait} />}
+    <>
       {model.alerts.map((alert) => <ArtifactsAlert key={`${alert.fileName ?? ''}${alert.title}`} alert={alert} folder={document.folder} />)}
       <div className="board-artifacts-list-head">
         <Text typeRole="title" element="h3">Artifacts</Text>
         <Text typeRole="small" muted>{`Stored in: ${storageNameOf(document, storages)}`}</Text>
       </div>
       {model.groups.length === 0 ? null : <ArtifactsTable groups={model.groups} />}
+    </>
+  );
+}
+
+/**
+ * The list with the hook's alert over it. The alert keeps one place while the list reads, so a why being typed survives the read, and its
+ * moves, which are board commands, stay offered when the list cannot be read.
+ */
+function ArtifactsList({
+  ticketId, artifacts, surroundings, hookWait
+}: {
+  readonly ticketId:     string;
+  readonly artifacts:    Reading<GaiaTicketArtifactsDocument>;
+  readonly surroundings: ArtifactStampSurroundings;
+  readonly hookWait:     HookWaitAlert | null;
+}) {
+  return (
+    <section className="board-artifacts-list" aria-label="Artifacts">
+      {hookWait === null ? null : <HookWaitAlertBox key={hookWait.hookId} ticketId={ticketId} alert={hookWait} />}
+      {artifacts.state === 'reading' ? <Text muted>Reading the artifacts…</Text> : null}
+      {artifacts.state === 'failed' ? <p className="board-artifacts-note" role="status">{artifacts.sentence}</p> : null}
+      {artifacts.state === 'read'
+        ? <ArtifactsListContent document={artifacts.reading} surroundings={surroundings} hookWait={hookWait} />
+        : null}
     </section>
   );
 }
@@ -448,9 +471,7 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
     : TicketApprovalModel.approvalModelOf(ticket.approval, approvalSurroundings);
   const approvalPage = approval === null ? null : <TicketApproval ticketId={ticketId} model={approval} />;
   const shownApproval = codeApproval === null ? approvalPage : <CodeApproval ticketId={ticketId} model={codeApproval} />;
-  const list = artifacts.state === 'read' && file === null
-    ? <ArtifactsList document={artifacts.reading} surroundings={surroundings} hookWait={hookWait} />
-    : null;
+  const list = file === null ? <ArtifactsList ticketId={ticketId} artifacts={artifacts} surroundings={surroundings} hookWait={hookWait} /> : null;
   return (
     <div className="board-artifacts-page">
       <header className="board-artifacts-page-head">
@@ -465,8 +486,8 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
           place={artifacts.state === 'read' ? TicketArtifactsModel.placeOf(artifacts.reading) : null}
         />
       </header>
-      {artifacts.state === 'reading' ? <Text muted>Reading the artifacts…</Text> : null}
-      {artifacts.state === 'failed' ? <p className="board-artifacts-note" role="status">{artifacts.sentence}</p> : null}
+      {file !== null && artifacts.state === 'reading' ? <Text muted>Reading the artifacts…</Text> : null}
+      {file !== null && artifacts.state === 'failed' ? <p className="board-artifacts-note" role="status">{artifacts.sentence}</p> : null}
       {shownApproval}
       {list !== null && shownApproval === null ? list : null}
       {list !== null && shownApproval !== null ? <AllArtifactsFold>{list}</AllArtifactsFold> : null}

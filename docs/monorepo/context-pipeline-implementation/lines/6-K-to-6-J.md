@@ -42,7 +42,8 @@ Gaia's paths are from `apps/gaia/`. Gaia 4.18 relays forge 7.5. The page types a
 6. **The pipeline agent beside an editor** writes through its own `pipeline write`; its saves reach the draft as changes `by:
    'pipeline-agent'`, read anew with the draft. No command starts it, or sends it a message, beside a board document: forge launches
    the pipeline agent only for a setup record (`PipelineSetupControls.startedAgentOf`), and the contract has no such kind
-   (`lines/6-K-unowned.md` item 6). Draw no control that starts or messages it until a line names that command.
+   (`lines/6-K-unowned.md` item 6). Draw no control that starts or messages it until a line names that command. 8.A has since built
+   that command (`PipelineDocumentAgentControls.ts`).
 7. **Page files changed to compile** with the new required keys: `page/board/testing/PipelineFixture.ts`,
    `views/pipeline/edit/EditModeModel.spec.ts`, `views/pipeline/edit/PipelineEditMode.dom.tsx`,
    `views/pipeline/MoreForThisPipelineMenu.dom.tsx`, `views/pipeline/view/ViewModeModel.spec.ts`: empty `artifactChanges` and

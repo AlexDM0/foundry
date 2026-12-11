@@ -85,6 +85,9 @@ export function GateDefinitionDialog({
   const nameRefusalId = useId();
   const folderRefusalId = useId();
   const commandRefusalId = useId();
+  const fixCommandRefusalId = useId();
+  const writesOutsideRefusalId = useId();
+  const definedByRefusalId = useId();
   const local = GateDefinitionDialogModel.localRefusalsOf(form, words.isNew);
   const refusalAt = (field: GateDefinitionField): string | undefined => (forgeRefusal?.field === field ? forgeRefusal.text : undefined);
   const change = (field: GateDefinitionField, changed: Partial<GateDefinitionForm>): void => {
@@ -122,6 +125,10 @@ export function GateDefinitionDialog({
   const folderRefusal = local.folder ?? refusalAt('folder');
   const commandRefusal = local.command ?? refusalAt('command');
   const networkRefusal = local.network ?? refusalAt('network');
+  const fixCommandRefusal = refusalAt('fixCommand');
+  const writesOutsideRefusal = local.writesOutside ?? refusalAt('writesOutside');
+  const definedByRefusal = refusalAt('definedBy');
+  const describedWhere = (refusal: string | undefined, elementId: string) => (refusal === undefined ? {} : { describedBy: elementId });
   return (
     <PipelineDialogFrame
       title={words.title}
@@ -156,8 +163,15 @@ export function GateDefinitionDialog({
         {words.isGate
           ? (
             <LabelledField label="Fix command" aside="Optional" about={['About the fix command', ABOUT_THE_FIX_COMMAND]}>
-              <TextField label="Fix command" labelHidden mono value={form.fixCommand} onChange={(fixCommand) => change('fixCommand', { fixCommand })} />
-              <FieldRefusal refusal={refusalAt('fixCommand')} />
+              <TextField
+                label="Fix command"
+                labelHidden
+                mono
+                value={form.fixCommand}
+                onChange={(fixCommand) => change('fixCommand', { fixCommand })}
+                {...invalidWhere(fixCommandRefusal, fixCommandRefusalId)}
+              />
+              <FieldRefusal refusal={fixCommandRefusal} elementId={fixCommandRefusalId} />
             </LabelledField>
           )
           : null}
@@ -181,8 +195,9 @@ export function GateDefinitionDialog({
                   addLabel="Add a folder"
                   removeLabel={(folder) => `Remove ${folder}`}
                   fieldLabel="Folder it writes"
+                  {...describedWhere(writesOutsideRefusal, writesOutsideRefusalId)}
                 />
-                <FieldRefusal refusal={local.writesOutside ?? refusalAt('writesOutside')} />
+                <FieldRefusal refusal={writesOutsideRefusal} elementId={writesOutsideRefusalId} />
               </LabelledField>
               <LabelledField label="Defined by" about={['About the files that define the gate', ABOUT_THE_FILES_THAT_DEFINE_THE_GATE]}>
                 <ChipListField
@@ -193,8 +208,9 @@ export function GateDefinitionDialog({
                   addLabel="Add a file"
                   removeLabel={(path) => `Remove ${path}`}
                   fieldLabel="File that defines the gate"
+                  {...describedWhere(definedByRefusal, definedByRefusalId)}
                 />
-                <FieldRefusal refusal={refusalAt('definedBy')} />
+                <FieldRefusal refusal={definedByRefusal} elementId={definedByRefusalId} />
               </LabelledField>
               <LabelledField label="Runs in">
                 <span className="board-pipeline-gate-runs-in">

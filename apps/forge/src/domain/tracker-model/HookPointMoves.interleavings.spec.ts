@@ -179,7 +179,7 @@ function worldOf(waitingCase: WaitingCase): HookPointWorld {
     lists:   { [waitingCase.hookPoint]: ['hook-1'] },
     ...(waitingCase.world ?? {}),
   });
-  if (waitingCase.green === true || waitingCase.queued === true) world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('review'), AT);
+  if (waitingCase.green === true || waitingCase.queued === true) world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('001', 'review'), AT);
   if (waitingCase.queued === true) world.board.queueTicketForMerge('001', 'main', EXAMPLE_GREEN_TREE, AT);
   return world;
 }
@@ -213,7 +213,7 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
     waitingCase.enter(world.board);
     const { board } = world;
     const statusBefore = world.tickets[0]?.frontmatter.status;
-    const refusals = [
+    const choked = [
       refusalOf(() => board.launchJob({
         kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
       }, AT)),
@@ -225,11 +225,11 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
       refusalOf(() => board.readyDraftTickets(['001'], NO_BODY_GAPS, AT)),
       refusalOf(() => board.submitDraftTickets(['001'], NO_BODY_GAPS, AT)),
       refusalOf(() => board.readyTicketsOfUser(['001'], NO_BODY_GAPS, AT)),
-      refusalOf(() => board.claimTickets(['001'], {}, AT)),
       refusalOf(() => board.enterHookPoint('001', arrivalOf('after-the-ticket', 'reopened'), AT)),
     ];
-    expect(refusals.every((reason) => reason !== null)).toBe(true);
-    expect(refusals.filter((reason) => reason === 'ticket-at-a-hook-point').length).toBeGreaterThanOrEqual(7);
+    expect(choked).toEqual(choked.map(() => 'ticket-at-a-hook-point'));
+    // A claim judges the status before the state, so a ticket no builder may take is refused for its status.
+    expect(refusalOf(() => board.claimTickets(['001'], {}, AT))).toBeOneOf(['ticket-at-a-hook-point', 'unclaimable-status']);
     expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf, () => null)).toEqual([]);
     expect(board.ticketsAwaitingGreenOf('main', targetOf, branchTreeOf)).toEqual([]);
     expect(board.ticketOffersOf('001').kinds.filter((kind) => kind === 'ticket-ready')).toEqual([]);
@@ -238,11 +238,15 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
     expect(board.hookPointOfTicket('001')?.hookPoint).toBe(waitingCase.hookPoint);
   });
 
-  test('a held ticket keeps its hook point until it is released, its hooks passed or not', () => {
+  test('a held ticket keeps its hook point until it is released, its hooks passed or not; a delivered one is never held', () => {
     const world = worldOf(waitingCase);
     waitingCase.enter(world.board);
     world.passed.add('hook-1');
-    if (world.tickets[0]?.frontmatter.status === 'delivered') return;
+    if (world.tickets[0]?.frontmatter.status === 'delivered') {
+      expect(refusalOf(() => world.board.holdTicket('001', 'Example hold', AT))).toBe('hold-of-a-settled-ticket');
+      expect(world.board.hookPointOfTicket('001')?.hookPoint).toBe(waitingCase.hookPoint);
+      return;
+    }
     world.board.holdTicket('001', 'Example hold', AT);
     expect(stepsNamingTheTicket(followPlaybookOnce(world.board))).toEqual([]);
     expect(world.board.hookPointOfTicket('001')).not.toBeNull();
@@ -283,7 +287,7 @@ describe('a ticket landing on its track', () => {
       mergeApprovalIsOn,
       lists:      { 'after-approve-the-code': ['hook-1'] },
     });
-    world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('review'), AT);
+    world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('001', 'review'), AT);
     return world;
   }
 
@@ -400,7 +404,7 @@ describe('a document its agent called ready', () => {
     ticket.request = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
     const world = hookPointWorldOf({
       tickets:              [ticket],
-      ticketWriting:        'spec-then-plan',
+      route:                'spec-then-plan',
       specReviewIsOn,
       ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
       lists:                { 'after-the-spec-or-ticket-step': ['hook-1'], ...furtherLists },

@@ -5,19 +5,14 @@
  */
 import type { BoardDocument }                                                              from '../../../@types/board/BoardDocument.ts';
 import type { BoardHookMoveByHandDocument, BoardHookRunDocument, BoardTicketHookDocument } from '../../../@types/board/BoardJobDocuments.ts';
-import type {
-  BoardHookDocument,
-  BoardHookPointNameDocument,
-  BoardPipelinePhasesDocument,
-  BoardPipelineRecordDefinitionDocument
-} from '../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardTicketDocument }                             from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardDocumentStanding, BoardHookStanding }        from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardTicketPipelineDocument }                     from '../../../@types/board/TicketArtifactsDocuments.ts';
-import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }          from '../../utils/HookPointNameUtil.ts';
-import { HookRunWordsUtil }                                     from '../../utils/HookRunWordsUtil.ts';
-import { TimeUtil }                                             from '../../utils/TimeUtil.ts';
-import { DetailFactsModel, type DetailFormat, type StampModel } from './DetailFactsModel.ts';
+import type { BoardHookDocument, BoardHookPointNameDocument, BoardPipelinePhasesDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardTicketDocument }                                                        from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardDocumentStanding, BoardHookStanding }                                   from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardTicketPipelineDocument }                                                from '../../../@types/board/TicketArtifactsDocuments.ts';
+import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }                                     from '../../utils/HookPointNameUtil.ts';
+import { HookRunWordsUtil }                                                                from '../../utils/HookRunWordsUtil.ts';
+import { TimeUtil }                                                                        from '../../utils/TimeUtil.ts';
+import { DetailFactsModel, type DetailFormat, type StampModel }                            from './DetailFactsModel.ts';
 
 export type HookPointPlace = 'passed' | 'waiting-here' | 'ahead';
 
@@ -165,14 +160,9 @@ function titleOf(hookPoint: BoardHookPointNameDocument, phases: BoardPipelinePha
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
-function appliedDefinitionOf(board: BoardDocument): BoardPipelineRecordDefinitionDocument | null {
-  const { appliedVersion } = board.pipeline.record;
-  return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
-}
-
 function pipelineNamesOf(board: BoardDocument, ticketPipeline: BoardTicketPipelineDocument | null): TicketPipelineNames {
   if (ticketPipeline !== null) return { phases: ticketPipeline, hooks: ticketPipeline.hookPoints.flatMap((list) => list.hooks) };
-  const definition = appliedDefinitionOf(board);
+  const definition = HookPointNameUtil.appliedDefinitionOf(board);
   return { phases: definition, hooks: definition === null ? [] : HOOK_POINTS_IN_RUN_ORDER.flatMap((hookPoint) => definition.hookPoints[hookPoint]) };
 }
 
@@ -206,7 +196,7 @@ function hookPointGroupsOf(
   ticketPipeline: BoardTicketPipelineDocument | null = null,
 ): HookPointGroupModel[] {
   if (ticketPipeline !== null) return ownHookPointGroupsOf(ticket, ticketPipeline, format);
-  const definition = appliedDefinitionOf(board);
+  const definition = HookPointNameUtil.appliedDefinitionOf(board);
   const wait = ticket.hookPoint ?? null;
   const firstAhead = wait === null ? firstPointAheadOf(ticket, board) : HOOK_POINTS_IN_RUN_ORDER.indexOf(wait.hookPoint);
   if (firstAhead === null) return [];
@@ -230,4 +220,4 @@ function hookPointGroupsOf(
   });
 }
 
-export const TicketHooksModel = Object.freeze({ hookPointGroupsOf, appliedDefinitionOf, pipelineNamesOf });
+export const TicketHooksModel = Object.freeze({ hookPointGroupsOf, pipelineNamesOf });

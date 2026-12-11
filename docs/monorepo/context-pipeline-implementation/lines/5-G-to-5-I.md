@@ -25,3 +25,7 @@ on 5.G's build: section 7 (asked again in the Airlock) and section 8 (the sweep)
 5. **5.H's sites at the bring-up's files** in place of `MainMergeRounds.ts`: the bring-up's start
    (`JobLaunch.recordJobStart`, which runs for it as a worktree job), its red rounds (`BringUps.sendBack`,
    `GateSettlement.settleJudgedGate`) and its end (`BringUps.ts`).
+6. **A held ticket in the sweep** (note review 5.G-N0-11; note section 2 and reading 14) [182]. The sweep's check of a
+   signed branch that moved passes over a ticket whose record is held and checks it again on the first pass after its
+   release; no `code-asked-again` is logged for it while held. Test: a held signed ticket whose branch moved, not asked
+   again until released, then asked again with its place kept.

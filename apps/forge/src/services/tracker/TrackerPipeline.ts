@@ -114,7 +114,6 @@ export function pipelineRecordFilesOf(workspace: Workspace, writes: PipelineReco
   const layout = localStoreLayoutOf(workspace);
   const files: JournaledFile[] = [];
   const removedFilePaths = writes.removesUnreadablePipeline ? [layout.pipelineRecordPath, ...everyPipelineVersionFilePathIn(workspace)] : [];
-  if (writes.removesConstitutionSources) removedFilePaths.push(layout.retiredConstitutionSourcesPath);
   files.push(...removedFilePaths.map((filePath): JournaledFile => ({ kind: 'removed', filePath })));
   if (writes.appliedVersion !== null) {
     // Numbered above every removed file's name, so a number is never given to a second definition.

@@ -270,9 +270,11 @@ export interface HookAgentProfileFacts {
 
 /**
  * It writes only its Hatch folder: its own folder, which an agent writes by default and which holds its snapshot, and the ticket's worktree
- * are denied. It has no network, asks nothing and loads no skill, and no instruction file from its folder up to the root reaches it.
+ * are denied. It has no network, asks nothing and loads no skill, and no instruction file from its folder up to the root reaches it, nor one
+ * at any depth of its snapshot, which its agent would load on reading the code below it.
  */
 function hookAgentProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfileFacts): WorkerProfile {
+  const everyFolderOfTheSnapshot = join(facts.sessionFolder, CODE_SNAPSHOT_FOLDER, '**');
   const foldersUpToTheRepositoryRoot: string[] = [];
   for (let folder = facts.sessionFolder; !foldersUpToTheRepositoryRoot.includes(folder); folder = dirname(folder)) {
     foldersUpToTheRepositoryRoot.push(folder);
@@ -284,7 +286,7 @@ function hookAgentProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfi
     deniedWritableRoots:     [...new Set([...sessionProfile.deniedWritableRoots, facts.sessionFolder, facts.ticketWorktree])],
     deniedReadableRoots:     [...new Set([...sessionProfile.deniedReadableRoots, facts.ticketWorktree])],
     instructionsRoot:        facts.sessionFolder,
-    nestedCheckoutAncestors: [...new Set([...sessionProfile.nestedCheckoutAncestors ?? [], ...foldersUpToTheRepositoryRoot])],
+    nestedCheckoutAncestors: [...new Set([...sessionProfile.nestedCheckoutAncestors ?? [], ...foldersUpToTheRepositoryRoot, everyFolderOfTheSnapshot])],
     shellNetworkDomains:     [],
     webNetworkDomains:       'none',
     askUser:                 false,
@@ -520,9 +522,13 @@ function removeUnheldSnapshots(
   return leftOvers;
 }
 
-/** The first launch of a run that has not spawned yet has changed nothing, so its worktree is put back for it too. */
-function runHasTouchedTheWorktree(job: Readonly<Job>): boolean {
-  return !(job.state === 'launching' && job.childInstance === FIRST_CHILD_INSTANCE);
+/**
+ * A first instance whose launch has not recorded its start has changed nothing, so its worktree is put back for it too. Once recorded, its
+ * session may work there before its start event moves it out of `launching`.
+ */
+function runHasTouchedTheWorktree(trackerDirectory: string, job: Readonly<Job>): boolean {
+  if (job.state !== 'launching' || job.childInstance !== FIRST_CHILD_INSTANCE) return true;
+  return existsSync(join(jobFolderIn(trackerDirectory, job.id), SNAPSHOT_START_FILE));
 }
 
 /**
@@ -535,7 +541,7 @@ function restoreWorktreesAtHandedOverCode(board: Board, workspace: Workspace): v
     const ticketId = ticket.frontmatter.id;
     const commit = board.hookPointOfTicket(ticketId)?.handedOver?.commit ?? null;
     if (commit === null || !board.waitMayChangeTheCode(ticketId)) continue;
-    if (board.jobs().some((job) => isAgentHookJob(job) && job.ticketIds[0] === ticketId && runHasTouchedTheWorktree(job))) continue;
+    if (board.jobs().some((job) => isAgentHookJob(job) && job.ticketIds[0] === ticketId && runHasTouchedTheWorktree(workspace.trackerDirectory, job))) continue;
     const worktree = WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, ticketId);
     if (!existsSync(worktree) || worktreeStandsAt(worktree, commit)) continue;
     GitProcess.run(worktree, ['reset', '--hard', '--quiet', commit], 'hooks-off', undefined, GitWorktrees.ceilingOf(worktree));

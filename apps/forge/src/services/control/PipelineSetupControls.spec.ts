@@ -1,7 +1,7 @@
 /**
  * User's setup kinds: a misshapen body is refused naming the field; a start takes the agent sent or why none was found; Continue is held by
- * its step's hold and Back is an `open` move; the retired kinds are refused `setup-mode-retired`; and every move that changes the record or
- * its draft messages the agent in the same hold with what changed.
+ * its step's hold and Back is an `open` move; and every move that changes the record or its draft messages the agent in the same hold
+ * with what changed.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -17,7 +17,7 @@ import { boardFixture, type BoardFixture }                        from '../../te
 import { ECHOED_CONTROL_CONTEXT, echoedControlContextWith }       from '../../testing/EchoedControlContext.ts';
 import { EXAMPLE_PIPELINE_AGENT }                                 from '../../testing/ExamplePipelineAgent.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }   from '../../testing/FixtureRecordAllocation.ts';
-import { pipelineRecordsChanged }                                 from '../../testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsChanged }                                 from '../../testing/PipelineRecordsOfDefinition.ts';
 import type { RecordedGitStep }                                   from '../../testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { testWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';

@@ -5,23 +5,19 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { GateProfileRun }                          from '../../domain/tracker-model/@types/GateProfile.ts';
-import type { PipelineStepEnding }                      from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline, PipelineDefinition }            from '../../domain/tracker-model/@types/Pipeline.ts';
-import { appliedPipelineOf }                            from '../../testing/PipelineRecordsOfPipeline.ts';
-import { GATE_STATISTICS_RUNS_COUNTED, GateStatistics } from './GateStatistics.ts';
+import type { GateProfileRun }                                      from '../../domain/tracker-model/@types/GateProfile.ts';
+import type { PipelineStepEnding }                                  from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                                           from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { PipelineDefinition }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
+import { definitionWithGates, exampleGateOf, examplePrepareStepOf } from '../../testing/PipelineRecordsOfDefinition.ts';
+import { GATE_STATISTICS_RUNS_COUNTED, GateStatistics }             from './GateStatistics.ts';
 
 const AT = '2026-12-05T10:00:00+01:00';
 
-const PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [],
-  gates:   [{ name: 'tests', run: 'bun test' }, { name: 'lint', run: 'bun run lint' }],
-  phases:  { build: ['tests', 'lint'], review: ['tests'], merge: ['tests'] },
-};
-
-const DEFINITION: PipelineDefinition = appliedPipelineOf(PIPELINE).definition;
+const DEFINITION: PipelineDefinition = definitionWithGates([
+  exampleGateOf('gate-1', 'tests', 'bun test'),
+  exampleGateOf('gate-2', 'lint', 'bun run lint'),
+], { build: ['gate-1', 'gate-2'], review: ['gate-1'], merge: ['gate-1'] });
 
 function gateRan(stepName: string, runMilliseconds: number, ending: PipelineStepEnding = 'passed'): LogRecord {
   return {
@@ -195,8 +191,13 @@ describe('a gate\'s id', () => {
 });
 
 describe('a prepare step', () => {
-  const PREPARE_STEPS = [{ name: 'install', run: 'bun install' }, { name: 'codegen', run: 'bun run codegen' }];
-  const WITH_PREPARE_STEPS: PipelineDefinition = appliedPipelineOf({ ...PIPELINE, prepare: PREPARE_STEPS }).definition;
+  const WITH_PREPARE_STEPS: PipelineDefinition = {
+    ...DEFINITION,
+    prepareSteps: [
+      examplePrepareStepOf('prepare-1', 'install', 'bun install'),
+      examplePrepareStepOf('prepare-2', 'codegen', 'bun run codegen'),
+    ]
+  };
 
   test('has no statistics before a run, and none with no applied pipeline', () => {
     expect(GateStatistics.prepareStepStatisticsOf({ definition: WITH_PREPARE_STEPS, logRecords: [] }).map((step) => step.source)).toEqual(['none', 'none']);

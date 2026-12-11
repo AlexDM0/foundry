@@ -61,6 +61,19 @@ const STOREFRONT = {
 } as const;
 /** Forge's test setting that keeps each fake agent's session working until it is stopped, so a conversation stays open while it is recorded. */
 const FAKE_AGENT_KEEPS_WORKING_VARIABLE = 'FORGE_FAKE_AGENT_KEEPS_WORKING';
+/** Forge's test setting under which each fake builder commits a line and reports it built, and each fake reviewer finds every item holding. */
+const FAKE_AGENT_REPORTS_VARIABLE = 'FORGE_FAKE_AGENT_REPORTS';
+/** A second board, Example Checkout, which a run drives past a build and a review to Approve the code. */
+const CHECKOUT = {
+  root:              '/Users/alexexample/development/example-checkout',
+  trackerId:         'example-checkout-3b9e',
+  hephaestusAddress: '127.0.0.1:4952',
+  processId:         48_211,
+} as const;
+const RUN_TIMEOUT_MILLISECONDS = 300_000;
+/** The fake agent reports no gate it ran, so only a gate forge runs alone passes. */
+const RUN_GATE_ARGUMENTS = ['gate', 'add', 'unit', '--forge-only', '--json', '--', 'echo Example unit passed'] as const;
+const RUN_TICKET_TITLES = ['Example payment form', 'Example order summary'] as const;
 /** Room for the Assistant, both setups' pipeline agents and the intake's product owner at once. */
 const RAISED_CONCURRENCY_LIMIT = 6;
 const EVENTS_LOOKED_AT_MOST = 60;
@@ -111,9 +124,13 @@ const EXAMPLE_AGENT_QUESTION = {
 interface KeptAnswer {
   readonly callShape: string;
   readonly answer:    HephaestusAnswer | RecordedStream;
+  /** The forge that answered, whose drawn values its examples replace. */
+  readonly forge:     ScratchForge;
 }
 
 let scratchForge: ScratchForge;
+let runForge: ScratchForge | null = null;
+let answeringForge: ScratchForge;
 let repository = '';
 let trackerIdDrawn = '';
 let hephaestusUrl = '';
@@ -123,7 +140,7 @@ let committedTicketId = '';
 const keptAnswers: KeptAnswer[] = [];
 
 function keep(situation: BoardSituation, callShape: string, answer: HephaestusAnswer | RecordedStream): void {
-  keptAnswers.push({ callShape: situationCallShapeOf(situation, callShape), answer });
+  keptAnswers.push({ callShape: situationCallShapeOf(situation, callShape), answer, forge: answeringForge });
 }
 
 type RequestOptions = Partial<Pick<HephaestusRequest, 'bearerToken' | 'jsonBody' | 'byteBody' | 'answerAs'>>;
@@ -307,8 +324,8 @@ interface LiveHephaestus {
 }
 
 /** Points the recording's requests at Hephaestus the registry names now, with its token. */
-function followTheLiveHephaestusOf(trackerId: string): LiveHephaestus {
-  const hephaestus = scratchForge.registryEntryOf(trackerId)?.['hephaestus'] as LiveHephaestus | undefined;
+function followTheLiveHephaestusOf(forge: ScratchForge, trackerId: string): LiveHephaestus {
+  const hephaestus = forge.registryEntryOf(trackerId)?.['hephaestus'] as LiveHephaestus | undefined;
   if (hephaestus === undefined) throw new Error('the registry names no live Hephaestus');
   hephaestusUrl = hephaestus.url;
   bearerToken = readFileSync(hephaestus.tokenPath, 'utf8').trim();
@@ -317,7 +334,7 @@ function followTheLiveHephaestusOf(trackerId: string): LiveHephaestus {
 
 /** Follows Hephaestus a start left, and records the address, process id and token it drew as the Storefront's examples. */
 function followTheLiveHephaestusWithItsExamples(): void {
-  const hephaestus = followTheLiveHephaestusOf(trackerIdDrawn);
+  const hephaestus = followTheLiveHephaestusOf(scratchForge, trackerIdDrawn);
   scratchForge.exampleValueFor({ drawn: new URL(hephaestus.url).host, example: STOREFRONT.hephaestusAddress });
   scratchForge.exampleValueFor({ drawn: `"processId":${hephaestus.processId}`, example: `"processId":${STOREFRONT.processId}` });
   scratchForge.exampleValueFor({ drawn: `process ${hephaestus.processId}`, example: `process ${STOREFRONT.processId}` });
@@ -328,15 +345,15 @@ function noticeKindsOf(board: Record<string, unknown>): unknown[] {
   return listOf(board['notices']).map((notice) => notice['kind']);
 }
 
-async function commitTheApps(): Promise<void> {
+async function commitTheApps(forge: ScratchForge, appsRepository: string): Promise<void> {
   for (const appFolder of APP_FOLDERS) {
     const appPackage = { name: appFolder.replace('apps/', 'example-'), version: '1.0.0' };
-    await Bun.write(join(repository, appFolder, 'package.json'), `${JSON.stringify(appPackage)}\n`);
+    await Bun.write(join(appsRepository, appFolder, 'package.json'), `${JSON.stringify(appPackage)}\n`);
   }
   const gitIdentity = ['-c', 'user.name=Alex Example', '-c', 'user.email=alex@example.com'];
   for (const gitArguments of [['add', '.'], [...gitIdentity, 'commit', '--quiet', '-m', 'Add the example apps']]) {
-    const answer = await scratchForge.processRun.run({
-      program: 'git', programArguments: gitArguments, workingDirectory: repository, timeoutMilliseconds: GENEROUS_BOUND_MILLISECONDS,
+    const answer = await forge.processRun.run({
+      program: 'git', programArguments: gitArguments, workingDirectory: appsRepository, timeoutMilliseconds: GENEROUS_BOUND_MILLISECONDS,
     });
     if (answer.verdict !== 'finished' || answer.exitCode !== 0) throw new Error(`git ${gitArguments.join(' ')} answered ${JSON.stringify(answer)}`);
   }
@@ -456,11 +473,55 @@ async function leaveTheSetupWithAnOpenQuestion(): Promise<void> {
     && recordOf(recordOf(board['pipelineSetup'])['continueHold'])['kind'] === 'questions-open');
 }
 
+function ticketsOf(board: Record<string, unknown>): Record<string, unknown>[] {
+  return listOf(recordOf(board['page'])['tickets']);
+}
+
+function ticketOf(board: Record<string, unknown>, ticketId: string): Record<string, unknown> {
+  return ticketsOf(board).find((ticket) => ticket['id'] === ticketId) ?? {};
+}
+
+function codeApprovalStageOf(board: Record<string, unknown>, ticketId: string): unknown {
+  return recordOf(ticketOf(board, ticketId)['codeApproval'])['stage'];
+}
+
+/**
+ * Example Checkout: a board whose one gate forge runs alone and whose code User approves, with two tickets readied, served by a Hephaestus
+ * that runs every builder and reviewer as the fake agent that reports. Answers the two tickets' ids.
+ */
+async function startExampleCheckoutWithTwoTickets(forge: ScratchForge): Promise<readonly string[]> {
+  const checkoutRepository = await forge.createRepository('example-checkout');
+  forge.exampleValueFor({ drawn: checkoutRepository, example: CHECKOUT.root });
+  await commitTheApps(forge, checkoutRepository);
+  const initialised = await forge.runForDocument(checkoutRepository, ['init', '--project', 'Example Checkout', '--no-hooks', '--json']);
+  const checkoutTrackerId = String(initialised['trackerId']);
+  forge.exampleValueFor({ drawn: checkoutTrackerId, example: CHECKOUT.trackerId });
+  await forge.runForDocument(checkoutRepository, [...RUN_GATE_ARGUMENTS]);
+  await forge.runForDocument(checkoutRepository, ['gate', 'approval', 'merge', 'on', '--json']);
+  const ticketIds: string[] = [];
+  for (const title of RUN_TICKET_TITLES) {
+    const added = await forge.runForDocument(checkoutRepository, ['ticket', 'add', title, '--type', 'ticket', '--body', READY_TICKET_BODY, '--json']);
+    const ticketId = String(recordOf(added['ticket'])['id'] ?? added['id']);
+    await forge.runForDocument(checkoutRepository, ['ticket', 'ready', ticketId, '--json']);
+    ticketIds.push(ticketId);
+  }
+  await forge.runForDocument(checkoutRepository, ['start', '--json']);
+  const hephaestus = followTheLiveHephaestusOf(forge, checkoutTrackerId);
+  forge.exampleValueFor({ drawn: new URL(hephaestus.url).host, example: CHECKOUT.hephaestusAddress });
+  forge.exampleValueFor({ drawn: `"processId":${hephaestus.processId}`, example: `"processId":${CHECKOUT.processId}` });
+  forge.exampleValueFor({ drawn: `process ${hephaestus.processId}`, example: `process ${CHECKOUT.processId}` });
+  forge.exampleValueFor({ drawn: bearerToken, example: 'example-checkout-token' });
+  expect(await sendCommand({ kind: 'pipeline-agent-set', agent: agentAtTheFoundPlaceOf(await boardDocument()) })).toMatchObject({ status: SUCCESS_STATUS });
+  expect(await sendCommand({ kind: 'hephaestus-unpause' })).toMatchObject({ status: SUCCESS_STATUS });
+  return ticketIds;
+}
+
 beforeAll(async () => {
   scratchForge = createScratchForge(RECORDING_NAME, { forgeVariables: { [FAKE_AGENT_KEEPS_WORKING_VARIABLE]: '1' } });
+  answeringForge = scratchForge;
   repository = await scratchForge.createRepository('example-storefront');
   scratchForge.exampleValueFor({ drawn: repository, example: STOREFRONT.root });
-  await commitTheApps();
+  await commitTheApps(scratchForge, repository);
   const initialised = await scratchForge.runForDocument(repository, ['init', '--project', 'Example Storefront', '--no-hooks', '--json']);
   trackerIdDrawn = String(initialised['trackerId']);
   scratchForge.exampleValueFor({ drawn: trackerIdDrawn, example: STOREFRONT.trackerId });
@@ -489,16 +550,17 @@ beforeAll(async () => {
 }, SETUP_TIMEOUT_MILLISECONDS);
 
 afterAll(async () => {
-  const recorded = keptAnswers.splice(0).map(({ callShape, answer }) => {
+  const recorded = keptAnswers.splice(0).map(({ callShape, answer, forge }) => {
     const recordedAnswer = recordedFormOf(answer);
-    if (recordedAnswer.verdict === 'answered') return { callShape, answer: { ...recordedAnswer, bodyText: scratchForge.exampleTextOf(recordedAnswer.bodyText) } };
+    if (recordedAnswer.verdict === 'answered') return { callShape, answer: { ...recordedAnswer, bodyText: forge.exampleTextOf(recordedAnswer.bodyText) } };
     if (recordedAnswer.verdict === 'streaming') {
-      return { callShape, answer: { ...recordedAnswer, chunks: recordedAnswer.chunks.map((chunk) => scratchForge.exampleTextOf(chunk)) } };
+      return { callShape, answer: { ...recordedAnswer, chunks: recordedAnswer.chunks.map((chunk) => forge.exampleTextOf(chunk)) } };
     }
     return { callShape, answer: recordedAnswer };
   });
   const scratchPathsLeft = recorded.filter(({ answer }) => JSON.stringify(answer).includes(scratchRoot()));
   for (const { callShape, answer } of scratchPathsLeft.length === 0 ? recorded : []) recordAnswer(RECORDING_NAME, callShape, answer);
+  await runForge?.remove();
   await scratchForge.remove();
   if (scratchPathsLeft.length > 0) throw new Error(`A scratch path is left in ${scratchPathsLeft.map(({ callShape }) => callShape).join(', ')}: nothing is recorded.`);
 }, SETUP_TIMEOUT_MILLISECONDS);
@@ -694,4 +756,24 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     await keepTheBoardOnceItShows('job-not-launched', 'a job not launched and the program looked at again', (board) => listOf(board['jobs'])
       .some((job) => job['notLaunched'] !== null) && recordOf(agentOf(board)['check'])['verdict'] === 'does-not-run');
   }, STEP_TIMEOUT_MILLISECONDS);
+
+  test('drives a second board\'s two tickets past a build and a review to Approve the code, approves one, and moves the other past by hand', async () => {
+    runForge = createScratchForge(RECORDING_NAME, { forgeVariables: { [FAKE_AGENT_REPORTS_VARIABLE]: '1' } });
+    answeringForge = runForge;
+    const [approvedTicketId = '', movedTicketId = ''] = await startExampleCheckoutWithTwoTickets(runForge);
+    const atApproveTheCode = await keepTheBoardOnceItShows('board-at-code-approval', 'both tickets at Approve the code after a build and a review', (board) => (
+      codeApprovalStageOf(board, approvedTicketId) === 'in-review' && codeApprovalStageOf(board, movedTicketId) === 'in-review'
+    ));
+    expect(recordOf(ticketOf(atApproveTheCode, approvedTicketId)['codeApproval'])['offers']).toContain('code-approve');
+    expect(await keepCommand('board-code-approved', {
+      kind: 'code-approve', ticketReference: approvedTicketId, notes: 'Example notes: the payment form reads well.', confirmed: []
+    })).toMatchObject({ status: SUCCESS_STATUS });
+    await boardOnceItShows('the approved ticket delivered', (board) => ticketOf(board, approvedTicketId)['status'] === 'delivered');
+    const movePastCommand = { kind: 'ticket-approval-move-past', ticketReference: movedTicketId, reason: 'Example: reviewed outside forge.' };
+    expect(await keepCommand('board-approval-moved-past', movePastCommand)).toMatchObject({ status: SUCCESS_STATUS });
+    const movedPast = await keepTheBoardOnceItShows('board-approval-moved-past', 'the other ticket moved past Approve the code by hand', (board) => (
+      listOf(ticketOf(board, movedTicketId)['movesByHand']).some((move) => move['move'] === 'move-past-approval')
+    ));
+    expect(listOf(ticketOf(movedPast, movedTicketId)['movesByHand'])[0]).toMatchObject({ move: 'move-past-approval', commit: expect.any(String) });
+  }, RUN_TIMEOUT_MILLISECONDS);
 });

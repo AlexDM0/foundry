@@ -1150,3 +1150,20 @@ changed for it:
 15. Every path of section 3 exists at `edc29a19b`; the files stage 5 added beside them (`BringUps.ts`,
     `JobGateRuns.ts`'s bring-up, `AirlockLandings.ts`, `CodeApprovalAssembly.ts`, `views/ticket-artifacts/CodeApproval*`
     and `TicketApproval*`, `dialogs/ApprovalDialog*`) are named in the row they join.
+
+## 9. The cut kept at the restart of 6 December
+
+The restart that sent stages 3 to 5 again cut stage 6 again. This cut is kept as it was made final (`5ca98df1b`): the
+draft cut's branch was merged before (`26269f9c0`) and its draft file removed then, every branch
+`claude/forge-context-pipeline-eb2941-6-A` to `-6-P` is fully merged, and the stage closed at `4ebbb84d7` with
+`stage-6-leftovers.md`. Checked against the run's branch at `924f87497`:
+
+1. Decision [183] holds as the paragraph above section 1 states it: `NextGateStepUtil.ts` gives a gate step switched
+   off, by its phase or its own switch ("Run build gates", "Run review gates", "Run merge gates"), no gates, and
+   `JobNextGateSteps.ts` and `NextGatesText.ts` carry them into the launch and the resuming message. No package changes.
+2. The dependency graph of section 2 is unchanged: no package's files or inputs changed, so no edge can be removed and
+   no package split. Three packages start at C6, up to six build at one time, and 6.C owns the stage's end to end spec
+   (`HephaestusDrivePass.instructionsAndGates.spec.ts` with its twin), which must pass at the stage's end.
+3. `stage-5-leftovers.md` items 27 to 33, from stage 5's second pass, address no package of stage 6: items 27 to 29 go
+   to stage 9's close, 30 and 31 changed no owner, 32 is the run's clean-up and 33 is stage 9. No new
+   `lines/*-to-6-*.md` exists beside `lines/1-H-to-6-F.md`, which section 6 gives its owner.

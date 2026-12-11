@@ -12,7 +12,6 @@ import { BoardRefusal }                from './BoardRefusal.ts';
 import type { CodeApprovalMoves }      from './CodeApprovalMoves.ts';
 import type { Jobs }                   from './Jobs.ts';
 import type { MergeQueueMarks }        from './MergeQueueMarks.ts';
-import { AppliedPipelineUtil }         from './utils/AppliedPipelineUtil.ts';
 import { TicketDefaultsUtil }          from './utils/TicketDefaultsUtil.ts';
 
 /** Maps a ticket's line to its landing target, so the tracker model needs no branch names. */
@@ -159,7 +158,7 @@ export class AirlockClaims {
       .map((ticket) => ({
         ticketId:    ticket.frontmatter.id,
         queued:      this.records.linkedTaskRecordOf(ticket)?.mergeQueued === true,
-        reviewIsSet: AppliedPipelineUtil.ticketReviewOf(this.records.appliedPipeline(), ticket.frontmatter.trackMerge) !== null,
+        reviewIsSet: this.records.reviewIsSetFor(ticket.frontmatter.id),
       }))
       .filter(({ ticketId, queued, reviewIsSet }) => (queued ? !this.ownGreenIsCurrent(ticketId, branchTreeOf) : !reviewIsSet))
       .map(({ ticketId, queued }) => ({ ticketId, queued }));

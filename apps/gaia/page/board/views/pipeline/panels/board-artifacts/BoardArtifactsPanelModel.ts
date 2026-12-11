@@ -37,7 +37,7 @@ export interface BoardArtifactsPanelRow {
   readonly storedAt:    string;
   /** The version's first digits, `null` where there is no text yet. */
   readonly versionText: string | null;
-  /** Who applied that version: "applied by you with version 3", "committed outside a version"; `null` for forge's default. */
+  /** Who applied that version: "applied by you with version 3", "committed outside a version by Alex Example"; `null` for forge's default. */
   readonly appliedText: string | null;
   /** What "Open" or "Write" opens; `null` where nothing does, as a hook with no instructions in view mode. */
   readonly opens:       BoardDocumentTarget | null;
@@ -91,7 +91,7 @@ function appliedTextOf(state: BoardArtifactStateDocument | null, mode: BoardArti
   if (mode === 'edit' && state.inDraft !== null) return state.inDraft.text === null ? null : 'changed in the draft, not applied yet';
   const applier = state.onMainLine?.applier;
   if (applier === undefined || applier.by === 'none') return null;
-  return applier.by === 'version' ? `applied by you with version ${String(applier.versionNumber)}` : 'committed outside a version';
+  return applier.by === 'version' ? `applied by you with version ${String(applier.versionNumber)}` : `committed outside a version by ${applier.authorName}`;
 }
 
 /** The board artifact an agent's instructions are stored in: a step's copy or a hook's own; `null` for forge's default. */

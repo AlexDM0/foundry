@@ -48,7 +48,7 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   Airlock, Assistant, Hephaestus lock, Regrouping and Bouncer, in code, stored values, wording and docs alike;
   `architecture/ComponentNames.spec.ts` holds that no tracked file names one by its retired name.
 - The role that designs a board's pipeline is the pipeline agent: `pipeline-agent` as a job kind and role,
-  `pipelineAgent` as a `pipeline.json` role key.
+  `pipelineAgent` as a role key of the board document's limits.
 - The pipeline is written only through its one draft (`PipelineDraftMoves.ts`): an edit, Gaia's or a `gate` verb's,
   changes the draft, and an update, a `gate` verb or a rollback applies it as the next version file, written once and
   never rewritten. No move writes a version but through the draft: a setup's draft is the one draft of purpose `setup`,
@@ -59,8 +59,9 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   applies no version: the `gate` verbs that
   apply one are never relayed from a job. Each kind of edit has a closed shape (`@types/PipelineDraftEdit.ts`,
   `DraftEditPayloadSchemas.ts`). A `gate` verb is refused over a draft that changes a board document, which only
-  "Update pipeline" commits, and checks an agent hook's instructions as "Update pipeline" does
-  (`HookInstructionsCheck.ts`).
+  "Update pipeline" commits, and otherwise meets every check of "Update pipeline", an agent hook's instructions
+  (`HookInstructionsCheck.ts`) last (`SettingControls.gateVerbProblemOf`); during a setup it meets only an edit's
+  check, as Apply runs the rest.
 - `eslint.config.js` holds one-letter names (`id-length`: only `i`, `a`, `b`) and inline magic numbers
   (`@typescript-eslint/no-magic-numbers`, its ignore list the arithmetic identities, off in specs, `testing/` and
   `constants/` folders); `architecture/LintRules.spec.ts` plants each mechanised rule's forms and exceptions.
@@ -154,11 +155,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   record, and `clear --all` removes it after the hold's own write. A ticket's record `meta.json` is of format 2, raised
   for its `approval-moved-past` entry; a record of format 1 is older, and its ticket is held.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
-  number, title, request, status and every other field the board keeps, never its content. The request is what the
-  filer wrote. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
+  number, title, request, status and every other field the board keeps, never its content. The request is what the filer
+  wrote; a `commit` key an earlier build wrote is read past and left out at the next write, as a ticket's commits are in
+  its record. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
   it was filed under (`ticket.md` or `spec.md`), once one is delivered, and its request until then. A board that still
-  holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or
-  a `<data>/ticket-documents/` folder is refused whole as an older format. Its optional key `hookPoint` is written only
+  holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or a
+  `<data>/ticket-documents/` folder is refused whole as an older format. Its optional key `hookPoint` is written only
   while the ticket waits at a hook point (`HookPointMoves.ts`): each path enters where the step before ends and leaves,
   by the move it used to make, once the hooks it entered with passed, at once with no hooks; five choke points refuse a
   waiting ticket `ticket-at-a-hook-point`, and a move by hand back out of the flow clears the state first.
@@ -198,8 +200,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   run's own stop, 60 minutes of awake time (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a
   line past it could not run (`gate-cannot-run`, `gate-retry`), never red, and counts against nothing. A gate step as a
   whole has no limit. A prepare step runs once per worktree, kept in the worktree's own git folder as the hash of the
-  steps it ran, and again before the gates of a run that follows a merge of the main line: the review's catch-up and a
-  bring-up's; a track build's line merge installs again. A job's own gate run runs no prepare step.
+  steps it ran, and again before the gates of a run that follows a merge of the main line: the review's catch-up, a
+  bring-up's, and each round of a track build whose line merge conflicted, which its builder merges; a track build's
+  line merge that merged the main line in installs again. Any other job's own gate run runs no prepare step.
   Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
   is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
   code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
@@ -212,9 +215,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `meta.json` at every hook point, the notes of the reviews of the code only after Approve the code and after the merge;
   no step's or approval's list names either, and a Delivers entry that could deliver one is refused as a name forge
   delivers. A version holds each hook point's hooks; an agent hook's instructions are `forge/agents/<hookId>.md` on the
-  main line, no part of a version, and "Update pipeline" and every `gate` verb refuse an agent hook whose instructions
-  neither the draft writes nor the main line holds; removing a hook leaves its file. Which hooks of a ticket's wait
-  passed is read from the log, never stored: each run is
+  main line, no part of a version, and "Update pipeline", Apply and every `gate` verb that applies a version refuse
+  an agent hook whose instructions neither the draft writes nor the main line holds; removing a hook leaves its file.
+  Which hooks of a ticket's wait passed is read from the log, never stored: each run is
   a job whose `job-launched` names its `hookId` and the version of what it reads (`readsVersion`), so a hook runs once
   for each version of what it reads, and its count of returns is read from `hook-point-left` `returned`
   (`HookRunUtil.ts`). A script hook's secret is the name of a machine variable that Talos copies into the child at the
@@ -471,6 +474,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | Only the current stored format is read. | A stored open `pipeline-proposal` decision is read, and the Playbook withdraws it at the next pass. | Stored files are never rewritten. The one-shot proposal that the decision accepts is retired. |
 | Only the current stored format is read. | A `log.jsonl` record with the job kind or role `onboarder` reads as `pipeline-agent`. | The log is append-only and is never rewritten. |
 | Only the current stored format is read. | A `log.jsonl` record of a retired kind (`ticket-grouped`, `ticket-release-marked`, `ticket-release-cleared`), or of the job kind `refresh` or outcome `refreshed`, reads, and nothing logs it. | The log is append-only and is never rewritten. |
+| Only the current stored format is read. | A ticket state of format 1 that holds the retired key `commit` reads, and the next write leaves the key out (`TICKET_STATE_FORMAT.RETIRED_KEYS`). | The format did not change, only a key nothing writes left it; refusing such a state as malformed would hold every abandoned or hand-delivered ticket an earlier build wrote. |
 | Only the current stored format is read. | A lock or slot record (a lock generation, the Hephaestus lock, an agent slot, a gate run slot) of today's fields reads whatever its version, and is judged by the process it names; one whose process is gone, or that cannot be read, is taken over and logged (`docs/cli.md`, "Lock and slot records"). | Such a record is a holding by a live process, not stored data: refusing it would show a running Hephaestus as down, or stop every command until User removes it. Nothing is converted, so it is no migration. |
 | Only `agent-progress.ts` exits. | `talos.ts`, the Talos binary, exits with the code `runTalos` in `talos/` returns, and imports nothing else, held by `architecture/ImportDirection.spec.ts` and `architecture/TalosClosure.spec.ts`. `setup.ts` exits with the code `runSetup` in `cli/setup/` returns, and imports only `cli/`. | It is a second entry point: Hephaestus spawns it, detached, once per board. |
 | Every write of a file a reader may hold open goes through the atomic-file package. | Talos appends a child's `events-<instance>.ndjson` in place, fsynced before the child's `end` is written. | An append-only log is never replaced; a reader ignores an unterminated last line. |
@@ -478,7 +482,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | Every write of a file a reader may hold open goes through the atomic-file package. | Hephaestus appends `hephaestus.log` in place, one line per write. | A log someone tails is never replaced; an atomic rewrite would break the tail. |
 | A service passes a typed problem on, and `src/adapters/` or `cli/` words it at the edge. | Three services take an injected wording port for a problem whose sentence they store: the Airlocks (`AirlocksContext` in `src/services/hephaestus/@types/Airlocks.ts`) for the note of a `merge-refused` decision (`mergeDecisionSentenceOf`, in `AirlockMergeIn.ts` and `AirlockAgents.ts`: a git problem, or an invalid report's problems beside Customs facts) and for the `gitFailure` of a refused Apply (`applyRefusalSentenceOf`, in `ConstitutionCommitAirlock.ts`), `src/services/hephaestus/PipelineChecking.ts` for a pipeline check's `cannot-run` reason (`checkReasonSentenceOf`), and `src/services/hephaestus/GateProfiling.ts` for a research finding's `value` (`findingSentenceOf`). `DrivePass` passes them on from `cli/hephaestus/HephaestusForeground.ts`, which gives the adapters' wording. | Each is a text field of a stored format (the board's decisions, its pipeline setup record and `log.jsonl`): storing the problem in its place changes that format, which this change leaves as it is. |
 | A package leaves a refusal as a verdict. | The tracker model's `Board` throws `BoardRefusal`. | A domain class throws a typed domain error. |
-| One reference per fact. | `resources/templates/Reference.md`, installed as `.forge/reference.md`, copies three `docs/cli.md` sections verbatim (ticket format, ticket moves, exit codes); a change to either changes both, held by `cli/ReferenceCopies.spec.ts`. | Agents elsewhere cannot read `docs/cli.md`. |
+| One reference per fact. | `resources/templates/Reference.md`, installed as `.forge/reference.md`, copies three `docs/cli.md` sections verbatim (a ticket's state file, the ticket moves and their rows, the exit codes); a change to either changes both, held by `cli/ReferenceCopies.spec.ts`. | Agents elsewhere cannot read `docs/cli.md`. |
 | A failure exits non-zero. | `hook session-start` exits 0 whatever happens, printing nothing on failure and skipping the install check. | A failing session-start entry would reach every session in the repository. |
 | A failure exits non-zero. | `hook bash-domains` exits 0 whatever happens, skipping the install check and answering deny through its JSON on any failure. | A hook that errors lets the call through; the deny is what keeps the network inside the ticket's line. |
 | A failure exits non-zero. | A verb relayed under a job whose reply does not come within `HATCH_REPLY_TRIES` × `HATCH_REPLY_INTERVAL_MILLISECONDS` prints `queued <requestId>` and exits 0. | The request is written; Hephaestus applies it later, and the id is what a filed finding cites. |

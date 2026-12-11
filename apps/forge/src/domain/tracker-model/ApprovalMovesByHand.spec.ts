@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { switchedDefinitionOf }                         from '../../testing/PipelineRecordsOfDefinition.ts';
 import { ticketDocumentsFixture, versionOfTextFixture } from '../../testing/TicketDocumentFixtures.ts';
 import type { SignOffHook }                             from './@types/Pipeline.ts';
 import type { PlaybookStep }                            from './@types/PlaybookStep.ts';
@@ -20,7 +21,6 @@ import {
   versionWithHooks,
   type HookRunWorld
 } from './testing/HookRunWorld.ts';
-import { PipelineUtil } from './utils/PipelineUtil.ts';
 
 const AT = HOOK_RUN_AT;
 const NO_BODY_GAPS = (): readonly [] => [];
@@ -130,7 +130,7 @@ const PLAN_TEXT = '# Example plan\n\n## Files\n\nWork belongs in: apps/web/src/B
 function documentsAwaitingApproval(planText: string | null): Board {
   const { board } = boardFixture({
     tickets:         [ticketFixture({ id: '004', status: 'draft' })],
-    pipeline:        { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+    definition:      switchedDefinitionOf({ route: 'spec-then-plan' }),
     ticketDocuments: [ticketDocumentsFixture('004', [
       { kind: 'spec', texts: [NUMBERED_SPEC], readyAtNumber: 1 },
       ...(planText === null ? [] : [{ kind: 'plan' as const, texts: [planText], readyAtNumber: 1 }]),

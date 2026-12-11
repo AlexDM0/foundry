@@ -60,12 +60,10 @@ export type PipelineDraftWrite =
 /** What a hold writes of the pipeline record, all of it in that one hold or none of it. */
 export interface PipelineRecordWrites {
   /** The version a move applied: written once, beside every earlier one, and never rewritten. */
-  appliedVersion:             PipelineVersionRecord | null;
-  draft:                      PipelineDraftWrite;
+  appliedVersion:            PipelineVersionRecord | null;
+  draft:                     PipelineDraftWrite;
   /** `null` leaves the stored board settings as they are. */
-  boardSettings:              BoardSettingsRecord | null;
+  boardSettings:             BoardSettingsRecord | null;
   /** An Apply over an older or malformed pipeline: `pipeline.json` and every file of the versions' folder go in the same hold. */
-  removesUnreadablePipeline:  boolean;
-  /** An Apply: a `constitution-sources.json` an older setup stored goes in the same hold, as nothing reads it any more. */
-  removesConstitutionSources: boolean;
+  removesUnreadablePipeline: boolean;
 }

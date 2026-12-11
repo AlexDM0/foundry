@@ -11,13 +11,32 @@ before a package changes it.
 
 ## Next
 
-Stage 8 is closed on 5 December: its nine packages are merged on the run's branch in the order of the cut's graph,
-the last 8.I (`0e289243c`); `bun run verify` is green, 19 of 19, and `verify:integration` green (892 pass, 1 skip) with no
-fix needed. What the stage left, each with its owner, is in [`stage-8-leftovers.md`](stage-8-leftovers.md). Stage 7 is
-not built in this run (decision 154). Next: stage 9, closing, cut into seventeen packages in
-[`cut-stage-9.md`](cut-stage-9.md): ten start at once (9.B, 9.F, 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O, 9.Q); then 9.E, the
-contract, beside 9.N, forge's recordings and the stage's end to end; then 9.A, 9.D and 9.M; then 9.C and 9.P. The
-state, User's standing instructions and the review loop are in [`continuation.md`](continuation.md).
+Paused on 6 December 2026 in stage 9, with 9.M's by-eye pass unfinished on its branch and 9.P not started. Go on
+from [`continuation.md`](continuation.md), which holds the state, User's standing instructions, the review loop and
+the prompt of the next session.
+
+On 6 December the stage workflow started again from stage 3 by mistake; its second pass of 3.B is merged and
+checked green (`stage-3-leftovers.md`, items 14 to 17). It changes nothing above: resume in stage 9 with 9.M.
+
+The same restart then cut stage 4 again. `cut-stage-4.md` is kept as it was committed (`c690853ef`, with decision 183
+in 4.E and the dependency graph of its section 2): every branch `claude/forge-context-pipeline-eb2941-4-A` to `-4-J` is
+fully merged, the draft cut's branch was merged before (`9995b6f9d`), and what stage 4 left is owned by stage 9
+(`stage-4-leftovers.md`, the agent hook's end to end by 9.N). The second pass of 4.A to 4.J reviewed each package again
+and merged its small fixes (`9bf3b3e92` to `a9b56d64e`), checked green (`stage-4-leftovers.md`, items 26 to 31). It
+changes nothing above: resume in stage 9 with 9.M.
+
+The same restart then cut stage 5 again. `cut-stage-5.md` is kept as it was committed (`d5c94202c`, with decision 183
+in 5.G and 5.I and the dependency graph of its section 2): the draft cut's branch was merged before (`1d40b41ae`), every
+branch `claude/forge-context-pipeline-eb2941-5-A` to `-5-O` is fully merged, and what stage 5 left has its owner in
+`stage-5-leftovers.md`. The second pass of 5.A to 5.O reviewed each package again and merged its small fixes
+(`c7d123c32` to `544fa5c3c`), checked green (`stage-5-leftovers.md`, items 27 to 33); its three new forge and contract
+items go to stage 9's close. It changes nothing above: resume in stage 9 with 9.M.
+
+The same restart then cut stage 6 again. `cut-stage-6.md` is kept as it was made final (`5ca98df1b`, with decision 183
+and the dependency graph of its section 2), with its section 9 for this check: the draft cut's branch was merged before
+(`26269f9c0`), every branch `claude/forge-context-pipeline-eb2941-6-A` to `-6-P` is fully merged, the stage closed at
+`4ebbb84d7` (`stage-6-leftovers.md`), and stage 5's second pass sent no item to stage 6. A second pass of 6.A to 6.P
+reviews each package again in the cut's order. It changes nothing above: resume in stage 9 with 9.M.
 
 ## Status
 
@@ -250,7 +269,8 @@ The cut of stage 3 into packages, with their worktrees, files, lines and merge o
 
 The cut of stage 4 into packages, with their worktrees, files, lines and dependencies, is
 [`cut-stage-4.md`](cut-stage-4.md); the owners of stage 3's leftovers are in its section 6. The owner's questions D3,
-D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
+D5, D7, D15, A2 and B2 are settled by decisions 163 and 167. Checked again on 6 December, at the restart: every package
+below is merged, and none is run again.
 
 - 4.A Hooks in the record: built on `claude/forge-context-pipeline-eb2941-4-A`, cut from C4. Each hook point's hooks in
   the definition and the draft (`Hook`, agent or script, with a stable `hook-<n>`), the edits `add-hook`, `save-hook`,
@@ -260,8 +280,8 @@ D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
   `FrozenPipelineProblems.json` retaken with its reason; `bun run verify:forge` green. Readings in
   [`run-readings.md`](run-readings.md), "4.A"; lines in [`lines/4-A-to-4-D.md`](lines/4-A-to-4-D.md),
   [`lines/4-A-to-4-F.md`](lines/4-A-to-4-F.md) and [`lines/4-A-unowned.md`](lines/4-A-unowned.md). Took
-  `lines/3-B-to-4-A.md` and `lines/1-B-to-spine.md`. Open: the stage 3 interleavings specs still read the list
-  `HookPointWorld.ts` hands in, not a version's (`lines/4-A-to-4-D.md` item 9). Review: [`reviews/4-A.md`](reviews/4-A.md).
+  `lines/3-B-to-4-A.md` and `lines/1-B-to-spine.md`. The stage 3 interleavings specs read a version's list since 4.D
+  took `lines/4-A-to-4-D.md` item 9 (`ffb0a14e0`). Review: [`reviews/4-A.md`](reviews/4-A.md).
 - 4.B A script hook: built on `claude/forge-context-pipeline-eb2941-4-B`, cut from C4. A run of a script
   hook as a line child of Talos from its own launch request (`ScriptHookLines.ts`): the program and every word with a
   `/` from the main line, a bare or absolute program from the machine; its Reads through `readFilesForRun` as read-only
@@ -384,9 +404,9 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   again (`stage-4-leftovers.md` items 3, 7, 10). `INSTALL_VERSION` 56 with both frozen tables and the install recording
   retaken; `bun run verify:forge` green. Readings in [`run-readings.md`](run-readings.md), "5.D"; lines in
   [`lines/5-D-to-5-B.md`](lines/5-D-to-5-B.md), [`lines/5-D-to-5-J.md`](lines/5-D-to-5-J.md) and
-  [`lines/5-D-unowned.md`](lines/5-D-unowned.md). Open, 5.B's at S5-B: the job's type for a session of a file that is
-  no spec or plan and the Ticket step's agent's role, so their messages start a turn; the effect reader's service, job
-  kind, launch and role.
+  [`lines/5-D-unowned.md`](lines/5-D-unowned.md). 5.B removed the effect reader's service, job kind, launch and role;
+  the job's type for a session of a file that is no spec or plan, and the Ticket step's agent's role, are open with
+  their owner in `stage-5-leftovers.md` item 1.
 - 5.G The bring-up, and `merging-main` gone: built on `claude/forge-context-pipeline-eb2941-5-G`, on
   [`5G-approval-of-the-code.md`](5G-approval-of-the-code.md). A passing review and a gated build end their job and merge
   nothing unasked; no job enters `merging-main` (kept in `JOB_STATES` until 9.A, a stored job in it refused), and
@@ -400,7 +420,9 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   runs. Lines: [`lines/5-G-to-5-B.md`](lines/5-G-to-5-B.md) (the queue whatever the green, the logging moves, the
   rule file, `docs/cli.md`, the installed reference), [`lines/5-G-to-5-L.md`](lines/5-G-to-5-L.md),
   [`lines/5-G-to-5-I.md`](lines/5-G-to-5-I.md), [`lines/5-G-unowned.md`](lines/5-G-unowned.md); readings in
-  [`run-readings.md`](run-readings.md), 5.G.
+  [`run-readings.md`](run-readings.md), 5.G. The note was reviewed again after the merge, against the decisions and
+  in code and rules; the lines of that review came after 5.B and 5.I were merged, and what of them is not built is
+  open for the close of stage 9 ([`lines/5-G-unowned.md`](lines/5-G-unowned.md) item 10).
 - 5.H The commits of a ticket: the record, the refs, `meta.json` served: built on
   [`5H-commits-of-a-ticket.md`](5H-commits-of-a-ticket.md): the entry `commit-recorded`, `TicketCommits.recordCommit`,
   the kept refs (`KeptCommitRefs.ts`, `TicketCommitRefs.ts`) made, dropped and swept, the Customs exemption, and
@@ -410,6 +432,10 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   keep, the listing and the drop that `KeptCommitRefs.integration.spec.ts` records (taken whole, so the scenarios'
   commit names change with the time they were made). Its sites are 5.I's
   ([`lines/5-H-to-5-I.md`](lines/5-H-to-5-I.md)); lines to 5.L and [`lines/5-H-unowned.md`](lines/5-H-unowned.md).
+  Second pass, 6 December: the note reviewed again against its decisions and against the built code, and corrected to
+  describe what was built; no code changed. A hook done by User that records User's run where the ticket holds no code
+  goes to the close of stage 5's second pass (`lines/5-H-unowned.md` item 3; `run-readings.md`, 5.H). `bun run
+  verify:forge` green.
 - 5.E Contract and Gaia's server, approvals in the record: built on `claude/forge-context-pipeline-eb2941-5-E`, cut after
   5.A. An approval's two lists and "Show me", Approve the code's threshold for asking again after the merge, a hook done by
   User with its lists, and `meta.json` and the notes of the reviews of the code as `kept-by-forge` entries of a hook's
@@ -554,7 +580,8 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
 ### Stage 6. Forge's own steps, instructions and gates
 
 The cut of stage 6 into packages, with their worktrees, files, lines and dependencies, is
-[`cut-stage-6.md`](cut-stage-6.md). B5, A3, D20 and D12 are settled by decision 163.
+[`cut-stage-6.md`](cut-stage-6.md). B5, A3, D20 and D12 are settled by decision 163. Every package below is built and merged;
+the cut was kept at the restart of 6 December (its section 9), and a second pass reviews each package again.
 
 - 6.A Instructions: built on `claude/forge-context-pipeline-eb2941-6-A`, cut from C6, on its reviewed note
   [`6A-instructions.md`](6A-instructions.md). Every agent's instructions are one document, its role brief: a board's
@@ -565,7 +592,8 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   both frozen tables and the install recording; Customs reads no list of instruction files; `BoardDocuments.ts` paths
   beside the old. Readings in [`run-readings.md`](run-readings.md), "6.A"; lines to 6.G, 6.P, 6.M, 6.K, 6.C and
   [`lines/6-A-unowned.md`](lines/6-A-unowned.md). `bun run verify:forge` green; the frozen route spec held in twenty
-  separate runs.
+  separate runs. Reviewed again after the restart of 6 December ([`reviews/6-A.md`](reviews/6-A.md), 6.A-R2-1 to
+  6.A-R2-3): a dead read of the fixed agents' text removed, two exports made private, the note's section 14 added.
 - 6.B Steps and gate steps in the record and the draft: built on `claude/forge-context-pipeline-eb2941-6-B`, cut from
   C6. Every agent step's Context, Spec's, Ticket's and Plan's turns until the first delivery (75), Plan's way of making
   the plan, the builder's and the reviewers' bounds in turns (150, 75, 75) and the reviewers' `readsTheCode`; each gate
@@ -577,8 +605,10 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   `delivery-still-read` for every reader in the draft (`ReaderRulesUtil.ts`), and an edit's refusal returned beside the
   definition it made, so a refusal inside a hook's move or save is placed at its row. Readings in
   [`run-readings.md`](run-readings.md), "6.B"; lines in `lines/6-B-to-6-D.md`, `6-B-to-6-E.md`, `6-B-to-6-G.md` and
-  `6-B-to-6-C.md`. Open: nothing runs the new fields until 6.G and 6.C; the contract carries none until 6.E.
-- 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`.
+  `6-B-to-6-C.md`. Open then: nothing ran the new fields until 6.G and 6.C; the contract carried none until 6.E. Reviewed
+  again at `7f8e7f04d` on the stage's merged work (`reviews/6-B.md`, second pass): no finding; the new fields now have
+  their readers in 6.G, 6.C and 6.E, and the draft's format is 3 since 6.D. `bun run verify:forge` green.
+- 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`. Reviewed again after the stage's close: a track build whose line merge conflicted prepares its merged tree before its own gates (`reviews/6-H.md`, R2-1).
 - 6.D Board documents in the draft: built on `claude/forge-context-pipeline-eb2941-6-D`, cut from S6-B; took
   `lines/6-B-to-6-D.md`, `stage-4-leftovers.md` item 5 with `lines/4-A-unowned.md` items 3 and 6 and
   `lines/4-H-unowned.md` item 2. The constitution and an agent hook's own instructions are written in the draft
@@ -592,14 +622,20 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   `refusals.md` with it; no frozen table moved. Readings in [`run-readings.md`](run-readings.md), "6.D"; lines in
   `lines/6-D-to-6-M.md`, `6-D-to-6-G.md`, `6-D-to-6-K.md`, `6-D-to-6-C.md` and `6-D-unowned.md`. Open: the role
   policy's admission of the pipeline agent's write and its wording (6.G); the contract (6.K); a copy's path and removal
-  (6.M); the author of a commit no version made needs the git recording (6.C).
+  (6.M); the author of a commit no version made needs the git recording (6.C). Reviewed again at `a15ad2f91` on the
+  stage's merged work (`reviews/6-D.md`, second pass): a `gate` verb during a setup met the update's checks and refused
+  a hook whose instructions only the setup's draft wrote; it now meets an edit's check there, and every check of
+  "Update pipeline" otherwise, the steps' wildcard clash included. Those opens are closed by 6.G, 6.K, 6.M and 6.C.
+  `bun run verify:forge` green.
 - 6.E Contract and Gaia's server, steps and gate steps in the record: built on `claude/forge-context-pipeline-eb2941-6-E`,
   cut after 6.B. Forge 7.3 serves each agent step's Context and bounds, Plan's way, the reviewers' `readsTheCode`, each gate
   step's `whenAGateFails`, its switch and Airlock merge's "Run merge gates"; `save-agent-step`, `save-gate-step` and
   `set-step-switch` on a gate step take them; a refusal raised inside an edit and a refused `pipeline-update` carry their
   place. Gaia 4.16 reads and relays them; contracts 7.3.0; every forge recording of Gaia retaken at 7.3. Readings in
   [`run-readings.md`](run-readings.md), "6.E"; lines in `lines/6-E-to-6-F.md` and `6-E-to-6-O.md`. Open: the draft's board
-  documents' keys reach the contract with 6.K.
+  documents' keys reach the contract with 6.K. Reviewed again at `d11980132` on the stage's merged work (`reviews/6-E.md`,
+  second pass): one stale docblock fixed in `PipelineDraftRefusalMappingUtil.ts`; `bun run verify` green with no
+  supported-forge warning.
 - 6.P The Ticket step's agent and a session of any markdown file: built on `claude/forge-context-pipeline-eb2941-6-P`, cut
   after 6.A and 6.H. A document agent's job is named by its file (`Job.fileName`, stored in `progress.json`) beside
   `TicketDocumentKind`; the Playbook's `launch-document-agent` starts the agent of `ticket.md` in the route "Single
@@ -611,21 +647,26 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   [`run-readings.md`](run-readings.md), "6.P"; lines to 6.G, 6.N, 6.C and
   [`lines/6-P-unowned.md`](lines/6-P-unowned.md). `bun run verify:forge` and `verify:gaia` green; the frozen route spec
   held in twenty separate runs. Open: a file agent that is no spec's or plan's changes nothing of its file yet (unowned
-  items 1 and 2); its DrivePass end to end waits for 6.C's git shape (`lines/6-P-to-6-C.md` item 1).
+  items 1 and 2); its DrivePass end to end waits for 6.C's git shape (`lines/6-P-to-6-C.md` item 1). Reviewed again
+  after the stage's close ([`reviews/6-P.md`](reviews/6-P.md), 6.P-R2-1 and 6.P-R2-2): every line of 6.P is taken (the
+  file agent's moves by 9.H, its DrivePass turn on `ticket.md` by 9.N); a compacted file agent's successor no longer gets a
+  hook's offer as its own nor the notice to User; `Bouncer.ts`'s second list of the roles is unowned item 5, and a
+  Compact after a Clear giving the pre-Clear conversation is item 6, both for stage 9's close (6.P-D7, 6.P-D8).
 - 6.F Gaia, the steps: built on `claude/forge-context-pipeline-eb2941-6-F`, cut after 6.E. "Edit step" for Spec, Ticket, Plan, Builder,
   Reviewer and Re-review (`dialogs/steps/`): Context with "Add context" offering files delivered before the step, the bound with its
   warning over 200 turns, "A snapshot of the code" on the reviewers, Re-review's threshold, "How the plan is made" on Plan alone;
   each step's Details; "Used by" read from the steps' Context; PD4 to PD7, PD17 to PD20, PD30 and PE12 painted in both themes. Stage
   5's items 23 to 25: changes drawn in Code and Split, the editing agent's own Flint habitat, Staging smoke's no offering the red's
   accept. Readings in [`run-readings.md`](run-readings.md), "6.F"; lines in `lines/6-F-to-6-J.md`, `6-F-to-6-O.md` and
-  `6-F-unowned.md`; a step's "Instructions" came with 6.J.
+  `6-F-unowned.md`; a step's "Instructions" came with 6.J. Reviewed again at `8c1ac3688` on the stage's merged work
+  (`reviews/6-F.md`, second pass): no defect found; `bun run verify:gaia` green.
 - 6.L Contract and Gaia's server, the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-L`, cut after 6.E
   and 6.H. Forge 7.4 serves, in the board's `pipelineRecord`, each applied gate's typical time and red count over its newest 30
   runs, or its benchmark before any run (`gateStatistics`), and `prepareStepsRun`, that each prepare step runs once per worktree and
   again after each merge of the main line; each profile run names its gate by `gateId`. Gaia 4.17 reads them; contracts 7.4.0;
   Gaia's forge recordings retaken at 7.4, the board's with a benchmark in the statistics. Readings in
-  [`run-readings.md`](run-readings.md), "6.L"; lines in `lines/6-L-to-6-I.md` and `lines/6-L-unowned.md`. Open: no prepare step's
-  typical time is served (a line to 6.C).
+  [`run-readings.md`](run-readings.md), "6.L"; lines in `lines/6-L-to-6-I.md` and `lines/6-L-unowned.md`. Reviewed again after stage 8: the
+  contract's and the API reference's words on the gates' statistics name the setup draft's gates forge 7.7 serves (`reviews/6-L.md`, R2-1).
 - 6.M Copies of instructions in the draft: built on `claude/forge-context-pipeline-eb2941-6-M`, cut after 6.A and 6.D.
   `copy-instructions` and `return-instructions-to-default`, edits of `pipeline-edit` for the six `CopyableAgentStep`s
   only (any other step malformed at the command), each one change: a copy holds today's installed default and its
@@ -640,7 +681,9 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   [`run-readings.md`](run-readings.md), "6.M"; lines in `lines/6-M-to-6-K.md`, `6-M-to-6-C.md`, `6-M-to-6-G.md` and
   `6-M-unowned.md`. Open: the launch's reading of a copy committed while the main checkout is elsewhere, and one list
   of the copies' file names (6.G); the contract and Gaia (6.K); the rule file's sentences and the recording of a
-  removal (6.C); `docs/glossary.md` (unowned).
+  removal (6.C); `docs/glossary.md` (unowned). Reviewed again at `444c618d1` on the stage's merged work
+  (`reviews/6-M.md`, second pass): a spec now holds that an update of a written main line copy commits the copy alone
+  and leaves its origin; the opens above were since closed by 6.G, 6.K, 6.C and the stage 9 packages.
 - 6.G Agent steps at launch: built on `claude/forge-context-pipeline-eb2941-6-G`, cut after 6.D and 6.P. Each step's agent,
   the Ticket step's included, launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`): its model
   and effort, its Context (the files and the constitution it names, an entry only the route not taken delivers dormant)
@@ -661,7 +704,9 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   its reason while Review is off; "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step" with their refusals in place; the
   Gates panel (`views/pipeline/gates/`) with each gate's figure over its last 30 runs, the benchmark before any run, "Stopped", the
   totals and the prepare steps' line. Readings in [`run-readings.md`](run-readings.md), "6.I"; the wiring and the paint in
-  `lines/6-I-to-6-J.md`, which 6.J wired and painted. Open: a prepare step's typical time waits for forge (`lines/6-L-unowned.md` item 2).
+  `lines/6-I-to-6-J.md`, which 6.J wired and painted; a prepare step's typical time is read from forge 7.8's `prepareStepStatistics`.
+  Reviewed again after the restart of 6 December ([`reviews/6-I.md`](reviews/6-I.md), 6.I-R2-1 to 6.I-R2-4): the refused name and fix
+  command marked on their fields, the gate list's count of runs read from the statistics.
 - 6.K Contract and Gaia's server, instructions and board documents: built on `claude/forge-context-pipeline-eb2941-6-K`, cut
   after 6.L and 6.M. Forge 7.5 serves `GET /api/v1/pipeline/board-documents` (the constitution, each of the six steps' default,
   copy, origin and whether the default changed since, each agent hook's own instructions, who applied each, and the Board artifacts
@@ -673,9 +718,9 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   commands; an Update waiting for its board documents' commit answers the draft. Gaia 4.18 relays them (three routes under
   `gaiaBoardArtifacts`, `BoardArtifactsClient.ts`); contracts 7.5.0; Gaia's forge recordings retaken at 7.5, with the new
   `hephaestus-fetch-board-documents`. Readings in [`run-readings.md`](run-readings.md), "6.K"; lines in `lines/6-K-to-6-J.md`
-  and `lines/6-K-unowned.md`. Open: the author and time of a board document's commit no version made (the git recording, 6.C);
-  a board document's change names no edit kind and no row (`lines/6-D-to-6-K.md` item 6, unowned); nothing starts the pipeline
-  agent beside a board document (`lines/6-K-unowned.md` item 6).
+  and `lines/6-K-unowned.md`. Reviewed again on the run's branch after stage 9 (`reviews/6-K.md`): the page's `save-gate-step`
+  words the Airlock merge threshold as forge takes it (`lines/6-I-unowned.md` item 2); the opens of the build were since closed by
+  8.A, 8.D, 9.E and 9.I. Open: a forge spec of an Update that waits, at the route (`lines/6-K-unowned.md` item 7, proposed 9.C).
 - 6.C Gate steps in the flow, and the stage's end to end: built on `claude/forge-context-pipeline-eb2941-6-C`, cut after 6.G
   and 6.M. Each gate step runs its gates only with its switch on (the phase hash counts what a run runs), "Run merge gates"
   off lands the merged tree with no gate run, the agents' change still measured; a red gate returns the work at most its
@@ -886,8 +931,33 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   `lines/9-H-to-9-N.md` (items 2, 3 and 5 built; 1 and 4 a reading), `9-I-to-9-N.md` (all; the authorship's playback in
   `BoardDocumentVersions.spec.ts` stays 9.I's file), `9-J-to-9-N.md` (item 3; 1 and 2 left in `lines/9-N-unowned.md`),
   `9-K-to-9-N.md` and `9-Q-to-9-N.md` (all).
-- 9.A Forge: the old record and the last retired values removed: open, after 9.E and 9.N.
-- 9.D The by-eye pass: the pipeline page and the setup: open, after 9.E and 9.F.
+- 9.A Forge: the old record and the last retired values removed: built on `claude/forge-context-pipeline-eb2941-9-A`, cut after 9.E
+  and 9.N. The old `Pipeline` record, `PipelineFromDefinitionUtil`, `PipelineDefinitionOfPipelineUtil`, `PipelineUtil`,
+  `TicketWritingUtil`, `PipelineChangeUtil`, the old file's reader and its problems, the old lists and reading rules are gone; every
+  spec's pipeline is built from the definition (`src/testing/PipelineRecordsOfDefinition.ts`); a definition's run shape is
+  `GateRunShapeUtil`, and the `gate` verbs print the applied version and the board settings (`AppliedPipelineDocumentUtil`). The ticket
+  state's `commit` is retired (read past, never written), `reopen` and `status` take no `--commit`; the retired sources file, the stored
+  pipeline text, the refusals nothing raises and the old step-run functions are gone; a ticket's review switch and gate stamp read its
+  own version; the job's bound is named in turns. Took `lines/9-E-to-9-A.md` (item 2 handed on), `9-H-to-9-A.md` (item 3 kept as a
+  guard), `9-J-to-9-A.md` (item 4 handed on), `9-N-to-9-A.md` and `9-Q-to-9-A.md`; readings in [`run-readings.md`](run-readings.md),
+  "9.A"; lines in `lines/9-A-to-9-C.md` and `lines/9-A-unowned.md`. Open: the contract's old lists and `out-of-date`, and
+  `TicketDocuments.approve` (`lines/9-A-unowned.md`).
+- 9.D The by-eye pass: the pipeline page and the setup: built on `claude/forge-context-pipeline-eb2941-9-D`, cut after 9.E and 9.F. Every
+  Pipeline tab, setup and board document screen painted in both themes (evidence in the main checkout's `.claude/.evidence/stage-9-9D/`)
+  and compared with `pipeline.md` and `dark-mapping.md`. "Help" in Gaia's top bar opens the help panel through `page/shared/HelpPanelChannel.ts`;
+  the library's `Menu` opens above its trigger and overlays a dialog's scrolling body; the panel buttons stand at the head's right; each
+  bound shows its unit; a prepare step reads its typical time and when it could not run; a commit no version made names its author;
+  Apply reads "Becomes version N" from the served number and an Apply refused at once in forge's sentence (SU6c painted from it); the
+  unread change list is removed. The Ticket step's model and effort stay text, as forge refuses them. New deviations listed in
+  `pipeline.md`; took `lines/9-E-to-9-D.md`, `9-F-to-9-D.md` and `9-G-to-9-D.md`; readings in `run-readings.md`, "9.D"; lines in
+  `lines/9-D-to-9-P.md` and `9-D-unowned.md`. `bun run verify:gaia` green.
 - 9.M The by-eye pass: the ticket's screens, the shell and the fleet: open, after 9.E.
-- 9.C Versions, Gaia's recordings and the last rule lines: open, after 9.A, 9.B and 9.F.
+- 9.C Versions, Gaia's recordings and the last rule lines: built on `claude/forge-context-pipeline-eb2941-9-C`, cut after 9.A, 9.B
+  and 9.F. Forge 7.9 (minimum 7.9) for 9.A's answer to a `gate` command, Gaia supporting it at 4.21; `INSTALL_VERSION` 59 with the
+  installed reference without the ticket's `commit` and merging main, the pipeline skill told of an ended benchmark, both frozen
+  tables and the install recording retaken; the Talos protocol stays 2. Every forge recording of Gaia retaken at one forge code
+  version, the board recording with a second board driven past a build and a review to Approve the code. `docs/cli.md`, the
+  glossary, `forge.md` and `gaia.md` lines applied. Took `lines/9-A-to-9-C.md`, `9-B-to-9-C.md`, `9-E-to-9-C.md`,
+  `9-F-to-9-C.md` and `9-Q-to-9-C.md`; readings in `run-readings.md`, "9.C"; open: `lines/9-C-unowned.md` (a script hook that never
+  runs its line on a scratch board, and the recordings of a run that need it). `bun run verify` green.
 - 9.P The by-eye pass closed: the shared page files and the deviations: open, after 9.D and 9.M.

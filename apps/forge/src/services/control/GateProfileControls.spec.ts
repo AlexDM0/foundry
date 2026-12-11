@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Pipeline }                                        from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }                              from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { UnreadablePipelineRecordReading }                 from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { BoardRefusal }                                         from '../../domain/tracker-model/BoardRefusal.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
@@ -12,10 +12,16 @@ import { OperationRefusal }                                     from '../../shar
 import { boardFixture, type BoardFixture }                      from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
-import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
-import { workspacePathsFor }                                    from '../tracker/Workspace.ts';
-import { Bouncer }                                              from './Bouncer.ts';
-import { ControlService }                                       from './ControlService.ts';
+import {
+  definitionWithGates,
+  exampleGateOf,
+  examplePrepareStepOf,
+  runShapeOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
+import type { BoardTransaction } from '../tracker/BoardTransaction.ts';
+import { workspacePathsFor }     from '../tracker/Workspace.ts';
+import { Bouncer }               from './Bouncer.ts';
+import { ControlService }        from './ControlService.ts';
 
 const CHANGED_AT = '2026-11-12T10:00:00+01:00';
 
@@ -24,14 +30,9 @@ const UNREADABLE_PIPELINE_LOCATION = createFixtureRecordAllocation(boardFixture(
 
 const REPOSITORY_ROOT = '/example-agency/storefront';
 
-const STORED_PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [{ name: 'install', run: 'bun install --frozen-lockfile' }],
-  gates:   [{
-    name: 'browser-tests', run: 'bun run test:browser', in: 'web', network: ['registry.npmjs.org'], writes: ['~/.cache/ms-playwright'], fix: 'bun run fix'
-  }],
-  phases: { build: [], review: [], merge: ['browser-tests'] },
-};
+const STORED_PIPELINE: PipelineDefinition = definitionWithGates([exampleGateOf('gate-1', 'browser-tests', 'bun run test:browser', {
+  fixCommand: 'bun run fix', folder: 'web', network: { kind: 'reaches', domains: ['registry.npmjs.org'] }, writesOutsideWorktree: ['~/.cache/ms-playwright']
+})], { merge: ['gate-1'] }, (definition) => { definition.prepareSteps = [examplePrepareStepOf('prepare-1', 'install', 'bun install --frozen-lockfile')]; });
 
 function changeOf(fixture: BoardFixture, unreadablePipeline: UnreadablePipelineRecordReading | null = null): BoardTransaction {
   return {
@@ -63,7 +64,7 @@ function refusalDetailOf(attempt: () => unknown): unknown {
 
 /** A stored pipeline and an open draft that is that pipeline with one more gate, placed in the build gates. */
 function boardWithAnUpdate(): BoardFixture {
-  const fixture = boardFixture({ pipeline: structuredClone(STORED_PIPELINE) });
+  const fixture = boardFixture({ definition: structuredClone(STORED_PIPELINE) });
   apply(fixture, {
     kind:     'pipeline-edit',
     revision: 0,
@@ -98,7 +99,7 @@ describe('a start', () => {
         fromDraft:    true,
         phase:        'build',
         gate:         { name: 'typecheck', run: 'bun run typecheck' },
-        prepare:      STORED_PIPELINE.prepare,
+        prepare:      runShapeOf(STORED_PIPELINE).prepare,
       },
       {
         profileRunId: 'P2',
@@ -114,7 +115,7 @@ describe('a start', () => {
   });
 
   test('not from the draft queues the stored pipeline\'s gate', () => {
-    const fixture = boardFixture({ pipeline: structuredClone(STORED_PIPELINE) });
+    const fixture = boardFixture({ definition: structuredClone(STORED_PIPELINE) });
 
     apply(fixture, start(false, 'browser-tests'));
 

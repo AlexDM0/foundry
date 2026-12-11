@@ -5,9 +5,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { EditedDocuments }                                           from '../../domain/tracker-model/@types/EditedDocument.ts';
-import { PipelineUtil }                                                   from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { ticketFixture }                                                  from '../../testing/BoardFixtures.ts';
-import { appliedPipelineOf }                                              from '../../testing/PipelineRecordsOfPipeline.ts';
+import { appliedPipelineOf, switchedDefinitionOf }                        from '../../testing/PipelineRecordsOfDefinition.ts';
 import { documentAgentJobFixture, editedDocumentsFixture }                from '../../testing/TicketDocumentFixtures.ts';
 import { TicketDocumentsAssembly, type TicketDocumentsFingerprintSource } from './TicketDocumentsAssembly.ts';
 
@@ -49,7 +48,7 @@ describe('TicketDocumentsAssembly.fingerprintsOf', () => {
   test('moves when what is served moves outside the record: the ticket picked up, a review switched off, an agent launched', () => {
     const before = TicketDocumentsAssembly.fingerprintsOf(sourceOf()).get('004');
     const pickedUp = TicketDocumentsAssembly.fingerprintsOf(sourceOf({ tickets: [ticketFixture({ id: '004', status: 'in-progress' })] })).get('004');
-    const specReviewOff = appliedPipelineOf({ ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false } });
+    const specReviewOff = appliedPipelineOf(switchedDefinitionOf({ specApprovalIsOn: false }));
     const reviewOff = TicketDocumentsAssembly.fingerprintsOf(sourceOf({ pipeline: specReviewOff })).get('004');
     const withAgent = TicketDocumentsAssembly.fingerprintsOf(sourceOf({ jobs: [documentAgentJobFixture('004', 'spec')] })).get('004');
     expect(new Set([before, pickedUp, reviewOff, withAgent]).size).toBe(4);

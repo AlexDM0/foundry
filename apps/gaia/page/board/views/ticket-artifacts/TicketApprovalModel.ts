@@ -88,21 +88,23 @@ export interface ApprovalFindingsModel {
 }
 
 export interface ApprovalPageModel {
-  readonly approvalName:    string;
-  readonly phaseName:       string;
+  readonly approvalName:     string;
+  readonly phaseName:        string;
   /** "Waiting on you · 2h 0m", or "Going on to Build" once every file is signed off. */
-  readonly tagText:         string;
-  readonly everyFileSigned: boolean;
-  readonly signedCountText: string;
-  readonly mustSignOff:     readonly ApprovalEntryModel[];
-  readonly alsoAvailable:   readonly ApprovalEntryModel[];
+  readonly tagText:          string;
+  readonly everyFileSigned:  boolean;
+  readonly signedCountText:  string;
+  readonly mustSignOff:      readonly ApprovalEntryModel[];
+  readonly alsoAvailable:    readonly ApprovalEntryModel[];
   /** "Made from: ticket version 9a20 · main at 3e1b77"; `null` where no file to sign off was made by a run. */
-  readonly madeFrom:        readonly ApprovalWordPart[] | null;
-  readonly history:         readonly ApprovalHistoryEntryModel[];
+  readonly madeFrom:         readonly ApprovalWordPart[] | null;
+  readonly history:          readonly ApprovalHistoryEntryModel[];
   /** Every file still open at the version shown, but one that changed while the screen stood open; `null` when none is left. */
-  readonly signOffAll:      readonly BoardTicketSignOffDocument[] | null;
-  readonly findings:        ApprovalFindingsModel | null;
-  readonly showMe:          BoardShowMeDocument;
+  readonly signOffAll:       readonly BoardTicketSignOffDocument[] | null;
+  /** Why "Sign off all" has nothing to send: every file is signed off, or each file still open changed while the screen stood open. */
+  readonly signOffAllReason: string | null;
+  readonly findings:         ApprovalFindingsModel | null;
+  readonly showMe:           BoardShowMeDocument;
 }
 
 /** What the page reads beside the approval: the ticket's files, the pipeline it runs on, the clock and the versions first shown. */
@@ -120,6 +122,10 @@ const FINDINGS_RECEIVERS: Readonly<Record<string, string>> = {
   plan:   'Send findings to the planner',
   ticket: 'Send findings to the ticket writer',
 };
+
+const EVERY_FILE_SIGNED_REASON = 'Every file is signed off';
+
+const EACH_OPEN_FILE_CHANGED_REASON = 'Each file still open changed: look at it and sign it off by itself';
 
 const TICKET_PHASE_APPROVALS = ['approve-the-spec', 'approve-the-plan-and-test-criteria', 'approve-the-ticket'] as const;
 
@@ -548,6 +554,11 @@ function madeFromOf(approval: BoardTicketApprovalDocument, surroundings: Approva
   return [text('Made from: '), ...pieces.flatMap((piece, index) => (index === 0 ? piece : [text(' · '), ...piece]))];
 }
 
+function signOffAllReasonOf(everyFileSigned: boolean, openSignOffCount: number): string | null {
+  if (everyFileSigned) return EVERY_FILE_SIGNED_REASON;
+  return openSignOffCount === 0 ? EACH_OPEN_FILE_CHANGED_REASON : null;
+}
+
 /** `null` at Approve the code, whose page is the code's own. */
 function approvalModelOf(approval: BoardTicketApprovalDocument, surroundings: ApprovalSurroundings): ApprovalPageModel | null {
   const { approvalRowId } = approval;
@@ -563,18 +574,19 @@ function approvalModelOf(approval: BoardTicketApprovalDocument, surroundings: Ap
   // A file that changed while the screen stood open waits for its own "Sign off", once User looked at the new version.
   const openSignOffs = mustRows.flatMap((row) => (row.changedWhileOpen ? [] : row.signOff ?? []));
   return {
-    approvalName:    TicketArtifactsModel.rowNameIn(approvalRowId, pipeline),
-    phaseName:       phaseNameOf(approvalRowId, hookPoint),
-    tagText:         everyFileSigned ? `Going on${nextStop === null ? '' : ` to ${nextStop}`}` : `Waiting on you${age === null ? '' : ` · ${age}`}`,
+    approvalName:     TicketArtifactsModel.rowNameIn(approvalRowId, pipeline),
+    phaseName:        phaseNameOf(approvalRowId, hookPoint),
+    tagText:          everyFileSigned ? `Going on${nextStop === null ? '' : ` to ${nextStop}`}` : `Waiting on you${age === null ? '' : ` · ${age}`}`,
     everyFileSigned,
-    signedCountText: `${String(signedCount)} of ${String(approval.files.length)} signed off`,
-    mustSignOff:     entriesOf(mustRows, surroundings),
-    alsoAvailable:   entriesOf(alsoAvailableRowsOf(lists, new Set(mustRows.map((row) => row.key)), surroundings), surroundings),
-    madeFrom:        madeFromOf(approval, surroundings),
-    history:         historyOf(approvalRowId, surroundings),
-    signOffAll:      openSignOffs.length === 0 ? null : openSignOffs,
-    findings:        findingsOf(approval, surroundings),
-    showMe:          lists?.showMe ?? 'what-changed-since-signed-off',
+    signedCountText:  `${String(signedCount)} of ${String(approval.files.length)} signed off`,
+    mustSignOff:      entriesOf(mustRows, surroundings),
+    alsoAvailable:    entriesOf(alsoAvailableRowsOf(lists, new Set(mustRows.map((row) => row.key)), surroundings), surroundings),
+    madeFrom:         madeFromOf(approval, surroundings),
+    history:          historyOf(approvalRowId, surroundings),
+    signOffAll:       openSignOffs.length === 0 ? null : openSignOffs,
+    signOffAllReason: signOffAllReasonOf(everyFileSigned, openSignOffs.length),
+    findings:         findingsOf(approval, surroundings),
+    showMe:           lists?.showMe ?? 'what-changed-since-signed-off',
   };
 }
 

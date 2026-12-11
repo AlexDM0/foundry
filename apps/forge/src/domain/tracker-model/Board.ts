@@ -135,7 +135,7 @@ import {
   type TicketWritingRoute
 } from './@types/Pipeline.ts';
 import type { BoardDocumentOnTheMainLine, LeftDialogMove, PipelineDraftEditRequest } from './@types/PipelineDraftEdit.ts';
-import type { PipelineDraftReading, PipelineRecordWrites, StoredPipelineRecords }    from './@types/PipelineRecordReadings.ts';
+import type { PipelineRecordWrites, StoredPipelineRecords }                          from './@types/PipelineRecordReadings.ts';
 import type {
   ApplyFinishing,
   ApplyHolding,
@@ -492,7 +492,7 @@ export class Board {
     );
     this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves, this.hookPointMoves);
     this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.codeApprovalMoves, this.hookPointMoves);
-    this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules);
+    this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules, this.hookPointMoves);
     this.incidentMoves      = new IncidentMoves({
       records:        this.records,
       incidentRules:  this.incidentRules,
@@ -749,9 +749,9 @@ export class Board {
     return this.mergeQueueMarks.greenPhaseOf(ticketId);
   }
 
-  /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else the pipeline's own. */
+  /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else as its own version's review phase says. */
   reviewIsSetFor(ticketId: string): boolean {
-    return AppliedPipelineUtil.ticketReviewOf(this.records.appliedPipeline(), this.records.ticketRecordById(ticketId)?.frontmatter.trackMerge) !== null;
+    return this.records.reviewIsSetFor(ticketId);
   }
 
   ticketLineOf(ticketId: string): TicketLine {
@@ -1456,12 +1456,15 @@ export class Board {
 
   /**
    * User's own `ticket ready`: a draft of the single ticket route enters the hook point after its ticket step, any other ticket commits. At
-   * ticket review it signs off the ticket's own document, and a ticket whose review still asks for another file waits for its sign-off.
+   * ticket review it signs off the ticket's own document, a held ticket is refused, and a ticket whose review still asks for another file
+   * waits for its sign-off.
    */
   readyTicketsOfUser(ticketIds: readonly string[], readinessGapsOf: (body: string) => readonly ReadinessGap[], at: string): TicketsReadied {
     const signedOff: LogRecord[] = [];
     const waiting = ticketIds.filter((ticketId) => {
       if (this.approvalSignOffs.approvalOfTicket(ticketId) !== 'approve-the-ticket') return false;
+      const reading = this.records.ticketRecordReadings.get(ticketId);
+      if (reading !== undefined && reading.verdict !== 'read') throw new BoardRefusal({ reason: 'ticket-record-unusable', ticketId, verdict: reading.verdict });
       const ownName = this.ticketArtifactMoves.ownDocumentNameOf(ticketId);
       const { files } = this.approvalSignOffs.waitOf(ticketId, 'approve-the-ticket');
       const own = ownName === null ? undefined : files.find((file) => ApprovalWaitUtil.subjectsAreOne(file.subject, { kind: 'artifact', fileName: ownName }));
@@ -1480,11 +1483,14 @@ export class Board {
 
   /**
    * User's sign-off of files at the approval the ticket waits at. The sign-off that passes the approval makes its move: a document of the
-   * Ticket phase is approved, ticket review readies the ticket; a hook done by User and Approve the code are left by the flow.
+   * Ticket phase is approved, ticket review readies the ticket; a hook done by User and Approve the code are left by the flow. At the approval
+   * of a spec or a plan it is refused where User's approve of that document is.
    */
   signOffAtApproval(
     ticketId: string, requested: readonly RequestedSignOff[] | 'every-open-file', bodyGapsOf: (body: string) => readonly ReadinessGap[], at: string,
   ): Logged & { changed: boolean } {
+    const waitingAt = this.approvalSignOffs.approvalOfTicket(ticketId);
+    if (waitingAt !== null) this.ticketDocumentRules.refuseASignOffAtTheApprovalOfADocument(ticketId, waitingAt, bodyGapsOf);
     const signed = this.approvalSignOffs.signOff(ticketId, requested, at);
     const changed = signed.logged.length > 0;
     if (!signed.passed) return { logged: signed.logged, changed };
@@ -1850,16 +1856,6 @@ export class Board {
     return this.pipelineDraftMoves.draft();
   }
 
-  /** The versions, the draft and the board settings as the store read them, each unreadable one naming the file it judged. */
-  pipelineRecordReadings(): StoredPipelineRecords {
-    return this.records.pipelineRecords;
-  }
-
-  /** The pipeline's one draft as the store read it: absent, readable, older or malformed. */
-  pipelineDraftReading(): PipelineDraftReading {
-    return this.records.pipelineRecords.draftReading;
-  }
-
   /** Whether the draft differs from the version it was made on: only then can it be applied or discarded on screen. */
   pipelineDraftDiffers(draft: Readonly<PipelineDraftRecord>): boolean {
     return this.pipelineDraftMoves.draftDiffers(draft);
@@ -2137,14 +2133,10 @@ export class Board {
     return this.setupRecord.pipelineSetupWrite();
   }
 
-  /** What a gate run of `phase` that starts now records on a row: the hash of that phase; `null` with no pipeline stored. */
-  gateRunStampOf(phase: GatePhase): GateRunStamp | null {
-    const applied = this.records.appliedPipeline();
-    return applied === null ? null : AppliedPipelineUtil.gateRunStampOf(applied, phase);
-  }
-
-  gateWritablePaths(): readonly string[] {
-    return AppliedPipelineUtil.writablePathsOf(this.records.appliedPipeline());
+  /** What a gate run of the ticket's `phase` that starts now records on its row: that phase's hash in its own version; `null` with no pipeline stored. */
+  gateRunStampOf(ticketId: string, phase: GatePhase): GateRunStamp | null {
+    const pipeline = this.records.pipelineOfTicket(ticketId);
+    return pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
   }
 
   readyTickets(): readonly Readonly<Ticket>[] {

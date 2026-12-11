@@ -21,7 +21,7 @@ import { REVIEWED_WITHOUT_THE_CODE_CAUSE }             from '../../domain/tracke
 import { GitProcess, type GitHookPolicy, type GitRun } from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                                from '../../lib/git/GitWorktrees.ts';
 import { LIFECYCLE_LIMITS }                            from '../../shared/constants/LifecycleLimits.ts';
-import { pipelineRecordsOf }                           from '../../testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsOf, verifiedDefinitionOf }     from '../../testing/PipelineRecordsOfDefinition.ts';
 import { ReviewOutcome }                               from './ReviewOutcome.ts';
 
 const AT = '2026-10-28T10:00:00+01:00';
@@ -65,9 +65,7 @@ function newBoard(): Board {
     epics:            [],
     logger:           createLogger(() => undefined),
     storedLogRecords: [],
-    pipelineRecords:  pipelineRecordsOf({
-      version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-    }),
+    pipelineRecords:  pipelineRecordsOf(verifiedDefinitionOf({ reviewPhaseIsOn: true })),
   });
 }
 
@@ -98,7 +96,7 @@ test('a pass that changed nothing commits, and reads the commit back, with the w
   }, AT);
   board.startReviewBar('001', { round: 1, owner: launched.job.id }, AT);
   for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(launched.job.id, state, AT);
-  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review'), AT);
+  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('001', 'review'), AT);
   const outcome = ReviewOutcome.settleReviewPass({
     board,
     at:     AT,
@@ -154,7 +152,7 @@ test('with merge approval on, a passing review merges nothing unasked: it ends r
   }, AT);
   board.startReviewBar('001', { round: 1, owner: launched.job.id }, AT);
   for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(launched.job.id, state, AT);
-  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review'), AT);
+  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('001', 'review'), AT);
   const outcome = ReviewOutcome.settleReviewPass({
     board,
     at:     AT,
@@ -189,7 +187,7 @@ describe('a reviewer without the code', () => {
     }, AT);
     board.startReviewBar('001', { round: 1, owner: launched.job.id }, AT);
     for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(launched.job.id, state, AT);
-    board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review'), AT);
+    board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('001', 'review'), AT);
     return { board, job: launched.job };
   }
 
@@ -240,7 +238,7 @@ describe('a reviewer without the code', () => {
     }, AT);
     board.startReviewBar('001', { round: 1, owner: launched.job.id }, AT);
     for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(launched.job.id, state, AT);
-    board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review'), AT);
+    board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('001', 'review'), AT);
 
     const outcome = settledWith(board, launched.job, 'does-not-hold');
 

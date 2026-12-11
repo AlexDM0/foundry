@@ -121,7 +121,7 @@ describeWhenGitIsRecorded('a whole session through the binary', () => {
       await run(['log', 'Halfway through the role editor', '--at', '-5m']);
       expect(await refused(['task', 'finish', '1'])).toContain(`${PRODUCT_NAMES.PROGRAM} ticket status 001 in-review`);
       await run(['ticket', 'status', '1', 'in-review', '--at', '-1h']);
-      await run(['ticket', 'status', '1', 'reviewed', '--commit', 'abc1234', '--tokens', '12k']);
+      await run(['ticket', 'status', '1', 'reviewed', '--tokens', '12k']);
       await run(['ticket', 'deliver', '1', '--by-hand']);
 
       const document = JSON.parse(await run(['status', '--json', '--full'])) as {
@@ -129,7 +129,7 @@ describeWhenGitIsRecorded('a whole session through the binary', () => {
         version:    number;
         nextTaskId: number;
         tasks:      Array<{ id: number; name: string; status: string; ticket: string | null; start: string | null; end: string | null; tokens: number | null }>;
-        tickets:    Array<{ id: string; status: string; type: string; task: number | null; commit?: string }>;
+        tickets:    Array<{ id: string; status: string; type: string; task: number | null }>;
         log:        Array<{ text: string }>;
       };
 
@@ -159,7 +159,6 @@ describeWhenGitIsRecorded('a whole session through the binary', () => {
         status: 'delivered',
         type:   'ticket',
         task:   1,
-        commit: 'abc1234',
       });
 
       expect(document.log.map((entry) => entry.text)).toEqual([

@@ -1,15 +1,16 @@
 /**
- * Approved code at the Airlock: an agent's change at the merge measured over Approve the code's threshold is asked again, and one under it
- * lands; the merged tree asked again lands after User's new sign-off with no gate run while the main line did not move; and a landing whose
- * head git cannot read is refused `git-failed`. Git answers from `src/services/hephaestus/testing/AirlockAnswerSets.ts`.
+ * Approved code at the Airlock: an agent's change at the merge over Approve the code's threshold is asked again, one under it lands; asked
+ * again and signed off anew, it lands with no gate run while the main line did not move; a merged or landing head git cannot read is refused
+ * `git-failed`, nothing put before User. Git answers from `src/services/hephaestus/testing/AirlockAnswerSets.ts`.
  */
 import { afterEach, expect, test } from 'bun:test';
 
-import type { DraftEdit }            from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { approveTheCodeOf }          from '../../testing/CodeApprovalQueue.ts';
-import { useRecordedGit }            from '../../testing/RecordedGit.ts';
-import { describeWhenGitIsRecorded } from '../../testing/ToolGuard.ts';
-import { AirlockAnswerSets }         from './testing/AirlockAnswerSets.ts';
+import type { DraftEdit }               from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { approveTheCodeOf }             from '../../testing/CodeApprovalQueue.ts';
+import { hardResetTo, revisionMissing } from '../../testing/RecordedAirlockGit.ts';
+import { useRecordedGit }               from '../../testing/RecordedGit.ts';
+import { describeWhenGitIsRecorded }    from '../../testing/ToolGuard.ts';
+import { AirlockAnswerSets }            from './testing/AirlockAnswerSets.ts';
 import {
   createRecordedAirlocksHarness,
   finishMergeAgent,
@@ -101,6 +102,26 @@ describeWhenGitIsRecorded('an agent\'s change at the merge of approved code', ()
 
     expect(harness.board.tickets()[0]?.frontmatter.status).toBe('delivered');
     expect(harness.gatedTrees).toHaveLength(gatedBefore);
+  });
+
+  test('whose merged head git cannot read once its gate passed is refused git-failed, nothing asked again', async () => {
+    harness = approvedHarness(MEASURED_CHANGE_LINES - 1);
+    const current = harness;
+    recordedGit.answerFrom(AirlockAnswerSets.conflictingMergeIn('001'));
+    await current.slots.sweep();
+    recordedGit.answerFrom(AirlockAnswerSets.resolvedAndMerged());
+    current.settings.beforeGate = () => recordedGit.answerFrom([
+      revisionMissing('HEAD'), revisionMissing('MERGE_HEAD'), ...hardResetTo(TICKET_TIP), ...AirlockAnswerSets.resolvedAndMerged(), ...AirlockAnswerSets.agentChangeOfThreeLines,
+    ]);
+    finishMergeAgent(current, {
+      outcome: 'resolved', resolvedFiles: ['shared.txt'], notes: '', reportKind: null
+    });
+    await current.slots.sweep();
+
+    expect(askedAgainRecords(current)).toEqual([]);
+    expect(current.board.logRecordsSoFar().filter((record) => record.kind === 'job-ended').map((record) => record.fields))
+      .toContainEqual(expect.objectContaining({ cause: 'git-failed' }));
+    expect(current.board.tickets()[0]?.frontmatter.status).toBe('in-review');
   });
 });
 

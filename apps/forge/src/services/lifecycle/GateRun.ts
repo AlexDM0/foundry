@@ -250,11 +250,6 @@ function stepRunsWithOutcome(
   }];
 }
 
-/** As `stepRunsWithOutcome`, judged by a pass alone, so a line that could not run reads `failed`. */
-function stepRunsOf(stepKind: PipelineStepKind, stepName: string, run: Pick<GateProcessRun, 'endReason' | 'runMilliseconds'>, passed: boolean): PipelineStepRun[] {
-  return stepRunsWithOutcome(stepKind, stepName, run, passed ? 'passed' : 'failed');
-}
-
 /** The line's output, with a closing sentence when Talos stopped it at its bound or no Talos ran it. */
 function gateOutputOf(end: LineRunEnd): string {
   if (end.endReason === 'time-bound') return `${end.output}${timeBoundLineOf(LINE_TIME_BOUND_MILLISECONDS)}\n`;
@@ -470,7 +465,6 @@ export const GateRun = Object.freeze({
   takeCacheReport,
   recordedStatusOf,
   timeBoundLineOf,
-  stepRunsOf,
   stepRunsWithOutcome,
   prepareOutcomeOf,
   stepFolderOf,

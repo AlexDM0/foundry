@@ -56,28 +56,28 @@ export interface GateProfileHold {
 }
 
 export interface GateProfilingContext {
-  workspace:              Workspace;
-  worktreesRoot:          string;
-  mainLine:               string;
-  platformPorts:          Pick<PlatformPorts, 'shellLine'>;
-  gateSlots:              Pick<GateRunSlots, 'tryAcquireAfterRealGates' | 'release'>;
+  workspace:             Workspace;
+  worktreesRoot:         string;
+  mainLine:              string;
+  platformPorts:         Pick<PlatformPorts, 'shellLine'>;
+  gateSlots:             Pick<GateRunSlots, 'tryAcquireAfterRealGates' | 'release'>;
   /** The environment a profile's lines run in, whose search path holds the tools its steps run. */
-  gateEnvironment:        (profiledSteps: Pick<GateProfileRun, 'prepare'> & { gates: GateProfileRun['gate'][] }) => Readonly<Record<string, string>>;
+  gateEnvironment:       (profiledSteps: Pick<GateProfileRun, 'prepare'> & { gates: GateProfileRun['gate'][] }) => Readonly<Record<string, string>>;
   /** Confines each line of the run in the profile's worktree, as a gate of Hephaestus's is confined. */
-  confinedLineIn:         (worktreePath: string, profileRunId: string) => GateLineConfiner;
-  hold:                   <Result>(mutate: (hold: GateProfileHold) => Result) => Promise<Result>;
+  confinedLineIn:        (worktreePath: string, profileRunId: string) => GateLineConfiner;
+  hold:                  <Result>(mutate: (hold: GateProfileHold) => Result) => Promise<Result>;
   /** Asks for a pass, so the next queued run may take the freed slot. */
-  wake:                   () => void;
-  log:                    HephaestusLog;
-  runGateLines:           typeof GateLineRun.runOnce;
-  runLine:                LineRunner;
+  wake:                  () => void;
+  log:                   HephaestusLog;
+  runGateLines:          typeof GateLineRun.runOnce;
+  runLine:               LineRunner;
   /** Sends `stop` to every live line under the folder and waits, bounded, for their ends. */
-  stopLiveLinesUnder:     (folder: string) => Promise<void>;
-  removalPrimitives?:     WorktreeRemovalPrimitives;
+  stopLiveLinesUnder:    (folder: string) => Promise<void>;
+  removalPrimitives?:    WorktreeRemovalPrimitives;
   /** An unreadable turbo configuration as the stored value of its research finding names it. */
-  findingSentenceOf:      (problem: TurboConfigurationProblem) => string;
-  /** Words the end of a benchmark of the open setup's draft for its pipeline agent; absent tells the agent nothing. */
-  setupMessageWordingOf?: (message: SetupMessage) => string;
+  findingSentenceOf:     (problem: TurboConfigurationProblem) => string;
+  /** Words the end of a benchmark of the open setup's draft for its pipeline agent. */
+  setupMessageWordingOf: (message: SetupMessage) => string;
 }
 
 export interface GateProfiling {
@@ -230,7 +230,7 @@ function createGateProfiling(context: GateProfilingContext): GateProfiling {
         if (ended.run.state === 'stopped') return;
         recordCachingFindings(board, repositoryRoot, ended.run, at, context.findingSentenceOf);
         board.recordPipelineStepsRan(profiledStepRunsOf(lines, run.gateId), run.phase, at);
-        if (context.setupMessageWordingOf !== undefined) profileEndedToTheSetupAgent(board, ended.run, context.setupMessageWordingOf, at);
+        profileEndedToTheSetupAgent(board, ended.run, context.setupMessageWordingOf, at);
       });
     } catch (failure) {
       context.log({ kind: 'gate-profile-failed', profileRunId: run.profileRunId, thrownMessage: failure instanceof Error ? failure.message : String(failure) });

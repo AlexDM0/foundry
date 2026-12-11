@@ -6,7 +6,6 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { DecisionOpened } from '../../domain/tracker-model/@types/BoardChanges.ts';
-import { PipelineUtil }        from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommand } from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }    from '../../shared/OperationRefusal.ts';
 import {
@@ -17,6 +16,7 @@ import {
 } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { switchedDefinitionOf }                                 from '../../testing/PipelineRecordsOfDefinition.ts';
 import {
   documentAgentJobFixture,
   SNAPSHOT_COMMIT_FIXTURE,
@@ -37,7 +37,7 @@ function questionBoard(reviewIsOn = true): BoardFixture {
   const fixture = boardFixture({
     tickets:         [ticketFixture({ id: '004', status: 'draft' })],
     ticketDocuments: [record],
-    ...(reviewIsOn ? {} : { pipeline: { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } } }),
+    ...(reviewIsOn ? {} : { definition: switchedDefinitionOf({ specApprovalIsOn: false, planApprovalIsOn: false }) }),
   });
   fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
   return fixture;
@@ -165,6 +165,20 @@ describe('the approval while the question is open', () => {
     apply(fixture, QUESTION);
     expect(refusalDetailOf(() => apply(fixture, { kind: 'ticket-document-agent-ready', jobId: 'J9', constitutionCommit: SNAPSHOT_COMMIT_FIXTURE })).reason)
       .toBe('document-has-open-questions');
+  });
+
+  test('User\'s sign-off of the ready spec at its approval is refused too, and signs nothing', () => {
+    const fixture = boardFixture({
+      tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+      ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], readyAtNumber: 1 }])],
+      definition:      switchedDefinitionOf({ route: 'spec-then-plan' }),
+    });
+    fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
+    apply(fixture, QUESTION);
+    expect(fixture.board.approvalWaitOf('004')?.approvalRowId).toBe('approve-the-spec');
+    expect(refusalDetailOf(() => apply(fixture, { kind: 'ticket-sign-off', ticketReference: '004', signOffs: 'every-open-file' })).reason)
+      .toBe('document-has-open-questions');
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.approvals).toEqual([]);
   });
 });
 

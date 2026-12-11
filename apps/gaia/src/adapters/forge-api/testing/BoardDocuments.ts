@@ -21,7 +21,15 @@ function clientOf(situation: BoardSituation): ForgeClient {
 
 type BoardDocumentSituation = Extract<
   BoardSituation,
-  'board-at-work' | 'board-install-held' | 'assistant-switched-off' | 'assistant-switched-on' | 'setup-choosing-billing' | 'setup-step-left' | 'job-not-launched'
+  | 'board-at-work'
+  | 'board-install-held'
+  | 'assistant-switched-off'
+  | 'assistant-switched-on'
+  | 'setup-choosing-billing'
+  | 'setup-step-left'
+  | 'job-not-launched'
+  | 'board-at-code-approval'
+  | 'board-approval-moved-past'
 >;
 
 /** The parsed board document the forge answered in one situation; a spec fails when it answered none. */

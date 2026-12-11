@@ -118,3 +118,39 @@ The workflow names here the owners the packages proposed, as `cut-stage-0-1.md` 
 stage 3 (the forecast's `at-hook-point` step), closed by 4.I. Item 8 (`HandedOverCode.commit` and `tree` may be null)
 was 4.H's: a worktree hook's hand-over writes both, and a wait whose code has no commit is item 10 above. What
 `cut-stage-4.md` section 6 names "for later stages" keeps its owners.
+
+## Stage 4 sent again on 6 December
+
+The restart that sent stage 3 again (`stage-3-leftovers.md`, items 14 to 17) also sent every package of stage 4. Each took
+a second review of its decisions and its code (`reviews/4-A.md` to `reviews/4-J.md`) and was merged again in the cut's
+order, `9bf3b3e92` (4.B) to `a9b56d64e` (4.J). What changed: 4.B empties a script hook's deliveries folder before a
+paused line runs again; 4.A types the draft edit payload spec's hook samples; 4.C keeps a snapshot's instruction files
+out of a hook agent's instructions; 4.D names the green tree in the version a code-reading hook reads when no commit is
+handed over; 4.G folds open a dormant hook point when "Update pipeline" is refused at a hook it keeps; 4.H leaves a
+hook's worktree alone once its first launch recorded its start; 4.I names a hook's no beside could-not-run in the
+comments of the failures that open on artifacts; 4.J keeps a hook's alert and moves over artifacts that cannot be read
+and reads the applied definition from the hook point names. 4.E and 4.F only recorded reviews that found no defect.
+
+The checks at this close, at `a9b56d64e`:
+
+- `bun install --frozen-lockfile`: no changes.
+- `bun run verify` at the root: green, 19 of 19.
+- `cd apps/forge && bun run verify:integration`: green, 895 pass, 1 skip (the network-outage session, the owner's gate
+  G1), 0 fail, in 330 seconds. No fix was needed.
+
+What the packages' reports of this pass name as open, each with its owner:
+
+26. **4.A's interleavings specs read from a version** (review 4.A-D1, `lines/4-A-to-4-D.md` item 9): closed. 4.D took the
+    line (`ffb0a14e0`); `HookPointWorld.ts` writes each list into the applied version's definition and passes the real
+    `hooksAtHookPointOf`. The README's 4.A line, which still named it open, is corrected.
+27. **The gate verbs and [178]** (review 4.A-C1, `lines/4-A-unowned.md` item 6): still open, item 5 above. Owner: **6.B**.
+28. **The agent hook in the end to end** (4.D's "Done when", 4.H's 4.H-D1, `lines/4-H-unowned.md` item 1): item 1 above.
+    Owner: **9.N**, which `cut-stage-9.md` gives the recordings and the end to end and which is merged (`24dad9039`);
+    whether its end to end holds the agent hook's no is for stage 9's close to confirm.
+29. **The lines to other packages**: `lines/4-B-to-4-D.md`, `4-B-unowned.md`, `4-E-to-4-H.md`, `4-E-unowned.md` (9.B
+    proposed), `4-F-to-4-G.md`, `4-F-to-4-I.md`, `4-F-unowned.md`, `4-I-to-4-J.md`, `4-I-to-4-H.md` and `4-J-unowned.md`
+    keep the owners items 20 to 25 name. This pass changed none of them.
+30. **The `4-A` to `4-J` worktrees and branches** are fully merged again. Owner: the run's clean-up, `continuation.md`
+    section 6.
+31. **The work that is left** is stage 9's, as `continuation.md` section 3 lists it: 9.M, then 9.P, then stage 9's
+    close. Owner: **stage 9**.

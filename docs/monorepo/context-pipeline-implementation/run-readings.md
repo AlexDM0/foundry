@@ -1758,8 +1758,17 @@ here: the package, the question, the options, the reading built, and why.
   `dropKeptCommitsOf`. Why: every filing starts a record, so the first runs git at every filing and `clear`, in flows
   whose recorded git 5.H does not own; dropping before the record goes leaves, after any crash, either the record
   (whose next `clear` or refiling drops its refs) or neither, and a drop git refuses keeps the record as a leftover
-  the next filing of its number drops and removes, so no ref outlives its record. A refiled leftover's refs go before
-  the hold, as its record does (2.A); a drop refused there cannot keep the record, which the filing replaces.
+  the next filing of its number drops and removes, so no ref outlives its record but in the next reading's case. A
+  refiled leftover's refs go before the hold, as its record does (2.A); a drop refused there cannot keep the record,
+  which the filing replaces (the next reading).
+- **A drop git refuses at a refiling** (review 5.H-D8). The leftover's record goes and the new one replaces it, so its
+  refs stay under the number's prefix; the next drop of that number's record takes them only where that record names a
+  commit, since a record read whole that names none is removed without asking git. Options: go on with the filing and
+  leave those refs until a later drop of the number or the person; refuse the filing until git drops them; ask git at
+  every removal whatever the record names. Built: the first. Why: it needs git to refuse a ref's delete twice for one
+  number, which is a broken repository the person mends; refusing would stop `ticket add` over a local ref that holds
+  only objects and is never pushed, and asking git at every removal adds a call to every `clear` and filing in flows
+  whose recorded git and frozen route 5.H does not own.
 - **A commit that is no full object name, handed to `recordCommit`.** Options: refuse the change; write it as given;
   write `null`. Built: `null`. Why: the ingestion refuses anything but 40 or 64 lower-case hex digits, so a written
   `''` or short name would hold the ticket; a refusal would refuse the whole hold over a fact for later analysis; the
@@ -1784,6 +1793,12 @@ here: the package, the question, the options, the reading built, and why.
   cut names. Built: `RecordedGit.ts`, as part of the git recording 5.H owns first. Why: a step's `answeredAs` is typed by
   `GIT_CALL_SHAPES`, and a second list would be a second reference for one recording; the file goes to the git
   recording's next owners (`lines/5-H-unowned.md`).
+- **Where a hook done by User records User's run** (review 5.H-N0-12 of the note). Options: at every hook point; only
+  at the hook points that hold the ticket's code, after the build, after the review and after Approve the code; not
+  at all. Reading: the second. Why: B19 records each step that can change the code; before the build no branch exists,
+  and after the merge the code is on the main line [116], so a run there changes no code of the ticket and adds a start
+  and an end with no commit. Built so far: at every halt (5.I's reading "A hook done by User"); `lines/5-H-unowned.md`
+  item 3 hands the change.
 
 ## 5.E
 
@@ -1872,6 +1887,25 @@ here: the package, the question, the options, the reading built, and why.
   question tool, as an Airlock agent. Built: no question tool (`LaunchProfile.ts`). Why: the bring-up reports as an
   Airlock agent, its message says it cannot ask, and a question would add a wait on User inside the step User chose to
   skip waiting for.
+- **A held ticket at the approval of the code** (note review 5.G-N0-11, the note's reading 14). Options: every move of
+  the note passes over a held ticket until it is released (the four commands refused, `start-code-review` and
+  `launch-bring-up` passing over it, no Airlock claim with its place kept, the sweep passing over it); refuse only what
+  starts a run [182] and let the review start and the ask again go on. Read: the first, handed on 5.B's and 5.I's lines
+  after both were merged, and built only in part (`lines/5-G-unowned.md` item 10). Why:
+  the review's start queues 5.H's entry of the person into a record that cannot take it, an ask again moves a ticket
+  whose head [182] keeps as its state, and every check runs again on the first pass after the release.
+- **The code handed over at the hook point after Approve the code** (`lines/4-D-to-5-G.md`; the note's reading 15,
+  review 5.G-N1-13). Options: the commit signed off, with its tree and target; the commit the review started at, the
+  note's reading 9, as the line names it. Built: the commit signed off (`CodeApprovalMoves.ts`, `handedOver`), and for
+  a move by hand the branch's commit at the move. Why: the hook checks the code User approved, which [24] holds at its
+  version; a commit User made during the review is in the signed commit and not in the review's start, and the signed
+  commit is the one the Airlock lands.
+- **The other files of Approve the code's "You must sign off"** (`lines/5-G-to-5-B.md` item 15, review 5.G-N0-10).
+  Options: the approve signs each open file, as the note's review read it; the approve is refused until each is signed,
+  as 5.B built it. Read: the first, as [80] asks for one button that signs all that are still open, and the code is
+  the fixed row of that list; 5.B's refuses "Approve the code" while a file is open and `ticket sign-off --all` leaves
+  the code out, so no one control signs them all. Built: 5.B's, which was merged before the line was written; the gap
+  is open for stage 9's close (`lines/5-G-unowned.md` item 10, review 5.G-D9). Why: [80] settles it.
 
 ## 5.F
 
@@ -2277,8 +2311,8 @@ here: the package, the question, the options, the reading built, and why.
   `documents/ticket/<id>/file/<fileName>` beside `documents/ticket/<id>/<spec|plan>`, which now opens the first file the
   step delivers, as forge finds it. `page/shared/BoardRouter.ts` names no owner in the cut of stage 5; taken here, only added
   to (`artifactEditorRouteOf`, the route's `file`). Why: every link to a ticket's spec or plan keeps working.
-- **The sign-off in the editor.** Built: "Sign off <file>" only where an approval that is on lists the file in "You must
-  sign off" and the file is at its step and not signed off at its head; for the spec and the plan it sends
+- **The sign-off in the editor.** Built: "Sign off <file>" only where an approval that is on in the ticket's own pipeline (the
+  version it was filed under, [176]; review 5.K-D4) lists the file in "You must sign off" and the file is at its step and not signed off at its head; for the spec and the plan it sends
   `ticket-document-approve` at the head's number, for any other file 5.L's `ticket-sign-off` at the head's version. Locked while an
   edit is unsaved, while an agent's edit waits ("Apply or discard the agent's edit first") and while its questions are open. Why:
   ED3 draws the primary, and 5.L's sign-off came in with the merge of the run's branch; the spec and the plan keep the approve
@@ -2311,6 +2345,9 @@ here: the package, the question, the options, the reading built, and why.
   screen. Built: the second. Why: [80] signs what User looked at; a file that changed while the screen stood open is then refused
   `sign-off-of-an-older-version` and shown as changed (TK3), where `null` would sign a version User never saw. A file the page already
   shows as changed while open is left out of "Sign off all" (review 5.M-D1): it is not signed off until its own "Sign off".
+  Where each file still open changed, "Sign off all" has nothing to send. Options: hide it; leave it enabled, sending nothing; disable
+  it with the reason beside it. Built: disabled, "Each file still open changed: look at it and sign it off by itself" beside it (review
+  5.M-D3). Why: a disabled primary button says why, as "Every file is signed off" does, and the page's rule table says so.
 - **How a file changed while the screen stood open is known.** Built: the page keeps the version of each file it first showed; a file
   whose current version differs and is not signed off shows "This file changed." under its row, which describes its "Sign off", and that
   "Sign off" names the version now shown. The list is read again whenever a file of the approval moves. Why: the board brings the new
@@ -2594,8 +2631,12 @@ here: the package, the question, the options, the reading built, and why.
 - **Which gate runs prepare first (6.H).** Options: every gate run, as before; only those after a merge. Built: a job's
   own gate run (the build's, the review's) runs no prepare step; the review's catch-up run and every bring-up run
   prepare first; a track build's line merge makes its install run again, unless the branch already held the main tip
-  and the merge merged nothing. Why: [108], [163] (D12); a bring-up's agent
-  merges the main line in each round it is resumed for, so each of its runs follows a merge.
+  and the merge merged nothing; a track build whose line merge conflicted (undone, the builder merges the main line in
+  after the install) installs again only where the worktree is not prepared, and prepares first in every round of its
+  own gate run. Why: [108], [163] (D12); a bring-up's agent merges the main line in each round it is resumed for, so
+  each of its runs follows a merge; the undone merge leaves the tree an earlier install prepared, so an install there
+  would prepare no merge; every round prepares, as a bring-up's does, since a builder resumed on a red gate may merge
+  again and fail closed means a second install rather than a gate on an unprepared tree.
 - **The profile's key with the setup's draft (6.H).** Options: read the gate from the board's one draft; keep the setup's
   draft and give its gate the id its Apply would give it. Built: the second
   (`PipelineDefinitionOfPipelineUtil.definitionOf` over the applied version), `fromDraft` true whenever a setup is
@@ -2607,9 +2648,9 @@ here: the package, the question, the options, the reading built, and why.
   and a time an earlier setup recorded of a gate since changed would judge a gate it never ran.
 - **The prepared mark after a merge (6.H).** Options: keep the mark of the last install whatever followed; let the gate
   run after a merge govern it. Built: a gate run that follows a merge of the main line (the review's catch-up, a
-  bring-up's) removes the mark until its prepare steps all passed and writes it then; a bring-up, and a review whose
-  catch-up merged the target, never keep the mark from their own install. Why: a catch-up whose prepare step could not run or failed
-  leaves the merged tree unprepared, and the next attempt finds the branch up to date, merges nothing and would run no
+  bring-up's, a conflicted track build's) removes the mark until its prepare steps all passed and writes it then; a
+  bring-up, a review whose catch-up merged the target and a track build whose line merge conflicted never keep the mark
+  from their own install. Why: a catch-up whose prepare step could not run or failed leaves the merged tree unprepared, and the next attempt finds the branch up to date, merges nothing and would run no
   prepare step at all.
 - **The statistics' runs (6.H).** Options: every gate step run; only judged runs. Built: the `pipeline-step-ran` records
   of gates that ended `passed` or `failed`, the newest 30 per gate, across phases; the typical time is their median; a
@@ -2691,6 +2732,13 @@ here: the package, the question, the options, the reading built, and why.
   change's `editKinds`; record none until the contract's vocabulary holds it. Built: none, the change counted with
   `editKinds: []` and `rows: []`. Why: Gaia's server reads `editKinds` through a closed vocabulary, so an unknown kind
   would refuse the whole draft; a line to 6.K adds the kind and the document's row with the contract.
+- **The checks of a `gate` verb (6.D, second pass).** Options: the store's check with the hooks', approvals', steps'
+  Context and instructions checks, as first built; every check of "Update pipeline" outside a setup and an edit's check
+  during one. Built: the second, `SettingControls.gateVerbProblemOf` reading `draftUpdateProblemOf` with no document, so
+  a verb that applies a version also refuses two rows whose Delivers could both deliver one name. Why: a verb applies
+  the whole draft as the version "Update pipeline" would, so it may apply nothing that update refuses; during a setup
+  it applies nothing, and Apply runs the update's checks with the setup's documents, which the first build read as
+  none and so refused a hook whose instructions only the setup's draft wrote.
 
 ## 6.L
 
@@ -4101,3 +4149,141 @@ here: the package, the question, the options, the reading built, and why.
 - **A record changed by hand in the ticket artifacts recording (9.E).** Built: the recording writes a record of format 2 with nothing
   in it, read as damaged. Why: 9.H raised `meta.json` to format 2, so the old text of format 1 now reads as an older format, not as a
   record changed by hand.
+
+## 9.A
+
+- **The specs' pipelines (9.A).** Options: keep a test-only shape that maps to a definition, as the old record did; build each spec's
+  pipeline from the definition. Built: from the definition, in `src/testing/PipelineRecordsOfDefinition.ts`: forge's default definition
+  changed in place (`definitionWith`), gates and prepare steps by id (`exampleGateOf`, `examplePrepareStepOf`) placed per phase
+  (`definitionWithGates`), the switches named as the definition names them (`switchedDefinitionOf`), and the board settings beside it.
+  Where a spec compares what a gate run executes, it reads the run shape (`runShapeOf`, `appliedRunShapeOf`). Why: the old shape's
+  names, phases by name and approvals map were the record the stage removes; a second mapping of it in the tests would keep it alive.
+- **A definition's run shape (9.A).** Built: `GateRunShapeUtil` (`runNamesOf`, `runGatesOf`, `runPrepareStepsOf`) holds what
+  `PipelineFromDefinitionUtil` held for the gate run: each gate and prepare step under its run name. `PipelineGate`, `PipelineStep` and
+  `PipelinePhaseOrders` stay, as the gate run's manifest and the `gate` verbs' output keep them. Why: they are the run's shape, not the
+  record's.
+- **What the `gate` verbs print (9.A).** Options: keep the old record's document; print the definition; print the run shape with the
+  switches and the board settings. Built: `AppliedPipelineDocumentUtil` prints `prepare`, `gates`, `phases` (the placed gates by run
+  name), `review` and `airlock` while the review phase is on, all four `approvals`, `ticketWriting`, the board settings and `assistant`
+  as a boolean; the format version, `constitution` and `agents` are gone. `contentHash` covers the definition (its canonical form) and
+  the board settings but billing. The API's answer to a `gate` command carries the same `pipeline`. Why: every reader of the old keys is
+  gone, and the hashes keep their meaning: a change moves `contentHash`, a phase's gates move its phase hash.
+- **The served old lists (9.A).** Options: remove `defaultInstructionsOfRole`, `defaultDocumentsOfRole` and `fixedDocumentsOfRole` from
+  the contract's limits with Gaia's mirrors; keep serving them. Built: kept, as fixed figures in `BoardReadingMappingUtil.ts` typed by
+  the contract; forge's model holds none of them (`InstructionEntry`, `DEFAULT_INSTRUCTIONS_OF_ROLE`, `DEFAULT_DOCUMENTS_OF_ROLE`,
+  `FIXED_DOCUMENTS_OF_ROLE` and `DocumentReadingRule` are gone, and the builder always reads the plan). Why: the contract is 9.E's and is
+  closed, and Gaia's `PipelineFixture.ts`, 9.D's while 9.A runs, names the limits; the contract's drop goes as a line
+  (`lines/9-A-unowned.md`).
+- **`out-of-date` (9.A).** Built: `plan-out-of-date` is gone from the readiness gaps; the document standing `out-of-date` stays in
+  forge's `DocumentStanding`, judged by nothing. Why: the parity spec holds forge's standing equal to the contract's
+  `DOCUMENT_STANDINGS`, and Gaia's `TicketOverviewModel.ts` (9.M's while 9.A runs) words it; its removal goes as a line with the
+  contract's.
+- **The ticket state's `commit` (9.A).** Options: raise the state's format, so a state that holds it is refused and set up again;
+  leave it unknown, so such a state reads malformed; read it past. Built: the format stays 1, `commit` is a retired key a read passes
+  over and the next write leaves out; nothing writes it, the landing included. `ticket abandon --commit` and `ticket deliver --by-hand
+  --commit` stay, as they record a `by-hand` end in the ticket's record; `reopen --commit` and `status --commit` are refused as unknown
+  options. Why: a board of abandoned or hand-delivered tickets would lose every such ticket to a malformed read, and the two options
+  still record the commit where it is read now.
+- **The retired sources file (9.A).** Built: no Apply removes `constitution-sources.json` any more, and nothing names its path. Why:
+  no stored format holds it; a file an older build left is never read.
+- **The refusals nothing raises (9.A).** Built: `assistant-`, `agent-`, `tools-` and `reach-without-pipeline`, the `BoardRefusal`
+  `constitution-moved`, `command-replaced`, `setup-mode-retired`, `effect-readings-gone`, `pipeline-draft-invalid` and the role reason
+  `tools-set-by-user-only` removed, and the pipeline problems only the old file raised; `approval-move-not-offered` kept as the guard it
+  is. Why: `refusals.md` marked `pipeline-draft-invalid` and `tools-set-by-user-only` as staying until the retired refusals go.
+- **A ticket's review switch and gate stamp (9.A).** Built: `Board.reviewIsSetFor` and its readers (the hook points, the Playbook per
+  ticket, the Airlock's green sweep and landing, the forecast) read the ticket's own version, and `gateRunStampOf(ticketId, phase)`
+  stamps from it; `gateWritablePaths` had no reader and is gone. Why: 9.J's reading of the version a ticket was filed under, so a
+  bring-up's next gate step and its gate run name the same phase.
+- **The job's call budget (9.A).** Built: `BuildJobSessions.boundTurnsOf` and `attemptBoundTurnsOf`; `DISPATCH_PROTOCOL`'s call budgets
+  are gone. The Assistant's `ASSISTANT_TURN_CALL_BUDGET` and its brief's `{{callBudget}}` stay. Why: a step's agent is bound in turns,
+  while the Assistant's limit is of calls in one turn.
+- **`TicketDocuments.approve` (9.A).** Options: remove the move and rewrite its cases on the sign-off at an approval; keep it.
+  Built: kept, handed on (`lines/9-A-unowned.md`). Why: its specs hold the person's approval guards (a moved version, the review off,
+  an unnumbered Acceptance, open questions, the draft readied when both are approved), which run through `signOffAtApproval` now and
+  need the approval's wait set up to move; a removal that drops those cases is not one this package may make.
+- **`TicketDocumentKind` (9.A).** Built: kept. Why: 121 places read it beside the file's name, and it is the document's kind, not an
+  old list.
+
+## 9.D
+
+- **How "Help" in the brand bar reaches the help panel (9.D).** Options: the bar dispatches a window event the panel listens to; a
+  channel in `page/shared/` provided by `GaiaApp`, the board view asking through it and telling it whether the panel is open; the panel
+  state lifted into the shell. Built: the channel (`page/shared/HelpPanelChannel.ts`), with `GaiaShell` drawing "Help" from its route
+  (a forge's Pipeline tab, or a forge whose setup shows in place) and from a `helpPanel` prop `GaiaApp` hands it. Why: the board may not
+  reach the shell nor the shell the board, `GaiaShell` stays free of hooks for its unfolded specs, and `aria-expanded` needs the panel's
+  state back; a painted screen, which hands no `helpPanel`, draws "Help" closed.
+- **"Help" as a library button with no `aria-keyshortcuts` (9.D).** Options: add a key-shortcut prop to the library's `Button`; draw a
+  raw button of Gaia's own; the library's button without it. Built: the library's button, `aria-expanded` set, listed as a deviation;
+  the prop is a line for the library's next owner. Why: 9.D owns only the library's `Menu`, and a raw button would leave the library's look.
+- **How a menu leaves a dialog's scrolling body (9.D).** Options: a menu in a portal; `position: fixed` from the trigger's box; the top
+  layer through the popover API with a fixed place from the trigger's box. Built: the top layer (`overlays`), placed on open and on every
+  scroll and resize; the list control's, the Delivers expectation's and "Add a gate"'s menus overlay. Why: the dialog is itself in the top
+  layer and may carry a transform, which a fixed box inside it would follow; a popover after it stands over it. A server render shows no
+  top layer, so a painted screen draws such a menu where it sits in the flow, over the dialog's foot.
+- **The Ticket step's model and effort (9.D).** Options: send them from its step dialog; keep them as text. Built: kept as text, the
+  deviation "Opus · high" stands. Why: forge refuses `model` and `effort` on `save-agent-step` for `ticket`
+  (`PipelineDefinitionEditUtil.savedAgentStep`, `draft-edit-field-not-of-its-step`), and 6.G launches the Ticket agent with the stored pair.
+- **The small painted points of 4.G (9.D).** PD3's file-name help and "?" of Reads are drawn closed, as the specification draws PD3
+  ("'?' of Reads, closed"); "May change the code" shows no hint while off, as the specification words only the disabled and the on
+  state; the bound's stepper now stands at its own width with its unit beside it, "turns", "turns until it first delivers" (Spec, Ticket,
+  Plan), "minute" or "minutes".
+- **A prepare step that could not run (9.D).** Options: no word; the failed count beside the typical time; a line when its newest run
+  could not run. Built: "Typical time:" from `prepareStepStatistics` and the line "Could not run last time" when the newest step run's
+  ending is `cannot-run`. Why: the specification draws only "Typical time:", and a step that could not run is never red, so it reads as
+  its own line rather than as a count.
+- **The commit no version made in the Board artifacts panel (9.D).** Built: "committed outside a version by <author>", git's author
+  name; no time, as "applied by you with version 3" carries none. The earlier versions' menu of a board document's editor is 9.M's file;
+  its author and time go to 9.P as a line.
+- **An Apply refused at once (9.D).** Options: "Not applied: " before forge's sentence; forge's sentence alone. Built: forge's sentence
+  alone, which already says "was not applied"; a commit refused later keeps "Not applied:" before Gaia's words of its reason. SU6c is
+  painted from that sentence through the painted screen's `applyRefusal`.
+- **The one draft's change list (9.D).** Options: draw it; remove it. Built: removed `apply/ChangeListModel.ts` and its spec. Why: the
+  specification draws no change list (the footer counts the changes, PE7 and PV6 name the count), and nothing read the rows' names.
+- **A hook's "Work done by" in Details (9.D).** Built: kept "Script". Why: the specification's Words table and PV1 read "Script" in
+  Details, and decision 163 renamed only the runner cards; not a deviation.
+- **The profile log's follower (9.D).** Options: draw a benchmark's log in the Gates panel or a gate dialog; drop the follower. Built:
+  no screen draws it, as the specification asks for none; the follower's chain (the board's services, the shell's hand-over, the
+  view's prop and context, the stream client and Gaia's profile stream route) is left for removal in `lines/9-D-unowned.md`, since the
+  shell and the server are not 9.D's files.
+- **The brand bar's files for "Help" (9.D).** Options: hand `page/components/BrandBar.tsx`, its spec and `page/styles/gaia.css` to
+  their owner as lines; take them. Built: taken, with "Help" drawn there. Why: no package of stage 9 owns them, and the cut's "Help in
+  Gaia's top bar" cannot be built without the bar that draws it; the change adds a button and its glyph and moves nothing else.
+- **The page files changed only to compile (9.D, `stage-6-leftovers.md` item 25).** Of that list, `ChangeListModel.spec.ts`,
+  `GateDialogModel.spec.ts` and `GatesAreaModel.spec.ts` are gone; `PipelineFixture.ts` and `view/ViewModeModel.spec.ts` are 9.D's and
+  stand as the merges left them; `BoardStateFixture.ts`, `CodeApprovalModel.spec.ts` and the ticket's specs are 9.M's.
+- **A prepare step before any run (9.D).** Options: draw "Benchmark time:" from a gate's benchmark; draw nothing. Built: nothing, listed
+  as a deviation. Why: forge's benchmark profiles gates only and records no time of the prepare steps it runs for them.
+- **The draft's change rows (9.D).** With `ChangeListModel.ts` removed no screen reads `draft.changes`; the page contract's part and
+  forge's serving of them go to 9.P as `lines/9-D-to-9-P.md` item 3, with forge's side named for 9.A.
+- **"Help" where no view offers the panel (9.D).** A dormant forge, or one whose repository is missing, mounts no board on its Pipeline
+  tab. Built: with a channel the bar shows "Help" on a forge's route while a view follows the channel's asks
+  (`HelpPanelChannel.panelIsOffered`), so it never stands where a press reaches nothing, and stands on `#forge/<id>`, whose board shows
+  its stored tab, when that tab is the Pipeline tab; a painted screen hands no channel and draws it from its route.
+
+## 9.C
+
+- **The release's versions (9.C).** Options: keep forge 7.8, since no client reads a `gate` command's answer; raise the minor for
+  9.A's change of that answer; fix the numbers as forge 8.0. Built: forge 7.9 with minimum supported 7.9, `forge-contracts` 7.9.0,
+  `SUPPORTED_FORGE_VERSION` 7.9; Gaia stays 4.21 (minimum 4.21), the page contracts and every endpoint's version stay, and the
+  registry gains no entry. Why: a changed answer to a command raises the version (`ForgeSystemVersions.ts`), forge 7 is a major not
+  yet released, so the minor rises and no client of an earlier minor is kept (`hephaestus-api.md`, "A major not yet released"), as
+  9.E did; the run releases nothing, so the release's renumbering waits for the release. Gaia changes no route or page contract.
+- **The Talos protocol (9.C).** Built: `TALOS_PROTOCOL_VERSION` stays 2. Why: no file of the Talos code changed in the stage, and no
+  line of 9.N names a changed message.
+- **Which Gaia recordings are retaken (9.C).** Options: every recording; every forge recording. Built: every forge recording from
+  this checkout's forge at install version 59 and one code version, the unversioned part of `hephaestus-fetch-versions` from a
+  scratch clone of `202fd249b^`; not `forge-program`, whose subject is a forge from before versioned answers (install version 27),
+  not the browser's (`browser-window-watch`, `launcher-programs`, which open visible windows), the macOS and Bun recordings, which
+  no forge moves, nor `path-chooser` (a person answers it, the cut's reading). Why: the cut's goal is one forge code-version stamp
+  on what a forge answers; a newer forge cannot stand for one that predates versioned answers.
+- **A run on a recorded board (9.C).** Options: drive the Storefront board past a run; a second scratch forge with the fake agent
+  that reports. Built: the second, Example Checkout, in the board recording: a gate forge runs alone, Approve the code on, two
+  tickets built and reviewed to Approve the code (`board-at-code-approval`), one approved and delivered (`board-code-approved`), the
+  other moved past by hand (`board-approval-moved-past`). Why: the Storefront's sessions keep working by design and report nothing;
+  a hook's no, a hook's file, a run's versions and a bring-up's gates are left with the reason in `lines/9-C-unowned.md`.
+- **The ticket state's retired `commit` in the installed text (9.C).** Built: the key leaves the optional keys and the landing's
+  row, and one sentence says a stored `commit` is read past, a ticket's commits being in `meta.json`. Why: the board still reads
+  such a file, so the reference names what happens to it.
+- **The glossary's sentences 9.A made untrue (9.C).** `lines/9-B-unowned.md` item 1 proposed 9.A; 9.A left them. Built: 9.C, which
+  took the glossary for 9.Q's line, rewrote the entries "pipeline" and "prepare step"; the "dispatch" row stays, as
+  `DISPATCH_PROTOCOL` still exists.

@@ -25,10 +25,10 @@ function specHeadTextOf(documents: Readonly<EditedDocuments>): string | null {
   return documents.textOfContentHash[head.contentHash] ?? null;
 }
 
-/** The gaps of the documents alone: the spec, and the plan only when `judgesPlan`, as the hold of a builder that never reads it. */
-function documentGapsOf(documents: Readonly<EditedDocuments>, judgesPlan: boolean): ReadinessGap[] {
+/** The gaps of the documents alone: the spec and the plan, both of which the builder reads. */
+function documentGapsOf(documents: Readonly<EditedDocuments>): ReadinessGap[] {
   const standings = TicketDocumentStandingUtil.standingsOf(documents);
-  return [...specGapOf(standings.spec), ...(judgesPlan ? planGapOf(standings.plan) : [])];
+  return [...specGapOf(standings.spec), ...planGapOf(standings.plan)];
 }
 
 /** A record that could not be read approves neither document, so a ticket that has one is never judged ready by its body. */
@@ -44,7 +44,7 @@ function readinessGapsOf(ticketText: string, documents: Readonly<EditedDocuments
   if (documents === undefined) return [...bodyGapsOf(ticketText)];
   const specText = specHeadTextOf(documents);
   const specGaps = specText === null ? ['acceptance-unnumbered' as const] : bodyGapsOf(specText).filter((gap) => gap === 'acceptance-unnumbered');
-  return [...specGaps, ...documentGapsOf(documents, true)];
+  return [...specGaps, ...documentGapsOf(documents)];
 }
 
 export const TicketDocumentReadinessUtil = Object.freeze({ readinessGapsOf, documentGapsOf, specHeadTextOf });

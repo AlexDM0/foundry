@@ -59,14 +59,14 @@ function lostLineOf(
     return JobGateRuns.gateRunStepReadsLost(context, job, TARGET_GATE_RUN, pipeline, targetCatchUp.stepIndex) ? 'gate' : null;
   }
   if (job.state === 'gating' && gate.verdict === 'running') {
-    return JobGateRuns.gateRunStepReadsLost(context, job, gateRunOfJob(job, pipeline), pipeline, gate.stepIndex) ? 'gate' : null;
+    return JobGateRuns.gateRunStepReadsLost(context, job, gateRunOfJob(context, job, pipeline), pipeline, gate.stepIndex) ? 'gate' : null;
   }
   return null;
 }
 
 /** A bring-up gates in the phase its ticket ends in before Approve the code; every other worktree job in its own. */
-function gateRunOfJob(job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateRunPlace {
-  return BringUps.isBringUp(job) ? BringUps.gateRunOf(job, pipeline) : JobGateRuns.ownGateRunOf(job);
+function gateRunOfJob(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateRunPlace {
+  return BringUps.isBringUp(job) ? BringUps.gateRunOf(job, pipeline) : JobGateRuns.ownGateRunOfJob(context, job);
 }
 
 function gateProgressOfJob(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {
@@ -212,8 +212,8 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
       settleInstall(hold, job, observation);
       return;
     case 'running': {
-      const callBudget = BuildJobSessions.attemptCallBudgetOf(hold.context.workspace.trackerDirectory, job);
-      if (!StoredFileUnreadable.isUnreadableFile(callBudget) && observation.calls >= callBudget + WIND_DOWN_GRACE_CALLS) {
+      const boundTurns = BuildJobSessions.attemptBoundTurnsOf(hold.context.workspace.trackerDirectory, job);
+      if (!StoredFileUnreadable.isUnreadableFile(boundTurns) && observation.calls >= boundTurns + WIND_DOWN_GRACE_CALLS) {
         // A resumed session past its grace counts as red again; only a first attempt opens `out-of-calls`.
         if (!BuildJobHold.workingOffARedHandoff(hold.context, job)) BuildJobHold.openIncidentFor(hold, job, 'out-of-calls', { calls: String(observation.calls) });
         hold.logged.push(...board.moveJob(job.id, 'stopping', at).logged);

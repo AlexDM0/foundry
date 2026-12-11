@@ -1,7 +1,7 @@
 /**
  * The four phases of a definition: each phase's area with its head, its rows and hook points, the hook point after it, or its one line while
- * off. Which Details and dormant hook points are open is this part's own state; a row its caller shows folds open and comes into view. Edit
- * mode hands each row its controls and each hook point what it draws around its hooks.
+ * off. Which Details and dormant hook points are open is this part's own state; a row its caller shows folds open and comes into view, and
+ * a dormant hook point opens at a refused row. Edit mode hands each row its controls and each hook point what it draws around its hooks.
  */
 import {
   Fragment,
@@ -205,6 +205,17 @@ function HookPointView({
   );
 }
 
+/** The dormant hook point that holds the row "Update pipeline" was refused at, so it folds open to show that row's box. */
+function dormantHookPointOfRefusedRow(phases: readonly ViewPhase[], rowPartsOf: PipelinePhasesProps['rowPartsOf']): string | null {
+  if (rowPartsOf === undefined) return null;
+  const hookPoints = phases.flatMap((phase) => [
+    ...phase.entries.flatMap((entry) => (entry.kind === 'hook-point' ? [entry.hookPoint] : [])),
+    ...(phase.hookPointAfter === null ? [] : [phase.hookPointAfter]),
+  ]);
+  const refused = hookPoints.find((hookPoint) => hookPoint.isDormant && hookPoint.hooks.some((hook) => rowPartsOf(hook)?.ring === 'refused'));
+  return refused?.hookPoint ?? null;
+}
+
 export function PipelinePhases({
   phases, headEndOf, switchOf, rowPartsOf, hookPointPartsOf, shownRow = null
 }: PipelinePhasesProps) {
@@ -212,6 +223,12 @@ export function PipelinePhases({
   const [openRowKeys, setOpenRowKeys] = useState<ReadonlySet<string>>(() => new Set(painted.openDetailRowKeys ?? []));
   const [openDormantHookPoints, setOpenDormantHookPoints] = useState<ReadonlySet<string>>(() => new Set(painted.openDormantHookPoints ?? []));
   const [shownSerial, setShownSerial] = useState<number | null>(null);
+  const [openedForRefusal, setOpenedForRefusal] = useState<string | null>(null);
+  const refusedHookPoint = dormantHookPointOfRefusedRow(phases, rowPartsOf);
+  if (refusedHookPoint !== openedForRefusal) {
+    setOpenedForRefusal(refusedHookPoint);
+    if (refusedHookPoint !== null && !openDormantHookPoints.has(refusedHookPoint)) setOpenDormantHookPoints(new Set([...openDormantHookPoints, refusedHookPoint]));
+  }
   if (shownRow !== null && shownRow.serial !== shownSerial) {
     setShownSerial(shownRow.serial);
     if (!openRowKeys.has(shownRow.rowKey)) setOpenRowKeys(new Set([...openRowKeys, shownRow.rowKey]));

@@ -569,6 +569,9 @@ interface BoardOutcomeCase {
 const BOARD_STREAM_EVENT_OF_THE_HANDSHAKE = { id: null, eventName: 'handshake', data: JSON.stringify({ systemVersion: SUPPORTED_FORGE_VERSION }) };
 
 const FIRST_VERSION = expect.objectContaining({ versionNumber: 1 });
+const EXAMPLE_MOVE_PAST_APPROVAL = { kind: 'ticket-approval-move-past', ticketReference: '002', reason: 'Example: reviewed outside forge.' } as const;
+const MOVED_PAST_APPROVE_THE_CODE = expect.objectContaining({ move: 'move-past-approval', approval: 'approve-the-code', by: 'USER' });
+const CODE_APPROVAL_IN_REVIEW = expect.objectContaining({ status: 'in-review', codeApproval: expect.objectContaining({ stage: 'in-review' }) });
 const APPLIED_VERSION = expect.objectContaining({ appliedVersion: expect.objectContaining({ readingVerdict: 'readable', version: FIRST_VERSION }) });
 
 const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
@@ -703,6 +706,60 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
       verdict: 'answered',
       status:  200,
       body:    expect.objectContaining({ outcome: 'done', result: { logged: [expect.objectContaining({ kind: 'job-launch-retried' })] } }),
+    },
+  },
+  {
+    call:      'boardOf',
+    situation: 'board-at-code-approval',
+    callShape: 'GET /api/v6/board with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
+    expected:  {
+      verdict:  'answered',
+      document: expect.objectContaining({
+        project: 'Example Checkout',
+        page:    expect.objectContaining({ tickets: [CODE_APPROVAL_IN_REVIEW, CODE_APPROVAL_IN_REVIEW] }),
+      }),
+    },
+  },
+  {
+    call:      'sendBoardCommand',
+    situation: 'board-code-approved',
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, {
+      kind: 'code-approve', ticketReference: '001', notes: 'Example notes: the payment form reads well.', confirmed: []
+    }),
+    expected: {
+      verdict: 'answered',
+      status:  200,
+      body:    expect.objectContaining({ outcome: 'done', result: expect.objectContaining({ logged: [expect.objectContaining({ kind: 'sign-off', ticketId: '001' })] }) }),
+    },
+  },
+  {
+    call:      'sendBoardCommand',
+    situation: 'board-approval-moved-past',
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, EXAMPLE_MOVE_PAST_APPROVAL),
+    expected:  {
+      verdict: 'answered',
+      status:  200,
+      body:    expect.objectContaining({ outcome: 'done', result: { logged: [expect.objectContaining({ kind: 'approval-moved-past', ticketId: '002' })] } }),
+    },
+  },
+  {
+    call:      'boardOf',
+    situation: 'board-approval-moved-past',
+    callShape: 'GET /api/v6/board with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
+    expected:  {
+      verdict:  'answered',
+      document: expect.objectContaining({
+        page: expect.objectContaining({
+          tickets: [
+            expect.objectContaining({ id: '001', status: 'delivered' }),
+            expect.objectContaining({ id: '002', movesByHand: [MOVED_PAST_APPROVE_THE_CODE] }),
+          ],
+        }),
+      }),
     },
   },
   {

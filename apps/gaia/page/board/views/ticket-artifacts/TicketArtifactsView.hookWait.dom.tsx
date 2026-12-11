@@ -1,7 +1,7 @@
 /**
  * A ticket that waits on User at a hook, on its artifacts page in a happy-dom document. What matters: the head reads the ask over the hook
  * and its phase, the alert says why, each move asks why before it sends its one command, forge's refusal shows in place beside the move, a
- * move forge does not take is not drawn, and a no that halts shows its findings.
+ * move forge does not take is not drawn, a list that cannot be read or still reads hides no move nor loses a why, and a no shows findings.
  */
 import {
   cleanup,
@@ -19,7 +19,9 @@ import {
 
 import { PAGE_CONTRACT_VERSIONS }                                  from '../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardTicketHookPointDocument }                       from '../../../@types/board/BoardJobDocuments.ts';
+import type { GaiaTicketArtifactsDocument }                        from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { BoardRouter }                                             from '../../../shared/BoardRouter.ts';
+import type { TicketArtifactsRead }                                from '../../api/TicketArtifactsClient.ts';
 import { BoardClockContext }                                       from '../../shared/BoardClock.ts';
 import { ControlSurroundingsContext }                              from '../../shared/commands/ControlAvailability.ts';
 import { boardRouteSurroundings }                                  from '../../testing/BoardRouteSurroundings.tsx';
@@ -46,9 +48,19 @@ afterEach(() => {
   cleanup();
 });
 
-async function renderWait(hookPoint: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT): Promise<FakeControlSurroundings> {
+type ArtifactsAnswer = Promise<TicketArtifactsRead<GaiaTicketArtifactsDocument>>;
+
+function answerOf(artifactsAreReachable: boolean, hookPoint: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT): ArtifactsAnswer {
+  return Promise.resolve(artifactsAreReachable ? { verdict: 'read', reading: hookWaitArtifacts(hookPoint) } : { verdict: 'unreachable' });
+}
+
+async function renderWait(
+  hookPoint: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT,
+  artifactsAreReachable = true,
+  readArtifacts: () => ArtifactsAnswer = () => answerOf(artifactsAreReachable, hookPoint),
+): Promise<FakeControlSurroundings> {
   const controls = fakeControlSurroundingsOf();
-  const client = { ...fakeTicketArtifactsClient(), readArtifacts: () => Promise.resolve({ verdict: 'read' as const, reading: hookWaitArtifacts(hookPoint) }) };
+  const client = { ...fakeTicketArtifactsClient(), readArtifacts };
   const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), hookWaitTicket(hookPoint));
   render(boardRouteSurroundings().wrap(
     <ControlSurroundingsContext.Provider value={controls.surroundings}>
@@ -106,6 +118,43 @@ describe('a ticket whose hook could not run', () => {
     await clickSettled(within(group).getByRole('button', { name: 'Move past' }));
     expect(controls.sent.map((command) => command.kind)).toEqual(['ticket-hook-move-past']);
     expect(within(group).getByText(REFUSAL)).toBeDefined();
+  });
+
+  test('"Run Test criteria again" shows forge\'s refusal in place with the row still open', async () => {
+    const controls = await renderWait();
+    controls.answerWith({ verdict: 'refused', refusal: REFUSAL });
+    await clickSettled(screen.getByRole('button', { name: 'Run Test criteria again' }));
+    const group = screen.getByRole('group', { name: 'Run Test criteria again' });
+    typeWhy(group, 'The model was down.');
+    await clickSettled(within(group).getByRole('button', { name: 'Run again' }));
+    expect(controls.sent.map((command) => command.kind)).toEqual(['ticket-hook-run-again']);
+    expect(within(group).getByText(REFUSAL)).toBeDefined();
+  });
+
+  test('keeps the alert and its moves when the list of artifacts cannot be read', async () => {
+    const controls = await renderWait(TEST_CRITERIA_WAIT, false);
+    expect(screen.getByRole('alert').textContent).toContain('Test criteria could not run');
+    await clickSettled(screen.getByRole('button', { name: 'Move past Test criteria' }));
+    const group = screen.getByRole('group', { name: 'Move past Test criteria' });
+    typeWhy(group, 'The criteria are in the plan.');
+    await clickSettled(within(group).getByRole('button', { name: 'Move past' }));
+    expect(controls.sent.map((command) => command.kind)).toEqual(['ticket-hook-move-past']);
+  });
+
+  test('keeps the why being typed while the list of artifacts finishes its read', async () => {
+    let answerTheRead: (answer: TicketArtifactsRead<GaiaTicketArtifactsDocument>) => void = () => undefined;
+    const pendingRead: ArtifactsAnswer = new Promise((resolve) => {
+      answerTheRead = resolve;
+    });
+    await renderWait(TEST_CRITERIA_WAIT, true, () => pendingRead);
+    expect(screen.getByText('Reading the artifacts…')).toBeDefined();
+    await clickSettled(screen.getByRole('button', { name: 'Move past Test criteria' }));
+    typeWhy(screen.getByRole('group', { name: 'Move past Test criteria' }), 'The criteria are in the plan.');
+    answerTheRead({ verdict: 'read', reading: hookWaitArtifacts() });
+    await recordReadsSettled();
+    expect(screen.getByRole('rowheader', { name: 'test-criteria.md' })).toBeDefined();
+    const group = screen.getByRole('group', { name: 'Move past Test criteria' });
+    expect(within(group).getByRole<HTMLInputElement>('textbox', { name: 'Why' }).value).toBe('The criteria are in the plan.');
   });
 
   test('Cancel closes the question and sends nothing', async () => {

@@ -97,15 +97,13 @@ function readersOf(definition: Readonly<PipelineDefinition>): FileReader[] {
   return [...stepReadersOf(definition, READING_STEP_PATHS.map(([stepKey]) => stepKey)), ...hooks];
 }
 
-/** The first file of a reader's lists that no row before it delivers, with the path of its entry; a file forge keeps is no delivered file. */
-function undeliveredEntryOf(reader: Readonly<FileReader>): { field: string; fileName: string } | null {
-  for (const { listName, entries } of reader.lists) {
-    for (const [index, entry] of entries.entries()) {
-      if (entry.kind !== 'delivered-file' || RunPositionsUtil.deliveredBefore(reader.earlierOnEachRoute, entry.fileName)) continue;
-      return { field: `${reader.field}.${listName}[${index}]`, fileName: entry.fileName };
-    }
-  }
-  return null;
+/** Every file of a reader's lists that no row before it delivers, with the path of its entry; a file forge keeps is no delivered file. */
+function undeliveredEntriesOf(reader: Readonly<FileReader>): { field: string; fileName: string }[] {
+  return reader.lists.flatMap(({ listName, entries }) => entries.flatMap((entry, index) => (
+    entry.kind !== 'delivered-file' || RunPositionsUtil.deliveredBefore(reader.earlierOnEachRoute, entry.fileName)
+      ? []
+      : [{ field: `${reader.field}.${listName}[${index}]`, fileName: entry.fileName }]
+  )));
 }
 
 /**
@@ -114,8 +112,8 @@ function undeliveredEntryOf(reader: Readonly<FileReader>): { field: string; file
  */
 function updateProblemOf(definition: Readonly<PipelineDefinition>): PipelineProblem | null {
   for (const reader of stepReadersOf(definition, AGENT_STEP_KEYS)) {
-    const undelivered = undeliveredEntryOf(reader);
-    if (undelivered !== null) {
+    const [undelivered] = undeliveredEntriesOf(reader);
+    if (undelivered !== undefined) {
       return {
         code: 'reads-what-nothing-earlier-delivers', field: undelivered.field, readerName: reader.readerName, fileName: undelivered.fileName,
       };
@@ -131,10 +129,10 @@ function updateProblemOf(definition: Readonly<PipelineDefinition>): PipelineProb
 function deliveryStillReadProblemOf(before: Readonly<PipelineDefinition>, after: Readonly<PipelineDefinition>): PipelineProblem | null {
   const readersBefore = readersOf(before);
   for (const reader of readersOf(after)) {
-    const undelivered = undeliveredEntryOf(reader);
-    if (undelivered === null) continue;
     const earlier = readersBefore.find((candidate) => candidate.readerKey === reader.readerKey);
-    if (earlier === undefined || !RunPositionsUtil.deliveredBefore(earlier.earlierOnEachRoute, undelivered.fileName)) continue;
+    if (earlier === undefined) continue;
+    const undelivered = undeliveredEntriesOf(reader).find((entry) => RunPositionsUtil.deliveredBefore(earlier.earlierOnEachRoute, entry.fileName));
+    if (undelivered === undefined) continue;
     return {
       code: 'delivery-still-read', field: undelivered.field, fileName: undelivered.fileName, readerName: reader.readerName,
     };

@@ -238,7 +238,7 @@ describeWhenGitIsRecorded('the control contract', () => {
     const switchedOn = await answerControlCommand({ kind: 'pipeline-assistant-set', on: true }, routeRequest());
     expect(switchedOn).toMatchObject({ status: 200, body: { controlVersion: 3, outcome: 'done', result: { pipeline: { assistant: true } } } });
     const switchedOff = await answerControlCommand({ kind: 'pipeline-assistant-set', on: false }, routeRequest());
-    expect((switchedOff.body as { result: { pipeline: object } }).result.pipeline).not.toHaveProperty('assistant');
+    expect((switchedOff.body as { result: { pipeline: object } }).result.pipeline).toMatchObject({ assistant: false });
   });
 
   test('the Assistant\'s switch with an on that is not a boolean, or none, answers 400 malformed-body', async () => {

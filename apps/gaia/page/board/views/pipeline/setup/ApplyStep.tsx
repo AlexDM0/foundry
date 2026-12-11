@@ -13,7 +13,7 @@ import {
   type Fact
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
 import { useControlCommandSequence }                                    from '../../../shared/commands/ControlCommandSender.ts';
-import { usePaintedPipelineScreen, useVersionsReading }                 from '../PipelineRecordReading.ts';
+import { usePaintedPipelineScreen }                                     from '../PipelineRecordReading.ts';
 import { StorageDialog }                                                from '../storage/StorageDialog.tsx';
 import { useArtifactStorages }                                          from '../storage/StorageReading.ts';
 import { ApplyStepModel, CHANGE_TAKES_EFFECT_AT_APPLY, MAIN_LINE_NAME } from './ApplyStepModel.ts';
@@ -53,21 +53,20 @@ function RefusalBox({ refusalText }: { readonly refusalText: string }) {
 }
 
 export function ApplyStep({ setup, frame, ticketCount }: ApplyStepProps) {
-  const { setupId } = setup.record;
-  const versions = useVersionsReading(`setup:${setupId}`);
   const storages = useArtifactStorages();
-  const storageDialogIsPainted = usePaintedPipelineScreen().storageDialog !== undefined;
+  const painted = usePaintedPipelineScreen();
+  const storageDialogIsPainted = painted.storageDialog !== undefined;
   const [storageDialogIsOpen, setStorageDialogIsOpen] = useState(storageDialogIsPainted);
   const apply = useControlCommandSequence();
   const storageChange = useControlCommandSequence();
   const isApplying = ApplyStepModel.isApplyingOf(setup, apply.isSending);
-  const refusalText = isApplying ? null : ApplyStepModel.refusalTextOf(setup, apply.refusal);
+  const refusalText = isApplying ? null : ApplyStepModel.refusalTextOf(setup, apply.refusal ?? painted.applyRefusal ?? null);
   const heldLine = ApplyStepModel.heldLineOf(setup);
   const { storageAdapterId, committedPaths } = setup.apply;
   const storage = ApplyStepModel.storageFactsOf(storageAdapterId, storages);
   const facts: Fact[] = [
     { label: 'Commits', value: <CommittedFiles committedPaths={committedPaths} /> },
-    { label: 'Pipeline', value: ApplyStepModel.versionTextOf(versions.state === 'read' ? versions.reading : null) },
+    { label: 'Pipeline', value: ApplyStepModel.versionTextOf(setup.apply.versionNumber) },
     { label: 'Tickets', value: storage.description },
     {
       label: 'Stored in',

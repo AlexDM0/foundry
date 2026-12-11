@@ -136,17 +136,18 @@ describe('applying', () => {
 });
 
 describe('a refused Apply', () => {
-  test('stands above the footer with forge\'s sentence after "Not applied", the step as it was and "Apply pipeline" enabled again', async () => {
+  test('stands above the footer with forge\'s own sentence, the step as it was and "Apply pipeline" enabled again', async () => {
     const controls = await renderApplyStep(setupAtApply());
-    const refusal = 'forge/constitution.md already exists on main. Forge did not write it. Move or remove it on main, then apply again. Nothing was committed.';
+    const refusal = 'Pipeline setup S1 was not applied: forge/constitution.md already exists on the main line, and forge did not write it. '
+      + 'Move or remove it on the main line, then apply again. Nothing was written.';
     controls.answerNextWith({ verdict: 'refused', refusal });
     await clickSettled(within(footer()).getByRole('button', { name: 'Apply pipeline' }));
-    expect(screen.getByRole('alert').textContent).toBe(`Not applied: ${refusal}`);
+    expect(screen.getByRole('alert').textContent).toBe(refusal);
     expect((within(footer()).getByRole('button', { name: 'Apply pipeline' }) as HTMLButtonElement).disabled).toBe(false);
     expect(factOf('Pipeline')).toBe('Becomes version 1');
   });
 
-  test('a commit forge refused reads its reason the same way', async () => {
+  test('a commit forge refused reads its reason after "Not applied"', async () => {
     await renderApplyStep(setupAtApply({ applyState: applyStateOf('refused', 'git-failed') }));
     expect(screen.getByRole('alert').textContent).toBe('Not applied: Git failed to commit or land the constitution.');
     expect((within(footer()).getByRole('button', { name: 'Apply pipeline' }) as HTMLButtonElement).disabled).toBe(false);

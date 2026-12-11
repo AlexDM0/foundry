@@ -1,7 +1,9 @@
 /**
  * The hook points in words, pure: their run order, each one's name and the phase it belongs to, whether a definition leaves it dormant, and
- * a hook of a definition by its id. The pipeline's views and a ticket's views name a hook point alike.
+ * a hook of a definition by its id; and the applied definition a board names them by. The pipeline's views and a ticket's views name a hook
+ * point alike.
  */
+import type { BoardDocument }                                                                        from '../../@types/board/BoardDocument.ts';
 import type { BoardHookDocument, BoardHookPointNameDocument, BoardPipelineRecordDefinitionDocument } from '../../@types/board/BoardPipelineRecordDocuments.ts';
 
 /** The seven hook points in the order a ticket passes them. */
@@ -61,9 +63,16 @@ function hookOf(hookId: string, definition: BoardPipelineRecordDefinitionDocumen
   return HOOK_POINTS_IN_RUN_ORDER.flatMap((hookPoint) => definition.hookPoints[hookPoint]).find((hook) => hook.hookId === hookId) ?? null;
 }
 
+/** The applied version's definition, `null` while the board has none it can read. */
+function appliedDefinitionOf(board: BoardDocument): BoardPipelineRecordDefinitionDocument | null {
+  const { appliedVersion } = board.pipeline.record;
+  return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
+}
+
 export const HookPointNameUtil = Object.freeze({
   hookPointNameOf,
   phaseNameOf,
   hookPointIsDormant,
   hookOf,
+  appliedDefinitionOf,
 });

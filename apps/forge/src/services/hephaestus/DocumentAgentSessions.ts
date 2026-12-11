@@ -232,12 +232,14 @@ function previousAgentWasCompacted(board: Board, job: Readonly<Job>): boolean {
   return newestEnd?.kind === 'job-ended' && newestEnd.fields.cause === FRESH_START_CAUSES.compact;
 }
 
-/** User's and the board's messages the agents took, and each proposal's summary, in the order they came. */
+/** User's and the board's messages the agents took, and each of their proposals' summary, in the order they came; a hook's offer is none. */
 function conversationOf(session: Readonly<ArtifactSessionOfFile>): ConversationLine[] {
   const said = session.messages
-    .filter((message) => message.state === 'sent' || message.state === 'applied')
+    .filter((message) => (message.state === 'sent' || message.state === 'applied') && message.deliveryNumber !== undefined)
     .map((message) => ({ at: message.queuedAt, line: { from: message.from, text: message.text } }));
-  const proposed = session.proposals.map((proposal) => ({ at: proposal.at, line: { from: 'agent' as const, text: proposal.summary } }));
+  const proposed = session.proposals
+    .filter((proposal) => proposal.offer === undefined)
+    .map((proposal) => ({ at: proposal.at, line: { from: 'agent' as const, text: proposal.summary } }));
   return [...said, ...proposed].sort((a, b) => a.at.localeCompare(b.at)).map((entry) => entry.line);
 }
 
@@ -399,9 +401,9 @@ function unreadableFileHoldsDeliveryOf(board: Board, jobFolder: string, job: Rea
 }
 
 /**
- * Run in the hold after the lifecycle. An idle agent takes the oldest queued message; an idle agent with none has its input closed, and an
- * instance resumed from waiting opens with the next message. A waiting agent whose document is done ends `closed`. A running agent with an
- * unreadable file of its own takes nothing, and one whose launch file cannot be read is retired.
+ * Run in the hold after the lifecycle. An idle agent takes the oldest queued message; an idle agent with none, or of a held ticket, which
+ * starts no turn, has its input closed, and an instance resumed from waiting opens with the next message. A waiting agent whose document is
+ * done ends `closed`. A running agent with an unreadable file of its own takes nothing, and one whose launch file cannot be read is retired.
  */
 function deliverWhenIdle(board: Board, readings: readonly DocumentAgentReading[], trackerDirectory: string, resumedFromWaitingJobIds: readonly string[], at: string): void {
   for (const job of board.jobs().filter(isDocumentAgentJob)) {
@@ -421,7 +423,8 @@ function deliverWhenIdle(board: Board, readings: readonly DocumentAgentReading[]
       continue;
     }
     if (!isIdle(trackerDirectory, board, job, reading)) continue;
-    if (!deliverNextMessage(trackerDirectory, board, job)) board.moveJob(job.id, 'stopping', at);
+    const ticketIsHeld = board.ticketIdsWithAnUnusableRecord().includes(ticketIdOf(job));
+    if (ticketIsHeld || !deliverNextMessage(trackerDirectory, board, job)) board.moveJob(job.id, 'stopping', at);
   }
 }
 

@@ -31,14 +31,15 @@ import type {
   BoardStepContextEntryDocument,
   BoardSwitchableApprovalStepDocument
 } from '../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardTicketDocument }                    from '../../@types/board/BoardTicketDocuments.ts';
-import type { ProfileLogFollower, TranscriptFollower } from '../@types/BoardServices.ts';
-import type { PipelineRecordClient }                   from '../api/PipelineRecordClient.ts';
-import { BoardClockContext, type BoardClock }          from '../shared/BoardClock.ts';
-import { PipelineRecordReaderContext }                 from '../views/pipeline/PipelineRecordReading.ts';
-import { PipelineView }                                from '../views/pipeline/PipelineView.tsx';
-import { BoardArtifactsReaderContext }                 from '../views/pipeline/panels/board-artifacts/BoardArtifactsReading.ts';
-import { ArtifactStoragesReaderContext }               from '../views/pipeline/storage/StorageReading.ts';
+import type { BoardTicketDocument }                       from '../../@types/board/BoardTicketDocuments.ts';
+import { HelpPanelChannelContext, type HelpPanelChannel } from '../../shared/HelpPanelChannel.ts';
+import type { ProfileLogFollower, TranscriptFollower }    from '../@types/BoardServices.ts';
+import type { PipelineRecordClient }                      from '../api/PipelineRecordClient.ts';
+import { BoardClockContext, type BoardClock }             from '../shared/BoardClock.ts';
+import { PipelineRecordReaderContext }                    from '../views/pipeline/PipelineRecordReading.ts';
+import { PipelineView }                                   from '../views/pipeline/PipelineView.tsx';
+import { BoardArtifactsReaderContext }                    from '../views/pipeline/panels/board-artifacts/BoardArtifactsReading.ts';
+import { ArtifactStoragesReaderContext }                  from '../views/pipeline/storage/StorageReading.ts';
 import {
   EXAMPLE_AGENT_TOOLS,
   EXAMPLE_NOT_LAUNCHED,
@@ -596,6 +597,7 @@ export async function renderViewMode(
   client = fakePipelineRecordClient(),
   clock: BoardClock = pipelineViewServicesOf().clock,
   boardArtifactsClient = fakeBoardArtifactsClient(),
+  helpPanel: HelpPanelChannel | null = null,
 ): Promise<RenderedViewMode> {
   const controls = fakeControls();
   let showBoard: BoardShower = () => undefined;
@@ -610,7 +612,8 @@ export async function renderViewMode(
   const storagesReader = () => ({ readStorages: () => Promise.resolve({ verdict: 'read' as const, reading: ARTIFACT_STORAGES_FIXTURE }) });
   const withBoardArtifacts = createElement(BoardArtifactsReaderContext, { value: () => boardArtifactsClient }, view);
   const withStorages = createElement(ArtifactStoragesReaderContext, { value: storagesReader }, withBoardArtifacts);
-  controls.render(onBoard(createElement(BoardClockContext, { value: clock }, createElement(PipelineRecordReaderContext, { value: () => client }, withStorages))));
+  const withHelpPanel = createElement(HelpPanelChannelContext, { value: helpPanel }, withStorages);
+  controls.render(onBoard(createElement(BoardClockContext, { value: clock }, createElement(PipelineRecordReaderContext, { value: () => client }, withHelpPanel))));
   await recordReadsSettled();
   return {
     controls,
@@ -850,9 +853,23 @@ export const DRAWN_GATE_FIGURES = [
   { milliseconds: 220_000, redCount: 0 },
 ] as const;
 
-/** Example Storefront with version 3 as the gates' screens draw it, the gates' statistics as given, and its draft of four changes. */
+/** The typical time of each prepare step after its runs, as the Gates panel draws `install`. */
+const DRAWN_PREPARE_TYPICAL_MILLISECONDS = 12_000;
+
+/**
+ * Example Storefront with `definition` as version 3, the gates' `statistics` as given and its draft of four changes; once a gate ran, each
+ * prepare step has a typical time too.
+ */
 export function gatesBoardStateOf(definition: BoardPipelineRecordDefinitionDocument, statistics: BoardGatesStatisticsDocument): BoardDocument {
   const version: BoardPipelineVersionDocument = { ...APPLIED_RECORD_VERSION, definition };
   const board = viewModeState(version, DRAWN_DRAFT_CHANGE_COUNT);
-  return { ...board, pipeline: { ...board.pipeline, record: { ...board.pipeline.record, gateStatistics: statistics } } };
+  const prepareStepsRan = statistics.gates.some((gate) => gate.source === 'runs');
+  const prepareStepStatistics = definition.prepareSteps.map(({ prepareStepId }) => (prepareStepsRan
+    ? {
+      prepareStepId, source: 'runs' as const, typicalMilliseconds: DRAWN_PREPARE_TYPICAL_MILLISECONDS, failedCount: 0, runsCounted: statistics.runsCountedAtMost,
+    }
+    : {
+      prepareStepId, source: 'none' as const, typicalMilliseconds: null, failedCount: 0, runsCounted: 0,
+    }));
+  return { ...board, pipeline: { ...board.pipeline, record: { ...board.pipeline.record, gateStatistics: statistics, prepareStepStatistics } } };
 }

@@ -628,7 +628,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `7.8` and `7.8`.
+moment the server answers, while Hephaestus starts too. This forge answers `7.9` and `7.9`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -830,7 +830,8 @@ job's bound in turns recorded at its first launch. Every change adds, so the min
 Forge 7.7 serves a setup of five steps: the step value `pipeline` beside `agent` and `design`, which it no longer names as a step a setup
 stands at (its step states keep both keys for older clients: `agent` done once the record holds an agent, `design` the Pipeline step's);
 the record's `shownStep`, `leftAt` and `agentNotFound`; beside the record `continueHold`, `billingKey` and `apply` (`committedPaths` and
-`ticketArtifactStorage`); the monitor's `pipeline`; a draft change's row of a board document (`DraftChangeRowDocument`) and the draft's
+`ticketArtifactStorage`); the monitor's `pipeline`; in `gateStatistics`, after the applied version's gates, each gate of the setup's
+draft that the applied version lacks; a draft change's row of a board document (`DraftChangeRowDocument`) and the draft's
 `documentAgent`; `pipeline-setup-start` with no agent, `pipeline-setup-step` with the move `open`, and the commands
 `pipeline-document-agent-start`, `-message`, `-writes` and `-proposal`. The retired kinds `pipeline-agent-advise`,
 `pipeline-update-start`, `pipeline-constitution-edit`, `pipeline-draft-edit`, `-undo` and `-discard` stay in the contract and are refused
@@ -850,6 +851,15 @@ commit waited; a board document's commit of no version with its `author` and `at
 `unknown-board-document-version` for a commit of no version of a board document, in place of the bare 404. Forge 7 is a major not yet
 released, so the minor rises; and no client built for an earlier minor is kept, so the minimum supported rises to 7.8. No endpoint
 changes its version, so the registry gains no entry.
+
+Forge 7.9 answers each command that changes the applied pipeline or the board settings, such as a `gate` write's
+`pipeline-gate-add` or `pipeline-assistant-set`, with the pipeline the `gate` verbs print (`docs/cli.md`, "The pipeline
+the `gate` verbs print"), where it answered the setup draft's old shape: `result.pipeline`
+holds `prepare`, `gates`, `phases`, `review` and `airlock` while the review phase is on, `approvals` with all four switches,
+`ticketWriting`, the board settings `billing`, `agent`, `tools` and `reach` where they are stored, and `assistant` as a
+boolean; no `version`, `constitution` or `agents`. A changed answer would raise the major; forge 7 is a major not yet
+released, so the minor rises, and no client built for an earlier minor is kept, so the minimum supported rises
+to 7.9. No endpoint changes its version, so the registry gains no entry.
 
 The system version is set by interoperability, never by a package's version:
 
@@ -1108,7 +1118,8 @@ version is the highest stored number.
   judged runs of the board's jobs, at most `runsCountedAtMost`, in any phase: `typicalMilliseconds` is their median and `redCount` the
   reds among them; a run that could not run, and a profile run's own step run, count for nothing. Before any such run `source` is
   `benchmark`, the time of the gate's newest profile run that ended by itself, with no red; with neither it is `none` and
-  `typicalMilliseconds` is `null`. With no version applied `gates` is empty. Beside it `prepareStepsRun`,
+  `typicalMilliseconds` is `null`. From forge 7.7 each gate of the setup's draft that the applied version lacks follows, by its id,
+  with its benchmark or `none`; with no version applied and no setup's draft `gates` is empty. Beside it `prepareStepsRun`,
   `once-per-worktree-and-after-each-merge-of-the-main-line`: forge runs each prepare step once in a worktree, and again after each merge
   of the main line into it.
 - `GET /api/pipeline/versions` lists every version without its definition, `GET /api/pipeline/versions/<n>` serves one

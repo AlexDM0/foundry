@@ -12,7 +12,6 @@ import {
 } from 'bun:test';
 import type { ForgeArtifactStoragesDocument, ForgeTicketArtifactsDocument, TicketArtifactDocument } from 'forge-contracts/TicketArtifactsDocuments';
 
-import { PipelineUtil }                            from '../../../src/domain/tracker-model/utils/PipelineUtil.ts';
 import { installedArtifactStoragesFor }            from '../../../src/services/artifact-storage/InstalledArtifactStorages.ts';
 import { createTicketArtifacts }                   from '../../../src/services/artifact-storage/TicketArtifacts.ts';
 import type { HephaestusRoutes }                   from '../../../src/services/hephaestus/HephaestusServer.ts';
@@ -21,6 +20,7 @@ import type { BoardStore }                         from '../../../src/services/s
 import { requireWorkspace }                        from '../../../src/services/tracker/Workspace.ts';
 import { ArtifactVersionUtil }                     from '../../../src/shared/utils/ArtifactVersionUtil.ts';
 import { pipelineVersionFixture }                  from '../../../src/testing/BoardFixtures.ts';
+import { switchedDefinitionOf }                    from '../../../src/testing/PipelineRecordsOfDefinition.ts';
 import { useRecordedGit }                          from '../../../src/testing/RecordedGit.ts';
 import { removeScratchDirectory }                  from '../../../src/testing/ScratchWorkspace.ts';
 import { pipelineVersionOf, writePipelineVersion } from '../../../src/testing/StoredPipelineRecords.ts';
@@ -201,7 +201,7 @@ describeWhenGitIsRecorded('a ticket\'s artifacts at the routes', () => {
   });
 
   test('a markdown file carries its edit session and its numbered versions, and a file that is no markdown none', async () => {
-    writePipelineVersion(requireWorkspace(repositoryDirectory), pipelineVersionOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' }));
+    writePipelineVersion(requireWorkspace(repositoryDirectory), pipelineVersionOf(switchedDefinitionOf({ route: 'spec-then-plan' })));
     const { routes, boardStore } = routesOf();
     const ticketId = await filedTicket(routes, boardStore);
     const save = await routes.command({

@@ -91,6 +91,7 @@ export function ArtifactListControl({
         label={menuLabel}
         trigger="outlined"
         align="start"
+        overlays
         isOpen={menuIsOpen}
         onOpenChange={setMenuIsOpen}
         triggerContent={(

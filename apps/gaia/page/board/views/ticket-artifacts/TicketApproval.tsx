@@ -268,7 +268,7 @@ function ApprovalFooter({ ticketId, model }: { readonly ticketId: string; readon
   return (
     <footer className="board-approval-footer">
       {model.findings === null ? null : <FindingsControl ticketId={ticketId} findings={model.findings} />}
-      {model.everyFileSigned ? <Text muted>Every file is signed off</Text> : null}
+      {model.signOffAllReason === null ? null : <Text muted>{model.signOffAllReason}</Text>}
       <CommandButton label="Sign off all" command={command} primary />
     </footer>
   );

@@ -19,3 +19,11 @@ Paths are from the repository's root.
    the edit returns the definition it made beside the refusal, or `pipelineDraftAfterEdits` with no checks skips this one,
    so the route can index into it. Proposed owner: the next owner of the draft's edit files (`cut-stage-5.md` section 3,
    5.A's row), or 9.A.
+3. **The files forge keeps at a hook point are judged twice.** `HookRulesUtil.readerProblemOfHook` refuses the notes of the
+   reviews of the code before Approve the code, and `PipelineRecordMappingUtil.keptByForgeFilesAt` (5.E's) says the same
+   rule again to fill `offersAtHookPoint[<hook point>].keptByForgeFiles`, while every other offer is probed through
+   `HookRulesUtil.placementProblemOf`. A change of the rule in one place leaves the menu offering what forge refuses (review
+   5.E-C3). Proposed: `HookRulesUtil` exports `keptByForgeFileIsReadableAt(file, hookPoint)`, which `readerProblemOfHook`
+   uses, and the mapper filters `KEPT_BY_FORGE_FILES` by it. Proposed owner: the next owner of the domain's hook rules
+   (`cut-stage-5.md` section 3, 5.A's row), or 9.A; the mapper's side is a one-line change for the contract chain's next
+   package (5.J).

@@ -54,7 +54,7 @@ function reasonSentenceOf(reason: BoardApplyRequestReason | null, blockingFiles:
     case 'constitution-moved':
       return `${CONSTITUTION_FILE_NAME} changed on main since the draft started from it.`;
     case 'board-document-on-main':
-      return 'A board artifact the draft changes changed on main since the draft started from it.';
+      return 'A board artifact the draft changes was changed on main since the draft started from it.';
     case 'pipeline-moved':
       return 'The stored pipeline changed by hand while the commit waited, so the commit did not land.';
     case null:

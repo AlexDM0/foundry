@@ -139,6 +139,8 @@ async function launch(context: ScriptHookLaunchContext, request: ScriptHookLaunc
   if (reads.verdict === 'ticket-held') return reads;
   if (reads.verdict === 'unwritable') return couldNotRunWithoutCopies({ cause: 'reads-unwritable', reason: reads.reason });
   try {
+    // A paused instance's part of its work would pass for the next instance's deliveries: the program starts again from nothing.
+    if (instance > FIRST_LINE_INSTANCE) rmSync(folders.deliveriesFolder, { recursive: true, force: true });
     JobArtifactFolder.makeArtifactFolder(HatchInbox.hatchDirectoryOf(context.repositoryRoot, request.runIdentity));
   } catch (error) {
     return couldNotRunWithoutCopies({ cause: 'deliveries-folder-unmade', reason: error instanceof Error ? error.message : String(error) });

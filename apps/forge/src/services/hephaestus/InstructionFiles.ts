@@ -7,20 +7,9 @@ import { createHash }               from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join }                     from 'node:path';
 
-import {
-  FIXED_AGENTS,
-  type FixedAgent,
-  type InstructionsAgent,
-  type InstructionsSource
-} from '../../domain/tracker-model/@types/AgentInstructions.ts';
-import type { Job, JobRole } from '../../domain/tracker-model/@types/Job.ts';
-import type {
-  CopyableAgentStep,
-  InstructionEntry,
-  Pipeline,
-  PipelineAgentRole,
-  PipelineDraftRecord
-} from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { FixedAgent, InstructionsAgent, InstructionsSource }                     from '../../domain/tracker-model/@types/AgentInstructions.ts';
+import type { Job, JobRole }                                                          from '../../domain/tracker-model/@types/Job.ts';
+import type { CopyableAgentStep, PipelineDraftRecord }                                from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading, PipelineSetup }                                from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                 from '../../domain/tracker-model/Board.ts';
 import { readCurrentBranch }                                                          from '../../lib/git/BranchIntegration.ts';
@@ -68,19 +57,6 @@ const INSTRUCTIONS_AGENT_OF_JOB_ROLE: Readonly<Record<JobRole, InstructionsAgent
   'hook-agent':           { kind: 'hook' },
 });
 
-/** The old record's roles, whose instruction entries the old pipeline facts still show, by the document each now reads. */
-const INSTRUCTIONS_AGENT_OF_PIPELINE_ROLE: Readonly<Record<PipelineAgentRole, ReadAgent>> = Object.freeze({
-  productOwner:       { kind: 'fixed', agent: 'product-owner' },
-  specAgent:          { kind: 'step', agentStep: 'spec' },
-  planAgent:          { kind: 'step', agentStep: 'plan' },
-  builder:            { kind: 'step', agentStep: 'builder' },
-  reviewer:           { kind: 'step', agentStep: 'reviewer' },
-  reReviewer:         { kind: 'step', agentStep: 're-review' },
-  conflictReReviewer: { kind: 'step', agentStep: 're-review' },
-  pipelineAgent:      { kind: 'fixed', agent: 'pipeline-agent' },
-  assistant:          { kind: 'fixed', agent: 'assistant' },
-});
-
 export interface InstructionFileRead {
   path:        string;
   contentHash: string;
@@ -109,7 +85,7 @@ export function defaultInstructionsPathOf(agentStep: CopyableAgentStep): string 
   return `${INSTALLED_AGENTS_FOLDER}/${INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]}.md`;
 }
 
-export function boardCopyPathOfStep(agentStep: CopyableAgentStep): string {
+function boardCopyPathOfStep(agentStep: CopyableAgentStep): string {
   return boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]);
 }
 
@@ -139,14 +115,6 @@ function trackedConstitutionPathOf(board: Pick<Board, 'constitutionIsTracked'>):
   return board.constitutionIsTracked() ? BOARD_CONSTITUTION_PATH : null;
 }
 
-/** The path an old record's entry names, by the document its role reads now; a draft's own constitution where the setup's draft names one. */
-function instructionPathOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<InstructionEntry>, trackedConstitutionPath: string | null): string {
-  if (entry.kind === 'constitution') return pipeline?.constitution?.path ?? trackedConstitutionPath ?? CONSTITUTION_DEFAULT_PATH;
-  if (entry.kind === 'file') return entry.path;
-  const agent = INSTRUCTIONS_AGENT_OF_PIPELINE_ROLE[entry.role];
-  return agent.kind === 'step' ? defaultInstructionsPathOf(agent.agentStep) : fixedInstructionsPathOf(agent.agent);
-}
-
 function projectFileOf(projectDirectory: string, projectPath: string): ProjectFile {
   const location = projectLocationOf(projectDirectory);
   return { repositoryRoot: location.repositoryRoot, repositoryPath: ProjectPathsUtil.toRepositoryPath(location.projectPrefix, projectPath) };
@@ -159,16 +127,10 @@ function isDataFolderPath(path: string): boolean {
 type InstructionFileText = { verdict: 'read'; text: string } | { verdict: 'missing' } | { verdict: 'unreadable' };
 
 /**
- * A path leaving the repository on any host, a backslash included, is read as missing, never followed; a fixed agent's program text, which an
- * old record's entry names, is read from the program. `mainRevision` is the main line's name or a commit of it. A git that could not be
- * started is `unreadable`, never `missing`, so a caller keeps no answer of it.
+ * A path leaving the repository on any host, a backslash included, is read as missing, never followed. `mainRevision` is the main line's name
+ * or a commit of it. A git that could not be started is `unreadable`, never `missing`, so a caller keeps no answer of it.
  */
 function fileTextReadingOf(projectDirectory: string, mainRevision: string, path: string): InstructionFileText {
-  const fixedAgent = FIXED_AGENTS.find((agent) => fixedInstructionsPathOf(agent) === path);
-  if (fixedAgent !== undefined) {
-    const fixedReading = fixedInstructionsReadingOf(fixedAgent);
-    return fixedReading.verdict === 'read' ? { verdict: 'read', text: fixedReading.markdown } : { verdict: 'missing' };
-  }
   if (!PathNestingUtil.relativeWirePathStaysInside(path)) return { verdict: 'missing' };
   if (isDataFolderPath(path)) {
     try {
@@ -367,9 +329,7 @@ export const InstructionFiles = Object.freeze({
   instructionsReadingOf,
   defaultInstructionsReadingOf,
   instructionsAgentOf,
-  getsTheConstitution,
   contentHashOf,
-  instructionPathOf,
   projectFileOf,
   isDataFolderPath,
   fileTextOf,

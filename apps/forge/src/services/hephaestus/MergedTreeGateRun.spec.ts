@@ -4,11 +4,16 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { PipelineStepRun }                                                         from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                                                from '../../domain/tracker-model/@types/Pipeline.ts';
-import { AppliedPipelineUtil }                                                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
-import { LINE_TIME_BOUND_MILLISECONDS }                                                 from '../../shared/constants/HephaestusLimits.ts';
-import { appliedPipelineOf }                                                            from '../../testing/PipelineRecordsOfPipeline.ts';
+import type { PipelineStepRun }         from '../../domain/tracker-model/@types/Job.ts';
+import type { PipelineDefinition }      from '../../domain/tracker-model/@types/Pipeline.ts';
+import { AppliedPipelineUtil }          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { LINE_TIME_BOUND_MILLISECONDS } from '../../shared/constants/HephaestusLimits.ts';
+import {
+  appliedPipelineOf,
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  examplePrepareStepOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
 import type { PipelineRunRequest, PipelineVerdict }                                     from '../lifecycle/GateRun.ts';
 import { type MergedTreeGateRunRequest, type MergedTreeRunRequest, runMergedTreeGates } from './MergedTreeGateRun.ts';
 
@@ -16,12 +21,9 @@ const PROJECT_PREFIX = 'apps/example';
 
 const LINE_RUN_MILLISECONDS = 1500;
 
-const SINGLE_PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [{ name: 'install', run: 'bun install' }],
-  gates:   [{ name: 'verify', run: 'bun run verify' }],
-  phases:  { build: ['verify'], review: ['verify'], merge: ['verify'] },
-};
+const SINGLE_PIPELINE: PipelineDefinition = definitionWithGatesInEveryPhase([
+  exampleGateOf('gate-1', 'verify', 'bun run verify'),
+], (definition) => { definition.prepareSteps = [examplePrepareStepOf('prepare-1', 'install', 'bun install')]; });
 
 const RUN_FOLDER = '/example/board/merge-gates/0123456789abcdef';
 
@@ -63,7 +65,7 @@ function recordingRunner(redGate: string | null = null): { runs: RecordedRun[]; 
   };
 }
 
-function requestOf(pipeline: Readonly<Pipeline> | null, runOnePipeline: MergedTreeGateRunRequest['runOnePipeline']): MergedTreeGateRunRequest {
+function requestOf(pipeline: Readonly<PipelineDefinition> | null, runOnePipeline: MergedTreeGateRunRequest['runOnePipeline']): MergedTreeGateRunRequest {
   return {
     pipeline: pipeline === null ? null : appliedPipelineOf(pipeline), phase: 'merge', runRequest: RUN_REQUEST, projectPrefix: PROJECT_PREFIX, runOnePipeline
   };

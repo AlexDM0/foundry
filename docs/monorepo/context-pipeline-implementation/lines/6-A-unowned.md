@@ -26,3 +26,9 @@ proposes the owner of its next change.
    cannot read. Proposed owner: 9.B.
 7. **The documents**: `docs/glossary.md` (`:353`, `:1018`), `docs/research/compounding/data-and-improvements.md`
    (`:306`, `:641`) and the handoff's descriptions name `briefs/defaults/`. Proposed owner: 9.B.
+8. **`src/services/render/PipelineFactsAssembly.ts`** (`MainLineTexts.textOf`), with `BoardState.mainLineTextsOf` and
+   `MainLineReads.textAt`'s docblock: since 9.A removed the old record, no pipeline fact reads a file's text through
+   `textOf`; only `ScriptHookProgram.ts` reads `MainLineReads.textAt`, and the docblock still says it reads "the
+   project's tracked instruction texts". 6.A's second pass removed the branch of `InstructionFiles.fileTextReadingOf`
+   that read a fixed agent's program text for an old record's entry. Proposed owner: the run's close, since no forge
+   package of stage 9 is open.

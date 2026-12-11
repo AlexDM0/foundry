@@ -19,3 +19,7 @@ Paths are from `apps/gaia/` unless they start at `apps/forge/` or `packages/`.
    (`codeApproval`), a move by hand in `movesByHand`, a red's accept in a hook's `redsAccepted`, or a refusal `code-approval-needs-a-confirm`;
    a scratch forge reaches Approve the code only through a build and a review. Proposed owner: 9.C, which retakes every recording at the run's
    end on a board driven that far.
+6. **The notes file's name, `lines/5-N-to-5-I.md` item 5**, not taken by 5.I and owned by no item of `stage-5-leftovers.md` or
+   `cut-stage-9.md`: `apps/forge/src/services/hephaestus/CodeApprovalAssembly.ts` still names the notes of review N with a private copy of
+   `CodeApprovalMoves.ts`' `notesFileNameOf`. Export the domain's function and let the assembly call it, so the name has one reference.
+   Proposed owner: 9.A, which takes the last look at both files after 9.H.

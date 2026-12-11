@@ -478,7 +478,7 @@ export type BoardPipelineDraftStandingDocument =
 /** Where a gate's statistics come from: its runs, before any run its benchmark, or neither yet. */
 export type BoardGateStatisticsSourceDocument = 'runs' | 'benchmark' | 'none';
 
-/** One gate of the applied version over its newest runs; a run that could not run counts for nothing. */
+/** One gate over its newest runs, or a gate of the setup's draft over its benchmark; a run that could not run counts for nothing. */
 export interface BoardGateStatisticsDocument {
   readonly gateId:              BoardGateIdDocument;
   readonly source:              BoardGateStatisticsSourceDocument;
@@ -488,7 +488,10 @@ export interface BoardGateStatisticsDocument {
   readonly runsCounted:         number;
 }
 
-/** Each gate of the applied version in its order, none with no version applied, and how many newest runs a gate's figures read at most. */
+/**
+ * Each gate of the applied version in its order, then each gate of the setup's draft the applied version lacks, and how many newest runs a
+ * gate's figures read at most.
+ */
 export interface BoardGatesStatisticsDocument {
   readonly runsCountedAtMost: number;
   readonly gates:             readonly BoardGateStatisticsDocument[];
@@ -551,7 +554,7 @@ export type BoardPipelineDraftEditDocument =
     readonly boundTurns:              number | null;
     readonly readsTheCode:            boolean | null;
   }
-  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only; a `null` keeps the stored value. */
+  /** `reReviewAfterConflictThresholdLines` is required on `airlock-merge` and `null` on the other gate steps; forge refuses either otherwise. */
   | {
     readonly kind:                                'save-gate-step';
     readonly stepKey:                             BoardGateStepKeyDocument;
