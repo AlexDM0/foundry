@@ -70,6 +70,7 @@ export const RECORDED_FLOW_PLACES = {
   PLAN_AGENT_WORKTREE:     'plan agent worktree',
   TICKET_AGENT_WORKTREE:   'ticket agent worktree',
   CONSTITUTION_COMMIT:     'constitution commit worktree',
+  HOOK_SNAPSHOT:           'hook snapshot',
   PROJECT_FOLDER:          'project folder',
   PROJECT_TICKET_WORKTREE: 'project ticket worktree',
   PROJECT_SESSION_FOLDER:  'project session folder',
@@ -87,6 +88,8 @@ const DOCUMENT_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-sp
 const PLAN_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-plan');
 /** The first ticket's snapshot for the Ticket step's agent, named for the file it works on. */
 const TICKET_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-ticket.md');
+/** The snapshot of the code a hook's run reads, the second job of a board whose first is the ticket's builder. */
+const HOOK_SNAPSHOT_FOLDER = join(WORKTREES, 'sessions', 'J2', 'code');
 /** The job of the first setup's Apply commit, the second job of a board whose first is the setup's pipeline agent. */
 export const RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID = 'J2';
 /** The worktree the Apply commits in, on the main line's tip. */
@@ -111,6 +114,7 @@ export const RECORDED_FLOW_PLACE_FOLDERS: readonly (readonly [RecordedFlowPlace,
   [RECORDED_FLOW_PLACES.PLAN_AGENT_WORKTREE, PLAN_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.TICKET_AGENT_WORKTREE, TICKET_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT, CONSTITUTION_COMMIT_WORKTREE_FOLDER],
+  [RECORDED_FLOW_PLACES.HOOK_SNAPSHOT, HOOK_SNAPSHOT_FOLDER],
   [RECORDED_FLOW_PLACES.SESSION_FOLDER, join(WORKTREES, 'sessions')],
   [RECORDED_FLOW_PLACES.MAIN_CHECKOUT, RECORDED_FLOW_PLACEHOLDERS.REPOSITORY],
 ];
@@ -124,6 +128,7 @@ export type RecordedFlowStageName =
   | 'ticket agent worktree made'
   | 'worktree made'
   | 'tree changed'
+  | 'hook snapshot made'
   | 'tree changed with trailer'
   | 'agent config changed'
   | 'branch merged'
@@ -382,6 +387,30 @@ const TICKET_AGENT_WORKTREE_REMOVE = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT,
   gitArguments:  ['worktree', 'remove', '--force', TICKET_AGENT_WORKTREE_FOLDER],
   nextStage:     'tracker ready',
   removesFolder: TICKET_AGENT_WORKTREE_FOLDER,
+}]);
+
+/** A hook that reads the code gets a snapshot detached at the commit its hook point handed over, the builder's. */
+const HOOK_SNAPSHOT_ADD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments: ['worktree', 'add', '--quiet', '--detach', HOOK_SNAPSHOT_FOLDER, TICKET_TIP],
+  nextStage:    'hook snapshot made',
+  leavesFolder: HOOK_SNAPSHOT_FOLDER,
+}]);
+
+/** What a run's launch reads in its snapshot: where it stands and whether it is clean, and the refs and hooks folder Customs holds. */
+const HOOK_SNAPSHOT_READS = [
+  ...snapshotReadsIn(RECORDED_FLOW_PLACES.HOOK_SNAPSHOT),
+  ...callsIn(RECORDED_FLOW_PLACES.HOOK_SNAPSHOT, [
+    ['rev-parse', 'HEAD'],
+    ['rev-parse', '--absolute-git-dir'],
+    ['status', '--porcelain=v1', '--untracked-files=all'],
+  ]),
+];
+
+/** Once no run holds it, the snapshot goes, which leaves the ticket's flow where the builder's commit left it. */
+const HOOK_SNAPSHOT_REMOVE = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments:  ['worktree', 'remove', '--force', HOOK_SNAPSHOT_FOLDER],
+  nextStage:     'tree changed',
+  removesFolder: HOOK_SNAPSHOT_FOLDER,
 }]);
 
 const FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', TICKET_TIP], nextStage: 'branch merged' }]);
@@ -886,8 +915,11 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   'ticket agent worktree made': [
     ...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_MISSING, ...TICKET_AGENT_WORKTREE_READS, ...TICKET_AGENT_WORKTREE_REMOVE,
   ],
-  'worktree made':                [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...RECORDED_FLOW_SESSION_COMMIT],
-  'tree changed':                 [...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...LANDING_READS, ...FAST_FORWARD, ...REVIEW_ROUND_COMMIT],
+  'worktree made': [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...RECORDED_FLOW_SESSION_COMMIT],
+  'tree changed':  [
+    ...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...LANDING_READS, ...FAST_FORWARD, ...REVIEW_ROUND_COMMIT, ...HOOK_SNAPSHOT_ADD,
+  ],
+  'hook snapshot made':           [...COMMITTED_STAGE_CALLS, ...HOOK_SNAPSHOT_READS, ...HOOK_SNAPSHOT_REMOVE],
   'tree changed with trailer':    COMMITTED_STAGE_CALLS,
   'agent config changed':         COMMITTED_STAGE_CALLS,
   'branch merged':                [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS],

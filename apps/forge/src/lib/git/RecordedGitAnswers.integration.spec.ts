@@ -844,6 +844,15 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('reviewed branch landed', flow);
   });
 
+  test('a hook\'s snapshot of the builder\'s commit: added detached once the session committed, read for its launch, and removed', () => {
+    const flow = flowRepository();
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'tree changed');
+    recordFlowCall('tree changed', flow, requireTransitionTo('tree changed', 'hook snapshot made'));
+    recordFlowStage('hook snapshot made', flow);
+    recordFlowCall('hook snapshot made', flow, requireTransitionTo('hook snapshot made', 'tree changed'));
+  });
+
   test('a folder tracker\'s flow, stage by stage: its init, the ticket worktree on its namespaced branch, the builder\'s commit, the landing', () => {
     const flow = folderFlowRepository();
     recordFlowStage('folder tracker ready', flow);

@@ -2,8 +2,11 @@
  * A ticket's hooks end to end, behind the Talos boundary: after its build a ticket passes a script hook that says yes, waits at a script
  * hook that could not run until User runs it again, and then lands. Every move is a command User runs; only the lines' ends and the
  * sessions are fakes. A line that ends before its launching pass settles is ended by the next wake a watch or sweep gives, which is not
- * forced, as Hephaestus's own wakes are.
+ * forced, as Hephaestus's own wakes are. A hook that reads the code runs in a snapshot of the commit handed over, which goes once its run
+ * ended; its no halts the ticket with its output and the file it delivered until User accepts the red, and the ticket lands.
  */
+import { existsSync } from 'node:fs';
+import { join }       from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -13,6 +16,8 @@ import {
 
 import type { DraftEdit, HookFields }                        from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { PipelineDefinitionUtil }                            from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { jobFolderIn }                                       from '../../src/services/hephaestus/HephaestusFiles.ts';
+import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
 import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
 import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
@@ -25,6 +30,20 @@ import { storedTicketStateTextIn }                           from '../testing/St
 /** The last word of a script hook's command is its line's key: the recorded Talos ends the line as the spec scripted that word. */
 const FIRST_CHECK_WORD = 'first-check';
 const SMOKE_TEST_WORD = 'smoke-test';
+const CODE_CHECK_WORD = 'code-check';
+
+/** What the code check prints and delivers when it says no. */
+const CODE_CHECK_OUTPUT = 'Example code check: the roles sheet has no header row.\n';
+const CODE_CHECK_REPORT = { 'code-check-report.md': '# Example code check\n\nThe roles sheet has no header row.\n' };
+
+/** A hook that reads a snapshot of the code handed over, delivers its report and halts the ticket for User when it says no. */
+const CODE_CHECK_HOOK = {
+  ...PipelineDefinitionUtil.newHookFieldsOf('script', 'Code check'),
+  command:      `true ${CODE_CHECK_WORD}`,
+  codeAccess:   'snapshot',
+  delivers:     [{ fileName: 'code-check-report.md', expects: { kind: 'exactly-one' } }],
+  whenItSaysNo: { kind: 'halts-for-you' },
+} as HookFields;
 
 function scriptHookOf(name: string, lastWord: string): HookFields {
   return { ...PipelineDefinitionUtil.newHookFieldsOf('script', name), command: `true ${lastWord}`, whenItSaysNo: { kind: 'halts-for-you' } } as HookFields;
@@ -100,5 +119,35 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s hooks end to end'
       return hookRunEndings('hook-1').length > 0;
     }, 'the first check\'s run ended at a wake that is not forced');
     expect(hookRunEndings('hook-1')).toEqual(['said-yes']);
+  });
+
+  test('a hook that reads the code runs in a snapshot of the commit handed over, says no with its output and its file, and the ticket lands '
+    + 'once User accepts the red', async () => {
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await drive.updatePipelineWith([{ kind: 'add-hook', hookPoint: 'after-the-build', hook: CODE_CHECK_HOOK }]);
+    world.scriptLine(CODE_CHECK_WORD, { exitCode: 1, output: CODE_CHECK_OUTPUT, deliveredFiles: CODE_CHECK_REPORT });
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+
+    const drivePass = await drive.drivePassPlaying(drive.buildingSession());
+    await drive.passUntil(drivePass, () => hookRunEndings('hook-1').length > 0, 'the code check\'s run ended');
+    const [runId] = hookRunIdsOf('hook-1');
+    const runEnding = drive.loggedEntries('job-ended').find((entry) => entry.jobId === runId)?.fields;
+    expect(runEnding).toMatchObject({ outcome: 'said-no', cause: 'exit-status-1', findings: ['Example code check: the roles sheet has no header row.'] });
+    expect(drive.loggedEntries('artifact-handed-over').map((entry) => entry.fields)).toEqual([
+      expect.objectContaining({ jobId: runId, rowId: 'hook-1', stored: ['code-check-report.md'] }),
+    ]);
+    const workspace = requireWorkspace(buildCase.repositoryDirectory);
+    const snapshot = join(workspace.rootDirectory, '.forge-worktrees', 'sessions', String(runId), 'code');
+    expect(world.launchOf(join(jobFolderIn(workspace.trackerDirectory, String(runId)), 'script-hook'), 1)?.workingDirectory).toBe(snapshot);
+    expect(ticketStatus()).toBe('in-progress');
+
+    await run(['ticket', 'accept-red', '001', 'hook-1', '--reason', 'The header row comes with the next ticket']);
+    await drive.passUntil(drivePass, () => ticketStatus() === 'delivered', 'the ticket delivered');
+    expect(existsSync(snapshot)).toBe(false);
+    expect(drive.loggedEntries('hook-red-accepted').map((entry) => entry.fields)).toEqual([
+      expect.objectContaining({
+        hookId: 'hook-1', jobId: runId, by: 'USER', reason: 'The header row comes with the next ticket'
+      }),
+    ]);
   });
 });
