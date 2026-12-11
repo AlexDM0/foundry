@@ -1,6 +1,6 @@
 /**
- * What Gaia's relay of a forge's conversation streams sends the page: a job's transcript entries, each vendor-neutral, as the `history`
- * after a cursor and each `message`, and a gate profile run's output lines.
+ * What Gaia's relay of a forge's job stream sends the page: a job's transcript entries, each vendor-neutral, as the `history` after a cursor
+ * and each `message`.
  */
 import type { PAGE_CONTRACT_VERSIONS } from '../../../src/shared/constants/PageContractVersions.ts';
 

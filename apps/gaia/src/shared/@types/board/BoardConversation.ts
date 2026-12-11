@@ -1,7 +1,4 @@
-/**
- * What a forge's conversation streams carry, as Gaia holds it: a job's transcript entries, each vendor-neutral, and a gate profile run's
- * output lines.
- */
+/** What a forge's job stream carries, as Gaia holds it: a job's transcript entries, each vendor-neutral. */
 export type BoardTranscriptClientAct = 'chat' | 'answer' | 'interrupt' | 'close-input' | 'stop';
 
 export type BoardTranscriptSender = 'user' | 'hephaestus' | 'assistant';
