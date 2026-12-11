@@ -1,7 +1,8 @@
 /**
  * A script hook's run on recorded Talos lines: the frame carries the confined argv with the read copies' paths, the run's variables, its
  * bound, and its secrets only as names Talos copies, for a hook that reads no code; a hook that reads code runs in its snapshot with none.
- * Yes, no and could not run come from the recorded end, and the run's own copies go at its end.
+ * Yes, no and could not run come from the recorded end, its output joins what it wrote to its standard error, and the run's own copies go
+ * at its end.
  */
 import {
   chmodSync,
@@ -276,6 +277,14 @@ describe('a script hook\'s run between passes and at its end', () => {
       { verdict: 'no', exitCode: 4 },
       { verdict: 'could-not-run', failure: { cause: 'time-bound', runMilliseconds: ONE_MINUTE_MILLISECONDS } },
     ]);
+  });
+
+  test('an ended run\'s output carries what the script wrote to its standard error, which Talos keeps apart from its events', async () => {
+    const context = contextWith();
+    await ScriptHookLines.launch(context, postRequest());
+    writeFileSync(join(childFolderOf(RUN), 'child-1.log'), 'Example post refused: the channel is archived.\n');
+    talos.endChild(childFolderOf(RUN), 1, { exitCode: 1 });
+    expect(ScriptHookLines.lineStateOf(context, RUN)).toMatchObject({ state: 'ended', output: 'Example post refused: the channel is archived.\n' });
   });
 
   test('a line a clean quit paused is due again, and runs as its next instance under the same identity', async () => {

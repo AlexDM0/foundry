@@ -179,7 +179,9 @@ function lineStateOf(context: Pick<ScriptHookLaunchContext, 'boardChildren' | 'r
   const end = JobLines.lineEndOf(boardChildren, childFolder);
   if (end === 'pending') return { state: 'running' };
   if (end === 'rerun') return { state: 'due-again' };
-  return { state: 'ended', end, output: JobLines.lineOutputOf(boardChildren, childFolder) };
+  // A script runs with no shell to join its standard error to its output, so what it printed there follows what it printed out.
+  const standardError = boardChildren.standardErrorOf(childFolder, boardChildren.newestInstanceIn(childFolder) ?? FIRST_LINE_INSTANCE);
+  return { state: 'ended', end, output: `${JobLines.lineOutputOf(boardChildren, childFolder)}${standardError}` };
 }
 
 /** After its end is judged and its folder handed over: its read copies and its copies of the main line go; what it delivered stays. */

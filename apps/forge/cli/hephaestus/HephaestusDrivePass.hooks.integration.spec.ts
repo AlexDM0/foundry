@@ -1,7 +1,8 @@
 /**
  * A ticket's hooks end to end on the real Talos, git playing recorded flow stages: after its build a script hook says yes, the next could
- * not run, its program missing from the machine, and waits for User, who moves the ticket past it; the ticket is delivered. The drive pass
- * spec of the same name plays the hooks behind recorded Talos stages, where the second runs again.
+ * not run, its program missing from the machine, and waits for User, who moves the ticket past it; the ticket is delivered. A hook whose
+ * line ends at once says no on the wakes Hephaestus's own watch gives, none forced, its findings what it wrote to standard error. The drive
+ * pass spec of the same name plays the hooks behind recorded Talos stages, where the second runs again.
  */
 import { readFileSync } from 'node:fs';
 import { join }         from 'node:path';
@@ -134,12 +135,17 @@ async function passUntil(drivePass: DrivePass, holds: () => boolean, what: strin
   }, () => `${what}:\n${hephaestusLog.join('\n')}`);
 }
 
-/** The outcomes of the hook's runs, as the board's log holds them. */
-function hookRunEndings(hookId: string): unknown[] {
+/** The endings of the hook's runs, as the board's log holds them. */
+function hookRunEndingFields(hookId: string): Record<string, unknown>[] {
   const records = readFileSync(join(repositoryDirectory, '.forge', 'log.jsonl'), 'utf8').split('\n').filter((line) => line !== '')
     .map((line) => JSON.parse(line) as { kind: string; jobId?: string; fields: Record<string, unknown> });
   const runIds = records.filter((record) => record.kind === 'job-launched' && record.fields['hookId'] === hookId).map((record) => record.jobId);
-  return records.filter((record) => record.kind === 'job-ended' && runIds.includes(record.jobId)).map((record) => record.fields['outcome']);
+  return records.filter((record) => record.kind === 'job-ended' && runIds.includes(record.jobId)).map((record) => record.fields);
+}
+
+/** The outcomes of the hook's runs, as the board's log holds them. */
+function hookRunEndings(hookId: string): unknown[] {
+  return hookRunEndingFields(hookId).map((fields) => fields['outcome']);
 }
 
 beforeEach(async () => {
@@ -177,4 +183,23 @@ test('a script hook says yes, the next could not run and waits for User, who mov
   await run(['ticket', 'move-past-hook', TICKET_ID, 'hook-2', '--reason', 'Smoke tested by hand']);
   await passUntil(drivePass, () => storedTicketStateIn(repositoryDirectory, TICKET_ID)['status'] === 'delivered', 'the ticket delivered');
   expect(hookRunEndings('hook-2')).toEqual(['could-not-run']);
+}, 180_000);
+
+test('a script hook whose line ends at once says no on wakes that are not forced, its findings what it wrote to standard error', async () => {
+  await run(['gate', 'add', 'checks', '--', 'true']);
+  const checkEdit = { kind: 'add-hook', hookPoint: 'after-the-build', hook: scriptHookOf('Missing file check', `ls ${MISSING_PROGRAM}`) };
+  await run(['pipeline', 'edit', '--revision', '0', '--', JSON.stringify([checkEdit])]);
+  await run(['pipeline', 'update']);
+  await run(['ticket', 'add', '--type', 'ticket', 'Export the example roles', ...READY_TICKET_BODY_ARGUMENTS]);
+  await run(['ticket', 'ready', TICKET_ID]);
+
+  const drivePass = await drivePassPlaying(buildingSession());
+  await waitUntil(async () => {
+    drivePass.wake();
+    await drivePass.idle();
+    return hookRunEndings('hook-1').length > 0;
+  }, () => `the check's run ended:\n${hephaestusLog.join('\n')}`);
+  const [ending] = hookRunEndingFields('hook-1');
+  expect(ending).toMatchObject({ outcome: 'said-no', cause: 'exit-status-1' });
+  expect(String(ending?.['findings'])).toContain(MISSING_PROGRAM);
 }, 180_000);

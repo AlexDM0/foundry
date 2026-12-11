@@ -49,6 +49,8 @@ export interface BoardChildren {
   readonly recordOf:            (childFolder: string, instance: number) => ChildRecord | null;
   readonly newestInstanceIn:    (childFolder: string) => number | null;
   readonly eventsAfter:         (childFolder: string, instance: number, afterSequence: number) => readonly EventLogEntry[] | 'malformed';
+  /** What the child wrote to its standard error, which Talos keeps apart from its events; empty when it wrote none. */
+  readonly standardErrorOf:     (childFolder: string, instance: number) => string;
   readonly recognisedEndingsOf: (childFolder: string, instance: number) => readonly RecognisedEnding[];
   readonly launchAgent:         (request: AgentChildRequest) => Promise<ChildLaunchOutcome>;
   readonly launchLine:          (request: LineChildRequest) => Promise<ChildLaunchOutcome>;

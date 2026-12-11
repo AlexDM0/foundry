@@ -73,6 +73,7 @@ function fakeBoard(launchOutcome: ChildLaunchOutcome = { verdict: 'launched' }):
     },
     eventsAfter: (childFolder, instance, afterSequence) => (childrenByKey.get(childKeyOf(childFolder, instance))?.events ?? [])
       .filter((entry) => entry.sequence > afterSequence),
+    standardErrorOf:     () => '',
     recognisedEndingsOf: () => [],
     launchAgent:         () => Promise.reject(new Error('a line runner launches no agent')),
     launchLine:          (request) => {

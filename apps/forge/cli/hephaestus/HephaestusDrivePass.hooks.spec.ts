@@ -1,7 +1,8 @@
 /**
  * A ticket's hooks end to end, behind the Talos boundary: after its build a ticket passes a script hook that says yes, waits at a script
  * hook that could not run until User runs it again, and then lands. Every move is a command User runs; only the lines' ends and the
- * sessions are fakes.
+ * sessions are fakes. A line that ends before its launching pass settles is ended by the next wake a watch or sweep gives, which is not
+ * forced, as Hephaestus's own wakes are.
  */
 import {
   afterEach,
@@ -16,6 +17,7 @@ import { nativePlatformPorts }                               from '../../src/tes
 import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
+import { waitUntil }                                         from '../../src/testing/WaitUntil.ts';
 import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
 import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
 import { storedTicketStateTextIn }                           from '../testing/StoredTicketState.ts';
@@ -51,6 +53,10 @@ function ticketStatus(): string | null {
   return /"status": "([^"]+)"/.exec(storedTicketStateTextIn(buildCase.repositoryDirectory, '001'))?.[1] ?? null;
 }
 
+function hookRunIdsOf(hookId: string): (string | undefined)[] {
+  return drive.loggedEntries('job-launched').filter((entry) => entry.fields['hookId'] === hookId).map((entry) => entry.jobId);
+}
+
 function hookRunEndings(hookId: string): unknown[] {
   const runIds = drive.loggedEntries('job-launched').filter((entry) => entry.fields['hookId'] === hookId).map((entry) => entry.jobId);
   return drive.loggedEntries('job-ended').filter((entry) => runIds.includes(entry.jobId ?? '')).map((entry) => entry.fields['outcome']);
@@ -77,5 +83,22 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s hooks end to end'
     expect(drive.loggedEntries('hook-run-again-asked').map((entry) => entry.fields)).toEqual([
       expect.objectContaining({ hookId: 'hook-2', by: 'USER', reason: 'The staging server is back' }),
     ]);
+  });
+
+  test('a script hook\'s run whose line ended before its launching pass settled ends at the next wake that is not forced', async () => {
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await drive.updatePipelineWith(HOOK_EDITS.slice(0, 1));
+    world.scriptLine(FIRST_CHECK_WORD, {});
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+
+    const drivePass = await drive.drivePassPlaying(drive.buildingSession());
+    await drive.passUntil(drivePass, () => hookRunIdsOf('hook-1').length > 0, 'the first check\'s run launched');
+    expect(hookRunEndings('hook-1')).toEqual([]);
+    await waitUntil(async () => {
+      drivePass.wake();
+      await drivePass.idle();
+      return hookRunEndings('hook-1').length > 0;
+    }, 'the first check\'s run ended at a wake that is not forced');
+    expect(hookRunEndings('hook-1')).toEqual(['said-yes']);
   });
 });
