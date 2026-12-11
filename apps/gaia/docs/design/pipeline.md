@@ -1466,7 +1466,8 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   outside a version by Alex Example" with git's author for a commit no version made, and "changed in the draft, not applied yet" in edit
   mode (decision 153); PE14 draws the version alone.
 - **An earlier version of a board document is listed by its version and the stamp it was applied at,** "`a71f` · applied 2026-11-03
-  09:00", and a commit no version made reads "committed outside a version": the board serves no author or time for such a commit.
+  09:00", and a commit no version made by git's author and its time, "`a71f` · committed outside a version by Alex Example, 2026-11-03
+  09:00".
 - **A gate step's Details list its gates with their typical time as chips,** "lint · 9 s", and a gate step that is off reads "Off" with
   its Details shut; Airlock merge with "Run merge gates" off reads "Runs no merge gates".
 - **The Gates panel and the gate dialogs differ in four words:** a total with no time "–", the gate's domains in setup in place of
@@ -1500,8 +1501,9 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
 - **A hook that said no and halts for you shows the same alert as one that could not run,** titled "<Hook> said no" over its findings,
   with the moves forge takes on it; no artboard draws it.
 - **A ticket's form lists its hook points under "Hooks",** each placed passed, waiting here or ahead, and at the one it waits at each
-  hook's standing, runs and moves by hand; no artboard draws it. On the form a hook point it passed reads from the applied version, the
-  one list the board carries outside a wait; the artifacts page and the approvals read every list and name from the ticket's own version.
+  hook's standing, runs and moves by hand; no artboard draws it. The form reads every hook point from the ticket's own lists, with its
+  artifacts, again each time the ticket moves on, and from the applied version only until that read answers, when it fails, or where the
+  board has no reader; the artifacts page and the approvals read every list and name from the ticket's own version too.
 - **A ticket at an approval is shown on its artifacts page,** the page a ticket waiting on you opens on, with the whole list one press away
   under "All artifacts of the ticket", folded: the approval asks only for its own files, and the list keeps every other file in reach.
   The ticket's form leads there with "Sign off the files" in place of "Open the artifacts" while the ticket waits for your sign-off.
@@ -1573,3 +1575,17 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   there is nothing to open. A row, a gate and a finding are links.
 - **A launch forge refused shows "Not launched" with forge's reason under the step's title on every step the agent works at,** with the
   way to fix it and "Look again", beside the panel's "Failed".
+- **"Open" on a row of a ticket's artifacts has no trailing chevron,** where the artboards draw "Open ›": the library's `Icon` holds no
+  right-pointing chevron, and a glyph of the board's own would be a second icon set beside the library's.
+- **"Move past <hook>" is a ghost button, not underlined link text,** where TK8 draws a link: it opens the "Why" row in place and sends a
+  command, so it is a button, as every move by hand on the board is.
+- **"Being brought up to date" takes the accent tone of a ticket under way,** where TK10 draws a neutral tag: the ticket's state pill reads
+  the board's state tones on every screen, and the work runs now.
+- **"Changes since" shows a changed line whole, the old struck through and the new underlined,** where TK1 and TK3 draw the unchanged words
+  once: the page compares lines, not words, so a changed line is never read as part of another.
+- **The ticket's screens stand under the board's own head** (the forge's bar, "Agents at work" and the tab row, as B1 and
+  `Forge.dc.html` draw it), where TK1 to TK13 draw a one-line head with the tabs beside the forge's name: the board's head is one part on
+  every tab, and the ticket's artboards do not redraw it.
+- **The ticket's form at a hook wait keeps forge's display state on its state pill and card** ("Awaiting merge" for a reviewed ticket
+  whose hook after Approve the code said no), where the artifacts page heads the same ticket "Waiting on you": the form shows the ticket's
+  state, and its "Hooks" block says "Waiting here" at the hook point; no artboard draws the form.

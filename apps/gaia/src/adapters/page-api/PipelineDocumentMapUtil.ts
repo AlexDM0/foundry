@@ -3,7 +3,6 @@
  * when the contract names it. A refusal leaves with the forge's sentence unchanged (decision 45).
  */
 import type {
-  BoardAgentPairDocument,
   BoardApplyStateDocument,
   BoardBillingDocument,
   BoardCheckResultDocument,
@@ -21,7 +20,6 @@ import type { BoardForgeRefusalDocument }                                from '.
 import type { BoardQuestionAnswerDocument, BoardQuestionOptionDocument } from '../../../page/@types/board/BoardTicketDocuments.ts';
 import type { MarkdownRendering }                                        from '../../lib/markdown-render/MarkdownRenderer.ts';
 import type {
-  BoardAgentPair,
   BoardApplyState,
   BoardBilling,
   BoardCheckResult,
@@ -55,10 +53,6 @@ function refusalOut(refusal: BoardRefusal): BoardForgeRefusalDocument {
     fields:    refusal.fields,
     text:      refusal.sentence,
   };
-}
-
-function agentPairOut(pair: BoardAgentPair): BoardAgentPairDocument {
-  return { model: pair.model, effort: pair.effort };
 }
 
 function instructionOut(instruction: BoardInstruction): BoardInstructionDocument {
@@ -225,11 +219,6 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
       elapsedMilliseconds: run.elapsedMilliseconds,
       cacheReport:         run.cacheReport,
     })),
-    gateCacheMarks: pipeline.gateCacheMarks.map((mark) => ({
-      gateName:    mark.gateName,
-      phase:       mark.phase,
-      cacheReport: mark.cacheReport,
-    })),
     stepRunTimes: pipeline.stepRunTimes.map((runTime) => ({
       stepKind:        runTime.stepKind,
       stepName:        runTime.stepName,
@@ -238,8 +227,7 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
       ending:          runTime.ending,
       at:              runTime.at,
     })),
-    choices:       { models: pipeline.choices.models, efforts: pipeline.choices.efforts },
-    agentDefaults: agentPairOut(pipeline.agentDefaults),
+    choices: { models: pipeline.choices.models, efforts: pipeline.choices.efforts },
   };
 }
 

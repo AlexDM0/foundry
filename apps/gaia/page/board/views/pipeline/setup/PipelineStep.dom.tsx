@@ -100,7 +100,6 @@ const SETUP_DRAFT_READING: BoardPipelineDraftReadingDocument = {
     changeCount:       3,
     differs:           true,
     definition:        DEFINITION,
-    changes:           [],
     artifactChanges:   [],
     leftDialogs:       [],
     updateRequest:     null,

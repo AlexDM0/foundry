@@ -217,6 +217,14 @@ describe('the pipeline view screens', () => {
     }
   });
 
+  test('only PV8 paints the bar\'s "Help" expanded, as its help panel shows', () => {
+    for (const screen of PIPELINE_VIEW_SCREENS) {
+      const tree = MarkupTree.parse(pipelineViewScreenMarkupOf(screen, 'light'));
+      const helpButtons = MarkupTree.elementsIn(tree, (element) => element.tag === 'button' && MarkupTree.textOf(element).trim() === 'Help');
+      expect([screen.mark, helpButtons.map((button) => button.attributes['aria-expanded'])]).toEqual([screen.mark, [screen.mark === 'PV8' ? 'true' : 'false']]);
+    }
+  });
+
   test('a screen holds no colour of its own, its document names its theme, and both themes paint the same words', () => {
     for (const screen of PIPELINE_VIEW_SCREENS) {
       const texts = SCREEN_THEMES.map((theme) => {

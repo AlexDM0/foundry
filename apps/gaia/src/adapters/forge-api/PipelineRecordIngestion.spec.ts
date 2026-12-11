@@ -75,20 +75,13 @@ describe('draftOf, on the recorded answers', () => {
     expect(INGESTION.draftOf(status, body)).toEqual({ verdict: 'read', reading: { readingVerdict: 'absent' } });
   });
 
-  test('reads the draft an edit opened, with its count of changes and the one change it made', async () => {
+  test('reads the draft an edit opened by its count of changes, and no list of them, which no screen reads', async () => {
     const { status, body } = await recordedPipelineDraftAnswerOf('pipeline-draft-edited');
     const reading = INGESTION.draftOf(status, body);
     if (reading.verdict !== 'read' || reading.reading.readingVerdict !== 'readable') throw new Error('the recorded draft does not read');
     const { draft } = reading.reading;
     expect([draft.purpose, draft.baseVersionNumber, draft.revision, draft.changeCount, draft.differs]).toEqual(['edit', 1, 1, 1, true]);
-    expect(draft.changes).toEqual([{
-      changeNumber: 1,
-      by:           'user',
-      through:      'api',
-      editKinds:    ['define-gate', 'set-step-switch'],
-      rows:         expect.arrayContaining([{ kind: 'step', stepKey: 'approve-the-spec' }]),
-      at:           expect.any(String),
-    }]);
+    expect(Object.hasOwn(draft, 'changes')).toBe(false);
     expect(draft.definition.ticketPhase.specApproval.enabled).toBe(true);
   });
 });

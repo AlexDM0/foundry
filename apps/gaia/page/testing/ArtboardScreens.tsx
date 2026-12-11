@@ -77,7 +77,7 @@ import { PaintedSetupComposerChipContext, type SetupComposerChip }              
 import { PaintedTicketArtifactsContext, type PaintedTicketArtifacts }                             from '../board/views/ticket-artifacts/TicketArtifactsReads.ts';
 import { BoardRouter, type BoardRoute }                                                           from '../shared/BoardRouter.ts';
 import { HashRouter }                                                                             from '../shared/HashRouter.ts';
-import { GaiaShell, viewPartsOf }                                                                 from '../shell/GaiaApp.tsx';
+import { GaiaShell, viewPartsOf, type ShellHelpPanel }                                            from '../shell/GaiaApp.tsx';
 import type { OpenForgeSetup }                                                                    from '../shell/RailModel.ts';
 import { ForgesLayout }                                                                           from '../views/forges/ForgesLayout.tsx';
 import { ForgesModel, type StopDialogState }                                                      from '../views/forges/ForgesModel.ts';
@@ -618,6 +618,11 @@ function screenBoardServicesOf(fleetDocument: FleetDocument, storefrontBoard: Bo
   };
 }
 
+/** A screen painted with its help panel open says so on the bar's "Help"; any other draws "Help" closed, from its route. */
+function paintedHelpPanelOf(paintedPipelineScreen: PaintedPipelineScreen): ShellHelpPanel | null {
+  return paintedPipelineScreen.helpIsOpen === true ? { isOffered: true, isOpen: true, ask: doNothing } : null;
+}
+
 /** What a setup screen paints beyond the pipeline's record: the composer's chip and the board's documents the constitution's editor reads. */
 export interface PaintedSetupSurroundings {
   readonly composerChip?:  SetupComposerChip | null;
@@ -661,6 +666,7 @@ export function screenMarkupOf(
       themeChoice={theme}
       onThemeChoice={doNothing}
       openForgeSetup={openForgeSetup}
+      helpPanel={paintedHelpPanelOf(paintedPipelineScreen)}
     />
   );
   return renderToStaticMarkup(

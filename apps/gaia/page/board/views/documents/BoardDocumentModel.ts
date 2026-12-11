@@ -244,14 +244,17 @@ function saveCommandOf(revision: number, reference: BoardArtifactReferenceDocume
   };
 }
 
-/** "`a71f` · applied 2026-11-03 09:00", or a commit no version made; a commit that removed it carries none. */
+/**
+ * "`a71f` · applied 2026-11-03 09:00", or "committed outside a version by Alex Example, 2026-11-03 09:00" for a commit no version made;
+ * a commit that removed it carries none.
+ */
 function earlierItemsOf(versions: readonly BoardArtifactVersionDocument[], slices: TimestampSlices): EarlierBoardDocumentItem[] {
   return versions.flatMap((version) => {
     if (version.contentHash === null) return [];
     const digits = digitsOf(version.contentHash);
     const label = version.applier.by === 'version'
       ? `${digits} · applied ${TimeUtil.fullStampText(version.applier.appliedAt, slices)}`
-      : `${digits} · committed outside a version`;
+      : `${digits} · committed outside a version by ${version.applier.authorName}, ${TimeUtil.fullStampText(version.applier.committedAt, slices)}`;
     return [{ commit: version.commit, label }];
   });
 }

@@ -22,14 +22,13 @@ describe('pipelineFactsOf', () => {
     expect(PipelineMapUtil.pipelineFactsOf({ ...document, boardSettings: { billing: null, assistantIsOn: false } }).storedBilling).toBeNull();
   });
 
-  test('maps the recorded pipeline facts: the profile run and the pipeline agent\'s defaults, and none of the old flow or history', async () => {
+  test('maps the recorded pipeline facts: the profile run and the choices, and none of the old flow, history, cache marks or agent defaults', async () => {
     const facts = PipelineMapUtil.pipelineFactsOf(await recordedDocument());
     expect(facts.profileRuns).toEqual([{
       profileRunId: 'P1', gateId: expect.stringMatching(/^gate-\d+$/), gateName: 'e2e', phase: 'build', state: 'passed', elapsedMilliseconds: expect.any(Number), cacheReport: null
     }]);
-    expect(facts.agentDefaults).toEqual({ model: 'opus', effort: 'high' });
     expect(facts.choices).toEqual({ models: ['haiku', 'sonnet', 'opus', 'fable'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] });
-    expect(['flow', 'history'].filter((key) => Object.hasOwn(facts, key))).toEqual([]);
+    expect(['flow', 'history', 'gateCacheMarks', 'agentDefaults'].filter((key) => Object.hasOwn(facts, key))).toEqual([]);
   });
 });
 

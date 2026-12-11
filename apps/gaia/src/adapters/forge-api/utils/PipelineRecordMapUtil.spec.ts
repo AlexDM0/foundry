@@ -289,11 +289,11 @@ describe('versionsOf, versionReadingOf and draftReadingOf', () => {
     expect(PipelineRecordMapUtil.draftReadingOf({ readingVerdict: 'absent' })).toEqual({ readingVerdict: 'absent' });
   });
 
-  test('carry a change\'s board document row as its artifact, and the pipeline agent beside a document with how it writes and its held write', async () => {
+  test('carry the pipeline agent beside a document with how it writes and its held write, and leave the draft\'s changes out', async () => {
     const draft = await draftWithTheAgentBesideACopy();
     const reading = PipelineRecordMapUtil.draftReadingOf({ readingVerdict: 'readable', draft });
     if (reading.readingVerdict !== 'readable') throw new Error('The draft does not read.');
-    expect(reading.draft.changes[0]?.rows).toEqual([{ kind: 'artifact', artifact: BUILDER_COPY }]);
+    expect(Object.hasOwn(reading.draft, 'changes')).toBe(false);
     expect(reading.draft.artifactAgent).toEqual({
       jobId: 'J7', artifact: BUILDER_COPY, writes: 'ask-first', proposedEdit: PROPOSED_EDIT
     });

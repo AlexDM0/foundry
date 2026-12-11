@@ -249,12 +249,6 @@ export interface BoardGateProfileRun {
   readonly cacheReport:         BoardCacheReport | null;
 }
 
-export interface BoardGateCacheMark {
-  readonly gateName:    string;
-  readonly phase:       BoardGatePhase;
-  readonly cacheReport: BoardCacheReport;
-}
-
 /** The newest run of one step line, in the measure of the line's bound: a sleep does not count. */
 export interface BoardStepRunTime {
   readonly stepKind:        BoardStepKind;
@@ -274,13 +268,11 @@ export interface BoardPipelineChoices {
 /** Everything of a forge's board about its pipeline, in one place of the board. */
 export interface BoardPipelineFacts {
   /** The applied version and where the one draft stands. */
-  readonly record:         BoardPipelineRecord;
+  readonly record:        BoardPipelineRecord;
   /** The billing the forge's settings store, which every job launches under; `null` while none is stored. */
-  readonly storedBilling:  BoardBilling | null;
-  readonly setup:          BoardPipelineSetup | null;
-  readonly profileRuns:    readonly BoardGateProfileRun[];
-  readonly gateCacheMarks: readonly BoardGateCacheMark[];
-  readonly stepRunTimes:   readonly BoardStepRunTime[];
-  readonly choices:        BoardPipelineChoices;
-  readonly agentDefaults:  BoardAgentPair;
+  readonly storedBilling: BoardBilling | null;
+  readonly setup:         BoardPipelineSetup | null;
+  readonly profileRuns:   readonly BoardGateProfileRun[];
+  readonly stepRunTimes:  readonly BoardStepRunTime[];
+  readonly choices:       BoardPipelineChoices;
 }
