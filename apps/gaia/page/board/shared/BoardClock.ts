@@ -1,6 +1,7 @@
 /**
- * The clock every ticking part of the board reads: the Agents view, the header's activity strip, any live elapsed time and the marks that
- * show for a moment. What it gives is only shown, never compared to decide anything; a DOM spec passes a fake so time moves on its word.
+ * The clock every ticking part of the board reads: the Agents view, the header's activity strip, any live elapsed time, the marks that
+ * show for a moment and the artifact frame's grace for its load witness. `now` is only shown, never compared to decide anything; a timer
+ * may end a wait. A DOM spec passes a fake so time moves on its word.
  */
 import {
   createContext,

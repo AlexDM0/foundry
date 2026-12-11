@@ -1,7 +1,10 @@
 /**
  * The question panel against fake controls and an in-memory board store: the decision card and options, answering, folding and its reload, focus
- * return, the queue, the reading tabs, and hiding behind the detail panel.
+ * return, the queue, the reading tabs, hiding behind the detail panel, and a long path that wraps inside its option.
  */
+import { readFileSync } from 'node:fs';
+import { join }         from 'node:path';
+
 import {
   act,
   cleanup,
@@ -21,6 +24,7 @@ import { useMemo, type ReactElement } from 'react';
 import type { BoardCommandDocument }                            from '../../../../@types/board/BoardCommandDocument.ts';
 import type { BoardDecisionDocument }                           from '../../../../@types/board/BoardDecisionDocuments.ts';
 import type { BoardDocument }                                   from '../../../../@types/board/BoardDocument.ts';
+import { stylesheetRulesOf }                                    from '../../../../testing/BoardStyleChecks.ts';
 import type { TranscriptFollower }                              from '../../../@types/BoardServices.ts';
 import type { CommandOutcome }                                  from '../../../api/BoardCommandClient.ts';
 import { boardPreferenceStoreOf }                               from '../../../preferences/PreferenceStore.ts';
@@ -445,4 +449,13 @@ describe('beside the detail panel', () => {
 test('the shown panel is a workplace of Flint', () => {
   renderPanel();
   expect(panel().closest('.board-question-panel')?.hasAttribute('data-flint-workplace')).toBe(true);
+});
+
+describe('a long path among an option\'s facts', () => {
+  test('breaks anywhere rather than run past its card, and never holds itself to one line', () => {
+    const stylesheetPath = join(import.meta.dir, '..', '..', '..', '..', 'styles', 'board', 'conversation.css');
+    const pathRules = stylesheetRulesOf('conversation.css', readFileSync(stylesheetPath, 'utf8')).filter((rule) => rule.selector === '.board-path');
+    const declarations = pathRules.flatMap((rule) => rule.declarations.map((declaration) => `${declaration.property}: ${declaration.value}`));
+    expect([declarations.includes('overflow-wrap: anywhere'), declarations.includes('white-space: nowrap')]).toEqual([true, false]);
+  });
 });

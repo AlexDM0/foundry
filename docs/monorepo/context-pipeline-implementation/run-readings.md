@@ -4455,6 +4455,23 @@ here: the package, the question, the options, the reading built, and why.
   file's own page as "Open" does. Built: the same right chevron on both, since each leaves for another page; the approval's "Preview",
   which unfolds in place, has none.
 
+### L-G
+
+- **How the screens were compared (L-G, item 23).** Painted from the current code at 1440 px in both themes and set beside their
+  artboards (the version 2 boards for the fleet, the spec editor's and the pipeline's for the editor, the questions board for the question
+  panel); each fleet screen was also painted from the run's base, `feb77846d`, so the run's own changes were read apart. The run changed
+  the fleet only by the decided tokens (the edged count pill, the graphite switch and checkbox) and the approval of the code's words.
+  Evidence: `.claude/.evidence/leftovers-L-G/` (`side-by-side/`, `diff/`).
+- **The painted B1 showed no question panel (L-G).** The panel was in the markup but never slid in, since a server render does not run
+  the page's entry. Built: every screen document slides its side panels in, as the board parts' documents did.
+- **What was built and what is argued (L-G).** Built: a path among an option's facts breaks rather than run past its card; a large
+  option sets its "Recommended" beside its label, so its description and facts span the card, as the questions board draws it; the
+  document head's primary keeps to the right edge where the head wraps (ED3, ED7). Argued in `pipeline.md`: the editor's chat at its
+  foot, the proposal in Preview, the Questions view's whole cards, the panel as the library's side panel, the fleet as `screens.md` says.
+  Not differences of the page: the painted Flint slot and mermaid diagram stay empty, since a server render draws neither.
+- **The board clock's readers (L-G, `lines/L-S-to-L-F.md` item 1, taken since L-F had closed).** `BoardClock.ts` names the artifact
+  frame's grace among its readers and says a timer may end a wait while `now` is only shown.
+
 ### L-H
 
 - **Which figures item 25 redraws (L-H).** `lines/9-B-unowned.md` names four figures; two more drew what it names:

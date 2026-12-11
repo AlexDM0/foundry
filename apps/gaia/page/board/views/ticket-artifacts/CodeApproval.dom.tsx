@@ -19,6 +19,7 @@ import {
 
 import { PAGE_CONTRACT_VERSIONS }            from '../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument }         from '../../../@types/board/BoardCommandDocument.ts';
+import type { BoardTicketDocument }          from '../../../@types/board/BoardTicketDocuments.ts';
 import type { GaiaTicketCodeChangeDocument } from '../../../@types/board/TicketCodeChangeDocuments.ts';
 import { BoardRouter }                       from '../../../shared/BoardRouter.ts';
 import type { TicketArtifactsRead }          from '../../api/TicketArtifactsClient.ts';
@@ -29,6 +30,7 @@ import {
   AIRLOCK_FIX_ENDED_JOB,
   BRING_UP_JOB,
   CODE_APPROVAL_COMMITS,
+  codeApprovalApprovalOf,
   codeApprovalArtifactsOf,
   codeApprovalTicketOf,
   codeChangeOf,
@@ -53,6 +55,7 @@ afterEach(() => {
 async function renderCodeApproval(
   name: CodeApprovalFixtureName,
   codeChangeRead: TicketArtifactsRead<GaiaTicketCodeChangeDocument> = { verdict: 'read', reading: codeChangeOf(name) },
+  ticketChanges: Partial<BoardTicketDocument> = {},
 ): Promise<FakeControlSurroundings> {
   const controls = fakeControlSurroundingsOf();
   const client = {
@@ -61,7 +64,8 @@ async function renderCodeApproval(
     readCodeChange: () => Promise.resolve(codeChangeRead),
   };
   const pipelineBoard = pipelineBoardStateOf('view-mode-with-draft');
-  const board = withArtifactsTicket({ ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB], endedJobs: [AIRLOCK_FIX_ENDED_JOB] }, codeApprovalTicketOf(name));
+  const ticket = codeApprovalTicketOf(name, ticketChanges);
+  const board = withArtifactsTicket({ ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB], endedJobs: [AIRLOCK_FIX_ENDED_JOB] }, ticket);
   render(boardRouteSurroundings().wrap(
     <ControlSurroundingsContext.Provider value={controls.surroundings}>
       <BoardClockContext value={pipelineViewServicesOf().clock}>
@@ -195,6 +199,19 @@ describe('a ticket at Approve the code, in its review', () => {
     fireEvent.change(screen.getByPlaceholderText(/What you changed yourself/), { target: { value: 'Shortened the first delay.' } });
     await clickSettled(button('Approve the code'));
     expect(controls.sent).toEqual([approveCommandOf('Shortened the first delay.', [])]);
+  });
+
+  test('"Approve the code" is the one control that signs the files still open, each keeping only its own "Sign off" beside it', async () => {
+    const approval = codeApprovalApprovalOf();
+    const specToSignOff = {
+      subject: { kind: 'artifact', fileName: 'spec.md' }, currentVersion: '2b7e', signedVersion: null, standing: 'to-sign-off'
+    } as const;
+    const ticketChanges = { approval: { ...approval, files: [...approval.files, specToSignOff] } };
+    const controls = await renderCodeApproval('notes-written', { verdict: 'read', reading: codeChangeOf('notes-written') }, ticketChanges);
+    expect(within(screen.getByRole('list', { name: 'Files to sign off' })).getByRole('button', { name: 'Sign off spec.md' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Sign off all/ })).toBeNull();
+    await clickSettled(button('Approve the code'));
+    expect(controls.sent).toEqual([approveCommandOf('', [])]);
   });
 
   test('approving with uncommitted changes and a commit off the review\'s start asks once, naming both, and never disables the control', async () => {

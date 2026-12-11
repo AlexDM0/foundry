@@ -173,7 +173,6 @@ export interface CodeApprovalPageModel {
   readonly signedCountText: string | null;
   readonly alsoAvailable:   readonly ApprovalFileRowModel[];
   readonly history:         readonly ApprovalHistoryEntryModel[];
-  readonly signOffAll:      ApprovalPageModel['signOffAll'];
   readonly showMe:          ApprovalPageModel['showMe'];
   /** `null` before the review starts. */
   readonly approvalBar:     CodeApprovalBarModel | null;
@@ -538,7 +537,6 @@ function pageModelOf(codeApproval: BoardTicketCodeApprovalDocument, surroundings
     signedCountText: files.signedCountText,
     alsoAvailable:   files.alsoAvailable,
     history:         TicketApprovalModel.historyInOrderOf(history, surroundings),
-    signOffAll:      files.signOffAll,
     showMe:          files.showMe,
     approvalBar:     stage === 'in-review'
       ? { notesFileName: `code-approval-notes-${String(review)}.md`, confirmFacts: confirmFactsOf(codeApproval.summary, reviewStart?.commit ?? null) }
