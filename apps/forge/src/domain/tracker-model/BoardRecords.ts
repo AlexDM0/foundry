@@ -152,6 +152,12 @@ export class BoardRecords {
     return null;
   }
 
+  /** The hold read the ticket's record and found it damaged, of an older format, absent or out of reach: the ticket is held. */
+  ticketIsHeldByItsRecord(ticketId: string): boolean {
+    const reading = this.ticketRecordReadings.get(ticketId);
+    return reading !== undefined && reading.verdict !== 'read';
+  }
+
   ticketRecordReadingsAsWritten(): ReadonlyMap<string, TicketRecordReading> {
     const ticketIds = new Set([...this.ticketRecordReadings.keys(), ...this.queuedTicketWrites.keys()]);
     return new Map([...ticketIds].flatMap((ticketId) => {

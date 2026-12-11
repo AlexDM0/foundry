@@ -40,7 +40,6 @@ export type HookPointGuardedMove =
   | 'run-job'
   | 'queue-for-merge'
   | 'move-status'
-  | 'approve-document'
   | 'claim'
   | 'enter-hook-point';
 
@@ -248,7 +247,6 @@ export type BoardRefusalDetail =
   /** User approves the code only once its review started; `stage` is where the ticket stands. */
   | { reason: 'code-review-not-started'; ticketId: string; stage: CodeApprovalStage }
   /** The code is signed off last: the files of Approve the code's list must be signed off first. */
-  | { reason: 'code-approval-files-not-signed-off'; ticketId: string; fileNames: readonly string[] }
   /** A choice of the approval of the code offered at another stage only. */
   | { reason: 'code-bring-up-not-offered'; ticketId: string; move: 'bring-up' | 'review-as-it-is' | 'bring-up-abandon'; stage: CodeApprovalStage }
   /** Git cannot read the commit of the ticket's branch. */
@@ -302,7 +300,6 @@ export type BoardRefusalDetail =
   | { reason: 'document-answer-not-withdrawn'; ticketId: string; document: TicketDocumentKind; messageId: string; decisionId: string }
   | { reason: 'document-unknown-proposal'; ticketId: string; document: TicketDocumentKind; proposalId: string }
   | { reason: 'document-proposal-not-open'; ticketId: string; document: TicketDocumentKind; proposalId: string; state: DocumentProposalState }
-  | { reason: 'document-review-is-off'; ticketId: string; document: TicketDocumentKind }
   | { reason: 'plan-before-approved-spec'; ticketId: string }
   | { reason: 'spec-acceptance-unnumbered'; ticketId: string }
   /** The open decisions of the document agent's questions on that document, in opening order. */

@@ -913,19 +913,18 @@ function hookRunStepsOf(facts: PlaybookFacts, newWorkIsHeld: boolean): PlaybookS
 
 /**
  * A ticket at Approve the code starts its review once the branch is not behind, or once its bring-up ended; a bring-up User asked for
- * launches unless new work is held, and never for a held ticket.
+ * launches unless new work is held, and never for a held ticket. A ticket whose record is held is passed over by both, and keeps its place.
  */
 function codeApprovalStepsOf(facts: PlaybookFacts, newWorkIsHeld: boolean): PlaybookStep[] {
   return facts.tickets.flatMap((ticket): PlaybookStep[] => {
     const { codeApproval } = ticket;
-    if (codeApproval === undefined) return [];
+    if (codeApproval === undefined || (facts.recordHeldTicketIds ?? []).includes(ticket.id)) return [];
     if (codeApproval.reviewToStart !== null && codeApproval.branchCommit !== null) {
       return [{
         kind: 'start-code-review', ticketId: ticket.id, how: codeApproval.reviewToStart, commit: codeApproval.branchCommit, commitsBehind: codeApproval.commitsBehind
       }];
     }
-    const held = ticketHasAHold(ticket, facts) || (facts.recordHeldTicketIds ?? []).includes(ticket.id);
-    return codeApproval.bringUpIsAsked && !newWorkIsHeld && !held ? [{ kind: 'launch-bring-up', ticketId: ticket.id }] : [];
+    return codeApproval.bringUpIsAsked && !newWorkIsHeld && !ticketHasAHold(ticket, facts) ? [{ kind: 'launch-bring-up', ticketId: ticket.id }] : [];
   });
 }
 

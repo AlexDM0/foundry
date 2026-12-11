@@ -151,9 +151,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass. A write reads
   the record of every ticket neither delivered nor abandoned before the Board opens; a ticket whose record cannot be
   used, or whose storage is not installed or cannot be reached, is held: every change to its files is refused
-  `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits. Filing starts a ticket's
-  record, and `clear --all` removes it after the hold's own write. A ticket's record `meta.json` is of format 2, raised
-  for its `approval-moved-past` entry; a record of format 1 is older, and its ticket is held.
+  `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits; at Approve the code
+  `code approve`, `review-as-it-is`, `bring-up` and `bring-up-abandon` are refused alike and not offered, no pass starts
+  its review or bring-up, and it is no merge candidate, its place in the queue kept
+  (`CodeApprovalMoves.heldTicket.spec.ts`). Filing starts a ticket's record, and `clear --all` removes it after the
+  hold's own write. A ticket's record `meta.json` is of format 2, raised for its `approval-moved-past` entry; a record
+  of format 1 is older, and its ticket is held.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
   number, title, request, status and every other field the board keeps, never its content. The request is what the filer
   wrote; a `commit` key an earlier build wrote is read past and left out at the next write, as a ticket's commits are in
@@ -261,7 +264,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - A ticket's `meta.json` records the commit at the start and the end of each round of a run that can change the code
   (`commit-recorded`, queued in the hold that settles the moment by `RunCommitEntries.ts` and the Airlock, and for a
   job a command's hold ended while Hephaestus runs, by its next hold): the builder, the reviewers, a bring-up, a hook
-  with "May change the code", the Airlock's parts and User's own runs at Approve the code and at a hook done by User;
+  with "May change the code", the Airlock's parts and User's own runs at Approve the code and at a hook done by User
+  whose hook point holds the code (after the build, the review and Approve the code);
   an Airlock agent's end is recorded in a hold before its slot's reset. Each
   recorded commit is kept under `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`, made after the hold, never
   pushed and dropped with the record; a keep that fails is logged `recorded-commit-not-kept` and the sweep at
@@ -572,7 +576,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   ticket's text at a hook point is a return that enters the hook point again.
 - A ticket at an approval, or at a hook done by User, waits for each file of "You must sign off" that its record holds,
   and the code where the list names it, read from its own version (`ApprovalWaitUtil.ts`, `ApprovalSignOffs.ts`). Each
-  sign-off is User's alone (`ticket sign-off`, a document's approve, `ticket ready` at ticket review, `code approve`),
+  sign-off is User's alone (`ticket sign-off`, `ticket ready` at ticket review, `code approve`),
   per file and version, a `sign-off` entry of `meta.json` with `USER` beside a `sign-off` log record; the approval
   passes once every file has a sign-off at its current version, and a file whose version changed after its sign-off is
   asked again. A hook done by User halts the ticket at its hook point, launches nothing and holds no slot, is listed
@@ -618,7 +622,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   stop abandon it, and its branch goes back to where the job started, never over uncommitted changes.
 - Under merge approval a ticket that lands on the main line is queued whatever its green and waits at Approve the code;
   where it stands there is computed from the log since it was queued (`CodeApprovals.standingOf`), never stored. User's
-  `code approve` signs the branch's commit off with the review's notes as `code-approval-notes-N.md` in one change, and
+  `code approve`, the one control there, signs off in one change each file of its list still open, the branch's commit
+  and the review's notes as `code-approval-notes-N.md`, and
   the order of approving is the order of merging; a branch that moved since its approval is no candidate. A move by
   hand past Approve the code stands in for the approval in this pass: it counts no review, enters the hook point after
   Approve the code, and is a candidate in the order of its move whatever its branch did since, taken at the branch's

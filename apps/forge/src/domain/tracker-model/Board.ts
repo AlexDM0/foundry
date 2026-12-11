@@ -858,9 +858,9 @@ export class Board {
     return this.codeApprovalMoves.recordBringUpAbandoned(ticketId, abandoned, at);
   }
 
-  /** User's moves of a ticket at Approve the code by where it stands; none for a ticket not there. */
-  codeApprovalOffersOf(standing: Readonly<CodeApprovalStanding> | null): CodeApprovalOfferKind[] {
-    return this.moveOffers.codeApprovalOffersOf(standing);
+  /** User's moves of a ticket at Approve the code by where it stands; none for a ticket not there, or held by its record. */
+  codeApprovalOffersOf(ticketId: string, standing: Readonly<CodeApprovalStanding> | null): CodeApprovalOfferKind[] {
+    return this.moveOffers.codeApprovalOffersOf(ticketId, standing);
   }
 
   mergeApprovalIsOn(): boolean {
@@ -1484,7 +1484,7 @@ export class Board {
   /**
    * User's sign-off of files at the approval the ticket waits at. The sign-off that passes the approval makes its move: a document of the
    * Ticket phase is approved, ticket review readies the ticket; a hook done by User and Approve the code are left by the flow. At the approval
-   * of a spec or a plan it is refused where User's approve of that document is.
+   * of a spec or a plan it is refused where the document cannot be approved.
    */
   signOffAtApproval(
     ticketId: string, requested: readonly RequestedSignOff[] | 'every-open-file', bodyGapsOf: (body: string) => readonly ReadinessGap[], at: string,
@@ -1572,17 +1572,21 @@ export class Board {
 
   /**
    * Each ticket halted at a hook done by User starts User's run there, at the code its hook point holds; a run already started is a no-op,
-   * and a held ticket keeps no entry.
+   * and a held ticket keeps no entry. A hook point that holds no handed-over code, or the one after the merge, starts none: User's run
+   * there works on no branch of the ticket. A regate hands the code over by its tree alone, so that run starts at no commit.
    */
   startPersonRunsAtSignOffHooks(at: string): void {
     for (const wait of this.approvalSignOffs.signOffWaitsOf()) {
+      const state = this.hookPointMoves.hookPointOfTicket(wait.ticketId);
+      const handedOver = state?.handedOver ?? null;
+      if (handedOver === null || state?.hookPoint === 'after-the-merge') continue;
       this.ticketCommits.recordCommitWhereUsable({
         ticketId: wait.ticketId,
         moment:   'start',
         madeBy:   {
           kind: 'person', rowId: wait.hookId, review: null, userId: 'USER'
         },
-        commit:     this.handedOverCommitOf(wait.ticketId),
+        commit:     handedOver.commit,
         returnedBy: null,
       }, at);
     }
@@ -2099,8 +2103,12 @@ export class Board {
     return this.pipelineDraftMoves.setDocumentAgentWrites(writes);
   }
 
-  holdProposedDocumentEdit(markdown: string, at: string): Readonly<PipelineDocumentAgent> {
+  holdProposedDocumentEdit(markdown: string, at: string): Logged {
     return this.pipelineDraftMoves.holdProposedDocumentEdit(markdown, at);
+  }
+
+  discardProposedDocumentEdit(at: string): Logged {
+    return this.pipelineDraftMoves.discardProposedDocumentEdit(at);
   }
 
   takeProposedDocumentEdit(): { documentAgent: Readonly<PipelineDocumentAgent>; markdown: string } {

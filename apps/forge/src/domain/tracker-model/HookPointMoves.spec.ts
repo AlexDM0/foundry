@@ -132,7 +132,7 @@ describe('User\'s merge moves on a waiting ticket', () => {
       })],
       mergeApprovalIsOn: true,
     });
-    expect(board.codeApprovalOffersOf(board.ticketIsAtApproveTheCode('001') ? board.codeApprovalStandingOf('001', { branchCommit: null, commitsBehind: null }) : null))
+    expect(board.codeApprovalOffersOf('001', board.ticketIsAtApproveTheCode('001') ? board.codeApprovalStandingOf('001', { branchCommit: null, commitsBehind: null }) : null))
       .toEqual([]);
   });
 
