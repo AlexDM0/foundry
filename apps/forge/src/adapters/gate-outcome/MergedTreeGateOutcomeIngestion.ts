@@ -9,7 +9,7 @@ export type MergedTreeGateOutcomeReading =
   | { verdict: 'absent' }
   | { verdict: 'unreadable'; problem: MergedTreeGateOutcomeProblem };
 
-export const MERGED_TREE_GATE_OUTCOME_FORMAT_VERSION = 1;
+export const MERGED_TREE_GATE_OUTCOME_FORMAT_VERSION = 2;
 
 export const MERGED_TREE_GATE_OUTCOME_VERSION_KEY = 'formatVersion';
 

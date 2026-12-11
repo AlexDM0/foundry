@@ -4564,6 +4564,19 @@ here: the package, the question, the options, the reading built, and why.
   and its regate), a track branch, the approval of the code's further cases, the reviewer's own fix and a bring-up in the
   closing walk, item 6 and 9.J's second ticket and crash case.
 
+### M-27
+
+- **An Airlock's merged tree run names each gate by its id (M-27, `stage-9-leftovers.md` items 10 and 27,
+  `lines/L-C-unowned.md` item 1).** Built: `GateRun.PipelineRunRequest` takes the gates with their ids (`GateRunGate`), so
+  every step run `GateRun.runPipeline` makes for a gate names its `gateId`, and the merged tree gate outcome
+  (`<data>/merge-gates/<hash>/outcome.json`) is format 2: a gate's step run names a gate id, a prepare step's names none.
+  An outcome of format 1 is refused, not migrated, as before 1.0: it reads as unreadable, which is logged and is no outcome,
+  so the gate runs again or the next start removes its folder; no ticket is held for it. Not changed: the `gate` command's
+  run (`GateLineRun`) keeps its gates without ids, as a gate profile sets the id it ran itself, and
+  `TrackerChanges.recordPipelineStepsRan` keeps naming a gate step run that carries no id by its run name. Why: after this
+  change no run Hephaestus records is without an id, but the fallback is the domain's contract for a caller that has none,
+  and removing it changes `PipelineStepRun` for every caller, which the item does not ask for.
+
 ### M-28
 
 - **What a "live mount" of the README panels is (M-28, item 28).** The board screens mount Gaia's real page root over the

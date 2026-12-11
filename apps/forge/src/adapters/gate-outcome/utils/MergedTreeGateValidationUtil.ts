@@ -1,5 +1,6 @@
 /** Each field of a kept merged-tree gate, checked against the shape the gate run wrote: the first problem, or `null` when there is none. */
 import { GATE_PHASES }                                from '../../../domain/tracker-model/@types/GatePhase.ts';
+import { GATE_ID_PATTERN }                            from '../../../domain/tracker-model/constants/GateIdPattern.ts';
 import { GATE_CACHE_REPORTS }                         from '../../../domain/tracker-model/constants/GateProfileVocabulary.ts';
 import { PIPELINE_STEP_ENDINGS, PIPELINE_STEP_KINDS } from '../../../domain/tracker-model/constants/JobStates.ts';
 import { JsonRecordUtil }                             from '../../../lib/json-record/JsonRecordUtil.ts';
@@ -32,9 +33,16 @@ function cacheReportsProblemOf(cacheReports: unknown): MergedTreeGateProblem | n
   return isWellFormed ? null : { code: 'not-cache-reports', field: 'gate.cacheReports' };
 }
 
+/** A gate's step run names its gate's id; a prepare step's has none to name. */
+function stepRunNamesItsGateId(stepRun: Readonly<Record<string, unknown>>): boolean {
+  const { gateId } = stepRun;
+  if (stepRun['stepKind'] !== 'gate') return gateId === undefined;
+  return typeof gateId === 'string' && GATE_ID_PATTERN.test(gateId);
+}
+
 function stepRunIsWellFormed(stepRun: unknown): boolean {
   return JsonRecordUtil.valueIsAPlainObject(stepRun) && STEP_KIND_VALUES.includes(stepRun['stepKind']) && typeof stepRun['stepName'] === 'string'
-    && typeof stepRun['runMilliseconds'] === 'number' && STEP_ENDING_VALUES.includes(stepRun['ending']);
+    && stepRunNamesItsGateId(stepRun) && typeof stepRun['runMilliseconds'] === 'number' && STEP_ENDING_VALUES.includes(stepRun['ending']);
 }
 
 function stepRunsProblemOf(stepRuns: unknown): MergedTreeGateProblem | null {

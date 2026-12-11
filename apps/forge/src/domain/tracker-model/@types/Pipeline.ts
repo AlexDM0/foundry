@@ -34,7 +34,7 @@ export interface PipelineGate {
   forgeOnly?: true;
 }
 
-/** A gate as a job's gate run fixes it in its manifest: with its definition's id, so each step run names its gate whatever its run name. */
+/** A gate as a job's manifest or a merged tree's run hands it: with its definition's id, so each step run names its gate whatever its run name. */
 export interface GateRunGate extends PipelineGate {
   gateId: GateId;
 }

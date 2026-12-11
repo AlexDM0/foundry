@@ -182,7 +182,7 @@ describe('the merged tree\'s gate', () => {
           stepKind: 'prepare', stepName: 'install', runMilliseconds: 61_000, ending: 'passed'
         },
         {
-          stepKind: 'gate', stepName: 'verify', runMilliseconds: 4200, ending: 'passed'
+          stepKind: 'gate', stepName: 'verify', gateId: 'gate-1', runMilliseconds: 4200, ending: 'passed'
         },
       ],
     };
@@ -194,7 +194,7 @@ describe('the merged tree\'s gate', () => {
         stepKind: 'prepare', stepName: 'install', phase: 'merge', runMilliseconds: 61_000, ending: 'passed'
       },
       {
-        stepKind: 'gate', stepName: 'verify', phase: 'merge', runMilliseconds: 4200, ending: 'passed'
+        stepKind: 'gate', stepName: 'verify', gateId: 'gate-1', phase: 'merge', runMilliseconds: 4200, ending: 'passed'
       },
     ]);
   });

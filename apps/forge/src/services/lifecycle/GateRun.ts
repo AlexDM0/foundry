@@ -16,7 +16,7 @@ import type {
   GateOutcome,
   PipelineStepRun
 } from '../../domain/tracker-model/@types/Job.ts';
-import type { PipelineGate, PipelineStep }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { GateRunGate, PipelineGate, PipelineStep }                    from '../../domain/tracker-model/@types/Pipeline.ts';
 import { GitProcess }                                                      from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                                                    from '../../lib/git/GitWorktrees.ts';
 import type { ShellExitReport, ShellLine }                                 from '../../lib/shell-line/ShellLine.ts';
@@ -106,8 +106,8 @@ export interface GateConfinement {
 export interface PipelineRunRequest {
   shellLine:        ShellLine;
   prepare:          readonly PipelineStep[];
-  /** The gates of the phase being run, in its run order; with none, no prepare step runs either. */
-  gates:            readonly PipelineGate[];
+  /** The gates of the phase being run, in its run order, each with its id; with none, no prepare step runs either. */
+  gates:            readonly GateRunGate[];
   /** The checkout of the tree the pipeline judges, where git runs; a step runs in the project's folder of it. */
   directory:        string;
   /** The tracker's project folder below the checkout's root, `/`-separated; absent for a tracker at its repository's root. */
@@ -438,7 +438,7 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
     cacheReports.push({ gateName: gate.name, cacheReport: run.cacheReport });
     const trackedChanges = trackedChangesOf(request.directory);
     const outcome = gateOutcomeOf(shellLine, run, trackedChanges);
-    stepRuns.push(...stepRunsWithOutcome({ stepKind: 'gate', stepName: gate.name }, run, outcome));
+    stepRuns.push(...stepRunsWithOutcome({ stepKind: 'gate', stepName: gate.name, gateId: gate.gateId }, run, outcome));
     if (outcome !== 'passed') return {
       outcome, gate: gate.name, output: gateErrorOutputOf(shellLine, run, trackedChanges), gatesRun, cacheReports, stepRuns
     };

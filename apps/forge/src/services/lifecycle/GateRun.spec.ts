@@ -1,7 +1,7 @@
 /**
  * A gate pipeline over recorded gate lines and git: every line runs in its own step folder within the line time bound and streams its output;
  * a line Talos paused is never judged; a prepare step that changes a tracked file is a setup failure naming that step; and each step gets its
- * own report path, never an inherited one. A line that could not run is never logged red.
+ * own report path, never an inherited one. A line that could not run is never logged red, and a gate's step run names its gate's id.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { tmpdir }                    from 'node:os';
@@ -50,7 +50,7 @@ testWhenGitIsRecorded('each step runs in its own folder of the run within the li
   const verdict = await recordedGit.playStage([TREE_UNCHANGED, TREE_UNCHANGED, TREE_UNCHANGED], () => GateRun.runPipeline({
     shellLine,
     prepare:         [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
-    gates:           [{ name: 'lint', run: RECORDED_GATE_LINES.GREEN }, { name: 'tests', run: RECORDED_GATE_LINES.RED }],
+    gates:           [{ gateId: 'gate-3', name: 'lint', run: RECORDED_GATE_LINES.GREEN }, { gateId: 'gate-1', name: 'tests', run: RECORDED_GATE_LINES.RED }],
     directory:       checkoutDirectory,
     environment:     environmentCopy(),
     confinedLineOf:  runsAsGiven,
@@ -73,6 +73,28 @@ testWhenGitIsRecorded('each step runs in its own folder of the run within the li
   ]);
   expect(slotHolders).toEqual([join(RUN_FOLDER, 'gate-1'), join(RUN_FOLDER, 'gate-2')]);
   expect(outputLines).toEqual(['example-red']);
+});
+
+testWhenGitIsRecorded('each gate\'s step run names the id its request gave the gate, whatever its place in the run; a prepare step\'s names none', async () => {
+  const { shellLine } = nativePlatformPorts();
+
+  const verdict = await recordedGit.playStage([TREE_UNCHANGED, TREE_UNCHANGED, TREE_UNCHANGED], () => GateRun.runPipeline({
+    shellLine,
+    prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
+    gates:          [{ gateId: 'gate-3', name: 'lint', run: RECORDED_GATE_LINES.GREEN }, { gateId: 'gate-1', name: 'tests', run: RECORDED_GATE_LINES.RED }],
+    directory:      checkoutDirectory,
+    environment:    environmentCopy(),
+    confinedLineOf: runsAsGiven,
+    runLine:        recordedGateLines.runLine,
+    childFolder:    RUN_FOLDER,
+  }));
+
+  expect(verdict.stepRuns.map(({ stepKind, stepName, gateId }) => ({ stepKind, stepName, gateId }))).toEqual([
+    { stepKind: 'prepare', stepName: 'install', gateId: undefined },
+    { stepKind: 'gate', stepName: 'lint', gateId: 'gate-3' },
+    { stepKind: 'gate', stepName: 'tests', gateId: 'gate-1' },
+  ]);
+  expect(verdict.stepRuns[0]).not.toHaveProperty('gateId');
 });
 
 test('a gate Talos stopped at its bound cannot run and says so; one no Talos took cannot run either; a paused one is never judged', async () => {
@@ -117,7 +139,7 @@ test('a prepare step past the run\'s own stop could not run, never a setup failu
   const verdict = await GateRun.runPipeline({
     shellLine,
     prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
-    gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
+    gates:          [{ gateId: 'gate-1', name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
     directory:      checkoutDirectory,
     environment:    environmentCopy(),
     confinedLineOf: runsAsGiven,
@@ -137,7 +159,7 @@ testWhenGitIsRecorded('a gate past the run\'s own stop could not run whatever it
   const verdict = await recordedGit.playStage([TREE_UNCHANGED, TREE_UNCHANGED], () => GateRun.runPipeline({
     shellLine,
     prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
-    gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
+    gates:          [{ gateId: 'gate-1', name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
     directory:      checkoutDirectory,
     environment:    environmentCopy(),
     confinedLineOf: runsAsGiven,
@@ -164,7 +186,7 @@ testWhenGitIsRecorded('a gate whose exit says it could not run is logged as coul
   const verdict = await recordedGit.playStage([TREE_UNCHANGED, TREE_UNCHANGED], () => GateRun.runPipeline({
     shellLine,
     prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
-    gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
+    gates:          [{ gateId: 'gate-1', name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
     directory:      checkoutDirectory,
     environment:    environmentCopy(),
     confinedLineOf: runsAsGiven,
@@ -182,7 +204,7 @@ test('a prepare step whose exit says it could not run is a setup failure logged 
     const verdict = await GateRun.runPipeline({
       shellLine,
       prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
-      gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
+      gates:          [{ gateId: 'gate-1', name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
       directory:      checkoutDirectory,
       environment:    environmentCopy(),
       confinedLineOf: runsAsGiven,
@@ -202,7 +224,7 @@ testWhenGitIsRecorded('a prepare step that exits 0 but changes a tracked file is
   const verdict = await recordedGit.playStage([{ gitArguments: TRACKED_CHANGES_ARGUMENTS, answeredAs: GIT_CALL_SHAPES.DIFF_OF_A_REFORMATTED_FILE }], () => GateRun.runPipeline({
     shellLine,
     prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
-    gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
+    gates:          [{ gateId: 'gate-1', name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
     directory:      checkoutDirectory,
     environment:    environmentCopy(),
     confinedLineOf: runsAsGiven,
@@ -221,8 +243,10 @@ testWhenGitIsRecorded('a prepare step and a gate with a folder each run in that 
 
   await recordedGit.playStage([TREE_UNCHANGED, TREE_UNCHANGED], () => GateRun.runPipeline({
     shellLine,
-    prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN, in: 'packages/example' }],
-    gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN, in: 'docs' }],
+    prepare: [{ name: 'install', run: RECORDED_GATE_LINES.GREEN, in: 'packages/example' }],
+    gates:   [{
+      gateId: 'gate-1', name: 'tests', run: RECORDED_GATE_LINES.GREEN, in: 'docs'
+    }],
     directory:      checkoutDirectory,
     environment:    environmentCopy(),
     confinedLineOf: runsAsGiven,

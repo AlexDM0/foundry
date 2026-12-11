@@ -18,7 +18,7 @@ import {
   test
 }                                        from 'bun:test';
 import type { PipelineStepEnding, PipelineStepKind, PipelineStepRun } from '../../domain/tracker-model/@types/Job.ts';
-import type { PipelineGate }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { GateId, GateRunGate }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import { shellLineFor }                                               from '../../lib/shell-line/ShellLineFor.ts';
 import {
   environmentCopy,
@@ -88,10 +88,16 @@ const TRACKED_CHANGES_ARGUMENTS = ['diff', '--no-ext-diff', 'HEAD', '--'];
 
 const NO_REPORT_FROM_A_OR_B = [{ gateName: 'a', cacheReport: null }, { gateName: 'b', cacheReport: null }];
 
-/** A step line that ran, its run time whatever the real line took. */
+const GATE_NAMES_IN_ID_ORDER = ['a', 'b', 'c', 'format', 'lint', 'missing', 'first', 'second', 'tests'];
+
+function gateIdOf(gateName: string): GateId {
+  return `gate-${GATE_NAMES_IN_ID_ORDER.indexOf(gateName) + 1}`;
+}
+
+/** A step line that ran, its run time whatever the real line took; a gate's names its gate's id. */
 function stepRunOf(stepKind: PipelineStepKind, stepName: string, ending: PipelineStepEnding): PipelineStepRun {
   return {
-    stepKind, stepName, runMilliseconds: expect.any(Number) as unknown as number, ending
+    stepKind, stepName, ...(stepKind === 'gate' ? { gateId: gateIdOf(stepName) } : {}), runMilliseconds: expect.any(Number) as unknown as number, ending
   };
 }
 
@@ -114,8 +120,10 @@ function journal(): string[] {
   return existsSync(journalPath) ? readFileSync(journalPath, 'utf8').trim().split('\n') : [];
 }
 
-function gateOf(name: string, run: string, extra: Partial<PipelineGate> = {}): PipelineGate {
-  return { name, run, ...extra };
+function gateOf(name: string, run: string, extra: Partial<GateRunGate> = {}): GateRunGate {
+  return {
+    gateId: gateIdOf(name), name, run, ...extra
+  };
 }
 
 describeWhenGitIsRecorded('the pipeline', () => {
