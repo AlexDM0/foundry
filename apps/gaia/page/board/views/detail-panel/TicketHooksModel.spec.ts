@@ -111,6 +111,11 @@ describe('a ticket\'s hook points from its own pipeline', () => {
     ]);
   });
 
+  test('a closed-off ticket shows none, as before its pipeline is read', () => {
+    const ticket = artifactsTicket({ status: 'abandoned' });
+    expect(TicketHooksModel.hookPointGroupsOf(ticket, boardWith(ticket), EXAMPLE_DETAIL_FORMAT, filedUnderVersionTwo)).toEqual([]);
+  });
+
   test('the hook point it waits at shows the wait\'s hooks with their runs', () => {
     const ticket = hookWaitTicket(STAGING_SMOKE_WAIT);
     const groups = TicketHooksModel.hookPointGroupsOf(ticket, boardWith(ticket), EXAMPLE_DETAIL_FORMAT, exampleTicketPipelineAt('after-approve-the-code'));

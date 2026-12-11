@@ -186,8 +186,8 @@ function ownHookPointGroupsOf(ticket: BoardTicketDocument, ticketPipeline: Board
 }
 
 /**
- * The hook points with hooks, in run order: the ticket's own once read; until then the applied version's, placed by the ticket's status, and
- * empty for a closed-off ticket or a board with no applied version and no wait.
+ * The hook points with hooks, in run order: the ticket's own once read; until then the applied version's, placed by the ticket's status.
+ * Empty for a closed-off ticket, read or not, and for a board with no applied version and no wait.
  */
 function hookPointGroupsOf(
   ticket: BoardTicketDocument,
@@ -195,11 +195,11 @@ function hookPointGroupsOf(
   format: DetailFormat,
   ticketPipeline: BoardTicketPipelineDocument | null = null,
 ): HookPointGroupModel[] {
-  if (ticketPipeline !== null) return ownHookPointGroupsOf(ticket, ticketPipeline, format);
-  const definition = HookPointNameUtil.appliedDefinitionOf(board);
   const wait = ticket.hookPoint ?? null;
   const firstAhead = wait === null ? firstPointAheadOf(ticket, board) : HOOK_POINTS_IN_RUN_ORDER.indexOf(wait.hookPoint);
   if (firstAhead === null) return [];
+  if (ticketPipeline !== null) return ownHookPointGroupsOf(ticket, ticketPipeline, format);
+  const definition = HookPointNameUtil.appliedDefinitionOf(board);
   return HOOK_POINTS_IN_RUN_ORDER.flatMap((hookPoint, index): HookPointGroupModel[] => {
     if (wait !== null && hookPoint === wait.hookPoint) {
       return [{
