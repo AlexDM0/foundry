@@ -118,4 +118,19 @@ describe('the page around it', () => {
     const earlierHash = CONSTITUTION_VERSIONS.versions[1]?.contentHash ?? '';
     expect(BoardDocumentModel.earlierStripOf(earlierHash, 'forge/constitution.md')).toBe('Version a71f of forge/constitution.md. Read only.');
   });
+
+  test('a commit no version made reads with its author and when it was committed', () => {
+    if (CONSTITUTION_VERSIONS.readingVerdict !== 'readable') throw new Error('the versions are not readable');
+    const earlierVersion = CONSTITUTION_VERSIONS.versions[1];
+    if (earlierVersion === undefined) throw new Error('the versions hold no earlier version');
+    const committedOutside = {
+      ...earlierVersion,
+      applier: {
+        by: 'commit', commit: earlierVersion.commit, authorName: 'Alex Example', authorEmail: 'alex@example.com', committedAt: '2026-11-03T09:00:00Z',
+      },
+    } as const;
+    expect(BoardDocumentModel.earlierItemsOf([committedOutside], EXAMPLE_TIMESTAMP_SLICES).map((item) => item.label)).toEqual([
+      'a71f · committed outside a version by Alex Example, 2026-11-03 09:00',
+    ]);
+  });
 });

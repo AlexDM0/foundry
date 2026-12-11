@@ -19,8 +19,6 @@ import type {
   DeliversEntryDocument,
   DocumentAgentStepDocument,
   DocumentAgentWritesDocument,
-  DraftChangeDocument,
-  DraftChangeRowDocument,
   DraftEditDocument,
   ForgePipelineRecordCommand,
   GateDefinitionDocument,
@@ -91,7 +89,6 @@ import type {
   BoardHookRules,
   BoardNetworkReach,
   BoardPipelineDraft,
-  BoardPipelineDraftChange,
   BoardPipelineDraftEdit,
   BoardPipelineDraftReading,
   BoardPipelineDraftRefusalPlace,
@@ -626,21 +623,6 @@ function rowReferenceOf(row: RowReferenceDocument): BoardRowReference {
   }
 }
 
-function draftChangeRowOf(row: DraftChangeRowDocument): Gaia.BoardDraftChangeRow {
-  return row.kind === 'board-document' ? { kind: 'artifact', artifact: artifactOf(row.document) } : rowReferenceOf(row);
-}
-
-function draftChangeOf(change: DraftChangeDocument): BoardPipelineDraftChange {
-  return {
-    changeNumber: change.changeNumber,
-    by:           CHANGE_AUTHOR[change.by],
-    through:      APPLIED_THROUGH[change.through],
-    editKinds:    change.editKinds.map((editKind) => DRAFT_EDIT_KIND[editKind]),
-    rows:         change.rows.map(draftChangeRowOf),
-    at:           change.at,
-  };
-}
-
 function artifactAgentOf(documentAgent: PipelineDocumentAgentDocument): Gaia.BoardArtifactAgent {
   const { proposedEdit } = documentAgent;
   return {
@@ -698,7 +680,6 @@ function draftOf(draft: PipelineDraftDocument): BoardPipelineDraft {
     changeCount:       draft.changeCount,
     differs:           draft.differs,
     definition:        definitionOf(draft.definition),
-    changes:           draft.changes.map(draftChangeOf),
     artifactChanges:   draft.boardDocumentChanges.map((change) => ({ artifact: artifactOf(change.document), change: ARTIFACT_CHANGE_KIND[change.change] })),
     leftDialogs:       draft.leftDialogs.map(leftDialogOf),
     updateRequest:     draft.updateRequest === null ? null : updateRequestOf(draft.updateRequest),

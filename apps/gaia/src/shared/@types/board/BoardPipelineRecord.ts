@@ -360,18 +360,6 @@ export interface BoardPipelineDraftRefusalPlace {
 
 export type BoardDraftChangeAuthor = 'user' | 'pipeline-agent';
 
-/** A row a change names: a row of the definition, or the board artifact a write, a copy or a return changed. */
-export type BoardDraftChangeRow = BoardRowReference | { readonly kind: 'artifact'; readonly artifact: BoardArtifactReference };
-
-/** One saved dialog or one direct action. */
-export interface BoardPipelineDraftChange {
-  readonly changeNumber: number;
-  readonly by:           BoardDraftChangeAuthor;
-  readonly through:      BoardAppliedThrough;
-  readonly editKinds:    readonly BoardPipelineDraftEditKind[];
-  readonly rows:         readonly BoardDraftChangeRow[];
-  readonly at:           string;
-}
 
 export type BoardPipelineDraftPurpose = 'edit' | 'setup';
 
@@ -439,7 +427,6 @@ export interface BoardPipelineDraftSummary {
 /** The one draft: of edit mode, or of a setup, which only an Apply applies. */
 export interface BoardPipelineDraft extends BoardPipelineDraftSummary {
   readonly definition:      BoardPipelineRecordDefinition;
-  readonly changes:         readonly BoardPipelineDraftChange[];
   /** The board artifacts "Update pipeline" commits with the version. */
   readonly artifactChanges: readonly BoardArtifactChange[];
   readonly leftDialogs:     readonly BoardLeftDialog[];

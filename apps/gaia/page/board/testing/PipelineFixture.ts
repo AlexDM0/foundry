@@ -21,7 +21,6 @@ import type {
   BoardDeliversEntryDocument,
   BoardGateDefinitionDocument,
   BoardGatesStatisticsDocument,
-  BoardPipelineDraftChangeDocument,
   BoardPipelineDraftReadingDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineRecordDocument,
@@ -156,7 +155,6 @@ export const PIPELINE_CHOICES_FIXTURE: BoardPipelineChoicesDocument = {
 };
 
 /** The pipeline agent's default pair as the forge serves it. */
-export const PIPELINE_AGENT_DEFAULTS_FIXTURE: BoardAgentPairDocument = { model: 'opus', effort: 'high' };
 
 const WORKER_SETTINGS: BoardAgentPairDocument = { model: 'opus', effort: 'medium' };
 
@@ -283,14 +281,12 @@ const RULES_BEFORE_ANY_RUN = {
 /** The pipeline facts of a board with no pipeline, no stored billing and no setup, unless the changes say otherwise. */
 function pipelineFactsOf(changes: Partial<BoardPipelineFactsDocument>): BoardPipelineFactsDocument {
   return {
-    record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN },
-    storedBilling:  null,
-    setup:          null,
-    profileRuns:    [],
-    gateCacheMarks: [],
-    stepRunTimes:   [],
-    choices:        PIPELINE_CHOICES_FIXTURE,
-    agentDefaults:  PIPELINE_AGENT_DEFAULTS_FIXTURE,
+    record:        { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN },
+    storedBilling: null,
+    setup:         null,
+    profileRuns:   [],
+    stepRunTimes:  [],
+    choices:       PIPELINE_CHOICES_FIXTURE,
     ...changes,
   };
 }
@@ -518,22 +514,14 @@ export function fakePipelineRecordClient(
   };
 }
 
-/** One change of a fixture's draft: a direct action of User's through Gaia, a minute apart. */
-function draftChange(changeNumber: number): BoardPipelineDraftChangeDocument {
-  return {
-    changeNumber, by: 'user', through: 'api', editKinds: ['set-step-switch'], rows: [], at: `2026-11-12T09:${String(changeNumber).padStart(2, '0')}:00+00:00`,
-  };
-}
-
 /** The draft a board's standing names, read whole with `definition`; a board with no draft reads none. */
 export function pipelineDraftReadingOf(board: BoardDocument, definition: BoardPipelineRecordDefinitionDocument = exampleRecordDefinition()): BoardPipelineDraftReadingDocument {
   const standing = board.pipeline.record.draft;
   if (standing.readingVerdict !== 'readable') return standing;
-  const changes = Array.from({ length: standing.draft.changeCount }, (_change, changeIndex) => draftChange(changeIndex + 1));
   return {
     readingVerdict: 'readable',
     draft:          {
-      ...standing.draft, definition, changes, artifactChanges: [], leftDialogs: [], updateRequest: null, artifactAgent: null
+      ...standing.draft, definition, artifactChanges: [], leftDialogs: [], updateRequest: null, artifactAgent: null
     }
   };
 }

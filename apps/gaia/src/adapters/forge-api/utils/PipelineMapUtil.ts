@@ -4,7 +4,6 @@
  * model and effort of the vocabulary this Gaia shares with the forge it supports.
  */
 import type {
-  AgentPairDocument,
   BoardPipelineSetupDocument,
   PipelineCheckDocument,
   PipelineBillingDocument,
@@ -18,7 +17,6 @@ import { AGENT_EFFORTS, AGENT_MODELS } from 'forge-contracts/BoardVocabulary';
 import type { ForgeBoardDocument }     from 'forge-contracts/ForgeBoardDocument';
 
 import type {
-  BoardAgentPair,
   BoardBilling,
   BoardPipelineCheck,
   BoardPipelineFacts,
@@ -35,10 +33,6 @@ import { PipelineRecordMapUtil } from './PipelineRecordMapUtil.ts';
 import { VocabularyMapUtil }     from './VocabularyMapUtil.ts';
 
 const VOCABULARIES = VocabularyMapUtil.vocabularies;
-
-function agentPairOf(pair: AgentPairDocument): BoardAgentPair {
-  return { model: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.agentModel, pair.model), effort: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.agentEffort, pair.effort) };
-}
 
 function billingOf(billing: PipelineBillingDocument): BoardBilling {
   if (billing.mode === 'subscription') return { mode: 'subscription' };
@@ -191,11 +185,6 @@ function pipelineFactsOf(document: ForgeBoardDocument): BoardPipelineFacts {
       elapsedMilliseconds: run.elapsedMilliseconds,
       cacheReport:         VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.cacheReport, run.cacheReport),
     })),
-    gateCacheMarks: document.gateCacheMarks.map((mark) => ({
-      gateName:    mark.gateName,
-      phase:       VocabularyMapUtil.gaiaValueOf(VOCABULARIES.gatePhase, mark.phase),
-      cacheReport: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.cacheReport, mark.cacheReport),
-    })),
     stepRunTimes: document.stepRunTimes.map((runTime) => ({
       stepKind:        VocabularyMapUtil.gaiaValueOf(VOCABULARIES.stepKind, runTime.stepKind),
       stepName:        runTime.stepName,
@@ -208,7 +197,6 @@ function pipelineFactsOf(document: ForgeBoardDocument): BoardPipelineFacts {
       models:  VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.agentModel, AGENT_MODELS),
       efforts: VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.agentEffort, AGENT_EFFORTS),
     },
-    agentDefaults: agentPairOf(document.pipelineAgentDefaults),
   };
 }
 

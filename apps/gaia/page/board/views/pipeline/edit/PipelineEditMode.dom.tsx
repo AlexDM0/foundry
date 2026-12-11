@@ -59,13 +59,10 @@ function draftAfterOneChange(definition: BoardPipelineRecordDefinitionDocument):
     changeCount:       1,
     differs:           true,
     definition,
-    changes:           [{
-      changeNumber: 1, by: 'user', through: 'api', editKinds: ['set-step-switch'], rows: [], at: '2026-11-12T09:31:00+00:00',
-    }],
-    artifactChanges: [],
-    leftDialogs:     [],
-    updateRequest:   null,
-    artifactAgent:   null,
+    artifactChanges:   [],
+    leftDialogs:       [],
+    updateRequest:     null,
+    artifactAgent:     null,
   };
 }
 
@@ -80,7 +77,7 @@ function withDraftStanding(board: BoardDocument, standing: BoardPipelineDraftSta
 }
 
 function standingOf(draft: BoardPipelineDraftDocument): BoardPipelineDraftStandingDocument {
-  const { definition, changes, ...summary } = draft;
+  const { definition, ...summary } = draft;
   return { readingVerdict: 'readable', draft: summary };
 }
 

@@ -16,7 +16,6 @@ function draftAt(revision: number, changeCount: number): BoardPipelineDraftDocum
     changeCount,
     differs:           changeCount > 0,
     definition:        exampleRecordDefinition(),
-    changes:           [],
     artifactChanges:   [],
     leftDialogs:       [],
     updateRequest:     null,
@@ -26,7 +25,7 @@ function draftAt(revision: number, changeCount: number): BoardPipelineDraftDocum
 
 function standingAt(revision: number, changeCount: number): BoardPipelineDraftStandingDocument {
   const {
-    definition, changes, artifactChanges, leftDialogs, updateRequest, artifactAgent, ...summary
+    definition, artifactChanges, leftDialogs, updateRequest, artifactAgent, ...summary
   } = draftAt(revision, changeCount);
   return { readingVerdict: 'readable', draft: summary };
 }
