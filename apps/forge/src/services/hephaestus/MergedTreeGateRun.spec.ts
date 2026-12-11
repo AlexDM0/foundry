@@ -1,6 +1,7 @@
 /**
- * Hephaestus's gate run of a merged tree or a stale green: the pipeline runs once from the project folder, no stored pipeline runs nothing
- * and stamps nothing, and a prepare step past the run's own stop reads as could not run.
+ * Hephaestus's gate run of a merged tree or a stale green: the pipeline runs once from the project folder, each gate handed with its id so its
+ * step run names that gate whatever its run name, no stored pipeline runs nothing and stamps nothing, and a prepare step past the run's own
+ * stop reads as could not run.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -10,6 +11,7 @@ import { AppliedPipelineUtil }          from '../../domain/tracker-model/utils/A
 import { LINE_TIME_BOUND_MILLISECONDS } from '../../shared/constants/HephaestusLimits.ts';
 import {
   appliedPipelineOf,
+  definitionWithGates,
   definitionWithGatesInEveryPhase,
   exampleGateOf,
   examplePrepareStepOf
@@ -40,6 +42,7 @@ interface RecordedRun {
   projectPrefix: string | undefined;
   prepare:       string[];
   gates:         string[];
+  gateIds:       string[];
 }
 
 /** Records each single run it is handed, and fails the gate `redGate` names. */
@@ -50,10 +53,14 @@ function recordingRunner(redGate: string | null = null): { runs: RecordedRun[]; 
     runOnePipeline: (pipelineRequest) => {
       const gateNames = pipelineRequest.gates.map((gate) => gate.name);
       runs.push({
-        childFolder: pipelineRequest.childFolder, projectPrefix: pipelineRequest.projectPrefix, prepare: pipelineRequest.prepare.map((step) => step.name), gates: gateNames
+        childFolder:   pipelineRequest.childFolder,
+        projectPrefix: pipelineRequest.projectPrefix,
+        prepare:       pipelineRequest.prepare.map((step) => step.name),
+        gates:         gateNames,
+        gateIds:       pipelineRequest.gates.map((gate) => gate.gateId),
       });
-      const stepRuns = gateNames.map((stepName): PipelineStepRun => ({
-        stepKind: 'gate', stepName, runMilliseconds: LINE_RUN_MILLISECONDS, ending: stepName === redGate ? 'failed' : 'passed'
+      const stepRuns = pipelineRequest.gates.map((gate): PipelineStepRun => ({
+        stepKind: 'gate', stepName: gate.name, gateId: gate.gateId, runMilliseconds: LINE_RUN_MILLISECONDS, ending: gate.name === redGate ? 'failed' : 'passed'
       }));
       if (redGate !== null && gateNames.includes(redGate)) return Promise.resolve({
         outcome: 'failed', gate: redGate, output: 'expected 2, received 3', gatesRun: gateNames, cacheReports: [], stepRuns
@@ -78,7 +85,7 @@ describe('a merged tree\'s gate run', () => {
     const gate = await runMergedTreeGates(requestOf(SINGLE_PIPELINE, runner.runOnePipeline));
 
     expect(runner.runs).toEqual([{
-      childFolder: RUN_FOLDER, projectPrefix: PROJECT_PREFIX, prepare: ['install'], gates: ['verify']
+      childFolder: RUN_FOLDER, projectPrefix: PROJECT_PREFIX, prepare: ['install'], gates: ['verify'], gateIds: ['gate-1']
     }]);
     expect(gate).toEqual({
       outcome:  'passed',
@@ -88,10 +95,25 @@ describe('a merged tree\'s gate run', () => {
       stepRuns: {
         phase: 'merge',
         steps: [{
-          stepKind: 'gate', stepName: 'verify', runMilliseconds: LINE_RUN_MILLISECONDS, ending: 'passed'
+          stepKind: 'gate', stepName: 'verify', gateId: 'gate-1', runMilliseconds: LINE_RUN_MILLISECONDS, ending: 'passed'
         }],
       },
     });
+  });
+
+  test('hands each gate with its definition\'s id, whatever its run name and place, so the outcome\'s step runs name the gates the run ran', async () => {
+    const runner = recordingRunner();
+    const reorderedPipeline = definitionWithGates([
+      exampleGateOf('gate-1', 'verify', 'bun run verify'),
+      exampleGateOf('gate-2', 'lint', 'bun run lint'),
+    ], { merge: ['gate-2', 'gate-1'] });
+
+    const gate = await runMergedTreeGates(requestOf(reorderedPipeline, runner.runOnePipeline));
+
+    expect(runner.runs.map((run) => run.gateIds)).toEqual([['gate-2', 'gate-1']]);
+    expect(gate.stepRuns?.steps.map(({ stepName, gateId }) => ({ stepName, gateId }))).toEqual([
+      { stepName: 'lint', gateId: 'gate-2' }, { stepName: 'verify', gateId: 'gate-1' },
+    ]);
   });
 
   test('runs no step and stamps nothing when no pipeline is stored', async () => {
@@ -100,7 +122,7 @@ describe('a merged tree\'s gate run', () => {
     const gate = await runMergedTreeGates(requestOf(null, runner.runOnePipeline));
 
     expect(runner.runs).toEqual([{
-      childFolder: RUN_FOLDER, projectPrefix: PROJECT_PREFIX, prepare: [], gates: []
+      childFolder: RUN_FOLDER, projectPrefix: PROJECT_PREFIX, prepare: [], gates: [], gateIds: []
     }]);
     expect(gate.stamp).toBeNull();
     expect(gate).not.toHaveProperty('stepRuns');

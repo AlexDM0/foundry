@@ -149,7 +149,7 @@ describe('a stale green\'s re-gate', () => {
     harness.settings.gateStepRuns = {
       phase: 'review',
       steps: [{
-        stepKind: 'gate', stepName: 'tests', runMilliseconds: 4200, ending: 'failed'
+        stepKind: 'gate', stepName: 'tests', gateId: 'gate-1', runMilliseconds: 4200, ending: 'failed'
       }]
     };
 
@@ -157,7 +157,7 @@ describe('a stale green\'s re-gate', () => {
 
     expect(kindsLogged(harness, 'pipeline-step-ran')).toMatchObject([{
       fields: {
-        stepKind: 'gate', stepName: 'tests', phase: 'review', runMilliseconds: 4200, ending: 'failed'
+        stepKind: 'gate', stepName: 'tests', gateId: 'gate-1', phase: 'review', runMilliseconds: 4200, ending: 'failed'
       }
     }]);
 

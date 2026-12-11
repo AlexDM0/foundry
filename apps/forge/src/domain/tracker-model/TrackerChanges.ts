@@ -440,7 +440,7 @@ export class TrackerChanges {
   }
 
   /**
-   * The gate each run name names, read from the newest version that gave the name: a run carries its gate's name only, and a ticket filed
+   * The gate each run name names, read from the newest version that gave the name, for a step run that carries no gate id: a ticket filed
    * under an older version runs that version's gates.
    */
   private gateIdOfRunNameOfEveryVersion(): ReadonlyMap<string, GateId> {

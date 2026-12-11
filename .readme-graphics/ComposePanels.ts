@@ -1,10 +1,14 @@
 // Writes the root README's store panels as HTML pages, with list.txt for shoot.sh: headline, subhead and a framed window per panel.
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join }                    from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join }                       from 'node:path';
 
 const [repositoryRoot = '', outputFolder = ''] = process.argv.slice(2);
 const gaiaShotsFolder = join(repositoryRoot, '.readme-graphics', 'build', 'gaia-shots');
-const flintFramesFolder = join(repositoryRoot, '.claude', '.evidence', 'flint-frames', 'root-readme');
+// Evidence lives in the main checkout, also when the panels are rendered from a linked worktree.
+const gitCommonFolderAnswer = Bun.spawnSync(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repositoryRoot });
+if (gitCommonFolderAnswer.exitCode !== 0) throw new Error(`git found no main checkout from ${repositoryRoot}: ${gitCommonFolderAnswer.stderr.toString().trim()}`);
+const mainCheckoutRoot = dirname(gitCommonFolderAnswer.stdout.toString().trim());
+const flintFramesFolder = join(mainCheckoutRoot, '.claude', '.evidence', 'flint-frames', 'root-readme');
 
 const PANEL_WIDTH = 1280;
 const PANEL_HEIGHT = 800;
@@ -166,15 +170,21 @@ function windowPanelPage(panel: WindowPanel): string {
   return panelShell(panel.theme, panel.eyebrow, panel.headline, panel.subhead, windowStyles(), windows);
 }
 
+function flintStillPath(intent: string): string {
+  return join(flintFramesFolder, `${intent}-right-still.png`);
+}
+
 function flintPanelPage(): string {
   const tileStyles = `.tiles{position:absolute;left:70px;right:70px;top:262px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
 .tile{background:#F6F6F6;border-radius:18px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 10px 30px rgba(0,0,0,.08);overflow:hidden}
 .tile img{display:block;width:100%;height:auto;margin-top:-28px;margin-bottom:-18px}
 .caption{font-size:18px;font-weight:600;color:#181818;padding:0 0 18px}`;
-  const tiles = FLINT_TILES.map((tile) => `<div class="tile"><img src="file://${join(flintFramesFolder, `${tile.intent}-right-still.png`)}"><div class="caption">${tile.caption}</div></div>`).join('\n');
+  const tiles = FLINT_TILES.map((tile) => `<div class="tile"><img src="file://${flintStillPath(tile.intent)}"><div class="caption">${tile.caption}</div></div>`).join('\n');
   return panelShell('light', 'flint', 'Meet Flint.', 'A small orange diamond that acts out what the agents do, drawn over the page by its own renderer and never in the way of a click.', tileStyles, `<div class="tiles">${tiles}</div>`);
 }
 
+const missingFlintStills = FLINT_TILES.map((tile) => flintStillPath(tile.intent)).filter((stillPath) => !existsSync(stillPath));
+if (missingFlintStills.length > 0) throw new Error(`Flint's stills are missing, capture them again (README.md, "The Flint panel"): ${missingFlintStills.join(', ')}`);
 mkdirSync(outputFolder, { recursive: true });
 const listLines: string[] = [];
 function writePanel(name: string, page: string): void {

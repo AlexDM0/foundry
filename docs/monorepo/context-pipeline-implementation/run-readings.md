@@ -4581,3 +4581,31 @@ here: the package, the question, the options, the reading built, and why.
   second Playbook run in one hold would apply other steps twice. Not built: User's own merge of the main line into a ticket's branch
   while it stands choosing behind is not in the fingerprint either, so its review starts only at the next pass that runs for another
   reason; "Review it as it is" starts it at once. Reading every such branch at each wake was left, as no decision asks for it.
+
+### M-27
+
+- **An Airlock's merged tree run names each gate by its id (M-27, `stage-9-leftovers.md` items 10 and 27,
+  `lines/L-C-unowned.md` item 1).** Built: `GateRun.PipelineRunRequest` takes the gates with their ids (`GateRunGate`), so
+  every step run `GateRun.runPipeline` makes for a gate names its `gateId`, and the merged tree gate outcome
+  (`<data>/merge-gates/<hash>/outcome.json`) is format 2: a gate's step run names a gate id, a prepare step's names none.
+  An outcome of format 1 is refused, not migrated, as before 1.0: it reads as unreadable, which is logged and is no outcome,
+  so the gate runs again or the next start removes its folder; no ticket is held for it. Not changed: the `gate` command's
+  run (`GateLineRun`) keeps its gates without ids, as a gate profile sets the id it ran itself, and
+  `TrackerChanges.recordPipelineStepsRan` keeps naming a gate step run that carries no id by its run name. Why: after this
+  change no run Hephaestus records is without an id, but the fallback is the domain's contract for a caller that has none,
+  and removing it changes `PipelineStepRun` for every caller, which the item does not ask for.
+
+### M-28
+
+- **What a "live mount" of the README panels is (M-28, item 28).** The board screens mount Gaia's real page root over the
+  panel scripts' own Example Storefront board in headless Chrome (`.readme-graphics/BoardScreenClient.tsx`); no forge runs and
+  no home is read, so no scratch forge was needed. The render had broken silently: the panel board, painted and never
+  type-checked, lacked an epic's `track` and `mergedToMainAt`, and the page threw before it painted. Built: the two fields, and
+  `apps/gaia/architecture/ReadmePanelBoard.spec.ts`, which builds Gaia's Kanban model from that board, so a drift of the board's
+  shape fails verification; Gaia's `turbo.json` reruns it when the root README or the panel scripts change.
+- **The panels show today's board menus (M-28).** Kanban and Gantt now sit under the board's Progress menu, so the Progress
+  panel shows the Gantt view and the README's alt texts and its "Each board in place" sentence say so. Every panel was
+  rendered again, because Gaia's bar and menus changed on each; `flint.png` came out byte for byte the same.
+- **Flint's stills for the README (M-28).** `ComposePanels.ts` read the stills from the checkout it ran in, so a worktree's render
+  drew empty tiles; it now finds the main checkout through git. The stills were captured again (the set of 2026-11-16 kept
+  beside them as `root-readme-2026-11-16`), since Flint changed after them; the panel did not change.

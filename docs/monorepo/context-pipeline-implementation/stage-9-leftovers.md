@@ -77,8 +77,8 @@ and are not built here.
    L-A (`lines/L-B-to-L-A.md`), and the held write returns its record in the command's result. **Done.**
 10. **A job's gate step run names its gate's id** (`lines/9-A-unowned.md` item 3): a change of the gate run manifest's and
     the step verdict's formats. Owner: a follow-up of the gate run's formats. **Partly done by L-C:** a job's manifest and
-    step verdict are format 2 and name each gate's id. Open: an Airlock's merged tree run still names its gates by run name,
-    a format change of the merged tree gate outcome no package owned (item 27).
+    step verdict are format 2 and name each gate's id. **Done by M-27** with item 27: an Airlock's merged tree run names its
+    gates by their ids too.
 
 ### Contract and versions
 
@@ -158,10 +158,15 @@ and are not built here.
     Held by `DrivePass.codeApproval.spec.ts`, with a third ticket and the merge order, on unforced wakes (`run-readings.md`, M-26).
 27. **An Airlock's merged tree run names its gates by their run names** (`lines/L-C-unowned.md` item 1): a merge of a
     ticket filed under an earlier version can be counted for another gate. Setting the id needs the merged tree gate
-    outcome's format to change. Owner: a follow-up of the gate run's formats. **Open.**
+    outcome's format to change. Owner: a follow-up of the gate run's formats. **Done by M-27:** the run hands each gate with its
+    id (`AppliedPipelineUtil.identifiedGatesOfPhase` into `GateRun.PipelineRunRequest`), and the merged tree gate outcome is
+    format 2, whose gate step runs name their `gateId` and whose prepare step runs name none; an outcome of format 1 is
+    unreadable, so its run starts again (`run-readings.md`, "Leftovers", M-27).
 28. **The root README's Kanban panel** (`docs/images/forge-kanban.png`) still paints a Drafts group from an older page
     (L-H, `run-readings.md`, "Leftovers"). It draws no retired status. Owner: the next render of the README's panels, which
-    needs a live mount. **Open.**
+    needs a live mount. **Done by M-28:** every panel rendered again through `.readme-graphics/` (the board screens mount
+    Gaia's page live over fixtures in headless Chrome, no forge); Ready holds no Drafts group, and the README's alt texts say
+    what the panels now show. `apps/gaia/architecture/ReadmePanelBoard.spec.ts` holds it.
 
 ### Argued deviations, no work
 
