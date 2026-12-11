@@ -1153,8 +1153,9 @@ row with a `pipelineHash` and no `greenPhase` has no current green, so Hephaestu
 (`checks-definition-changed`) when a commit in its range changes a matching path its ticket body does not name. A merge
 of the job's target brings the target's commits into that range, so a definition file another ticket landed fails each
 live job that merges the target after it; a fresh attempt started after the merge passes. V11 judges only the gates'
-definition files: no list of instruction files is read, and a board's documents under `forge/` are kept by the landing
-rule instead.
+definition files, of the applied version's gates and of the gates of the version the job's ticket runs on, so a gate a
+later version removed stays guarded for a ticket that still runs it: no list of instruction files is read, and a
+board's documents under `forge/` are kept by the landing rule instead.
 
 - `*` and `?` stay inside one folder, and `**` crosses folders.
 - A pattern without an inner `/` matches its name at any depth; one with an inner `/` is anchored at the repository
