@@ -1,8 +1,7 @@
 /**
- * A ticket's hooks end to end on the real Talos, git playing recorded flow stages: after its build a script hook says yes, the next could
- * not run, its program missing from the machine, and waits for User, who moves the ticket past it; the ticket is delivered. A hook whose
- * line ends at once says no on the wakes Hephaestus's own watch gives, none forced, its findings what it wrote to standard error. The drive
- * pass spec of the same name plays the hooks behind recorded Talos stages, where the second runs again.
+ * A ticket's hooks end to end on the real Talos, git playing recorded flow stages: a script hook says yes, the next could not run and User
+ * moves the ticket past it to delivery; a line that ends at once says no on unforced wakes, its findings its standard error. The drive pass
+ * spec of the same name plays the hooks behind recorded Talos stages.
  */
 import { readFileSync } from 'node:fs';
 import { join }         from 'node:path';

@@ -1,8 +1,7 @@
 /**
- * A ticket's artifacts end to end, behind the Talos boundary: a builder hands its job folder over twice, a file named missing then one withdrawn,
- * and the ticket is delivered with every expected file; a run short of a file fails its pass. The Ticket step's agent proposes on `ticket.md`
- * from its own snapshot, and its edit waits for User; User's findings on `ticket.md` are the message its agent launches on, and findings on a
- * file no document step makes are refused. Only the sessions are fakes.
+ * A ticket's artifacts behind the Talos boundary: a builder's hand-overs, a file missing then withdrawn, and the delivery; a run short of a file
+ * fails its pass; the Ticket step's agent proposes from its snapshot and User applies it; User's findings on `ticket.md` launch its agent, and
+ * findings on a file no document step makes are refused. Only the sessions are fakes.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join }                     from 'node:path';

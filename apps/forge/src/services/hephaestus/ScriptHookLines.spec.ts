@@ -1,8 +1,7 @@
 /**
- * A script hook's run on recorded Talos lines: the frame carries the confined argv with the read copies' paths, the run's variables, its
- * bound, and its secrets only as names Talos copies, for a hook that reads no code; a hook that reads code runs in its snapshot with none.
- * Yes, no and could not run come from the recorded end, its output joins what it wrote to its standard error, and the run's own copies go
- * at its end.
+ * A script hook's run on recorded Talos lines: the frame's confined argv, variables, bound and secret names for a hook that reads no code, a
+ * snapshot and no secret for one that does; yes, no and could not run from the recorded end, its output joined by its standard error, and
+ * the run's own copies gone at its end.
  */
 import {
   chmodSync,

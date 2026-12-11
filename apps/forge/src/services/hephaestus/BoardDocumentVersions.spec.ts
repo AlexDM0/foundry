@@ -62,7 +62,10 @@ testWhenGitIsRecorded('the author of a commit is its name, address and the time 
     filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: OLDER_COMMIT },
   }], async () => BoardDocumentVersions.authorshipOf(projectDirectory, OLDER_COMMIT));
 
-  expect(reading).toEqual({ verdict: 'read', authorship: { authorName: 'Alex Example', authorEmail: 'alex.example@example.com', committedAt: '2026-12-05T23:28:39+01:00' } });
+  // The time is when the recording was taken, so only its form is held.
+  const committedAtForm = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/u;
+  const authorship = { authorName: 'Alex Example', authorEmail: 'alex.example@example.com', committedAt: expect.stringMatching(committedAtForm) };
+  expect(reading).toEqual({ verdict: 'read', authorship });
 });
 
 testWhenGitIsRecorded('the author of a commit the repository does not hold is unreadable, never a commit with no author', async () => {

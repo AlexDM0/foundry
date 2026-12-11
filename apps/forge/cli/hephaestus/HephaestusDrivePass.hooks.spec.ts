@@ -1,10 +1,7 @@
 /**
- * A ticket's hooks end to end, behind the Talos boundary: after its build a ticket passes a script hook that says yes, waits at a script
- * hook that could not run until User runs it again, and then lands. Every move is a command User runs; only the lines' ends and the
- * sessions are fakes. A line that ends before its launching pass settles is ended by the next wake a watch or sweep gives, which is not
- * forced, as Hephaestus's own wakes are. A hook that reads the code runs in a snapshot of the commit handed over, which goes once its run
- * ended; its no halts the ticket with its output and the file it delivered until User accepts the red, and the ticket lands. An agent hook
- * whose instructions the main line holds is applied at once, reads them there, gets no secret, and its yes lets the ticket land.
+ * A ticket's hooks behind the Talos boundary: a script hook says yes, the next could not run until User runs it again; a line that ends at once
+ * ends at an unforced wake; a hook reading the code runs in a snapshot and its no waits for User's accepted red; an agent hook whose
+ * instructions the main line holds gets no secret and lets the ticket land. Only the lines' ends and the sessions are fakes.
  */
 import { existsSync } from 'node:fs';
 import { join }       from 'node:path';

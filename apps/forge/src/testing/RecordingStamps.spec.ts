@@ -1,8 +1,7 @@
 /**
- * The stamp check with planted recordings and installed versions: an agreeing stamp passes, claude's on its major and minor alone; a stale or
- * foreign stamp, an unreadable recording and a recording of no boundary fail, naming the record command; a boundary with no recording for
- * this OS is listed as not finished; every boundary of `BOUNDARY_SPECS` names the system that stamps it, both lists exact; and every
- * boundary is finished for darwin, the platform forge is built on.
+ * The stamp check with planted recordings: an agreeing stamp passes, claude's on its major and minor; a stale, foreign or unreadable stamp and a
+ * recording of no boundary fail with the record command; a missing recording is listed unfinished; `BOUNDARY_SPECS` and the systems agree
+ * exactly; and every boundary has its darwin recording.
  */
 import { describe, expect, test } from 'bun:test';
 

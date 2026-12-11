@@ -1,8 +1,6 @@
 /**
- * A script hook's run as the pass's hold settles it: a hand-over the Board refuses ends the run on what its row holds and never stops the
- * hold, a no carries the tail of the script's output, a run whose ticket's record cannot be used waits, and the line of a run that ended
- * while it still ran is stopped before its files go. A line that ended or paused after the pass looked at it is work the pass did not do,
- * which the settled look must not let the next wake skip.
+ * A script hook's run as the hold settles it: a refused hand-over ends it on its row, a no carries the output's tail, a held ticket's run
+ * waits, and an ended run's live line stops before its files go; a line that ended or paused after the pass looked is work the pass did not do.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
