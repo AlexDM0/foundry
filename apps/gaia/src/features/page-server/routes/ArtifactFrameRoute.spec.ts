@@ -1,11 +1,12 @@
 /**
  * The artifact frame built from the real `page/artifact-frame/`, served with its script under its own sandboxed policy that Gaia's page may
- * hold it to, and that policy itself: the frame's script, scripts, styles, fonts and images over https and inline, and no connection, form,
- * frame, worker, plugin or media of its own.
+ * hold it to, and that policy itself. No policy keeps the frame from navigating itself, so the built script is run against a recording
+ * window to pin the witness of the artifact's own load that the page shows the frame by.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { artifactFrameContentSecurityPolicyFor }                                    from '../../../lib/local-http-guards/ContentSecurityPolicy.ts';
+import { PAGE_CONTRACT_VERSIONS }                                                   from '../../../shared/constants/PageContractVersions.ts';
 import { ARTIFACT_FRAME_SCRIPT_PATH, ArtifactFramePolicyUtil }                      from '../../../shared/utils/ArtifactFramePolicyUtil.ts';
 import { artifactFrameAnswerFor, isArtifactFramePath }                              from './ArtifactFrameRoute.ts';
 import { artifactFrameFolderPath, builtArtifactFrameFilesOf, type PageFilesSource } from './PageFilesRoute.ts';
@@ -32,6 +33,49 @@ function directivesOf(policy: string): ReadonlyMap<string, string> {
   }));
 }
 
+type FrameEventListener = (event: object) => void;
+
+interface RecordingFrameWindow {
+  readonly steps:               string[];
+  readonly parent:              { readonly postMessage: (message: { readonly kind: string; readonly loadToken?: string }) => void };
+  readonly document:            { readonly open: () => void; readonly write: (html: string) => void; readonly close: () => void };
+  readonly addEventListener:    (type: string, listener: FrameEventListener) => void;
+  readonly removeEventListener: (type: string, listener: FrameEventListener) => void;
+  readonly deliver:             (type: string, event: object) => void;
+}
+
+/** The frame's window as its script sees it, each call recorded; `deliver` hands an event to the listeners of its type. */
+function recordingFrameWindow(): RecordingFrameWindow {
+  const steps: string[] = [];
+  const listeners = new Map<string, FrameEventListener[]>();
+  return {
+    steps,
+    parent:   { postMessage: (message) => steps.push(['post', message.kind, message.loadToken].filter(Boolean).join(' ')) },
+    document: {
+      open:  () => steps.push('open'),
+      write: (html) => steps.push(`write ${html}`),
+      close: () => steps.push('close'),
+    },
+    addEventListener: (type, listener) => {
+      steps.push(`listen ${type}`);
+      listeners.set(type, [...listeners.get(type) ?? [], listener]);
+    },
+    removeEventListener: (type, listener) => {
+      steps.push(`unlisten ${type}`);
+      listeners.set(type, (listeners.get(type) ?? []).filter((candidate) => candidate !== listener));
+    },
+    deliver: (type, event) => {
+      for (const listener of listeners.get(type) ?? []) listener(event);
+    },
+  };
+}
+
+/** The built bundle is a classic script that reads only `window`, so it runs with the recording window as that global. */
+function runClassicScript(script: string, frameWindow: RecordingFrameWindow): void {
+  const classicScript = new Function('window', script) as (window: RecordingFrameWindow) => void;
+  classicScript(frameWindow);
+}
+
 describe('the real artifact frame', () => {
   test('is served at /artifact-frame/ under the frame\'s own policy, as HTML that loads its one classic script', async () => {
     const frame = await artifactFrameAnswerFor(frameFiles(), '/artifact-frame/', GAIA_ORIGIN);
@@ -54,6 +98,31 @@ describe('the real artifact frame', () => {
       artifactFrameContentSecurityPolicyFor(GAIA_ORIGIN),
     ]);
     expect(await script.text()).not.toMatch(LATER_MODULE_LOAD);
+  });
+
+  test('runs as a script that says it is ready, writes the artifact it is sent, and witnesses only the artifact\'s trusted load', async () => {
+    const script = await (await artifactFrameAnswerFor(frameFiles(), ARTIFACT_FRAME_SCRIPT_PATH, GAIA_ORIGIN)).text();
+    const frameWindow = recordingFrameWindow();
+    runClassicScript(script, frameWindow);
+    const head = { protocol: 'gaia-artifact-frame', protocolVersion: PAGE_CONTRACT_VERSIONS.gaiaArtifactFrame };
+    frameWindow.deliver('message', {
+      source: frameWindow.parent,
+      data:   {
+        ...head, kind: 'show', html: '<p>Example artifact</p>', loadToken: 'example-load-token'
+      }
+    });
+    frameWindow.deliver('load', { isTrusted: false });
+    frameWindow.deliver('load', { isTrusted: true });
+    expect(frameWindow.steps).toEqual([
+      'listen message',
+      'post ready',
+      'unlisten message',
+      'open',
+      'listen load',
+      'write <p>Example artifact</p>',
+      'close',
+      'post loaded example-load-token',
+    ]);
   });
 
   test('answers a file the build did not make as not found, under no policy of its own', async () => {

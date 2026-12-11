@@ -17,14 +17,19 @@ import {
   test
 } from 'bun:test';
 
-import { PAGE_CONTRACT_VERSIONS }                                           from '../../../../src/shared/constants/PageContractVersions.ts';
-import { ArtifactFramePolicyUtil }                                          from '../../../../src/shared/utils/ArtifactFramePolicyUtil.ts';
-import { ARTIFACT_FRAME_PROTOCOL }                                          from '../../../shared/@types/ArtifactFrameMessages.ts';
-import { BoardRouter, type ArtifactFileRoute }                              from '../../../shared/BoardRouter.ts';
-import { BoardClockContext }                                                from '../../shared/BoardClock.ts';
-import { boardRouteSurroundings }                                           from '../../testing/BoardRouteSurroundings.tsx';
-import { clickSettled }                                                     from '../../testing/FakeControls.ts';
-import { pipelineBoardStateOf, pipelineViewServicesOf, recordReadsSettled } from '../../testing/PipelineFixture.ts';
+import { PAGE_CONTRACT_VERSIONS }              from '../../../../src/shared/constants/PageContractVersions.ts';
+import { ArtifactFramePolicyUtil }             from '../../../../src/shared/utils/ArtifactFramePolicyUtil.ts';
+import { ARTIFACT_FRAME_PROTOCOL }             from '../../../shared/@types/ArtifactFrameMessages.ts';
+import { BoardRouter, type ArtifactFileRoute } from '../../../shared/BoardRouter.ts';
+import { BoardClockContext, type BoardClock }  from '../../shared/BoardClock.ts';
+import { boardRouteSurroundings }              from '../../testing/BoardRouteSurroundings.tsx';
+import { clickSettled }                        from '../../testing/FakeControls.ts';
+import {
+  movingClockOf,
+  pipelineBoardStateOf,
+  pipelineViewServicesOf,
+  recordReadsSettled
+} from '../../testing/PipelineFixture.ts';
 import {
   ARTIFACTS_TICKET_ID,
   fakeTicketArtifactsClient,
@@ -33,21 +38,58 @@ import {
   withArtifactsTicket,
   type TicketArtifactsFixtureName
 } from '../../testing/TicketArtifactsFixture.ts';
-import { ARTIFACT_FRAME_SANDBOX, ArtifactFrameAddressContext, LEFT_FRAME_NOTE } from './ArtifactFrame.tsx';
-import { TicketArtifactsReaderContext }                                         from './TicketArtifactsReads.ts';
-import { TicketArtifactsView }                                                  from './TicketArtifactsView.tsx';
+import {
+  ARTIFACT_FRAME_SANDBOX,
+  ARTIFACT_LOAD_WITNESS_GRACE_MILLISECONDS,
+  ArtifactFrameAddressContext,
+  LEFT_FRAME_NOTE
+} from './ArtifactFrame.tsx';
+import { TicketArtifactsReaderContext } from './TicketArtifactsReads.ts';
+import { TicketArtifactsView }          from './TicketArtifactsView.tsx';
 
 afterEach(() => {
   cleanup();
 });
 
-async function renderArtifacts(name: TicketArtifactsFixtureName, file: ArtifactFileRoute | null = null) {
+const FRAME_HEAD = { protocol: ARTIFACT_FRAME_PROTOCOL, protocolVersion: PAGE_CONTRACT_VERSIONS.gaiaArtifactFrame } as const;
+
+async function answerFromFrame(frame: HTMLIFrameElement, data: unknown): Promise<void> {
+  await act(async () => {
+    window.dispatchEvent(new MessageEvent('message', { data, source: frame.contentWindow }));
+    await Promise.resolve();
+  });
+}
+
+async function loadFrame(frame: HTMLIFrameElement): Promise<void> {
+  await act(async () => {
+    frame.dispatchEvent(new Event('load'));
+    await Promise.resolve();
+  });
+}
+
+/** The frame says it is ready, also once from another window, and the page's messages to it are kept; its own page has loaded already. */
+async function readyFrame(frame: HTMLIFrameElement): Promise<unknown[]> {
+  const frameWindow = frame.contentWindow;
+  if (frameWindow === null) throw new Error('the frame has no window');
+  const received: unknown[] = [];
+  frameWindow.postMessage = ((message: unknown) => received.push(message)) as typeof frameWindow.postMessage;
+  const ready = { ...FRAME_HEAD, kind: 'ready' };
+  await act(async () => {
+    window.dispatchEvent(new MessageEvent('message', { data: ready, source: window }));
+    await Promise.resolve();
+  });
+  await answerFromFrame(frame, ready);
+  await answerFromFrame(frame, ready);
+  return received;
+}
+
+async function renderArtifacts(name: TicketArtifactsFixtureName, file: ArtifactFileRoute | null = null, clock: BoardClock = pipelineViewServicesOf().clock) {
   const client = fakeTicketArtifactsClient(name);
   const surroundings = boardRouteSurroundings();
   const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'));
   const route = BoardRouter.artifactsRouteOf(ARTIFACTS_TICKET_ID, file);
   render(surroundings.wrap(
-    <BoardClockContext value={pipelineViewServicesOf().clock}>
+    <BoardClockContext value={clock}>
       <TicketArtifactsReaderContext value={() => client}>
         <ArtifactFrameAddressContext value={null}>
           <TicketArtifactsView board={board} route={route} connection="live" boardStore={null as never} services={null as never} />
@@ -136,36 +178,51 @@ describe('an opened file', () => {
     expect(frame.getAttribute('srcdoc')).toContain('<h1>Spec</h1>');
   });
 
-  test('an HTML file runs in the artifact frame, which gets it once its own window says it is ready', async () => {
+  test('an HTML file runs in the artifact frame, which gets it with a token once its own window says it is ready, hidden until it loads', async () => {
     await renderArtifacts('building', { fileName: 'illustration-retry-flow.html', version: null });
     const frame = screen.getByTitle('illustration-retry-flow.html') as HTMLIFrameElement;
     expect([frame.getAttribute('sandbox'), frame.getAttribute('csp')]).toEqual([ARTIFACT_FRAME_SANDBOX, ArtifactFramePolicyUtil.embeddedPolicyFor(window.location.origin)]);
-    const frameWindow = frame.contentWindow;
-    if (frameWindow === null) throw new Error('the frame has no window');
-    const received: unknown[] = [];
-    frameWindow.postMessage = ((message: unknown) => received.push(message)) as typeof frameWindow.postMessage;
-    const ready = { protocol: ARTIFACT_FRAME_PROTOCOL, protocolVersion: PAGE_CONTRACT_VERSIONS.gaiaArtifactFrame, kind: 'ready' };
-    await act(async () => {
-      window.dispatchEvent(new MessageEvent('message', { data: ready, source: window }));
-      window.dispatchEvent(new MessageEvent('message', { data: ready, source: frameWindow }));
-      window.dispatchEvent(new MessageEvent('message', { data: ready, source: frameWindow }));
-      await Promise.resolve();
-    });
-    expect(received).toEqual([{ ...ready, kind: 'show', html: HTML_ARTIFACT_TEXT }]);
+    const received = await readyFrame(frame);
+    expect(received).toEqual([{
+      ...FRAME_HEAD, kind: 'show', html: HTML_ARTIFACT_TEXT, loadToken: expect.any(String)
+    }]);
+    expect([frame.style.visibility, frame.getAttribute('aria-busy')]).toEqual(['hidden', 'true']);
   });
 
-  test('a frame that loads past its own page and the artifact navigated away, so the page takes it down and says so', async () => {
+  test('the frame is shown once the artifact\'s own load answers with its token, and not for a guessed one', async () => {
     await renderArtifacts('building', { fileName: 'illustration-retry-flow.html', version: null });
-    const frame = screen.getByTitle('illustration-retry-flow.html');
+    const frame = screen.getByTitle('illustration-retry-flow.html') as HTMLIFrameElement;
+    const [request] = await readyFrame(frame) as [{ readonly loadToken: string }];
+    await answerFromFrame(frame, { ...FRAME_HEAD, kind: 'loaded', loadToken: 'guessed' });
+    expect(frame.style.visibility).toBe('hidden');
+    await loadFrame(frame);
+    await answerFromFrame(frame, { ...FRAME_HEAD, kind: 'loaded', loadToken: request.loadToken });
+    expect([frame.style.visibility, frame.getAttribute('aria-busy')]).toEqual(['', 'false']);
+  });
+
+  test('a frame that loads past the artifact\'s own load navigated away, so the page takes it down and says so', async () => {
+    await renderArtifacts('building', { fileName: 'illustration-retry-flow.html', version: null });
+    const frame = screen.getByTitle('illustration-retry-flow.html') as HTMLIFrameElement;
+    const [request] = await readyFrame(frame) as [{ readonly loadToken: string }];
+    await loadFrame(frame);
+    await answerFromFrame(frame, { ...FRAME_HEAD, kind: 'loaded', loadToken: request.loadToken });
+    expect(screen.getByTitle('illustration-retry-flow.html')).toBe(frame);
+    await loadFrame(frame);
+    expect([screen.queryByTitle('illustration-retry-flow.html'), screen.getByText(LEFT_FRAME_NOTE).getAttribute('role')]).toEqual([null, 'status']);
+  });
+
+  test('a second load no witness follows within the grace time is a navigation made while the artifact was written, and is taken down', async () => {
+    const movingClock = movingClockOf();
+    await renderArtifacts('building', { fileName: 'illustration-retry-flow.html', version: null }, movingClock.clock);
+    const frame = screen.getByTitle('illustration-retry-flow.html') as HTMLIFrameElement;
+    await readyFrame(frame);
+    await loadFrame(frame);
     await act(async () => {
-      // The empty frame of a document with no server has loaded its own page already; this is the artifact's load.
-      frame.dispatchEvent(new Event('load'));
-      await Promise.resolve();
+      await movingClock.moveBy(ARTIFACT_LOAD_WITNESS_GRACE_MILLISECONDS - 1);
     });
     expect(screen.getByTitle('illustration-retry-flow.html')).toBe(frame);
     await act(async () => {
-      frame.dispatchEvent(new Event('load'));
-      await Promise.resolve();
+      await movingClock.moveBy(1);
     });
     expect([screen.queryByTitle('illustration-retry-flow.html'), screen.getByText(LEFT_FRAME_NOTE).getAttribute('role')]).toEqual([null, 'status']);
   });
