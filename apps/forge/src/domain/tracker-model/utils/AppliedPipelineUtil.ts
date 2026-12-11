@@ -64,7 +64,7 @@ function identifiedGatesOfPhase(applied: Readonly<AppliedPipeline>, phase: GateP
   });
 }
 
-/** As `identifiedGatesOfPhase`, without the ids, as the `gate` verbs and Customs read a gate. */
+/** As `identifiedGatesOfPhase`, without the ids, as an Airlock's merged tree run and a ticket's forecast read a gate. */
 function gatesOfPhase(applied: Readonly<AppliedPipeline>, phase: GatePhase): PipelineGate[] {
   return identifiedGatesOfPhase(applied, phase).map(({ gateId: _gateId, ...runGate }) => runGate);
 }
