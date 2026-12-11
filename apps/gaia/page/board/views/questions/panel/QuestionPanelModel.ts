@@ -16,6 +16,7 @@ import { DependencyGraphUtil }                           from '../../../utils/De
 import { HeldCountUtil }                                 from '../../../utils/HeldCountUtil.ts';
 import { JobLiveFactsUtil }                              from '../../../utils/JobLiveFactsUtil.ts';
 import { TimeUtil, type TimestampSlices }                from '../../../utils/TimeUtil.ts';
+import { WaiverLabelUtil }                               from '../../../utils/WaiverLabelUtil.ts';
 import type { OpenDecision }                             from '../QuestionsModel.ts';
 
 /** An open decision of the question queue, in the answering order the forge serves, escalated where it says. */
@@ -213,7 +214,7 @@ function sectionTextOf(ticket: QuestionPanelTicket, heading: string): string | n
 
 /** An item is waived where the ticket's text marks it so or where User granted its waiver. */
 function acceptanceItemsOf(ticket: QuestionPanelTicket): BoardAcceptanceItemDocument[] {
-  const grantedLabels = new Set(ticket.waivers.map((waiver) => `A${String(waiver.acceptanceItem)}`));
+  const grantedLabels = WaiverLabelUtil.grantedLabelsOf(ticket.waivers);
   return ticket.acceptanceItems.map((item) => ({ ...item, waived: item.waived || grantedLabels.has(item.label) }));
 }
 

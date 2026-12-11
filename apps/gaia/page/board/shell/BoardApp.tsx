@@ -41,6 +41,7 @@ import { DetailRoute }                                                          
 import { DetailRoutingContext, detailRoutingOf, type DetailRouting }                     from '../shared/routing/DetailRouting.ts';
 import { QuestionPanelOpenerContext }                                                    from '../shared/routing/QuestionPanelOpener.ts';
 import { TimeUtil }                                                                      from '../utils/TimeUtil.ts';
+import { TicketPipelineReaderContext }                                                   from '../views/detail-panel/TicketPipelineRead.ts';
 import { KanbanTabSurroundingsContext }                                                  from '../views/kanban/KanbanTabSurroundings.ts';
 import { PipelineViewModel }                                                             from '../views/pipeline/PipelineViewModel.ts';
 import { QuestionsModelUtil }                                                            from '../views/questions/QuestionsModel.ts';
@@ -267,69 +268,71 @@ export function BoardApp({
           <ProgramFileChooserContext value={services.chooseProgramFile ?? null}>
             <QuestionPanelOpenerContext value={questionPanel.open}>
               <BoardClockContext value={boardClock}>
-                <BoardFlint
-                  boardStore={boardStore}
-                  boardReading={flintBoardReading}
-                  {...(services.flintFrameSource === undefined ? {} : { frameSource: services.flintFrameSource })}
-                  {...(services.onFlintHandle === undefined ? {} : { onHandle: services.onFlintHandle })}
-                >
-                  <div className="board-shell">
-                    <BoardSetupHeadContext value={setupHead}>{children}</BoardSetupHeadContext>
-                    <ConnectionBanners
-                      streamIsDown={streamIsDown}
-                      boardShownAsOf={boardShownAsOf}
-                      installHeldRefusal={installIsHeld ? installRefusal : undefined}
-                      warnings={headerModel.warnings}
-                      notices={headerModel.notices}
-                    />
-                    {incidentNotice === null ? null : <IncidentNotice model={incidentNotice} onMarkSeen={markIncidentDefaultsSeen} />}
-                    {agentNotice === null ? null : <AgentNotice notice={agentNotice} />}
-                    <Header
-                      project={board?.project ?? project}
-                      model={headerModel}
-                      selectedTab={shownRoute.tab}
-                      shownTabs={shownTabs}
-                      progressViewToOpen={progressViewToOpen}
-                      activityIsLive={connection === 'live'}
-                      sidePanelIsOpen={shownQuestion !== null}
-                      clock={boardClock}
-                      tabBarEnd={tabFilters.filterLine}
-                      onShowLane={tabFilters.showLane}
-                      waitingOnUser={waitingOnUser}
-                      tabCounts={tabCounts}
-                      questionNotifier={services.questionNotifier}
-                      timestampSlices={board === null ? null : TimeUtil.timestampSlicesOf(board)}
-                    />
-                    <main
-                      ref={mainPanelRef}
-                      tabIndex={-1}
-                      className="board-panel"
-                      data-tab={shownRoute.tab}
-                    >
-                      <QuestionPanelShownContext value={shownQuestion !== null}>
-                        <ShownQuestionContext value={shownQuestion?.decision.id ?? null}>
-                          <HomeFolderContext value={services.homeFolder ?? null}>{mainArea()}</HomeFolderContext>
-                        </ShownQuestionContext>
-                      </QuestionPanelShownContext>
-                    </main>
-                    {board === null
-                      ? null
-                      : (
-                        <QuestionPanel
-                          board={board}
-                          queue={questionQueue}
-                          shownDecision={shownQuestion}
-                          isHiddenBehindDetail={DetailRoute.openDetailOf(shownRoute) !== null}
-                          format={{ todayCalendarDate: TimeUtil.calendarDateOf(boardNow), slices: TimeUtil.timestampSlicesOf(board) }}
-                          followTranscript={services.followTranscript}
-                          onFold={questionPanel.fold}
-                          onClose={questionPanel.close}
-                          onNext={questionPanel.showNext}
-                          focusesCloseOnOpen={() => questionPanel.openedByUser}
-                        />
-                      )}
-                  </div>
-                </BoardFlint>
+                <TicketPipelineReaderContext value={services.ticketArtifactsReader ?? null}>
+                  <BoardFlint
+                    boardStore={boardStore}
+                    boardReading={flintBoardReading}
+                    {...(services.flintFrameSource === undefined ? {} : { frameSource: services.flintFrameSource })}
+                    {...(services.onFlintHandle === undefined ? {} : { onHandle: services.onFlintHandle })}
+                  >
+                    <div className="board-shell">
+                      <BoardSetupHeadContext value={setupHead}>{children}</BoardSetupHeadContext>
+                      <ConnectionBanners
+                        streamIsDown={streamIsDown}
+                        boardShownAsOf={boardShownAsOf}
+                        installHeldRefusal={installIsHeld ? installRefusal : undefined}
+                        warnings={headerModel.warnings}
+                        notices={headerModel.notices}
+                      />
+                      {incidentNotice === null ? null : <IncidentNotice model={incidentNotice} onMarkSeen={markIncidentDefaultsSeen} />}
+                      {agentNotice === null ? null : <AgentNotice notice={agentNotice} />}
+                      <Header
+                        project={board?.project ?? project}
+                        model={headerModel}
+                        selectedTab={shownRoute.tab}
+                        shownTabs={shownTabs}
+                        progressViewToOpen={progressViewToOpen}
+                        activityIsLive={connection === 'live'}
+                        sidePanelIsOpen={shownQuestion !== null}
+                        clock={boardClock}
+                        tabBarEnd={tabFilters.filterLine}
+                        onShowLane={tabFilters.showLane}
+                        waitingOnUser={waitingOnUser}
+                        tabCounts={tabCounts}
+                        questionNotifier={services.questionNotifier}
+                        timestampSlices={board === null ? null : TimeUtil.timestampSlicesOf(board)}
+                      />
+                      <main
+                        ref={mainPanelRef}
+                        tabIndex={-1}
+                        className="board-panel"
+                        data-tab={shownRoute.tab}
+                      >
+                        <QuestionPanelShownContext value={shownQuestion !== null}>
+                          <ShownQuestionContext value={shownQuestion?.decision.id ?? null}>
+                            <HomeFolderContext value={services.homeFolder ?? null}>{mainArea()}</HomeFolderContext>
+                          </ShownQuestionContext>
+                        </QuestionPanelShownContext>
+                      </main>
+                      {board === null
+                        ? null
+                        : (
+                          <QuestionPanel
+                            board={board}
+                            queue={questionQueue}
+                            shownDecision={shownQuestion}
+                            isHiddenBehindDetail={DetailRoute.openDetailOf(shownRoute) !== null}
+                            format={{ todayCalendarDate: TimeUtil.calendarDateOf(boardNow), slices: TimeUtil.timestampSlicesOf(board) }}
+                            followTranscript={services.followTranscript}
+                            onFold={questionPanel.fold}
+                            onClose={questionPanel.close}
+                            onNext={questionPanel.showNext}
+                            focusesCloseOnOpen={() => questionPanel.openedByUser}
+                          />
+                        )}
+                    </div>
+                  </BoardFlint>
+                </TicketPipelineReaderContext>
               </BoardClockContext>
             </QuestionPanelOpenerContext>
           </ProgramFileChooserContext>

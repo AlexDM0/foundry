@@ -53,7 +53,7 @@
   max-height: 70vh;
   overflow: hidden auto;
   border-radius: var(--r-3);
-  box-shadow: 0 14px 36px var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
 }
 
 .board-incident-group-title {
@@ -520,12 +520,13 @@ a.board-stat:focus-visible {
   opacity: 0.8;
 }
 
+/* Over the side panels' 20, as the question panel or a ticket's form may stand open when User opens the inbox. */
 .board-attention-drop {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  z-index: 20;
+  z-index: 40;
 }
 
 .board-attention-inbox {

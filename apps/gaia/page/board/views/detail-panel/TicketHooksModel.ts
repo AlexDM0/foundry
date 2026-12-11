@@ -1,19 +1,27 @@
 /**
- * A ticket's hooks as its form shows them, pure: each hook point of its pipeline in run order, placed as passed, waiting here or ahead by
- * where the ticket stands, with its hooks; at the hook point it waits at, each hook's standing, its runs with their outcomes and User's
- * moves by hand. A hook point the ticket passed reads from the applied version, the one list the board carries outside a wait.
+ * A ticket's hooks as its form shows them, pure: each hook point in run order, passed, waiting here or ahead, with its hooks; where the
+ * ticket waits, each hook's standing, runs and User's moves by hand. Lists and names come from the ticket's own pipeline once read, and
+ * until then from the applied version, the one list the board carries outside a wait.
  */
 import type { BoardDocument }                                                              from '../../../@types/board/BoardDocument.ts';
 import type { BoardHookMoveByHandDocument, BoardHookRunDocument, BoardTicketHookDocument } from '../../../@types/board/BoardJobDocuments.ts';
-import type { BoardHookPointNameDocument, BoardPipelineRecordDefinitionDocument }          from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardHookDocument, BoardHookPointNameDocument, BoardPipelinePhasesDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument }                                                        from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDocumentStanding, BoardHookStanding }                                   from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardTicketPipelineDocument }                                                from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }                                     from '../../utils/HookPointNameUtil.ts';
 import { HookRunWordsUtil }                                                                from '../../utils/HookRunWordsUtil.ts';
 import { TimeUtil }                                                                        from '../../utils/TimeUtil.ts';
 import { DetailFactsModel, type DetailFormat, type StampModel }                            from './DetailFactsModel.ts';
 
 export type HookPointPlace = 'passed' | 'waiting-here' | 'ahead';
+
+/** Where the form reads its steps' and hooks' names: the ticket's own pipeline, or the applied version until that is read. */
+export interface TicketPipelineNames {
+  /** `null` with neither read. */
+  readonly phases: BoardPipelinePhasesDocument | null;
+  readonly hooks:  readonly BoardHookDocument[];
+}
 
 export interface HookRunLineModel {
   readonly jobId:       string;
@@ -144,17 +152,54 @@ function definedRowOf(hookId: string, name: string, place: HookPointPlace): Tick
   };
 }
 
-function titleOf(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument | null): string {
-  const name = HookPointNameUtil.hookPointNameOf(hookPoint, definition);
+/** The hook point after the spec is named by the route of the pipeline the ticket runs on. */
+function titleOf(hookPoint: BoardHookPointNameDocument, phases: BoardPipelinePhasesDocument | null): string {
+  const name = hookPoint === 'after-the-spec-or-ticket-step' && phases?.ticketPhase.route === 'single-ticket'
+    ? 'after the ticket step'
+    : HookPointNameUtil.hookPointNameOf(hookPoint, null);
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
-/** The hook points with hooks, in run order; empty for a closed-off ticket or a board with no applied version and no wait. */
-function hookPointGroupsOf(ticket: BoardTicketDocument, board: BoardDocument, format: DetailFormat): HookPointGroupModel[] {
+function pipelineNamesOf(board: BoardDocument, ticketPipeline: BoardTicketPipelineDocument | null): TicketPipelineNames {
+  if (ticketPipeline !== null) return { phases: ticketPipeline, hooks: ticketPipeline.hookPoints.flatMap((list) => list.hooks) };
   const definition = HookPointNameUtil.appliedDefinitionOf(board);
+  return { phases: definition, hooks: definition === null ? [] : HOOK_POINTS_IN_RUN_ORDER.flatMap((hookPoint) => definition.hookPoints[hookPoint]) };
+}
+
+/** The ticket's own hook points, each placed by forge; a hook point with no hooks is drawn only while the ticket waits there. */
+function ownHookPointGroupsOf(ticket: BoardTicketDocument, ticketPipeline: BoardTicketPipelineDocument, format: DetailFormat): HookPointGroupModel[] {
+  const wait = ticket.hookPoint ?? null;
+  return ticketPipeline.hookPoints.flatMap((list): HookPointGroupModel[] => {
+    const title = titleOf(list.hookPoint, ticketPipeline);
+    if (wait !== null && wait.hookPoint === list.hookPoint) {
+      const hooks = wait.hooks.map((hook) => waitingRowOf(hook, format));
+      return [{
+        hookPoint: list.hookPoint, title, place: 'waiting-here', placeText: PLACE_TEXTS['waiting-here'], hooks,
+      }];
+    }
+    if (list.hooks.length === 0) return [];
+    const hooks = list.hooks.map((hook) => definedRowOf(hook.hookId, hook.name, list.standing));
+    return [{
+      hookPoint: list.hookPoint, title, place: list.standing, placeText: PLACE_TEXTS[list.standing], hooks,
+    }];
+  });
+}
+
+/**
+ * The hook points with hooks, in run order: the ticket's own once read; until then the applied version's, placed by the ticket's status.
+ * Empty for a closed-off ticket, read or not, and for a board with no applied version and no wait.
+ */
+function hookPointGroupsOf(
+  ticket: BoardTicketDocument,
+  board: BoardDocument,
+  format: DetailFormat,
+  ticketPipeline: BoardTicketPipelineDocument | null = null,
+): HookPointGroupModel[] {
   const wait = ticket.hookPoint ?? null;
   const firstAhead = wait === null ? firstPointAheadOf(ticket, board) : HOOK_POINTS_IN_RUN_ORDER.indexOf(wait.hookPoint);
   if (firstAhead === null) return [];
+  if (ticketPipeline !== null) return ownHookPointGroupsOf(ticket, ticketPipeline, format);
+  const definition = HookPointNameUtil.appliedDefinitionOf(board);
   return HOOK_POINTS_IN_RUN_ORDER.flatMap((hookPoint, index): HookPointGroupModel[] => {
     if (wait !== null && hookPoint === wait.hookPoint) {
       return [{
@@ -175,4 +220,4 @@ function hookPointGroupsOf(ticket: BoardTicketDocument, board: BoardDocument, fo
   });
 }
 
-export const TicketHooksModel = Object.freeze({ hookPointGroupsOf });
+export const TicketHooksModel = Object.freeze({ hookPointGroupsOf, pipelineNamesOf });

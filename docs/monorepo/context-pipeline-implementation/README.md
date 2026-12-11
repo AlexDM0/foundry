@@ -951,7 +951,13 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   unread change list is removed. The Ticket step's model and effort stay text, as forge refuses them. New deviations listed in
   `pipeline.md`; took `lines/9-E-to-9-D.md`, `9-F-to-9-D.md` and `9-G-to-9-D.md`; readings in `run-readings.md`, "9.D"; lines in
   `lines/9-D-to-9-P.md` and `9-D-unowned.md`. `bun run verify:gaia` green.
-- 9.M The by-eye pass: the ticket's screens, the shell and the fleet: open, after 9.E.
+- 9.M The by-eye pass: the ticket's screens, the shell and the fleet: built on `claude/forge-context-pipeline-eb2941-9-M`, cut after
+  9.E. The ticket's artifacts and approvals (TK1 to TK13), the ticket form, the editor, the questions panel, the inbox and the fleet
+  painted in both themes (evidence in the main checkout's `.claude/.evidence/stage-9-9M/`) and compared with their artboards. The form
+  reads its hook points from the ticket's own lists through `TicketArtifactsClient.ts`; the board's popovers stand on the library's
+  tokens; the inbox opens over a side panel; the artifact frame's navigation gap is named in `docs/architecture.md`'s security
+  review. Took `lines/9-E-to-9-M.md`, `9-G-to-9-M.md`, `9-L-to-9-M.md` and `9-O-to-9-M.md`; readings in `run-readings.md`, "9.M";
+  deviations for `pipeline.md` in `lines/9-M-to-9-P.md`. `bun run verify:gaia` green.
 - 9.C Versions, Gaia's recordings and the last rule lines: built on `claude/forge-context-pipeline-eb2941-9-C`, cut after 9.A, 9.B
   and 9.F. Forge 7.9 (minimum 7.9) for 9.A's answer to a `gate` command, Gaia supporting it at 4.21; `INSTALL_VERSION` 59 with the
   installed reference without the ticket's `commit` and merging main, the pipeline skill told of an ended benchmark, both frozen

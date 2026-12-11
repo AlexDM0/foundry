@@ -15,7 +15,6 @@ const SLOT_CUE_ANSWERS: Readonly<Record<FlintSlotCue, SpriteIntent>> = Object.fr
   [FLINT_SLOT_CUES.AGENT_READS]:         'research',
   [FLINT_SLOT_CUES.AGENT_WRITES]:        'type',
   [FLINT_SLOT_CUES.AGENT_REVIEWS]:       'review',
-  [FLINT_SLOT_CUES.AGENT_THINKS]:        'thinking',
   [FLINT_SLOT_CUES.AGENT_WAITS_ON_USER]: 'ask',
   [FLINT_SLOT_CUES.AGENT_IS_DONE]:       'happy',
   [FLINT_SLOT_CUES.AGENT_IS_IDLE]:       'wander',
@@ -32,9 +31,6 @@ const DOCUMENT_AGENT_CUES: readonly FlintSlotCue[] = [
   FLINT_SLOT_CUES.AGENT_IS_DONE,
   FLINT_SLOT_CUES.AGENT_IS_IDLE,
 ];
-
-/** What every setup step's agent strip may say besides its work: a question waits on User, or the agent is stopped. */
-const SETUP_STEP_PAUSE_CUES: readonly FlintSlotCue[] = [FLINT_SLOT_CUES.AGENT_WAITS_ON_USER, FLINT_SLOT_CUES.AGENT_IS_IDLE];
 
 interface SlotHabitatSource {
   readonly kind:        string;
@@ -59,22 +55,6 @@ function slotHabitatOf({
 }
 
 export const FLINT_SLOT_HABITATS = Object.freeze({
-  research: slotHabitatOf({
-    kind:        'research-slot',
-    description: 'The pipeline agent on the Research step: it reads the repository, waits on User\'s answer, is done, or is stopped.',
-    cues:        [FLINT_SLOT_CUES.AGENT_READS, FLINT_SLOT_CUES.AGENT_IS_DONE, ...SETUP_STEP_PAUSE_CUES],
-  }),
-  constitution: slotHabitatOf({
-    kind:        'constitution-slot',
-    description: 'The pipeline agent on the Constitution step: it drafts the constitution, waits on User\'s answer, has its draft ready, or is stopped.',
-    cues:        [FLINT_SLOT_CUES.AGENT_IS_DONE, ...SETUP_STEP_PAUSE_CUES],
-    onArrival:   'thinking',
-  }),
-  pipelineDesign: slotHabitatOf({
-    kind:        'pipeline-design-slot',
-    description: 'The pipeline agent on the Pipeline design step: it designs, waits on User\'s answer, has its proposal ready, or is stopped.',
-    cues:        [FLINT_SLOT_CUES.AGENT_THINKS, FLINT_SLOT_CUES.AGENT_WAITS_ON_USER, FLINT_SLOT_CUES.AGENT_IS_DONE, FLINT_SLOT_CUES.AGENT_IS_IDLE],
-  }),
   kanban: slotHabitatOf({
     kind:        'kanban-slot',
     description: 'The Kanban\'s "Agents at work" strip: the first running job builds or reviews, or no job runs.',
@@ -117,7 +97,7 @@ export const FLINT_SLOT_HABITATS = Object.freeze({
   }),
   editingAgent: slotHabitatOf({
     kind:        'editing-agent-slot',
-    description: 'The editing agent\'s strip on a hook\'s file: it reads the repository, writes the file, waits on User\'s review, is done, or idles.',
+    description: 'The editing agent\'s strip on a file that is no spec or plan: it reads the repository, writes the file, waits on User\'s review, is done, or idles.',
     cues:        DOCUMENT_AGENT_CUES,
   }),
   commandWait: slotHabitatOf({

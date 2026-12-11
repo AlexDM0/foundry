@@ -245,6 +245,8 @@ const SPEC = exampleArtifactVersion('2b7e', '2026-11-11T15:42:00+00:00', 'spec')
 
 const NOTES_ONE = exampleArtifactVersion('8c3d', '2026-11-12T08:50:00+00:00', 'approve-the-code', 'person');
 
+const SPEC_SIGNED_OFF = { version: SPEC.version, approvalRowId: 'approve-the-spec', at: '2026-11-11T16:10:00+00:00' } as const;
+
 function delivered(fileName: string, version: typeof SPEC, deliveringRowId: BoardTicketArtifactDocument['deliveringRowId'], keptByForge: boolean): BoardTicketArtifactDocument {
   return {
     fileName,
@@ -255,7 +257,7 @@ function delivered(fileName: string, version: typeof SPEC, deliveringRowId: Boar
     standing:         'delivered',
     currentVersion:   version,
     earlierVersions:  [],
-    signOffs:         [],
+    signOffs:         fileName === 'spec.md' ? [SPEC_SIGNED_OFF] : [],
     stepStanding:     'past-its-step',
     keptByForge,
     lastWrittenAt:    null,

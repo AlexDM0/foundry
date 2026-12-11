@@ -215,7 +215,7 @@ describe('the approval of the code', () => {
     expect(page.alsoAvailable.map((row) => [row.fileName, wordsOf(row.versionLine)])).toEqual([
       ['code-approval-notes-1.md', 'Version 8c3d · written by you at review 1, today 08:50'],
     ]);
-    expect(page.history.map((entry) => wordsOf(entry.title))).toEqual(['You approved the code', 'Asked again']);
+    expect(page.history.map((entry) => wordsOf(entry.title))).toEqual(['You signed off spec.md', 'You approved the code', 'Asked again']);
   });
 
   test('says why a bring-up was abandoned, the commits taken off and the paths dropped', () => {

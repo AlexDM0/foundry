@@ -172,7 +172,7 @@ describe('the group after the merge', () => {
 
 describe('a hook that could not run', () => {
   test('its file reads not delivered, muted, and a version a hook delivered names the hook', () => {
-    const document = { ...hookWaitArtifacts(), currentStep: 'after-the-plan' as const, pipeline: exampleTicketPipelineAt('after-the-plan') };
+    const document = hookWaitArtifacts();
     const rows = TicketArtifactsModel.listModelOf(document, SURROUNDINGS, 'hook-1').groups.flatMap((group) => group.rows);
     const testCriteria = rows.find((row) => row.fileName === 'test-criteria.md');
     expect([testCriteria?.isMuted, testCriteria === undefined ? null : deliveredTextOf(testCriteria)]).toEqual([true, 'Not delivered']);

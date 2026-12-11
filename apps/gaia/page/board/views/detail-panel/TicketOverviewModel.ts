@@ -11,6 +11,7 @@ import type { BoardTaskDocument, BoardTicketDocument }                         f
 import type { BoardTicketDocumentSummaryDocument }                             from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDisplayState, BoardInterruptionCause, BoardTicketPriority } from '../../../@types/board/BoardVocabulary.ts';
 import type { BoardDocumentStanding, BoardTicketDocumentKind }                 from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardTicketPipelineDocument }                                    from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { BoardRouter, type BoardRoute }                                        from '../../../shared/BoardRouter.ts';
 import { CountTextUtil }                                                       from '../../../shared/utils/CountTextUtil.ts';
 import type { FlintSlotCue }                                                   from '../../flint/FlintSlotCues.ts';
@@ -207,14 +208,16 @@ export interface TicketOverviewModel {
 
 /** What the Overview reads of the ticket form's model: the ticket, its board facts and rows, and the controls the panel offers. */
 export interface TicketOverviewReading {
-  readonly board:        BoardDocument;
-  readonly ticket:       BoardTicketDocument;
-  readonly displayState: BoardDisplayState;
-  readonly waitingOn:    readonly string[];
-  readonly ownRow:       BoardTaskDocument | null;
-  readonly reviewRows:   readonly BoardTaskDocument[];
-  readonly controls:     DetailControlsModel;
-  readonly format:       DetailFormat;
+  readonly board:          BoardDocument;
+  readonly ticket:         BoardTicketDocument;
+  readonly displayState:   BoardDisplayState;
+  readonly waitingOn:      readonly string[];
+  readonly ownRow:         BoardTaskDocument | null;
+  readonly reviewRows:     readonly BoardTaskDocument[];
+  readonly controls:       DetailControlsModel;
+  readonly format:         DetailFormat;
+  /** The pipeline the ticket runs on, read with its artifacts; `null` until read, while the applied version names its hooks. */
+  readonly ticketPipeline: BoardTicketPipelineDocument | null;
 }
 
 /** The build, review or merge-agent job working on the ticket: the Playbook keeps at most one on a ticket. */
@@ -704,7 +707,8 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
   const whereItLands = controls.setsLine ? WhereItLandsModelUtil.whereItLandsOf(ticket, board) : null;
   // Where it lands sends the line it shows before the ready, so a second Ready beside it would ready the ticket on the stored line.
   const definition = HookPointNameUtil.appliedDefinitionOf(board);
-  const movePastApproval = ticket.approval?.movePastOffered === true ? TicketMovesByHandModel.approvalNameOf(ticket.approval.approvalRowId, definition) : null;
+  const names = TicketHooksModel.pipelineNamesOf(board, reading.ticketPipeline);
+  const movePastApproval = ticket.approval?.movePastOffered === true ? TicketMovesByHandModel.approvalNameOf(ticket.approval.approvalRowId, names) : null;
   const moves = movesOf(controls, ticket.id, liveJob, movePastApproval).filter((move) => whereItLands === null || move.move !== 'ready');
   const lead = leadOf(liveJob, ticket, moves);
   const leadMove = lead?.kind === 'move' ? lead.move.move : null;
@@ -715,14 +719,14 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
     jobControls:     jobControlsOf(liveJob, ticket),
     conflictedFiles: controls.mergeWait?.conflictedFiles ?? [],
     nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id, definition),
-    hookPoints:      TicketHooksModel.hookPointGroupsOf(ticket, board, reading.format),
+    hookPoints:      TicketHooksModel.hookPointGroupsOf(ticket, board, reading.format, reading.ticketPipeline),
     otherMoves:      moves.filter((move) => move.move !== leadMove),
     documents:       documentsOf(ticket),
     whereItLands,
     facts:           factsOf(reading, liveJob),
     answers:         TicketAnswersModelUtil.answersOf(ticket, reading.format),
     waitsForSignOff: ticket.approval !== undefined && ticket.codeApproval === undefined,
-    movesByHand:     TicketMovesByHandModel.movesByHandOf(ticket, definition, reading.format),
+    movesByHand:     TicketMovesByHandModel.movesByHandOf(ticket, names, reading.format),
   };
 }
 

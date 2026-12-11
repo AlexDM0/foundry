@@ -3,6 +3,7 @@
  * Acceptance item waived, by User's grant with its reason or by the ticket's own text.
  */
 import type { BoardTicketDocument }                             from '../../../@types/board/BoardTicketDocuments.ts';
+import { WaiverLabelUtil }                                      from '../../utils/WaiverLabelUtil.ts';
 import { DetailFactsModel, type DetailFormat, type StampModel } from './DetailFactsModel.ts';
 
 export interface AnsweredQuestionModel {
@@ -29,7 +30,7 @@ export interface TicketAnswersModel {
 
 function waiversOf(ticket: BoardTicketDocument): WaiverModel[] {
   const granted = ticket.waivers.map((waiver): WaiverModel => {
-    const label = `A${String(waiver.acceptanceItem)}`;
+    const label = WaiverLabelUtil.labelOf(waiver);
     return { label, itemText: ticket.acceptanceItems.find((item) => item.label === label)?.text ?? null, reason: waiver.reason };
   });
   const grantedLabels = new Set(granted.map((waiver) => waiver.label));

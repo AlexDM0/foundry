@@ -45,7 +45,7 @@ function overflowPixelsOf(extent: DrawnExtent): Readonly<Record<'width' | 'top' 
 
 describe('a strip\'s slot of 60 by 50 pixels', () => {
   test('the strips answer the work, the questions and the arrival, and the board its occasions', () => {
-    expect(STRIP_INTENTS).toEqual(expect.arrayContaining(['wave', 'thinking', 'research', 'type', 'ask', 'happy', 'wander', 'intercept', 'bank-fire']));
+    expect(STRIP_INTENTS).toEqual(expect.arrayContaining(['wave', 'research', 'type', 'ask', 'happy', 'wander', 'intercept', 'bank-fire']));
   });
 
   test.each(STRIP_INTENTS)('%s fits with the sparks beside it', (intent) => {

@@ -112,7 +112,7 @@ function TicketHead({
       <div className="board-artifacts-head-stack">
         <div className="board-artifacts-head">
           <Text typeRole="display" element="h2">{`#${ticket.id} · ${ticket.title}`}</Text>
-          <span role="status"><StatePill label={codeApproval.tagText} tone={codeApproval.tagTone} /></span>
+          <span role="status"><StatePill label={codeApproval.tagText} tone={codeApproval.tagTone} width="fit" /></span>
         </div>
         <CodeApprovalHeadLine model={codeApproval} />
       </div>
@@ -123,7 +123,7 @@ function TicketHead({
       <div className="board-artifacts-head-stack">
         <div className="board-artifacts-head">
           <Text typeRole="display" element="h2">{`#${ticket.id} · ${ticket.title}`}</Text>
-          <span role="status"><StatePill label={approval.tagText} tone={approval.everyFileSigned ? 'success' : 'accent'} /></span>
+          <span role="status"><StatePill label={approval.tagText} tone={approval.everyFileSigned ? 'success' : 'accent'} width="fit" /></span>
         </div>
         <ApprovalHeadLine model={approval} />
       </div>
@@ -134,9 +134,9 @@ function TicketHead({
       <div className="board-artifacts-head-stack">
         <div className="board-artifacts-head">
           <Text typeRole="display" element="h2">{`#${ticket.id} · ${ticket.title}`}</Text>
-          <span role="status"><StatePill label={WAITING_ON_YOU} tone="accent" /></span>
+          <span role="status"><StatePill label={WAITING_ON_YOU} tone="accent" width="fit" /></span>
         </div>
-        <Text muted>{hookWait.headLine}</Text>
+        {place === null ? <Text muted>{hookWait.headLine}</Text> : <PlaceLine place={place} />}
       </div>
     );
   }
@@ -218,7 +218,7 @@ function SignOffCellView({ row }: { readonly row: ArtifactRowModel }) {
     case 'signed-off':
       return <span>Signed off by you at <span className="board-artifacts-mono">{signOff.versionDigits}</span>{signOff.trail}</span>;
     case 'also-available':
-      return <span>Also available</span>;
+      return <Tag tone="neutral" text="Also available" />;
     case 'damaged':
       return <Tag tone="error" text="Damaged" />;
     default:

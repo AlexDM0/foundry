@@ -49,7 +49,7 @@ function ChangeLists({ change, label }: { readonly change: CodeChangeModel; read
   return (
     <div className="board-code-change" role="group" aria-label={label}>
       <div className="board-code-box">
-        <Text bold>{change.commitsTitle}</Text>
+        <div className="board-code-box-title"><Text bold>{change.commitsTitle}</Text></div>
         <ul className="board-code-list" aria-label={`Commits of ${label}`}>
           {change.commits.map((commit) => (
             <li key={commit.commitDigits} className="board-code-commit">
@@ -61,7 +61,7 @@ function ChangeLists({ change, label }: { readonly change: CodeChangeModel; read
         </ul>
       </div>
       <div className="board-code-box">
-        <Text bold>{change.filesTitle}</Text>
+        <div className="board-code-box-title"><Text bold>{change.filesTitle}</Text></div>
         <ul className="board-code-list" aria-label={`Files of ${label}`}>
           {change.files.map((file) => (
             <li key={file.path} className="board-code-file">
@@ -128,7 +128,11 @@ function CodeRow({ row, isSigned }: { readonly row: CodeRowModel; readonly isSig
         {row.askedAgainNotice === null ? null : <p className="board-code-notice">{row.askedAgainNotice}</p>}
         <div className="board-approval-file-head"><span className="board-approval-file-name">The code of the ticket</span></div>
         {row.lines.map((line, index) => <Text key={index} muted><Words parts={line} /></Text>)}
-        {row.gateLines.map((line, index) => <span key={index} className="board-code-gate"><Words parts={line} /></span>)}
+        {row.gateLines.length === 0 ? null : (
+          <div className="board-code-gates">
+            {row.gateLines.map((line, index) => <span key={index} className="board-code-gate"><Words parts={line} /></span>)}
+          </div>
+        )}
         {row.signedLine === null ? null : <Text muted><Words parts={row.signedLine} /></Text>}
         <ResolutionFolds row={row} />
         {diffIsOpen ? <DiffView diff={row.diff} /> : null}

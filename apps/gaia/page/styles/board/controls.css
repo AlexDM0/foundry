@@ -31,7 +31,7 @@
   width: min(460px, 100%);
   padding: var(--space-20) var(--sp-5);
   color: var(--ink);
-  background: var(--surface);
+  background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-dialog);
   box-shadow: var(--shadow-modal);

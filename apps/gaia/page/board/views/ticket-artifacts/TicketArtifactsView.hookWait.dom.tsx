@@ -48,16 +48,22 @@ afterEach(() => {
   cleanup();
 });
 
+/** The head's line under the ask: the hook's name, then its phase. */
+function placeLineTexts(): (string | null)[] {
+  const placeLine = document.querySelector('.board-artifacts-head-stack .board-approval-head-line');
+  return placeLine === null ? [] : [...placeLine.children].map((part) => part.textContent);
+}
+
 type ArtifactsAnswer = Promise<TicketArtifactsRead<GaiaTicketArtifactsDocument>>;
 
-function answerOf(artifactsAreReachable: boolean): ArtifactsAnswer {
-  return Promise.resolve(artifactsAreReachable ? { verdict: 'read', reading: hookWaitArtifacts() } : { verdict: 'unreachable' });
+function answerOf(artifactsAreReachable: boolean, hookPoint: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT): ArtifactsAnswer {
+  return Promise.resolve(artifactsAreReachable ? { verdict: 'read', reading: hookWaitArtifacts(hookPoint) } : { verdict: 'unreachable' });
 }
 
 async function renderWait(
   hookPoint: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT,
   artifactsAreReachable = true,
-  readArtifacts: () => ArtifactsAnswer = () => answerOf(artifactsAreReachable)
+  readArtifacts: () => ArtifactsAnswer = () => answerOf(artifactsAreReachable, hookPoint),
 ): Promise<FakeControlSurroundings> {
   const controls = fakeControlSurroundingsOf();
   const client = { ...fakeTicketArtifactsClient(), readArtifacts };
@@ -86,7 +92,7 @@ describe('a ticket whose hook could not run', () => {
   test('reads the ask over the hook and its phase, says why over the list, and its file reads not delivered', async () => {
     await renderWait();
     expect(screen.getByRole('status').textContent).toBe('Waiting on you');
-    expect(screen.getByText('Test criteria · Ticket phase')).toBeDefined();
+    expect(placeLineTexts()).toEqual(['Test criteria', 'Ticket phase']);
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('Test criteria could not run');
     expect(alert.textContent).toContain('It ended without delivering test-criteria.md. Nothing runs it again by itself');
@@ -174,7 +180,7 @@ describe('a ticket whose hook could not run', () => {
 describe('a ticket whose hook said no and halts', () => {
   test('shows the no\'s findings in the merge phase, with its run again and the red\'s accept and no move past', async () => {
     await renderWait(STAGING_SMOKE_WAIT);
-    expect(screen.getByText('Staging smoke · Merge phase')).toBeDefined();
+    expect(placeLineTexts()).toEqual(['Staging smoke', 'Merge phase']);
     expect(screen.getByRole('alert').textContent).toContain('Staging smoke said no');
     expect(within(screen.getByRole('list', { name: 'Findings of Staging smoke' })).getByText(STAGING_SMOKE_FINDING)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Run Staging smoke again' })).toBeDefined();
