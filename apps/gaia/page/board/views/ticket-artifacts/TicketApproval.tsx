@@ -211,7 +211,7 @@ function PatternFold({ ticketId, entry, showMe }: { readonly ticketId: string; r
         emphasis="ghost"
         compact
         expanded={isOpen}
-        trailing={<FoldChevron isOpen={isOpen} />}
+        trailing={<span className="board-approval-pattern-chevron"><FoldChevron isOpen={isOpen} /></span>}
         onPress={() => setIsOpen(!isOpen)}
       />
       {isOpen

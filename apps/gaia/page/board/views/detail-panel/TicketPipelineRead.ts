@@ -31,12 +31,12 @@ export function useTicketPipelineOf(board: BoardDocument, item: DetailItem): Boa
   const [read, setRead] = useState<{ readonly key: string; readonly pipeline: BoardTicketPipelineDocument | null } | null>(null);
   useEffect(() => {
     if (readKey === null || ticketId === null || reader === null) return undefined;
-    let isMounted = true;
+    let answerIsStillWanted = true;
     void reader.readArtifacts(ticketId).then((answer) => {
-      if (isMounted) setRead({ key: readKey, pipeline: answer.verdict === 'read' ? answer.reading.pipeline : null });
+      if (answerIsStillWanted) setRead({ key: readKey, pipeline: answer.verdict === 'read' ? answer.reading.pipeline : null });
     });
     return () => {
-      isMounted = false;
+      answerIsStillWanted = false;
     };
   }, [readKey, ticketId, reader]);
   return read !== null && read.key === readKey ? read.pipeline : null;
