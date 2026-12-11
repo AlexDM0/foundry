@@ -218,7 +218,7 @@ function SignOffCellView({ row }: { readonly row: ArtifactRowModel }) {
     case 'signed-off':
       return <span>Signed off by you at <span className="board-artifacts-mono">{signOff.versionDigits}</span>{signOff.trail}</span>;
     case 'also-available':
-      return <span>Also available</span>;
+      return <Tag tone="neutral" text="Also available" />;
     case 'damaged':
       return <Tag tone="error" text="Damaged" />;
     default:

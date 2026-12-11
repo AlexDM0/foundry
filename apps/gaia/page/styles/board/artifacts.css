@@ -66,6 +66,9 @@
 
 .board-artifacts-action { text-align: right; white-space: nowrap; }
 
+/* The row's action stands on its first line, as its file's name does. */
+.board-artifacts-action > .design-system-button { margin: -6px 0; }
+
 .board-artifacts-sign-off { min-width: 200px; }
 
 .board-artifacts-group + .board-artifacts-group .board-artifacts-group-title { padding-top: 12px; }
@@ -231,7 +234,13 @@
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3);
 }
 
-.board-code-working { color: var(--link); font-weight: 600; }
+.board-code-working { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+
+/* A part-drawn ring in the signal colour: work under way that User does not wait on. */
+.board-code-working::before {
+  content: ""; flex: none; width: 10px; height: 10px; border: 2px solid var(--line); border-top-color: var(--signal); border-right-color: var(--signal);
+  border-radius: 50%;
+}
 
 .board-code-notice { margin: 0 0 4px; color: var(--ink-muted); }
 
@@ -297,11 +306,12 @@
 .board-approval-made-from { margin: 0; font-size: var(--fs-tab); color: var(--ink-muted); }
 
 /* The gates a bring-up runs again: fill holds a pass, a ring is the one running, dashed waits; crimson only for a failure. */
-.board-code-bring-up-gates { display: flex; flex-direction: column; gap: 4px; }
+.board-code-bring-up-gates { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 
-.board-code-bring-up-gate { display: flex; align-items: center; gap: 8px; }
+/* Each gate's name in one column and its standing in the next, as a small table. */
+.board-code-bring-up-gate { display: grid; grid-template-columns: 10px minmax(80px, max-content) auto; align-items: center; gap: 12px; }
 
-.board-code-bring-up-gate-mark { flex: none; width: 10px; height: 10px; border: 1.5px dashed var(--line-strong); border-radius: 50%; }
+.board-code-bring-up-gate-mark { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--line-strong); border-radius: 50%; }
 
 .board-code-bring-up-gate[data-standing="running"] .board-code-bring-up-gate-mark { border: 2px solid var(--signal); }
 
