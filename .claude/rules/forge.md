@@ -251,7 +251,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   records the store's newest write held (`documentTextsAsLastWritten`, `ticketRecordsAsLastWritten`).
 - A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files its step's
   Context names (`ArtifactStepUtil.namesReadByRowOf`), an entry only the route not taken delivers dormant and read by
-  nothing, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
+  nothing; the editing agent of a hook's file reads what that hook's Context or Reads names, from the version its
+  ticket's wait entered with; a file of text as labelled data and any other as the path of a read-only copy; a damaged file
   and a name that matches nothing are named to it, and a ticket whose record cannot be used does not start. The copies
   of the ticket's runs that are no longer live go when its next run reads its files, and all of them with the ticket.
   Each hand-over of a run, a document agent's version among them, is logged `artifact-handed-over` with `madeFrom`: the
