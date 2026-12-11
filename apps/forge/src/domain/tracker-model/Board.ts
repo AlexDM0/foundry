@@ -1572,17 +1572,21 @@ export class Board {
 
   /**
    * Each ticket halted at a hook done by User starts User's run there, at the code its hook point holds; a run already started is a no-op,
-   * and a held ticket keeps no entry.
+   * and a held ticket keeps no entry. A hook point that holds no handed-over code, or the one after the merge, starts none: User's run
+   * there works on no branch of the ticket.
    */
   startPersonRunsAtSignOffHooks(at: string): void {
     for (const wait of this.approvalSignOffs.signOffWaitsOf()) {
+      const state = this.hookPointMoves.hookPointOfTicket(wait.ticketId);
+      const commit = state?.handedOver?.commit ?? null;
+      if (commit === null || state?.hookPoint === 'after-the-merge') continue;
       this.ticketCommits.recordCommitWhereUsable({
         ticketId: wait.ticketId,
         moment:   'start',
         madeBy:   {
           kind: 'person', rowId: wait.hookId, review: null, userId: 'USER'
         },
-        commit:     this.handedOverCommitOf(wait.ticketId),
+        commit,
         returnedBy: null,
       }, at);
     }
