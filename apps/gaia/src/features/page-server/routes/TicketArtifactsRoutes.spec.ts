@@ -1,8 +1,7 @@
 /**
- * A ticket's artifacts, a file's bytes, its code change and the installed storages relayed over Example Atelier's recorded forge: each
- * document reaches the page at its version, uncached, with no token; a forge refusal unchanged; a file's bytes unchanged, sandboxed, never
- * sniffed; an unserved file or a version that is none is `not-found`; a body that does not ingest is logged and refused; and a ticket's folder
- * is opened only at the path the forge names for it, a folder that is gone or no plain folder being `not-found`.
+ * A ticket's artifacts, file, code change and the storages relayed over Example Atelier's recorded forge: each document at its version,
+ * uncached, with no token; a forge refusal unchanged; a file's bytes unchanged and sandboxed; what is not there is `not-found`; a body that
+ * does not ingest is logged and refused; and a ticket's folder is opened only at the path the forge names for it.
  */
 import {
   afterEach,
@@ -34,7 +33,7 @@ const UNREADABLE_REFUSAL = { refusedBy: 'gaia', code: 'forge-document-unreadable
 /** The recorded own document's current bytes, which no text decoding keeps, as an HTML or a picture artifact holds them. */
 const SERVED_FILE_BYTES = Uint8Array.from([0x23, 0x20, 0x46, 0x69, 0x74, 0x0d, 0x0a, 0x00, 0xff, 0xfe, 0x80, 0x0a]);
 const EARLIER_FILE_VERSION = 'd1d6d5fef553f524af12749d7eb00c8481f1c69cfa24aa3a9e66a8854e787c0a';
-/** The folder Example Atelier's recorded forge names for ticket 001. */
+/** The folder Example Atelier's recorded forge names for the recorded ticket. */
 const RECORDED_TICKET_FOLDER = '/Users/alexexample/development/example-atelier/.forge/tickets/001';
 
 let scratchFolder = '';

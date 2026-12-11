@@ -1,8 +1,7 @@
 /**
  * The ticket artifacts' read client. What matters: it reads each of the relay's three routes at its version with the session cookie and no
  * `Authorization` header; a document of this page's version is read and another version is `unreadable`; a file's bytes are read as they
- * came; a refusal reads as its sentence; a 401 is `no-session` and nothing answering `unreachable`; and the folder opening is a POST that
- * names no path, opened only when Gaia answers with no content.
+ * came; a refusal reads as its sentence; a 401 is `no-session` and nothing answering `unreachable`; a folder opening names no path.
  */
 import { describe, expect, test } from 'bun:test';
 

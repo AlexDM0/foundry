@@ -1,8 +1,7 @@
 /**
  * Reads a ticket's artifacts, a file's bytes, its code change and the installed storages through Gaia's relay with the page's session, and
- * asks Gaia to open the ticket's folder in the Finder. A file's bytes come
- * as they were stored; the page decides by the file's name how to show them. A refusal reads as its sentence, the forge's own, such as a
- * reference that names no ticket, or Gaia's.
+ * asks Gaia to open the ticket's folder. A file's bytes come as they were stored; the page decides by the file's name how to show them. A
+ * refusal reads as its sentence, the forge's own, such as a reference that names no ticket, or Gaia's.
  */
 import { PAGE_CONTRACT_VERSIONS }                                         from '../../../src/shared/constants/PageContractVersions.ts';
 import { ContractVersionUtil }                                            from '../../../src/shared/utils/ContractVersionUtil.ts';
