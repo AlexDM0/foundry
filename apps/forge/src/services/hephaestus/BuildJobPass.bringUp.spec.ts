@@ -1,7 +1,8 @@
 /**
  * A planted bring-up as the build job pass drives it: a clean merge holding the main line is gated and brought up to date; a check, or a red
  * within its gate step's count, goes back to the session; past that count, at a halt, `cannot-resolve` or User's stop it is abandoned, and
- * its branch goes back to its start; an agent that could not run ends `failed`.
+ * its branch goes back to its start; an agent that could not run ends `failed`. A judged run with no manifest settles in the phase its
+ * ticket's version gives the role.
  */
 import { mkdirSync, realpathSync } from 'node:fs';
 import { join }                    from 'node:path';
@@ -13,19 +14,20 @@ import {
   test
 } from 'bun:test';
 
-import { createJobStartWriter }        from '../../adapters/job-start/JobStartWriter.ts';
-import type { Job }                    from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }              from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { GateFailureAction }      from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineDefinition }     from '../../domain/tracker-model/@types/Pipeline.ts';
-import { Board }                       from '../../domain/tracker-model/Board.ts';
-import { createLogger }                from '../../domain/tracker-model/Logger.ts';
-import { AppliedPipelineUtil }         from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
-import { branchNamesOf }               from '../../shared/BranchNames.ts';
-import { LIFECYCLE_LIMITS }            from '../../shared/constants/LifecycleLimits.ts';
-import { PRODUCT_NAMES }               from '../../shared/constants/ProductNames.ts';
-import { boardFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
-import { nativePlatformPorts }         from '../../testing/NativePlatformPorts.ts';
+import { createJobStartWriter }                                from '../../adapters/job-start/JobStartWriter.ts';
+import type { Job }                                            from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                                      from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { GateFailureAction }                              from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }                             from '../../domain/tracker-model/@types/Pipeline.ts';
+import { Board }                                               from '../../domain/tracker-model/Board.ts';
+import { createLogger }                                        from '../../domain/tracker-model/Logger.ts';
+import { AppliedPipelineUtil }                                 from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { branchNamesOf }                                       from '../../shared/BranchNames.ts';
+import { LIFECYCLE_LIMITS }                                    from '../../shared/constants/LifecycleLimits.ts';
+import { PRODUCT_NAMES }                                       from '../../shared/constants/ProductNames.ts';
+import { boardWithAppliedVersions }                            from '../../testing/AppliedPipelineBoard.ts';
+import { boardFixture, pipelineVersionFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { nativePlatformPorts }                                 from '../../testing/NativePlatformPorts.ts';
 import {
   appliedPipelineOf,
   definitionWithGates,
@@ -431,5 +433,31 @@ describe('the main line\'s tip a bring-up merges', () => {
     const job = { kind: 'bring-up', ticketIds: ['001'], target: TARGET } as unknown as Job;
     expect(BringUps.mainLineTipToMergeOf([asked], job, 'main')).toBe(MERGED_TIP);
     expect(BringUps.mainLineTipToMergeOf([], job, 'main')).toBe(`refs/heads/${TARGET}`);
+  });
+});
+
+describe('the phase a bring-up\'s judged run settles in', () => {
+  /** Version 1 runs a review and version 2 none; ticket `001` is filed under version 1, `002` under version 2. */
+  function boardWithTheReviewSwitchedOff(): Board {
+    const first = pipelineVersionFixture();
+    first.definition.reviewPhase.enabled = true;
+    const second = pipelineVersionFixture({ versionNumber: 2, definition: structuredClone(first.definition) });
+    second.definition.reviewPhase.enabled = false;
+    const tickets = [ticketFixture({ id: '001', pipelineVersion: 1 }), ticketFixture({ id: '002', pipelineVersion: 2 })];
+    return boardWithAppliedVersions([first, second], { tickets }).board;
+  }
+
+  const builderBringUpOf = (ticketId: string): Job => ({ kind: 'bring-up', role: 'builder', ticketIds: [ticketId] }) as unknown as Job;
+
+  test('with no manifest is the one its ticket\'s version gives the role, not the applied version\'s', () => {
+    const board = boardWithTheReviewSwitchedOff();
+    const judgedWithoutAManifest = { ...gateJudged('failed'), manifest: null };
+
+    expect(BringUps.judgedPhaseOf(board, builderBringUpOf('001'), judgedWithoutAManifest)).toBe('review');
+    expect(BringUps.judgedPhaseOf(board, builderBringUpOf('002'), judgedWithoutAManifest)).toBe('build');
+  });
+
+  test('with a manifest is the manifest\'s', () => {
+    expect(BringUps.judgedPhaseOf(boardWithTheReviewSwitchedOff(), builderBringUpOf('002'), gateJudged('failed'))).toBe('review');
   });
 });
