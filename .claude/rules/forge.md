@@ -251,9 +251,11 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   records the store's newest write held (`documentTextsAsLastWritten`, `ticketRecordsAsLastWritten`).
 - A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files its step's
   Context names (`ArtifactStepUtil.namesReadByRowOf`), an entry only the route not taken delivers dormant and read by
-  nothing, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
-  and a name that matches nothing are named to it, and a ticket whose record cannot be used does not start. The copies
-  of the ticket's runs that are no longer live go when its next run reads its files, and all of them with the ticket.
+  nothing; the editing agent of a hook's file reads what that hook's Context or Reads names, from the version its
+  ticket's wait entered with; a file of text as labelled data and any other as the path of a read-only copy; a damaged
+  file and a name that matches nothing are named to it, and a ticket whose record cannot be used does not start. The
+  copies of the ticket's runs that are no longer live go when its next run reads its files, and all of them with the
+  ticket.
   Each hand-over of a run, a document agent's version among them, is logged `artifact-handed-over` with `madeFrom`: the
   files the run read, with their versions, and the commit it started from.
 - A ticket's `meta.json` records the commit at the start and the end of each round of a run that can change the code
@@ -432,6 +434,10 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - `architecture/ProseWrap.spec.ts` holds the 120-column wrap of this file, the files in `.claude/rules/`, `docs/cli.md`,
   `docs/backlog.md`, the skills, the templates under `resources/templates/` and the prompts under
   `resources/prompts/`.
+- `architecture/ResearchCodeNames.spec.ts` holds that every `<Name>Util.<member>` and `<Name>Util.ts` the research
+  under `docs/research/` and the root's `docs/research/` names is forge's; `architecture/DocumentFigures.spec.ts`
+  holds that no figure source or figure alt text names a retired status or ticket kind, and that each figure source
+  has its PNG beside it at the rendered size.
 - Write new tickets, new agent prompts and new system md text (`CLAUDE.md`, skills, briefs, templates) in ASD-STE100.
   Do not use this rule for human-facing documentation. Do not rewrite existing text: the rule applies only to new text.
 
@@ -560,10 +566,10 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   while its ticket is held the ready is refused `ticket-record-unusable` and the job keeps running. While the ticket is
   held a worker's job waits in Customs; once the record is usable, a run that was held hands its folder over before it
   is judged. A spec or plan agent is bound in turns only until it first delivers its document; after that User manages
-  its context: Compact ends it and its successor gets the conversation so far, Clear ends it and its successor starts
-  with the document alone. A person's version of a file a hook made, or its edit session's, pins it: the hook's later
-  hand-over keeps it, and one from changed inputs is offered in the file's session. An edit of the ticket's text at a
-  hook point is a return that enters the hook point again.
+  its context: Compact ends it and its successor gets the conversation since User's newest Clear, Clear ends it and its
+  successor starts with the document alone. A person's version of a file a hook made, or its edit session's, pins it:
+  the hook's later hand-over keeps it, and one from changed inputs is offered in the file's session. An edit of the
+  ticket's text at a hook point is a return that enters the hook point again.
 - A ticket at an approval, or at a hook done by User, waits for each file of "You must sign off" that its record holds,
   and the code where the list names it, read from its own version (`ApprovalWaitUtil.ts`, `ApprovalSignOffs.ts`). Each
   sign-off is User's alone (`ticket sign-off`, a document's approve, `ticket ready` at ticket review, `code approve`),
