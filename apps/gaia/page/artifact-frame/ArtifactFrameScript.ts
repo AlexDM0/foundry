@@ -14,7 +14,8 @@ function showArtifact(event: MessageEvent): void {
   const request = showRequestOf(event, window.parent);
   if (request === null) return;
   window.removeEventListener('message', showArtifact);
-  writeArtifactWithLoadWitness(window, request);
+  // Written in a later task: while the show message is dispatched, the artifact's scripts could read its token from `window.event`.
+  window.setTimeout(() => writeArtifactWithLoadWitness(window, request));
 }
 
 window.addEventListener('message', showArtifact);

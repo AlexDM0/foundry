@@ -159,7 +159,8 @@ accepts the policy:
   plugin, media and a manifest.
 - **A navigation away.** Caught once the page it reaches has loaded. A page that does not accept the frame's `csp` attribute is refused by
   the browser, and its own requests are never made; a page that accepts it runs held to the policy and the sandbox. Made before the
-  artifact's load is witnessed, it is never shown: no other document can show the frame, since none holds the token, a load the artifact
+  artifact's load is witnessed, it is never shown: no other document can show the frame, since none holds the token (the artifact is
+  written in a task after the show message's dispatch, so its scripts cannot read the token from `window.event`), a load the artifact
   dispatches itself is not trusted, and the witness is the document's first load listener, so the artifact cannot stop it. An artifact
   that opens its own document again erases the witness, and is taken down as one that navigated. A script `src` elsewhere on Gaia's
   origin is refused, so the frame asks Gaia's server for nothing but its two files.

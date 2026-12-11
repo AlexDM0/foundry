@@ -1,7 +1,7 @@
 /**
  * The artifact frame built from the real `page/artifact-frame/`, served with its script under its own sandboxed policy that Gaia's page may
- * hold it to, and that policy itself. No policy keeps the frame from navigating itself, so the built script is run against a recording
- * window to pin the witness of the artifact's own load that the page shows the frame by.
+ * hold it to, and that policy itself. The built script runs against a recording window to pin the witness of the artifact's own load, and
+ * that the artifact is written in a later task than the show message, whose dispatch would hand the artifact's scripts its token.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -41,13 +41,19 @@ interface RecordingFrameWindow {
   readonly document:            { readonly open: () => void; readonly write: (html: string) => void; readonly close: () => void };
   readonly addEventListener:    (type: string, listener: FrameEventListener) => void;
   readonly removeEventListener: (type: string, listener: FrameEventListener) => void;
+  readonly setTimeout:          (callback: () => void) => void;
   readonly deliver:             (type: string, event: object) => void;
+  readonly runLaterTasks:       () => void;
 }
 
-/** The frame's window as its script sees it, each call recorded; `deliver` hands an event to the listeners of its type. */
+/**
+ * The frame's window as its script sees it, each call recorded; `deliver` hands an event to the listeners of its type, and `runLaterTasks`
+ * runs what the script set for a later task.
+ */
 function recordingFrameWindow(): RecordingFrameWindow {
   const steps: string[] = [];
   const listeners = new Map<string, FrameEventListener[]>();
+  const laterTasks: (() => void)[] = [];
   return {
     steps,
     parent:   { postMessage: (message) => steps.push(['post', message.kind, message.loadToken].filter(Boolean).join(' ')) },
@@ -64,8 +70,15 @@ function recordingFrameWindow(): RecordingFrameWindow {
       steps.push(`unlisten ${type}`);
       listeners.set(type, (listeners.get(type) ?? []).filter((candidate) => candidate !== listener));
     },
+    setTimeout: (callback) => {
+      steps.push('later');
+      laterTasks.push(callback);
+    },
     deliver: (type, event) => {
       for (const listener of listeners.get(type) ?? []) listener(event);
+    },
+    runLaterTasks: () => {
+      for (const task of laterTasks.splice(0)) task();
     },
   };
 }
@@ -100,7 +113,7 @@ describe('the real artifact frame', () => {
     expect(await script.text()).not.toMatch(LATER_MODULE_LOAD);
   });
 
-  test('runs as a script that says it is ready, writes the artifact it is sent, and witnesses only the artifact\'s trusted load', async () => {
+  test('runs as a script that says it is ready, writes the artifact it is sent in a later task, and witnesses only its trusted load', async () => {
     const script = await (await artifactFrameAnswerFor(frameFiles(), ARTIFACT_FRAME_SCRIPT_PATH, GAIA_ORIGIN)).text();
     const frameWindow = recordingFrameWindow();
     runClassicScript(script, frameWindow);
@@ -111,12 +124,15 @@ describe('the real artifact frame', () => {
         ...head, kind: 'show', html: '<p>Example artifact</p>', loadToken: 'example-load-token'
       }
     });
+    expect(frameWindow.steps).not.toContain('open');
+    frameWindow.runLaterTasks();
     frameWindow.deliver('load', { isTrusted: false });
     frameWindow.deliver('load', { isTrusted: true });
     expect(frameWindow.steps).toEqual([
       'listen message',
       'post ready',
       'unlisten message',
+      'later',
       'open',
       'listen load',
       'write <p>Example artifact</p>',
