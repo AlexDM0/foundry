@@ -44,6 +44,7 @@ const NAMED_REFERENCES: Readonly<Record<string, string>> = {
 
 /** The roles HTML gives an element without a `role` attribute, for the elements Gaia's screens draw. */
 const IMPLICIT_ROLES: Readonly<Record<string, string>> = {
+  aside:    'complementary',
   button:   'button',
   dialog:   'dialog',
   h1:       'heading',

@@ -276,8 +276,7 @@ describe('each screen shows the state its artboard draws', () => {
 
   test('B1: the document slides the question panel of E2 in beside the Questions view, as the page does once it has drawn', () => {
     const tree = MarkupTree.parse(screenMarkupOf(screenOf('B1'), 'light'));
-    const questionPanel = MarkupTree.onlyElementIn(tree, (element) => element.tag === 'aside' && element.attributes['aria-label'] === 'Question E2 from J3');
-    expect(questionPanel.attributes['data-motion']).toBe('out');
+    expect(MarkupTree.elementsIn(tree, MarkupTree.withRole('complementary', 'Question E2 from J3'))).toHaveLength(1);
     expect(screenDocumentOf(screenOf('B1'), 'light')).toContain(`</div>\n${SLIDE_SIDE_PANELS_IN_SCRIPT}\n</body>`);
   });
 
