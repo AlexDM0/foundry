@@ -45,7 +45,6 @@ import { boardFactsOf }                                                         
 import { assemblePagePayload, type AssembledPagePayload }                                     from '../render/PagePayloadAssembly.ts';
 import { pipelineFactsOf, type MainLineTexts, type PipelineFacts }                            from '../render/PipelineFactsAssembly.ts';
 import { GATE_STATISTICS_RUNS_COUNTED, GateStatistics }                                       from './GateStatistics.ts';
-import { LaunchSettings }                                                                     from './LaunchSettings.ts';
 import type { MainLineReads }                                                                 from './MainLineReads.ts';
 
 /** git's predictions for a target's waiting candidates, which Hephaestus reads from the repository. */
@@ -309,8 +308,7 @@ function boardStateOf(reading: BoardStateReading): BoardState {
     ...pipelineFactsOf({
       ...reading.pipelineSources,
       board,
-      logRecords:        reading.logRecords,
-      defaultSettingsOf: LaunchSettings.defaultAgentPairOf,
+      logRecords: reading.logRecords,
     }),
     page,
     jobs: board.jobs().map((job) => ({

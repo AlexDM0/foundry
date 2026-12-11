@@ -99,16 +99,6 @@ export interface GateProfileRunFacts {
 }
 
 /**
- * What the newest run of a gate in a phase reported of its cache, a job's gate run or a profile run, whichever ended last; a gate whose
- * newest run reported nothing has none. The mark is kept by gate and phase.
- */
-export interface GateCacheMarkFacts {
-  gateName:    string;
-  phase:       GatePhase;
-  cacheReport: GateCacheReport;
-}
-
-/**
  * The newest run of one step line, kept by step kind, step name and phase, from its `pipeline-step-ran` record: what the pipeline overview
  * shows, so a slow step can be found and made faster.
  */

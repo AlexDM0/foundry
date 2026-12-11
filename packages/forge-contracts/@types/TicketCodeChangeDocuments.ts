@@ -2,20 +2,8 @@
  * From forge 7.6, `GET /api/v1/tickets/{ticketId}/code-change`: the change of a ticket's branch since it left the line it lands on, read from
  * git when asked: each commit with who in the ticket's runs made it, the files it touches, and the diff a person reads.
  */
-import type { BoardCodeFileChangeDocument } from './BoardPageDocuments.ts';
-import type { HookIdDocument }              from './PipelineRecordDocuments.ts';
-
-/** A step that changes the code: an agent's, or forge's own merge of the main line into the tree in Build or in Review. */
-export type CodeChangingStepDocument =
-  | 'builder'
-  | 'merge-main-into-the-tree-in-build'
-  | 'builder-fixes-the-merge'
-  | 'merge-main-into-the-tree-in-review'
-  | 'reviewer'
-  | 're-review';
-
-/** The part of Airlock merge that made a commit: forge's merge of the main line, an agent's change, the conflict re-review, the landing. */
-export type AirlockMergePartDocument = 'merge-main-in' | 'agent-change' | 'conflict-re-review' | 'landing';
+import type { AirlockMergePartDocument, BoardCodeFileChangeDocument, CodeChangingStepDocument } from './BoardPageDocuments.ts';
+import type { HookIdDocument }                                                                  from './PipelineRecordDocuments.ts';
 
 /** Who in the ticket's runs made a commit, as the ticket's record names the run: a step's job, a hook's, a bring-up's, the Airlock's, or User. */
 export type CommitMakerDocument =

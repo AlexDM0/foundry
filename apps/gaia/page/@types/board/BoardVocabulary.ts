@@ -278,14 +278,9 @@ export const BOARD_TICKET_DOCUMENT_KINDS = ['spec', 'plan'] as const;
 
 export type BoardTicketDocumentKind = (typeof BOARD_TICKET_DOCUMENT_KINDS)[number];
 
-/** In the order a view offers them. */
-export const BOARD_DOCUMENT_READING_RULES = ['always', 'if-person-approved', 'never'] as const;
-
-export type BoardDocumentReadingRule = (typeof BOARD_DOCUMENT_READING_RULES)[number];
-
 export type BoardProposalMode = 'ask-first' | 'auto-apply';
 
-export type BoardDocumentStanding = 'unwritten' | 'drafting' | 'awaiting-review' | 'approved' | 'changed-since-approval' | 'out-of-date';
+export type BoardDocumentStanding = 'unwritten' | 'drafting' | 'awaiting-review' | 'approved' | 'changed-since-approval';
 
 /** Where a ticket being written stands: the spec-then-plan route's stages, then the ticket's review. */
 export type BoardDraftStage = 'spec' | 'spec-review' | 'plan' | 'plan-review' | 'ticket-review';

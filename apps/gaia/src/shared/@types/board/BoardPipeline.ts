@@ -18,8 +18,6 @@ import type {
   BoardGateCandidacy,
   BoardGatePhase,
   BoardJobState,
-  BoardPipelineAgentRole,
-  BoardDocumentReadingRule,
   BoardProfileRunState,
   BoardSetupContinueHoldKind,
   BoardSetupQuestionStep,
@@ -28,7 +26,6 @@ import type {
   BoardSetupStepState,
   BoardStepEnding,
   BoardStepKind,
-  BoardTicketDocumentKind,
 } from './BoardVocabulary.ts';
 
 export interface BoardAgentPair {
@@ -50,20 +47,6 @@ export interface BoardPipelineGate {
   readonly runsIn:  string | null;
   readonly network: readonly string[];
   readonly writes:  readonly string[];
-}
-
-export type BoardInstruction =
-  | { readonly kind: 'constitution' }
-  | { readonly kind: 'default-brief'; readonly role: BoardPipelineAgentRole }
-  | { readonly kind: 'file'; readonly path: string };
-
-/** `null` where the pipeline names none, which the role's default fills. */
-export interface BoardAgentStepSettings {
-  readonly model:        BoardAgentModel | null;
-  readonly effort:       BoardAgentEffort | null;
-  readonly instructions: readonly BoardInstruction[] | null;
-  /** On the builder and the reviewer only; absent is the role's default. */
-  readonly documents?:   Readonly<Partial<Record<BoardTicketDocumentKind, BoardDocumentReadingRule>>>;
 }
 
 export interface BoardConditionalReReview {

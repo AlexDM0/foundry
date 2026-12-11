@@ -158,7 +158,7 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     expect(routes.pipelineRecord({ kind: 'version', versionNumber: '7' })).toEqual(malformed);
   });
 
-  test('a client\'s edit opens the draft with one change through the API, which the draft route and the board document count', async () => {
+  test('a client\'s edit opens the draft with one change through the API, which the draft route and the board document count, serving no change itself', async () => {
     const { routes } = routesWithVersionOne();
 
     const edited = await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits: [REVIEW_PHASE_ON] });
@@ -166,9 +166,10 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     expect(edited).toMatchObject({
       kind:  'pipeline-edit',
       draft: {
-        purpose: 'edit', baseVersionNumber: 1, revision: 1, changeCount: 1, differs: true, changes: [{ changeNumber: 1, through: 'api', editKinds: ['set-review-phase'] }]
+        purpose: 'edit', baseVersionNumber: 1, revision: 1, changeCount: 1, differs: true
       },
     });
+    expect('draft' in edited && edited.draft !== null && Object.hasOwn(edited.draft, 'changes')).toBe(false);
     const draftReading = routes.pipelineRecord({ kind: 'draft' }).body as PipelineDraftReadingDocument;
     expect(draftReading.readingVerdict === 'readable' && draftReading.draft.definition.reviewPhase.enabled).toBe(true);
     const board = routes.board() as ForgeBoardDocument;
@@ -258,16 +259,16 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
       .toMatchObject({ readingVerdict: 'readable', version: { versionNumber: 2, application: 'update-pipeline', appliedThrough: 'command-line' } });
   });
 
-  test('each hook edit is relayed with the draft it left, its change naming the hook\'s row', async () => {
+  test('each hook edit is relayed with the draft it left, counting its change', async () => {
     const { routes } = routesWithVersionOne();
 
     const added = await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: SCAN_SCRIPT_HOOK }] });
     expect(added).toMatchObject({
       kind:  'pipeline-edit',
       draft: {
-        revision:   1,
-        changes:    [{ editKinds: ['add-hook'], rows: [{ kind: 'hook', hookId: 'hook-1' }] }],
-        definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1', ...SCAN_SCRIPT_HOOK }] } },
+        revision:    1,
+        changeCount: 1,
+        definition:  { hookPoints: { 'after-the-build': [{ hookId: 'hook-1', ...SCAN_SCRIPT_HOOK }] } },
       },
     });
 
@@ -279,7 +280,7 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     expect(moved).toMatchObject({ draft: { definition: { hookPoints: { 'after-the-build': [], 'after-the-review': [{ hookId: 'hook-1' }] } } } });
 
     const removed = await resultOf(routes, { kind: 'pipeline-edit', revision: 3, edits: [{ kind: 'remove-hook', hookId: 'hook-1' }] });
-    expect(removed).toMatchObject({ draft: { definition: { hookPoints: { 'after-the-review': [] } }, changes: [], differs: false } });
+    expect(removed).toMatchObject({ draft: { definition: { hookPoints: { 'after-the-review': [] } }, changeCount: 0, differs: false } });
   });
 
   test('a refused hook edit names the hook\'s row by its id and the field it falls at, and an id the draft does not hold that hook\'s row', async () => {
@@ -324,8 +325,8 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
 
     expect(saved).toMatchObject({
       draft: {
-        changes:    [{ editKinds: ['save-approval-step'], rows: [{ kind: 'step', stepKey: 'approve-the-code' }] }],
-        definition: {
+        changeCount: 1,
+        definition:  {
           mergePhase: {
             codeApproval: {
               name: 'Approve the code', mustSignOff: [SPEC], alsoSee: [TICKET], showMe: 'the-whole-artifact', askedAgainAfterMergeThresholdLines: 300
@@ -404,8 +405,8 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
 
     expect(edited).toMatchObject({
       draft: {
-        changes:    [{ editKinds: ['save-agent-step', 'save-gate-step', 'set-step-switch'] }],
-        definition: {
+        changeCount: 1,
+        definition:  {
           ticketPhase: { plan: { turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone' } },
           buildPhase:  { builder: { boundTurns: 150 }, buildGates: { enabled: true, whenAGateFails: { kind: 'halts-for-you' } } },
           reviewPhase: { reviewer: { context: [{ kind: 'constitution' }], boundTurns: 90, readsTheCode: false }, reviewGates: { enabled: false } },

@@ -138,26 +138,14 @@ function limitsOut(limits: BoardLimits): BoardLimitsDocument {
       ceiling:      limits.concurrency.ceiling,
       defaultLimit: limits.concurrency.defaultLimit,
     },
-    workerModel:               limits.workerModel,
-    workerEffort:              limits.workerEffort,
-    reworkRoundThresholdLines: limits.reworkRoundThresholdLines,
-    defaultTicketPriority:     limits.defaultTicketPriority,
-    firstRepeatReviewRound:    limits.firstRepeatReviewRound,
-    defaultInstructionsOfRole: PipelineDocumentMapUtil.recordOutOf(
-      limits.defaultInstructionsOfRole,
-      (instructions) => instructions.map(PipelineDocumentMapUtil.instructionOut),
-    ),
+    workerModel:                limits.workerModel,
+    workerEffort:               limits.workerEffort,
+    reworkRoundThresholdLines:  limits.reworkRoundThresholdLines,
+    defaultTicketPriority:      limits.defaultTicketPriority,
+    firstRepeatReviewRound:     limits.firstRepeatReviewRound,
     reReviewThresholdStepLines: limits.reReviewThresholdStepLines,
     defaultAgentPairOfRole:     PipelineDocumentMapUtil.recordOutOf(limits.defaultAgentPairOfRole, (pair) => ({ model: pair.model, effort: pair.effort })),
-    defaultDocumentsOfRole:     {
-      builder:  { spec: limits.defaultDocumentsOfRole.builder.spec, plan: limits.defaultDocumentsOfRole.builder.plan },
-      reviewer: { spec: limits.defaultDocumentsOfRole.reviewer.spec, plan: limits.defaultDocumentsOfRole.reviewer.plan },
-    },
-    fixedDocumentsOfRole: {
-      builder:  [...limits.fixedDocumentsOfRole.builder],
-      reviewer: [...limits.fixedDocumentsOfRole.reviewer],
-    },
-    defaultApprovals: {
+    defaultApprovals:           {
       tickets: limits.defaultApprovals.tickets,
       merge:   limits.defaultApprovals.merge,
       spec:    limits.defaultApprovals.spec,

@@ -1,5 +1,5 @@
 /**
- * Forge's compatibility registry against forge's versions: the guard holds, every entry is a shipped endpoint still needed (7.9 keeps
+ * Forge's compatibility registry against forge's versions: the guard holds, every entry is a shipped endpoint still needed (7.10 keeps
  * nothing for a client of an earlier minor), each client is served its forge version's endpoint versions, the pipeline record's from 6.0, a
  * ticket's artifacts from 6.1 and its code change from 7.6, none for 7.7's setup, and the guard names an entry kept below the minimum, planted here.
  */
@@ -26,9 +26,9 @@ const BOARD_DOCUMENTS_FORGE: SystemVersion = { major: 7, minor: 5 };
 const TICKET_CODE_CHANGE_FORGE: SystemVersion = { major: 7, minor: 6 };
 const SETUP_STEPS_FORGE: SystemVersion = { major: 7, minor: 7 };
 
-/** Forge 7.9 answers each command that changes the applied pipeline with the pipeline the `gate` verbs print, and keeps no earlier minor's client. */
-const GATE_ANSWER_FORGE: SystemVersion = { major: 7, minor: 9 };
-const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 10 };
+/** Forge 7.10 serves a ticket's recorded commits and no longer the board's old lists or unread facts, and keeps no earlier minor's client. */
+const RECORDED_COMMITS_FORGE: SystemVersion = { major: 7, minor: 10 };
+const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 11 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
 
 const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number])[] = [
@@ -94,8 +94,8 @@ describe('forge\'s compatibility registry', () => {
     expect(CompatibilityRegistryUtil.inconsistenciesOf(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS)).toEqual([]);
   });
 
-  test('forge 7.9 is current, and its minimum supported: it changed the answer to a pipeline command and keeps no client of an earlier minor', () => {
-    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: GATE_ANSWER_FORGE, minimumSupported: GATE_ANSWER_FORGE });
+  test('forge 7.10 is current, and its minimum supported: it dropped the board\'s old lists and keeps no client of an earlier minor', () => {
+    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: RECORDED_COMMITS_FORGE, minimumSupported: RECORDED_COMMITS_FORGE });
   });
 
   test('holds endpoints only, each shipped and still needed, with no compatibility path', () => {
@@ -191,7 +191,7 @@ describe('forge\'s compatibility registry', () => {
     expect(endpointVersionsAt(ENDPOINTS_RESTARTING_FORGE_CHANGED, LAST_FORGE_BEFORE_RESTARTING)).toEqual(ENDPOINTS_RESTARTING_FORGE_CHANGED.map(() => null));
   });
 
-  test('nothing is removable at the minimum 7.9, nor at a raise of the minimum to the next minor, which keeps every endpoint', () => {
+  test('nothing is removable at the minimum 7.10, nor at a raise of the minimum to the next minor, which keeps every endpoint', () => {
     expect(CompatibilityRegistryUtil.removableAt(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS.minimumSupported)).toEqual([]);
     const afterNextMinor: VersionsDocument = { ...FORGE_SYSTEM_VERSIONS, current: NEXT_MINOR_FORGE };
     const report = CompatibilityRegistryUtil.raiseReportOf(FORGE_COMPATIBILITY_REGISTRY, afterNextMinor, NEXT_MINOR_FORGE);
@@ -208,6 +208,6 @@ describe('forge\'s compatibility registry', () => {
       source:       'shipped',
     };
     expect(CompatibilityRegistryUtil.inconsistenciesOf([...FORGE_COMPATIBILITY_REGISTRY, keptForForgeThree], FORGE_SYSTEM_VERSIONS))
-      .toEqual(['an example path kept for a client of forge 3 is last needed by 3.0, below the minimum supported 7.9: remove it and what it keeps']);
+      .toEqual(['an example path kept for a client of forge 3 is last needed by 3.0, below the minimum supported 7.10: remove it and what it keeps']);
   });
 });

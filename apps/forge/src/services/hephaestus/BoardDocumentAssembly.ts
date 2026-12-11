@@ -18,10 +18,12 @@ import { BoardPipelineMappingUtil }                                      from '.
 import { BoardReadingMappingUtil }                                       from '../../adapters/board-document/utils/BoardReadingMappingUtil.ts';
 import { CodeApprovalMappingUtil }                                       from '../../adapters/board-document/utils/CodeApprovalMappingUtil.ts';
 import { PipelineRecordMappingUtil }                                     from '../../adapters/board-document/utils/PipelineRecordMappingUtil.ts';
+import { TicketRecordedCommitMappingUtil }                               from '../../adapters/board-document/utils/TicketRecordedCommitMappingUtil.ts';
 import type { LineRange }                                                from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { CodeApprovalStage }                                        from '../../domain/tracker-model/@types/CodeApproval.ts';
 import type { Decision }                                                 from '../../domain/tracker-model/@types/Decision.ts';
 import type { LogRecord }                                                from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { TicketRecord, TicketRecordReading }                        from '../../domain/tracker-model/@types/TicketRecord.ts';
 import { answeredQuestionsByTicketOf }                                   from '../../domain/tracker-model/AnsweredQuestions.ts';
 import type { Board }                                                    from '../../domain/tracker-model/Board.ts';
 import type { HookWait }                                                 from '../../domain/tracker-model/HookRuns.ts';
@@ -46,6 +48,7 @@ export interface BoardDocumentSource {
     | 'ticketOffersOf' | 'jobOffersOf' | 'editedDocumentsOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
     | 'hookWaitsOf' | 'signOffWaitsOf' | 'hookOfRun' | 'pipelineVersions' | 'approvalWaitOf' | 'waiversOfTicket' | 'jobs' | 'hookRunStandingsOf'
     | 'movesByHandOf' | 'ticketIsAtApproveTheCode' | 'codeApprovalStandingOf' | 'codeApprovalOffersOf' | 'logRecordsSoFar'
+    | 'ticketRecordReadingsAsWritten'
   >;
   logRecords:            readonly LogRecord[];
   /** What git tells of each track's branch, read outside the hold by the reader of the board state. */
@@ -118,6 +121,10 @@ function approvalOf(
   return BoardPageMappingUtil.ticketApprovalOf(wait, signOffSinceByTicket.get(ticket.id) ?? ticket.updated, movePastOffered);
 }
 
+function recordOf(reading: TicketRecordReading | undefined): TicketRecord | null {
+  return reading?.verdict === 'read' ? reading.record : null;
+}
+
 function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => TicketReadings {
   const { state, board } = source;
   const hookWaits = board.hookWaitsOf();
@@ -125,6 +132,7 @@ function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => 
   const answeredQuestionsByTicket = answeredQuestionsByTicketOf(source.logRecords, board.jobs());
   const { boardFacts, progress } = state.page.payload;
   const boardFactsById = new Map(boardFacts.tickets.map((facts) => [facts.ticketId, facts]));
+  const recordReadings = board.ticketRecordReadingsAsWritten();
   const ticketIdsMovedByHand = new Set(source.logRecords.flatMap((record) => (MOVE_BY_HAND_RECORD_KINDS.has(record.kind) && 'ticketId' in record ? [record.ticketId] : [])));
   return (ticket) => {
     const facts = boardFactsById.get(ticket.id);
@@ -142,6 +150,7 @@ function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => 
       answeredQuestions: (answeredQuestionsByTicket.get(ticket.id) ?? []).map(BoardPageMappingUtil.answeredQuestionOf),
       codeApproval:      codeApproval === null ? null : CodeApprovalMappingUtil.codeApprovalOf(codeApproval),
       movesByHand:       ticketIdsMovedByHand.has(ticket.id) ? board.movesByHandOf(ticket.id).map(CodeApprovalMappingUtil.moveByHandOf) : [],
+      recordedCommits:   TicketRecordedCommitMappingUtil.recordedCommitsOf(recordOf(recordReadings.get(ticket.id))),
     };
   };
 }
@@ -155,34 +164,32 @@ function boardDocumentOf(source: BoardDocumentSource): ForgeBoardDocument {
   const openDecisions = OpenDecisionsUtil.openDecisionsOf(state);
   const todayCalendarDate = todayCalendarDateOf(source.now);
   return {
-    project:               state.project,
-    hephaestus:            BoardPageMappingUtil.hephaestusOf(state.hephaestus),
-    concurrency:           BoardPageMappingUtil.concurrencyOf(state.page.payload.concurrency),
-    launchSlots:           BoardJobMappingUtil.launchSlotsOf(state.launchSlots),
-    confinement:           state.confinement,
-    usage:                 BoardPageMappingUtil.usageOf(state.usage),
-    page:                  BoardPageMappingUtil.pageOf(state.page, ticketReadingsOf(source), trackReadingsOf(source)),
-    mergeQueue:            BoardMergeQueueMappingUtil.mergeQueueOf(state.mergeQueue),
-    jobs:                  state.jobs.map((job) => BoardJobMappingUtil.jobOf(job, BoardReadingMappingUtil.jobOffersOf(board.jobOffersOf(job.id)), state.agent.agentName)),
-    endedJobs:             state.endedJobs.map(BoardJobMappingUtil.endedJobOf),
-    decisions:             state.decisions.map((decision) => BoardConversationMappingUtil.decisionOf(decision, placementAtHeadOf(board, decision))),
-    incidents:             state.incidents.map(BoardConversationMappingUtil.incidentOf),
-    questionHistory:       state.questionHistory.map(BoardConversationMappingUtil.questionHistoryEntryOf),
-    ticketForecasts:       state.ticketForecasts.map(BoardJobMappingUtil.ticketForecastOf),
-    pipelineRecord:        PipelineRecordMappingUtil.boardPipelineRecordOf(state.pipelineRecord, state.gateStatistics, state.prepareStepStatistics),
-    boardSettings:         BoardPipelineMappingUtil.boardSettingsOf(state.boardSettings),
-    pipelineSetup:         BoardPipelineMappingUtil.pipelineSetupOf(state.pipelineSetup, state.agent.setupTools),
-    profileRuns:           state.profileRuns.map(BoardPipelineMappingUtil.profileRunOf),
-    gateCacheMarks:        state.gateCacheMarks.map(BoardPipelineMappingUtil.gateCacheMarkOf),
-    stepRunTimes:          state.stepRunTimes.map(BoardPipelineMappingUtil.stepRunTimeOf),
-    pipelineAgentDefaults: BoardPipelineMappingUtil.agentPairOf(state.pipelineAgentDefaults),
-    pictureLimits:         BoardConversationMappingUtil.pictureLimitsOf(state.pictureLimits),
-    agent:                 BoardAgentMappingUtil.agentOf(state.agent),
-    limits:                BoardPageMappingUtil.limitsOf(state.page.payload.limits),
-    notices:               BoardReadingMappingUtil.noticesOf(state.notices),
-    warnings:              BoardReadingMappingUtil.warningsOf(state.notices, NoticeWordingUtil.headerWarningFactsOf(state.hephaestus)),
-    attention:             attentionEntriesOf(DraftProgressReading.attentionBoardOf(state, board)).map(BoardReadingMappingUtil.attentionEntryOf),
-    today:                 BoardReadingMappingUtil.todayOf(
+    project:         state.project,
+    hephaestus:      BoardPageMappingUtil.hephaestusOf(state.hephaestus),
+    concurrency:     BoardPageMappingUtil.concurrencyOf(state.page.payload.concurrency),
+    launchSlots:     BoardJobMappingUtil.launchSlotsOf(state.launchSlots),
+    confinement:     state.confinement,
+    usage:           BoardPageMappingUtil.usageOf(state.usage),
+    page:            BoardPageMappingUtil.pageOf(state.page, ticketReadingsOf(source), trackReadingsOf(source)),
+    mergeQueue:      BoardMergeQueueMappingUtil.mergeQueueOf(state.mergeQueue),
+    jobs:            state.jobs.map((job) => BoardJobMappingUtil.jobOf(job, BoardReadingMappingUtil.jobOffersOf(board.jobOffersOf(job.id)), state.agent.agentName)),
+    endedJobs:       state.endedJobs.map(BoardJobMappingUtil.endedJobOf),
+    decisions:       state.decisions.map((decision) => BoardConversationMappingUtil.decisionOf(decision, placementAtHeadOf(board, decision))),
+    incidents:       state.incidents.map(BoardConversationMappingUtil.incidentOf),
+    questionHistory: state.questionHistory.map(BoardConversationMappingUtil.questionHistoryEntryOf),
+    ticketForecasts: state.ticketForecasts.map(BoardJobMappingUtil.ticketForecastOf),
+    pipelineRecord:  PipelineRecordMappingUtil.boardPipelineRecordOf(state.pipelineRecord, state.gateStatistics, state.prepareStepStatistics),
+    boardSettings:   BoardPipelineMappingUtil.boardSettingsOf(state.boardSettings),
+    pipelineSetup:   BoardPipelineMappingUtil.pipelineSetupOf(state.pipelineSetup, state.agent.setupTools),
+    profileRuns:     state.profileRuns.map(BoardPipelineMappingUtil.profileRunOf),
+    stepRunTimes:    state.stepRunTimes.map(BoardPipelineMappingUtil.stepRunTimeOf),
+    pictureLimits:   BoardConversationMappingUtil.pictureLimitsOf(state.pictureLimits),
+    agent:           BoardAgentMappingUtil.agentOf(state.agent),
+    limits:          BoardPageMappingUtil.limitsOf(state.page.payload.limits),
+    notices:         BoardReadingMappingUtil.noticesOf(state.notices),
+    warnings:        BoardReadingMappingUtil.warningsOf(state.notices, NoticeWordingUtil.headerWarningFactsOf(state.hephaestus)),
+    attention:       attentionEntriesOf(DraftProgressReading.attentionBoardOf(state, board)).map(BoardReadingMappingUtil.attentionEntryOf),
+    today:           BoardReadingMappingUtil.todayOf(
       todayCalendarDate,
       todayFiguresOf(state, todayCalendarDate),
     ),

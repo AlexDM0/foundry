@@ -104,14 +104,12 @@ import type {
 import type {
   AgentPairDocument,
   ApplyStateDocument,
-  BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
   BoardSettingsDocument,
   CheckedGateDocument,
   ConstitutionOutlineDocument,
-  InstructionEntryDocument,
   PipelineBillingDocument,
   PipelineCheckDocument,
   PipelineCheckResultDocument,
@@ -542,6 +540,7 @@ const TICKET_SHAPE = {
   answeredQuestions: { listOf: ANSWERED_QUESTION_SHAPE },
   codeApproval:      { optional: { object: TICKET_CODE_APPROVAL_SHAPE } },
   movesByHand:       { eachOf: TICKET_MOVE_BY_HAND_RULE },
+  recordedCommits:   'passed-over',
 } as const satisfies ShapeOf<BoardTicketDocument>;
 
 const TASK_PHASE_SHAPE = { status: vocabularyRule('taskStatus'), at: 'text' } as const satisfies ShapeOf<BoardTaskPhaseDocument>;
@@ -878,21 +877,9 @@ const PICTURE_LIMITS_SHAPE = {
   mediaTypes:     'text-list',
 } as const satisfies ShapeOf<BoardPictureLimitsDocument>;
 
-type InstructionOf<Kind extends InstructionEntryDocument['kind']> = Extract<InstructionEntryDocument, { kind: Kind }>;
-
-const INSTRUCTION_RULE = {
-  anyShapeOf: [
-    { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<InstructionOf<'constitution'>>,
-    { kind: { oneOf: ['default-brief'] }, role: vocabularyRule('pipelineAgentRole') } as const satisfies ShapeOf<InstructionOf<'default-brief'>>,
-    { kind: { oneOf: ['file'] }, path: 'text' } as const satisfies ShapeOf<InstructionOf<'file'>>,
-  ],
-} as const;
-
 const CONCURRENCY_BOUNDS_SHAPE = { lowest: 'whole-number', ceiling: 'whole-number', default: 'whole-number' } as const satisfies ShapeOf<BoardConcurrencyBoundsDocument>;
 
 const AGENT_PAIR_SHAPE = { model: vocabularyRule('agentModel'), effort: vocabularyRule('agentEffort') } as const satisfies ShapeOf<AgentPairDocument>;
-
-const DOCUMENT_RULES_SHAPE = keyedByVocabularyShape('ticketDocumentKind', vocabularyRule('documentReadingRule'));
 
 const LIMITS_SHAPE = {
   tickStepLadderMinutes:      WHOLE_NUMBER_LIST,
@@ -916,11 +903,8 @@ const LIMITS_SHAPE = {
   reworkRoundThresholdLines:  'whole-number',
   defaultTicketPriority:      vocabularyRule('ticketPriority'),
   firstRepeatReviewRound:     'whole-number',
-  defaultInstructionsOfRole:  { object: keyedByVocabularyShape('pipelineAgentRole', { eachOf: INSTRUCTION_RULE }) },
   reReviewThresholdStepLines: 'whole-number',
   defaultAgentPairOfRole:     { object: keyedByVocabularyShape('pipelineAgentRole', { object: AGENT_PAIR_SHAPE }) },
-  defaultDocumentsOfRole:     { object: { builder: { object: DOCUMENT_RULES_SHAPE }, reviewer: { object: DOCUMENT_RULES_SHAPE } } },
-  fixedDocumentsOfRole:       { object: { builder: vocabularyListRule('ticketDocumentKind'), reviewer: vocabularyListRule('ticketDocumentKind') } },
   defaultApprovals:           { object: keyedByVocabularyShape('pipelineApproval', 'boolean') },
   defaultTicketWritingRoute:  vocabularyRule('ticketWritingRoute'),
 } as const satisfies ShapeOf<BoardLimitsDocument>;
@@ -1083,12 +1067,6 @@ const PROFILE_RUN_SHAPE = {
   cacheReport:         { nullable: vocabularyRule('cacheReport') },
 } as const satisfies ShapeOf<BoardGateProfileRunDocument>;
 
-const GATE_CACHE_MARK_SHAPE = {
-  gateName:    'text',
-  phase:       vocabularyRule('gatePhase'),
-  cacheReport: vocabularyRule('cacheReport'),
-} as const satisfies ShapeOf<BoardGateCacheMarkDocument>;
-
 const STEP_RUN_TIME_SHAPE = {
   stepKind:        vocabularyRule('stepKind'),
   stepName:        'text',
@@ -1099,34 +1077,32 @@ const STEP_RUN_TIME_SHAPE = {
 } as const satisfies ShapeOf<BoardPipelineStepRunTimeDocument>;
 
 export const BOARD_DOCUMENT_SHAPE = {
-  project:               'text',
-  hephaestus:            { object: HEPHAESTUS_SHAPE },
-  concurrency:           { object: CONCURRENCY_SHAPE },
-  launchSlots:           { object: LAUNCH_SLOTS_SHAPE },
-  confinement:           'passed-over',
-  usage:                 { object: USAGE_SHAPE },
-  page:                  { object: PAGE_SHAPE },
-  mergeQueue:            { object: MERGE_QUEUE_SHAPE },
-  jobs:                  { listOf: JOB_SHAPE },
-  endedJobs:             { listOf: ENDED_JOB_SHAPE },
-  decisions:             { listOf: DECISION_SHAPE },
-  incidents:             { listOf: INCIDENT_SHAPE },
-  questionHistory:       { listOf: QUESTION_HISTORY_ENTRY_SHAPE },
-  ticketForecasts:       { listOf: TICKET_FORECAST_SHAPE },
-  pipelineRecord:        { object: BOARD_PIPELINE_RECORD_SHAPE },
-  boardSettings:         { object: BOARD_SETTINGS_SHAPE },
-  pipelineSetup:         { nullable: { object: PIPELINE_SETUP_SHAPE } },
-  profileRuns:           { listOf: PROFILE_RUN_SHAPE },
-  gateCacheMarks:        { listOf: GATE_CACHE_MARK_SHAPE },
-  stepRunTimes:          { listOf: STEP_RUN_TIME_SHAPE },
-  pipelineAgentDefaults: { object: AGENT_PAIR_SHAPE },
-  pictureLimits:         { nullable: { object: PICTURE_LIMITS_SHAPE } },
-  agent:                 { object: AGENT_SHAPE },
-  limits:                { object: LIMITS_SHAPE },
-  notices:               { listOf: NOTICE_SHAPE },
-  warnings:              { listOf: NOTICE_SHAPE },
-  attention:             { listOf: ATTENTION_ENTRY_SHAPE },
-  today:                 { object: TODAY_SHAPE },
-  openDecisionIds:       'text-list',
-  escalatedDecisionIds:  'text-list',
+  project:              'text',
+  hephaestus:           { object: HEPHAESTUS_SHAPE },
+  concurrency:          { object: CONCURRENCY_SHAPE },
+  launchSlots:          { object: LAUNCH_SLOTS_SHAPE },
+  confinement:          'passed-over',
+  usage:                { object: USAGE_SHAPE },
+  page:                 { object: PAGE_SHAPE },
+  mergeQueue:           { object: MERGE_QUEUE_SHAPE },
+  jobs:                 { listOf: JOB_SHAPE },
+  endedJobs:            { listOf: ENDED_JOB_SHAPE },
+  decisions:            { listOf: DECISION_SHAPE },
+  incidents:            { listOf: INCIDENT_SHAPE },
+  questionHistory:      { listOf: QUESTION_HISTORY_ENTRY_SHAPE },
+  ticketForecasts:      { listOf: TICKET_FORECAST_SHAPE },
+  pipelineRecord:       { object: BOARD_PIPELINE_RECORD_SHAPE },
+  boardSettings:        { object: BOARD_SETTINGS_SHAPE },
+  pipelineSetup:        { nullable: { object: PIPELINE_SETUP_SHAPE } },
+  profileRuns:          { listOf: PROFILE_RUN_SHAPE },
+  stepRunTimes:         { listOf: STEP_RUN_TIME_SHAPE },
+  pictureLimits:        { nullable: { object: PICTURE_LIMITS_SHAPE } },
+  agent:                { object: AGENT_SHAPE },
+  limits:               { object: LIMITS_SHAPE },
+  notices:              { listOf: NOTICE_SHAPE },
+  warnings:             { listOf: NOTICE_SHAPE },
+  attention:            { listOf: ATTENTION_ENTRY_SHAPE },
+  today:                { object: TODAY_SHAPE },
+  openDecisionIds:      'text-list',
+  escalatedDecisionIds: 'text-list',
 } as const satisfies ShapeOf<ForgeBoardDocument>;

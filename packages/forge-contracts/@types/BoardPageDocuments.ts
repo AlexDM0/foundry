@@ -268,6 +268,45 @@ export type BoardTicketMoveByHandDocument =
     readonly at:       string;
   };
 
+/** A step that changes the code: an agent's, or forge's own merge of the main line into the tree in Build or in Review. */
+export type CodeChangingStepDocument =
+  | 'builder'
+  | 'merge-main-into-the-tree-in-build'
+  | 'builder-fixes-the-merge'
+  | 'merge-main-into-the-tree-in-review'
+  | 'reviewer'
+  | 're-review';
+
+/** The part of Airlock merge that made a commit: forge's merge of the main line, an agent's change, the conflict re-review, the landing. */
+export type AirlockMergePartDocument = 'merge-main-in' | 'agent-change' | 'conflict-re-review' | 'landing';
+
+/**
+ * Who a recorded commit belongs to, as the ticket's record names the run: a round of a step's, a hook's, a bring-up's or the Airlock's job,
+ * User's run at the approval of the code (`approval` its step key, `review` its number) or at a hook done by User (`review` `null`), or a
+ * move by hand. From forge 7.10.
+ */
+export type RecordedCommitMakerDocument =
+  | { readonly kind: 'step'; readonly step: CodeChangingStepDocument; readonly round: number; readonly jobId: string }
+  | { readonly kind: 'hook'; readonly hookId: string; readonly round: number; readonly jobId: string }
+  | { readonly kind: 'bring-up'; readonly round: number; readonly jobId: string }
+  | { readonly kind: 'airlock'; readonly part: AirlockMergePartDocument; readonly round: number; readonly jobId: string }
+  | { readonly kind: 'person'; readonly approval: string; readonly review: number | null; readonly userId: 'USER' }
+  | { readonly kind: 'by-hand'; readonly move: 'abandoned' | 'delivered-by-hand'; readonly userId: 'USER' };
+
+/** The row whose no returned the work, by its step key or hook id, or Customs' check. From forge 7.10. */
+export type ReturnedWorkSourceDocument = { readonly kind: 'row'; readonly rowId: string } | { readonly kind: 'customs' };
+
+/** One `commit-recorded` entry of the ticket's `meta.json`: the commit a round of a run started from or ended on. From forge 7.10. */
+export interface BoardTicketRecordedCommitDocument {
+  readonly moment:     'start' | 'end';
+  readonly madeBy:     RecordedCommitMakerDocument;
+  /** The full object name; `null` only on an end that had no commit to read. */
+  readonly commit:     string | null;
+  /** On a start: what returned the work; `null` on an end and on a start the flow or User made. */
+  readonly returnedBy: ReturnedWorkSourceDocument | null;
+  readonly at:         string;
+}
+
 /** From forge 7.1: a waiver of an Acceptance item User granted, kept in the ticket's `meta.json`; `acceptanceItem` is n of `A<n>`. */
 export interface BoardTicketWaiverDocument {
   readonly acceptanceItem: number;
@@ -354,6 +393,8 @@ export interface BoardTicketDocument {
   readonly codeApproval?:     BoardTicketCodeApprovalDocument;
   /** From forge 7.2: every move the user made by hand on the ticket, oldest first. */
   readonly movesByHand:       readonly BoardTicketMoveByHandDocument[];
+  /** From forge 7.10: the commits the ticket's record holds, in the order recorded; empty while the record cannot be used. */
+  readonly recordedCommits:   readonly BoardTicketRecordedCommitDocument[];
 }
 
 /** One status a row reached, and when. */

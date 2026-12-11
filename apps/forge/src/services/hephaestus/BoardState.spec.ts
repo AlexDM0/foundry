@@ -27,7 +27,6 @@ import {
   type PipelineSources
 } from './BoardState.ts';
 import { GATE_STATISTICS_RUNS_COUNTED } from './GateStatistics.ts';
-import { LaunchSettings }               from './LaunchSettings.ts';
 import { liveJobFixture }               from './testing/LiveJobFixture.ts';
 
 /** The assembly spreads the status document untouched, and no case here reads a field of it. */
@@ -292,13 +291,13 @@ describe('BoardStateAssembly.boardStateOf', () => {
     expect(BoardStateAssembly.boardStateOf(readingOf(null, [], false)).pictureLimits).toBeNull();
   });
 
-  test('carries the pipeline facts beside the status keys: the applied version, the board settings and the pipeline agent\'s defaults', () => {
+  test('carries the pipeline facts beside the status keys: the applied version and the board settings, and no gate cache mark or agent default', () => {
     const state = BoardStateAssembly.boardStateOf(readingOf(null));
     expect(state.pipelineRecord.appliedVersion.verdict).toBe('readable');
     expect(state.boardSettings).toBeNull();
     expect(state.pipelineSetup).toBeNull();
     expect(state.profileRuns).toEqual([]);
-    expect(state.pipelineAgentDefaults).toEqual(LaunchSettings.defaultAgentPairOf('pipelineAgent'));
+    expect(['gateCacheMarks', 'pipelineAgentDefaults'].filter((key) => key in state)).toEqual([]);
   });
 
   test('reads the gates\' statistics from the applied version\'s gates and the log\'s gate runs', () => {

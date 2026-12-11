@@ -23,6 +23,7 @@ import type {
   BoardTicketDocumentsSummaryDocument,
   BoardTicketDraftDocument,
   BoardTicketMoveByHandDocument,
+  BoardTicketRecordedCommitDocument,
   BoardTicketWaiverDocument,
   BoardTrackDocument,
   BoardTrackOfferDocument
@@ -65,7 +66,7 @@ import { BoardReadingMappingUtil }     from './BoardReadingMappingUtil.ts';
 /**
  * What forge reads of one ticket beyond its file: its facts, the commands it accepts now, where its documents stand, if it has any, where
  * it stands while it is written, waits at a hook point, at an approval or at Approve the code, the waivers its record keeps, the questions
- * answered on it and the moves User made by hand on it.
+ * answered on it, the moves User made by hand on it and the commits its record holds.
  */
 export interface TicketReadings {
   readonly facts:             BoardTicketFactsDocument;
@@ -78,6 +79,7 @@ export interface TicketReadings {
   readonly answeredQuestions: readonly BoardAnsweredQuestionDocument[];
   readonly codeApproval:      BoardTicketCodeApprovalDocument | null;
   readonly movesByHand:       readonly BoardTicketMoveByHandDocument[];
+  readonly recordedCommits:   readonly BoardTicketRecordedCommitDocument[];
 }
 
 /** The approval a ticket waits at with each file it asks for; how long it waited is only ever shown. */
@@ -180,6 +182,7 @@ function ticketOf(ticket: PageTicket, readings: TicketReadings, trackEpicKeys: R
     answeredQuestions: [...readings.answeredQuestions],
     ...(readings.codeApproval === null ? {} : { codeApproval: readings.codeApproval }),
     movesByHand:       [...readings.movesByHand],
+    recordedCommits:   [...readings.recordedCommits],
   };
 }
 

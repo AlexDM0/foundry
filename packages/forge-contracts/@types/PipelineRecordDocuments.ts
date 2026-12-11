@@ -366,21 +366,6 @@ export type PipelineDraftRefusalPlaceDocument = {
   readonly field: string | null;
 };
 
-export type DraftEditKindDocument = DraftEditDocument['kind'];
-
-/** A row a draft's change names: a row of the definition, or from forge 7.7 the board document a write, a copy or a return changed. */
-export type DraftChangeRowDocument = RowReferenceDocument | { readonly kind: 'board-document'; readonly document: BoardDocumentDocument };
-
-/** One saved dialog or one direct action. */
-export interface DraftChangeDocument {
-  readonly changeNumber: number;
-  readonly by:           'user' | 'pipeline-agent';
-  readonly through:      AppliedThroughDocument;
-  readonly editKinds:    readonly DraftEditKindDocument[];
-  readonly rows:         readonly DraftChangeRowDocument[];
-  readonly at:           string;
-}
-
 export type PipelineDraftPurposeDocument = 'edit' | 'setup';
 
 /** A board document the draft may change: the constitution, a step's copy of forge's default instructions, or an agent hook's own. From forge 7.5. */
@@ -451,7 +436,6 @@ export interface PipelineDraftDocument {
   /** The revision an edit names; an edit of an earlier one is refused. */
   readonly revision:             number;
   readonly definition:           PipelineRecordDefinitionDocument;
-  readonly changes:              readonly DraftChangeDocument[];
   /** "Discard N changes?": zero whenever the draft no longer differs from its base. */
   readonly changeCount:          number;
   /** Update and Discard are offered only while the draft differs from its base. */

@@ -20,7 +20,6 @@ import type {
   ContextEntryDocument,
   DeliversEntryDocument,
   DocumentAgentStepDocument,
-  DraftChangeDocument,
   GateDefinitionDocument,
   GateFailureActionDocument,
   GateStatisticsDocument,
@@ -70,7 +69,6 @@ import {
   type ContextEntry,
   type DeliversEntry,
   type DocumentAgentStep,
-  type DraftChange,
   type GateDefinition,
   type GateFailureAction,
   type GateStep,
@@ -388,17 +386,6 @@ function rowOf(row: Readonly<DefinitionRowReference>): RowReferenceDocument {
   }
 }
 
-function changeOf(change: Readonly<DraftChange>): DraftChangeDocument {
-  return {
-    changeNumber: change.changeNumber,
-    by:           change.by,
-    through:      change.through,
-    editKinds:    [...change.editKinds],
-    rows:         change.rows.map((row) => (row.kind === 'board-document' ? { kind: 'board-document', document: boardDocumentOf(row.document) } : rowOf(row))),
-    at:           change.at,
-  };
-}
-
 function draftSummaryOf(draft: Readonly<PipelineDraftRecord>, differs: boolean): PipelineDraftSummaryDocument {
   return {
     purpose:           draft.purpose,
@@ -458,7 +445,6 @@ function draftOf(draft: Readonly<PipelineDraftRecord>, differs: boolean): Pipeli
   return {
     ...draftSummaryOf(draft, differs),
     definition:           definitionOf(draft.definition),
-    changes:              draft.changes.map(changeOf),
     boardDocumentChanges: draft.boardDocumentChanges.map(boardDocumentChangeOf),
     leftDialogs:          draft.leftDialogs.map(leftDialogOf),
     updateRequest:        draft.updateRequest === undefined ? null : updateRequestOf(draft.updateRequest),

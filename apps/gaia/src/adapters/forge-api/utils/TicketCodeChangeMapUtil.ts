@@ -2,13 +2,8 @@
  * Maps a forge's code change of a ticket, its shape already checked, into Gaia's model: each commit with who made it, the files and the diff.
  * Each value list is one record typed both ways, so a value either side adds is a compile error here.
  */
-import type {
-  AirlockMergePartDocument,
-  CodeChangingStepDocument,
-  CommitMakerDocument,
-  ForgeTicketCodeChangeDocument,
-  TicketCodeChangeReadingDocument
-} from 'forge-contracts/TicketCodeChangeDocuments';
+import type { AirlockMergePartDocument, CodeChangingStepDocument }                                  from 'forge-contracts/BoardPageDocuments';
+import type { CommitMakerDocument, ForgeTicketCodeChangeDocument, TicketCodeChangeReadingDocument } from 'forge-contracts/TicketCodeChangeDocuments';
 
 import type {
   BoardAirlockMergePart,

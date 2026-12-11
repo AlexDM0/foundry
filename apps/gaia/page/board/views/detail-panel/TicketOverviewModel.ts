@@ -674,7 +674,6 @@ const STANDING_WORDS: Readonly<Record<BoardDocumentStanding, string>> = {
   'awaiting-review':        'Waits for your review',
   'approved':               'Approved',
   'changed-since-approval': 'Changed since its approval',
-  'out-of-date':            'Out of date: the spec changed',
 };
 
 function standingTextOf(summary: BoardTicketDocumentSummaryDocument): string {

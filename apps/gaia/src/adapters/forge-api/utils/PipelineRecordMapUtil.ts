@@ -161,8 +161,6 @@ const APPLIED_THROUGH = { 'command-line': 'command-line', 'api': 'api' } as cons
 
 const DRAFT_PURPOSE = { edit: 'edit', setup: 'setup' } as const satisfies BothWays<Gaia.BoardPipelineDraftPurpose, Gaia.BoardPipelineDraftPurpose>;
 
-const CHANGE_AUTHOR = { 'user': 'user', 'pipeline-agent': 'pipeline-agent' } as const satisfies BothWays<Gaia.BoardDraftChangeAuthor, Gaia.BoardDraftChangeAuthor>;
-
 const PHASE_WITH_A_SWITCH = { ticket: 'ticket', review: 'review', merge: 'merge' } as const satisfies BothWays<Gaia.BoardPhaseWithASwitch, Gaia.BoardPhaseWithASwitch>;
 
 const DRAFT_EDIT_KIND = {
@@ -282,7 +280,6 @@ const RECORD_VOCABULARIES = {
   applicationKind:       APPLICATION_KIND,
   appliedThrough:        APPLIED_THROUGH,
   draftPurpose:          DRAFT_PURPOSE,
-  changeAuthor:          CHANGE_AUTHOR,
   phaseWithASwitch:      PHASE_WITH_A_SWITCH,
   draftEditKind:         DRAFT_EDIT_KIND,
   recordCommandKind:     RECORD_COMMAND_KIND,
