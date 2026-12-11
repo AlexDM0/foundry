@@ -1,8 +1,9 @@
 # README graphics
 
-What renders the diagrams in `docs/images/`. This folder owns `docs/images/` and nothing else. `docs/figures/` holds
-the PNGs the remaining documents use, and no script here touches them. A figure that was drawn again keeps its SVG
-source beside its PNG; it is rendered with the same renderer and the same card mask as the diagrams here.
+What renders the diagrams in `docs/images/`, and the figures of `docs/figures/` that have an SVG source. `docs/figures/`
+holds the PNGs the remaining documents use. A figure that was drawn again keeps its SVG source beside its PNG, and
+`render-diagrams.py <folder>/<name>` renders it with the same renderer and card mask as the diagrams here. A figure with
+no SVG beside it is drawn again as an SVG before it changes.
 
 ## Requirements
 
@@ -13,7 +14,7 @@ on macOS).
 
 | file | what it does |
 |---|---|
-| `render-diagrams.py` | Re-renders `lifecycle`, `architecture`, `terminal-setup` and `terminal-init` from their SVGs in `docs/images/` and clears the corners outside each card. Only after editing an SVG. |
+| `render-diagrams.py` | Re-renders `lifecycle`, `architecture`, `terminal-setup` and `terminal-init` from their SVGs in `docs/images/`, or a figure named `<folder>/<name>` from its SVG in `docs/figures/<folder>/`, and clears the corners outside each card. Only after editing an SVG. |
 
 ## What is not generated
 

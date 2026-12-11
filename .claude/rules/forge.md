@@ -432,6 +432,10 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - `architecture/ProseWrap.spec.ts` holds the 120-column wrap of this file, the files in `.claude/rules/`, `docs/cli.md`,
   `docs/backlog.md`, the skills, the templates under `resources/templates/` and the prompts under
   `resources/prompts/`.
+- `architecture/ResearchCodeNames.spec.ts` holds that every `<Name>Util.<member>` and `<Name>Util.ts` the research
+  under `docs/research/` and the root's `docs/research/` names is forge's; `architecture/DocumentFigures.spec.ts`
+  holds that no figure source or figure alt text names a retired status or ticket kind, and that each figure source
+  has its PNG beside it at the rendered size.
 - Write new tickets, new agent prompts and new system md text (`CLAUDE.md`, skills, briefs, templates) in ASD-STE100.
   Do not use this rule for human-facing documentation. Do not rewrite existing text: the rule applies only to new text.
 
