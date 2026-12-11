@@ -111,8 +111,8 @@ function writeBoardDocument(command: CommandOf<'pipeline-board-document-write'>,
 function heldDocumentAgentWriteOf(command: CommandOf<'pipeline-board-document-write'>, change: BoardTransaction): PipelineDraftChanged | null {
   const documentAgent = command.jobId === undefined ? null : change.board.pipelineDocumentAgentOf(command.jobId);
   if (documentAgent?.writes !== 'ask-first' || !BoardDocumentChangesUtil.documentsAreEqual(documentAgent.document, command.document)) return null;
-  change.board.holdProposedDocumentEdit(command.markdown, change.at);
-  return { logged: [], draft: change.board.pipelineDraft() };
+  const held = change.board.holdProposedDocumentEdit(command.markdown, change.at);
+  return { logged: held.logged, draft: change.board.pipelineDraft() };
 }
 
 /** A dialog kept or dropped in the draft, a client's move that counts no change; it opens the draft where none is open. */

@@ -2103,8 +2103,12 @@ export class Board {
     return this.pipelineDraftMoves.setDocumentAgentWrites(writes);
   }
 
-  holdProposedDocumentEdit(markdown: string, at: string): Readonly<PipelineDocumentAgent> {
+  holdProposedDocumentEdit(markdown: string, at: string): Logged {
     return this.pipelineDraftMoves.holdProposedDocumentEdit(markdown, at);
+  }
+
+  discardProposedDocumentEdit(at: string): Logged {
+    return this.pipelineDraftMoves.discardProposedDocumentEdit(at);
   }
 
   takeProposedDocumentEdit(): { documentAgent: Readonly<PipelineDocumentAgent>; markdown: string } {

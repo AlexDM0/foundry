@@ -4361,6 +4361,9 @@ here: the package, the question, the options, the reading built, and why.
   all", decision 80), which `Board.signOffAtApproval` already makes, approving the document once its approval passes
   (`approveOnceTheApprovalPassed`); a second path would be a second control with its own refusals. Its specs now approve through that
   sign-off, after the agent's ready.
+- **`lines/L-B-to-L-A.md` (L-A).** Built as written: User's discard of the held write beside a board document logs
+  `pipeline-document-edit-discarded` on the job, naming the document, and the agent's held write answers its
+  `pipeline-document-edit-held` record in the command's result. No other reading was needed.
 
 ### L-B
 

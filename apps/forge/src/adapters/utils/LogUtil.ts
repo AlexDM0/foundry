@@ -391,6 +391,8 @@ function sentenceOf(record: LogRecordContent): string {
       return `Pipeline draft dropped with ${record.fields.changeCount} ${record.fields.changeCount === 1 ? 'change' : 'changes'}`;
     case 'pipeline-document-edit-held':
       return `Edit of ${record.fields.document} by job ${record.jobId} held for User`;
+    case 'pipeline-document-edit-discarded':
+      return `Edit of ${record.fields.document} by job ${record.jobId} discarded by User`;
     case 'pipeline-version-applied':
       return record.fields.application === 'rollback'
         ? `Pipeline version ${record.fields.versionNumber} applied, rolled back to version ${record.fields.rolledBackTo ?? ''}`.trimEnd()
