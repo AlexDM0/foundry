@@ -128,19 +128,20 @@ could not draw. Each side takes a message only from the other's window and drops
 
 ### The artifact frame
 
-An HTML artifact of a ticket runs in the artifact frame (decision 165): `<iframe sandbox="allow-scripts" src="/artifact-frame/">`, an
-opaque origin like the diagram frame's, so it reaches neither the page, its cookie nor Gaia's API. Its files are page files served without a
+An HTML artifact of a ticket runs in the artifact frame (decision 165): `<iframe sandbox="allow-scripts" src="/artifact-frame/">`, an opaque
+origin like the diagram frame's, so it reaches neither the page, its cookie nor Gaia's API. Its files are page files served without a
 session: a hand-written `page/artifact-frame/index.html` and one classic script, `ArtifactFrameScript.ts` (`routes/PageFilesRoute.ts`),
-under the frame's own policy (`src/shared/utils/ArtifactFramePolicyUtil.ts`, built for Gaia's origin; `routes/ArtifactFrameRoute.ts`):
-of Gaia's origin only the frame's script, `/artifact-frame/ArtifactFrameScript.js`, and scripts, styles, fonts and images over `https:` or
+under the frame's own policy (`src/shared/utils/ArtifactFramePolicyUtil.ts`, built for Gaia's origin; `routes/ArtifactFrameRoute.ts`): of
+Gaia's origin only the frame's script, `/artifact-frame/ArtifactFrameScript.js`, and scripts, styles, fonts and images over `https:` or
 inline, so an agent need not inline a remote library; `connect-src`, `form-action`, `frame-src`, `worker-src`, `object-src`, `media-src`,
 `manifest-src` and `base-uri` are `'none'`, and the sandbox allows scripts alone. The page sets the same policy, less the sandbox its
 attribute holds, as the frame's `csp` attribute, and the frame's files answer `Allow-CSP-From` with Gaia's origin: the browser holds every
-document of the frame to that policy, and refuses to show one the frame navigates to that does not accept it. The page and the frame speak the `gaia-artifact-frame` protocol (`page/shared/@types/ArtifactFrameMessages.ts`), each message
-carrying its version: the frame says it is ready, and the page, which reads the file's bytes through its relay, sends the artifact's HTML
-once, after the frame's own page has loaded (`page/board/views/ticket-artifacts/ArtifactFrame.tsx`). The frame writes it as its own
-document, which removes the frame script's listener, so the artifact's scripts are sent nothing more. The frame loads twice, its own page
-and the written artifact; a further load is the artifact navigating away, and the page takes the frame down and says so. A markdown artifact is drawn from its text by the page into the
+document of the frame to that policy, and refuses to show one the frame navigates to that does not accept it. The page and the frame speak
+the `gaia-artifact-frame` protocol (`page/shared/@types/ArtifactFrameMessages.ts`), each message carrying its version: the frame says it is
+ready, and the page, which reads the file's bytes through its relay, sends the artifact's HTML once, after the frame's own page has loaded
+(`page/board/views/ticket-artifacts/ArtifactFrame.tsx`). The frame writes it as its own document, which removes the frame script's listener,
+so the artifact's scripts are sent nothing more. The frame loads twice, its own page and the written artifact; a further load is the
+artifact navigating away, and the page takes the frame down and says so. A markdown artifact is drawn from its text by the page into the
 sandboxed `srcdoc` frame without scripts, as a ticket's description is.
 
 Its security review, held in headless Chrome against the real frame and policy:
@@ -153,9 +154,10 @@ Its security review, held in headless Chrome against the real frame and policy:
 - **A navigation away.** The request is made, but the page it reaches is not shown: it does not accept the frame's `csp` attribute, so the
   browser shows its refusal in the frame instead, even for a navigation made while the artifact is being written; a navigation after the
   artifact has loaded also takes the frame down. A navigation made before the written artifact has finished loading is counted as the
-  artifact's own load, so the page leaves the frame up on the browser's refusal and does not say the artifact navigated away: the gap
-  shows nothing the artifact could not show itself, and nothing leaves but the navigation's request, as below. A script `src` elsewhere on Gaia's origin is refused, so the frame asks Gaia's server for
-  nothing but its two files.
+  artifact's own load, so the page leaves the frame up on the browser's refusal and does not say the artifact navigated away. The page
+  cannot tell the two loads apart, since it reads nothing of the frame's opaque origin; the gap shows nothing the artifact could not show
+  itself, and nothing leaves but the navigation's request, as below: the refused page's own requests are never made. A script `src`
+  elsewhere on Gaia's origin is refused, so the frame asks Gaia's server for nothing but its two files.
 - **Allowed, and what can still leave.** A loaded address can carry data out in its own text: a script, stylesheet, font or image fetched
   over `https:` names any host and query the artifact writes, and so does the request of a navigation away. A `dns-prefetch` hint and a
   WebRTC connection are not governed by the policy either. What can leave this way is only what the frame holds, the artifact itself and
