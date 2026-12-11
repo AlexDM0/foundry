@@ -5,6 +5,7 @@
 import type { Incident }                                             from '../../domain/tracker-model/@types/Incident.ts';
 import type { JobRole }                                              from '../../domain/tracker-model/@types/Job.ts';
 import type { TicketStatus }                                         from '../../domain/tracker-model/@types/Ticket.ts';
+import { DocumentAgentJobUtil }                                      from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
 import { ExpectedArtifactsUtil }                                     from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
 import { TicketIdUtil }                                              from '../../domain/tracker-model/utils/TicketIdUtil.ts';
 import type { ControlCommand, ControlCommandKind, ControlCommandOf } from '../../shared/@types/ControlCommand.ts';
@@ -90,9 +91,6 @@ const DOCUMENT_AGENT_KINDS: ReadonlySet<ControlCommandKind> = new Set([
   'ticket-document-agent-ask',
   'artifact-hand-over',
 ]);
-
-/** The agents of a ticket's file: the spec's, the plan's, the Ticket step's and the editing agent of a markdown file a hook made. */
-const DOCUMENT_AGENT_ROLES: ReadonlySet<JobRole> = new Set(['spec-agent', 'plan-agent', 'ticket-writer', 'editing-agent']);
 
 /** `constitutionCommit` is the commit of a document agent's snapshot, which Hephaestus stamps after the policy admits the move. */
 const FIELDS_ONLY_HEPHAESTUS_DECIDES = ['jobId', 'role', 'admission', 'constitutionCommit'] as const;
@@ -212,7 +210,7 @@ function verdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (job.role === 'product-owner') return productOwnerVerdictOf(job, command);
   if (job.role === 'assistant') return assistantVerdictOf(job, command);
   if (job.role === 'pipeline-agent') return pipelineAgentVerdictOf(job, command);
-  if (DOCUMENT_AGENT_ROLES.has(job.role)) return documentAgentVerdictOf(job, command);
+  if (DocumentAgentJobUtil.roleIsADocumentAgentRole(job.role)) return documentAgentVerdictOf(job, command);
   if (job.role === 'hook-agent') return hookAgentVerdictOf(job, command);
   return refused('command-not-allowed-for-role');
 }

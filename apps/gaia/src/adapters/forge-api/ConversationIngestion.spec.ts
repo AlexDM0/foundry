@@ -1,18 +1,17 @@
 /**
- * The conversation streams mapped into Gaia's model, on a job stream and a profile run a scratch forge recorded. What matters: a history
- * entry keeps its fields, an absent one reads as `null` or empty; a message is one entry; a profile line keeps its text; a malformed entry or
- * line maps to nothing and names its keys; a key Gaia does not read is passed over.
+ * A job's conversation stream mapped into Gaia's model, on a job stream a scratch forge recorded. What matters: a history entry keeps its
+ * fields, an absent one reads as `null` or empty; a message is one entry; a malformed entry maps to nothing and names its keys; a key Gaia
+ * does not read is passed over.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { JsonValueUtil }                                                                   from '../../lib/json-value/JsonValueUtil.ts';
-import { ConversationIngestion }                                                           from './ConversationIngestion.ts';
-import { recordedJobStreamEventsOf, recordedPathSegmentOf, recordedProfileStreamEventsOf } from './testing/BoardDocuments.ts';
+import { JsonValueUtil }                                    from '../../lib/json-value/JsonValueUtil.ts';
+import { ConversationIngestion }                            from './ConversationIngestion.ts';
+import { recordedJobStreamEventsOf, recordedPathSegmentOf } from './testing/BoardDocuments.ts';
 
 const INGESTION = new ConversationIngestion();
 
 const RECORDED_JOB_ID = recordedPathSegmentOf('intake-conversation', /\/jobs\/([^/]+)\/stream/);
-const RECORDED_PROFILE_RUN_ID = recordedPathSegmentOf('gate-profile-run', /\/profiles\/([^/]+)\/stream/);
 
 function parsedDataOf(data: string): unknown {
   const parsing = JsonValueUtil.parsedValueOf(data);
@@ -72,16 +71,5 @@ describe('messageOf', () => {
     expect(INGESTION.messageOf({
       cursor: '1.3', entryKey: '1.3.0', role: 'assistant', at: null
     })).toEqual({ entry: null, reason: { invalidKeys: ['text'] } });
-  });
-});
-
-describe('profileLineOf', () => {
-  test('maps the recorded profile line', async () => {
-    const line = (await recordedProfileStreamEventsOf(RECORDED_PROFILE_RUN_ID)).find((event) => event.eventName === 'line');
-    expect(INGESTION.profileLineOf(parsedDataOf(line?.data ?? 'null'))).toEqual({ line: { text: 'Example e2e passed\n' } });
-  });
-
-  test('names a line with no text', () => {
-    expect(INGESTION.profileLineOf({ text: 3 })).toEqual({ line: null, reason: { invalidKeys: ['text'] } });
   });
 });

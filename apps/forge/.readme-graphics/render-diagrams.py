@@ -1,9 +1,9 @@
 """Re-renders the hand-drawn README diagrams from their SVG sources in docs/images/ — the lifecycle, the
-architecture and the two terminal windows — and makes everything outside each one's rounded card
-transparent, so no white corner shows on GitHub's dark theme. Needed only after editing one of the SVGs;
-nothing in them is drawn from the page.
+architecture and the two terminal windows — and a figure of docs/figures/ named as <folder>/<name>, and makes
+everything outside each one's rounded card transparent, so no white corner shows on GitHub's dark theme. Needed
+only after editing one of the SVGs; nothing in them is drawn from the page.
 
-Usage: python3 render-diagrams.py [--no-copy] [name ...]      (default: all four)
+Usage: python3 render-diagrams.py [--no-copy] [name ...]      (default: the four README diagrams)
 Renders through the diagrams skill's render.py (qlmanage on macOS, rsvg-convert elsewhere).
 """
 import os
@@ -16,6 +16,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IMAGES = os.path.join(os.path.dirname(HERE), 'docs', 'images')
+FIGURES = os.path.join(os.path.dirname(HERE), 'docs', 'figures')
 BUILD = os.path.join(HERE, 'build', 'diagrams')
 DIAGRAMS = ['lifecycle', 'architecture', 'terminal-setup', 'terminal-init']
 RENDERER = os.path.expanduser('~/.claude/skills/diagrams/scripts/render.py')
@@ -63,27 +64,39 @@ def masked_to_card(png_path, card):
     image.save(png_path, optimize=True)
 
 
+def is_figure(name):
+    return '/' in name
+
+
+def source_folder_of(name):
+    return os.path.join(FIGURES, os.path.dirname(name)) if is_figure(name) else IMAGES
+
+
 def render(name, copy_into_docs):
-    source = os.path.join(IMAGES, f'{name}.svg')
-    os.makedirs(BUILD, exist_ok=True)
-    working_copy = os.path.join(BUILD, f'{name}.svg')
+    source_folder = source_folder_of(name)
+    base_name = os.path.basename(name)
+    source = os.path.join(source_folder, f'{base_name}.svg')
+    build_folder = os.path.join(BUILD, os.path.dirname(name))
+    os.makedirs(build_folder, exist_ok=True)
+    working_copy = os.path.join(build_folder, f'{base_name}.svg')
     shutil.copyfile(source, working_copy)
     subprocess.run([sys.executable, RENDERER, working_copy], check=True)
-    rendered = os.path.join(BUILD, f'{name}.png')
+    rendered = os.path.join(build_folder, f'{base_name}.png')
     with open(source) as file:
         masked_to_card(rendered, card_of(file.read()))
     if copy_into_docs:
-        shutil.copyfile(rendered, os.path.join(IMAGES, f'{name}.png'))
-    print(f'{name}.png: {Image.open(rendered).size[0]}x{Image.open(rendered).size[1]}' + (' → docs/images/' if copy_into_docs else f' in {BUILD}'))
+        shutil.copyfile(rendered, os.path.join(source_folder, f'{base_name}.png'))
+    size = Image.open(rendered).size
+    print(f'{name}.png: {size[0]}x{size[1]}' + (f' → {os.path.relpath(source_folder, os.path.dirname(HERE))}/' if copy_into_docs else f' in {build_folder}'))
 
 
 if __name__ == '__main__':
     arguments = sys.argv[1:]
     copy_into_docs = '--no-copy' not in arguments
     names = [argument for argument in arguments if argument != '--no-copy'] or DIAGRAMS
-    unknown = [name for name in names if name not in DIAGRAMS]
+    unknown = [name for name in names if not (name in DIAGRAMS or (is_figure(name) and os.path.exists(os.path.join(FIGURES, f'{name}.svg'))))]
     if unknown:
-        raise SystemExit(f'unknown diagram(s): {", ".join(unknown)}; choose from {", ".join(DIAGRAMS)}')
+        raise SystemExit(f'unknown diagram(s): {", ".join(unknown)}; choose from {", ".join(DIAGRAMS)} or a <folder>/<name> of docs/figures/ with an SVG')
     if not os.path.exists(RENDERER):
         raise SystemExit(f'the diagrams skill renderer is missing: {RENDERER}')
     for diagram_name in names:

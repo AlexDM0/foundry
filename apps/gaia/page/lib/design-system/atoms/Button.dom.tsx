@@ -1,7 +1,7 @@
 /**
  * The button: a quiet one calls `onPress` and a disabled one does not; emphasis, ring, tint and heights are `data-*` attributes on the one class;
- * with an `href` it is a link; toggles and disclosures carry their aria state; leading and trailing glyphs sit in order in their boxes; a
- * `Tooltip` describes it; and a label is text, never markup.
+ * with an `href` it is a link; a key shortcut is named; toggles and disclosures carry their aria state; leading and trailing glyphs sit in
+ * order in their boxes; a `Tooltip` describes it; and a label is text, never markup.
  */
 import {
   cleanup,
@@ -100,6 +100,21 @@ describe('the button', () => {
     render(<Button label="Example action" disabled onPress={() => presses.push('pressed')} />);
     fireEvent.click(screen.getByRole('button', { name: 'Example action' }));
     expect(presses).toEqual([]);
+  });
+
+  test('a key shortcut is named in aria-keyshortcuts, on a button and on a link drawn as one, and a plain button names none', () => {
+    render(
+      <>
+        <Button label="Help" keyShortcuts="?" />
+        <Button label="Guide" href="#example-guide" keyShortcuts="g" />
+        <Button label="Plain" />
+      </>,
+    );
+    expect([
+      screen.getByRole('button', { name: 'Help' }).getAttribute('aria-keyshortcuts'),
+      screen.getByRole('link', { name: 'Guide' }).getAttribute('aria-keyshortcuts'),
+      screen.getByRole('button', { name: 'Plain' }).hasAttribute('aria-keyshortcuts'),
+    ]).toEqual(['?', 'g', false]);
   });
 
   test('a toggle sets aria-pressed and a disclosure sets aria-expanded and aria-controls', () => {

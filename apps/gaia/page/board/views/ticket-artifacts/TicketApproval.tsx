@@ -189,7 +189,18 @@ export function FileRow({ ticketId, row, showMe }: { readonly ticketId: string; 
               onPress={() => setIsPreviewed(!isPreviewed)}
             />
           )}
-        {row.open === null ? null : <Button label="Open" accessibleName={`Open ${row.title}`} emphasis="ghost" compact href={hrefOf(row.open)} />}
+        {row.open === null
+          ? null
+          : (
+            <Button
+              label="Open"
+              accessibleName={`Open ${row.title}`}
+              emphasis="ghost"
+              compact
+              trailing={<Icon name="chevron-right" label={null} />}
+              href={hrefOf(row.open)}
+            />
+          )}
         {row.signOff === null ? null : <SignOffControl ticketId={ticketId} row={row} alertId={row.changedWhileOpen ? alertId : null} />}
       </div>
     </li>

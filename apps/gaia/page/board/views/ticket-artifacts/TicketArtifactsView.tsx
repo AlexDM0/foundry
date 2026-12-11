@@ -18,18 +18,19 @@ import type { BoardTicketApprovalDocument, BoardTicketCodeApprovalDocument, Boar
 import type { GaiaArtifactStoragesDocument, GaiaTicketArtifactsDocument }                         from '../../../@types/board/TicketArtifactsDocuments.ts';
 import {
   Button,
+  Icon,
   StatePill,
   Tag,
   Text
 } from '../../../lib/design-system/DesignSystemInterface.ts';
 import { BoardRouter, type ArtifactFileRoute }                            from '../../../shared/BoardRouter.ts';
 import type { BoardTabViewProps }                                         from '../../@types/BoardTabViewProps.ts';
-import type { TicketArtifactsClient }                                     from '../../api/TicketArtifactsClient.ts';
+import type { TicketArtifactsClient, TicketFolderOpening }                from '../../api/TicketArtifactsClient.ts';
 import { SandboxedHtmlFrame }                                             from '../../sandboxed-html/SandboxedHtmlFrame.tsx';
 import { useBoardClock }                                                  from '../../shared/BoardClock.ts';
 import { useMachinePathTextOf }                                           from '../../shared/HomeFolder.ts';
 import { CommandButton }                                                  from '../../shared/commands/CommandButton.tsx';
-import { useBoardHomeHref, useBoardHrefOf }                               from '../../shared/routing/BoardRouteLinks.ts';
+import { BoardTrackerContext, useBoardHomeHref, useBoardHrefOf }          from '../../shared/routing/BoardRouteLinks.ts';
 import { DetailRoute }                                                    from '../../shared/routing/DetailRoute.ts';
 import { DisplayStateWordingUtil }                                        from '../../utils/DisplayStateWordingUtil.ts';
 import type { HookWordPart }                                              from '../../utils/HookRunWordsUtil.ts';
@@ -49,8 +50,13 @@ import {
   type ArtifactStampSurroundings,
   type OpenedArtifactModel
 } from './TicketArtifactsModel.ts';
-import { PaintedTicketArtifactsContext, useArtifactsRead, type Reading } from './TicketArtifactsReads.ts';
-import type { TicketPlaceWords }                                         from './utils/TicketPipelineUtil.ts';
+import {
+  PaintedTicketArtifactsContext,
+  TicketArtifactsReaderContext,
+  useArtifactsRead,
+  type Reading
+} from './TicketArtifactsReads.ts';
+import type { TicketPlaceWords } from './utils/TicketPipelineUtil.ts';
 
 function Breadcrumb({
   project, ticketId, ticket, fileName
@@ -153,19 +159,40 @@ function TicketHead({
   );
 }
 
-function FolderAction({ folder }: { readonly folder: string }) {
+const FOLDER_NOT_OPENED_SENTENCES: Readonly<Record<Exclude<TicketFolderOpening, 'opened'>, string>> = {
+  'not-opened':  'Gaia could not open the folder. It is at',
+  'unreachable': 'Gaia could not be reached. The folder is at',
+  'no-session':  'This window\'s session ended. Reload the page; the folder is at',
+};
+
+/** Gaia opens the folder its forge names for the ticket; one it could not open is named here, so User can find it. */
+function FolderAction({ ticketId, folder }: { readonly ticketId: string; readonly folder: string }) {
   const painted = useContext(PaintedTicketArtifactsContext);
-  const [isShown, setIsShown] = useState(painted.folderIsShown ?? false);
+  const trackerId = useContext(BoardTrackerContext);
+  const reader = useContext(TicketArtifactsReaderContext);
+  const [opening, setOpening] = useState<TicketFolderOpening | 'opening' | null>(painted.folderOpening ?? null);
   const shownPath = useMachinePathTextOf()(folder);
+  const openFolder = (): void => {
+    if (trackerId === null) return;
+    setOpening('opening');
+    void reader(trackerId).openFolder(ticketId).then(setOpening);
+  };
   return (
     <div className="board-artifacts-alert-action">
-      <Button label="Show the ticket's folder" expanded={isShown} onPress={() => setIsShown(!isShown)} />
-      {isShown ? <span className="board-artifacts-mono board-artifacts-folder">{shownPath}</span> : null}
+      <Button label="Open the ticket's folder" busy={opening === 'opening'} onPress={openFolder} />
+      {opening === null || opening === 'opening' || opening === 'opened'
+        ? null
+        : (
+          <span className="board-artifacts-folder" role="status">
+            {`${FOLDER_NOT_OPENED_SENTENCES[opening]} `}
+            <span className="board-artifacts-mono">{shownPath}</span>
+          </span>
+        )}
     </div>
   );
 }
 
-function ArtifactsAlert({ alert, folder }: { readonly alert: ArtifactsAlertModel; readonly folder: string | null }) {
+function ArtifactsAlert({ alert, ticketId, folder }: { readonly alert: ArtifactsAlertModel; readonly ticketId: string; readonly folder: string | null }) {
   return (
     <div className="board-artifacts-alert" role="alert">
       <p className="board-artifacts-alert-title">
@@ -173,7 +200,7 @@ function ArtifactsAlert({ alert, folder }: { readonly alert: ArtifactsAlertModel
         {alert.title}
       </p>
       <p className="board-artifacts-alert-body">{alert.body}</p>
-      {alert.offersFolder && folder !== null ? <FolderAction folder={folder} /> : null}
+      {alert.offersFolder && folder !== null ? <FolderAction ticketId={ticketId} folder={folder} /> : null}
     </div>
   );
 }
@@ -234,7 +261,18 @@ function ArtifactRow({ row }: { readonly row: ArtifactRowModel }) {
       <td className="board-artifacts-delivered"><DeliveredCellView row={row} /></td>
       <td className="board-artifacts-sign-off"><SignOffCellView row={row} /></td>
       <td className="board-artifacts-action">
-        {row.open === null ? null : <Button label={row.open.label} accessibleName={row.open.accessibleName} emphasis="ghost" compact href={hrefOf(row.open.route)} />}
+        {row.open === null
+          ? null
+          : (
+            <Button
+              label={row.open.label}
+              accessibleName={row.open.accessibleName}
+              emphasis="ghost"
+              compact
+              trailing={<Icon name="chevron-right" label={null} />}
+              href={hrefOf(row.open.route)}
+            />
+          )}
       </td>
     </tr>
   );
@@ -334,7 +372,7 @@ function ArtifactsListContent({ document, surroundings, hookWait }: {
   const model = TicketArtifactsModel.listModelOf(document, surroundings, hookWait?.couldNotRunHookId ?? null);
   return (
     <>
-      {model.alerts.map((alert) => <ArtifactsAlert key={`${alert.fileName ?? ''}${alert.title}`} alert={alert} folder={document.folder} />)}
+      {model.alerts.map((alert) => <ArtifactsAlert key={`${alert.fileName ?? ''}${alert.title}`} alert={alert} ticketId={document.ticketId} folder={document.folder} />)}
       <div className="board-artifacts-list-head">
         <Text typeRole="title" element="h3">Artifacts</Text>
         <Text typeRole="small" muted>{`Stored in: ${storageNameOf(document, storages)}`}</Text>

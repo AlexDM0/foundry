@@ -1,7 +1,7 @@
 /**
- * Reads a ticket's artifacts, a file's bytes, its code change and the installed storages through Gaia's relay with the page's session. A file's bytes come
- * as they were stored; the page decides by the file's name how to show them. A refusal reads as its sentence, the forge's own, such as a
- * reference that names no ticket, or Gaia's.
+ * Reads a ticket's artifacts, a file's bytes, its code change and the installed storages through Gaia's relay with the page's session, and
+ * asks Gaia to open the ticket's folder. A file's bytes come as they were stored; the page decides by the file's name how to show them. A
+ * refusal reads as its sentence, the forge's own, such as a reference that names no ticket, or Gaia's.
  */
 import { PAGE_CONTRACT_VERSIONS }                                         from '../../../src/shared/constants/PageContractVersions.ts';
 import { ContractVersionUtil }                                            from '../../../src/shared/utils/ContractVersionUtil.ts';
@@ -24,6 +24,9 @@ export type TicketArtifactsRead<Reading> =
   | { readonly verdict: 'unreachable' }
   | { readonly verdict: 'no-session' };
 
+/** `not-opened`: Gaia answered, and the Finder did not open the folder the forge names, or the forge names none. */
+export type TicketFolderOpening = 'opened' | 'not-opened' | 'unreachable' | 'no-session';
+
 export interface TicketArtifactsClient {
   readonly readArtifacts:  (ticketId: string) => Promise<TicketArtifactsRead<GaiaTicketArtifactsDocument>>;
   /** `version` is one the ticket's list names; `null` reads the current one. */
@@ -31,6 +34,8 @@ export interface TicketArtifactsClient {
   readonly readStorages:   () => Promise<TicketArtifactsRead<GaiaArtifactStoragesDocument>>;
   /** The change of the ticket's branch since it left its line, with who made each commit and git's diff, for "Open the diff". */
   readonly readCodeChange: (ticketId: string) => Promise<TicketArtifactsRead<GaiaTicketCodeChangeDocument>>;
+  /** Gaia opens the folder its forge names for the ticket; the page names no path. */
+  readonly openFolder:     (ticketId: string) => Promise<TicketFolderOpening>;
 }
 
 const ARTIFACTS_VERSION_KEYS = { majorKey: 'ticketArtifactsVersion' } as const;
@@ -77,11 +82,19 @@ function create(trackerId: string, sendRequest: RelayRequestSender = BROWSER_REL
     return { verdict: 'read', reading: new Uint8Array(await answered.response.arrayBuffer()) };
   }
 
+  async function openFolder(ticketId: string): Promise<TicketFolderOpening> {
+    const answered = await relayResponseOf(sendRequest, BoardApiPaths.ticketFolderOpeningPathOf(trackerId, ticketId), { method: 'POST' });
+    if (answered.verdict === 'unreachable') return 'unreachable';
+    if (answered.response.status === HTTP_STATUS.UNAUTHORIZED) return 'no-session';
+    return answered.response.status === HTTP_STATUS.NO_CONTENT ? 'opened' : 'not-opened';
+  }
+
   return {
     readArtifacts: (ticketId) => documentOf(BoardApiPaths.ticketArtifactsPathOf(trackerId, ticketId)),
     readFile,
     readStorages:  () => documentOf(BoardApiPaths.artifactStoragesPathOf(trackerId)),
     readCodeChange,
+    openFolder,
   };
 }
 

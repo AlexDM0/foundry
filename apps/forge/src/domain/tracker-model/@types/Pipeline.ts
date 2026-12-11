@@ -34,6 +34,11 @@ export interface PipelineGate {
   forgeOnly?: true;
 }
 
+/** A gate as a job's gate run fixes it in its manifest: with its definition's id, so each step run names its gate whatever its run name. */
+export interface GateRunGate extends PipelineGate {
+  gateId: GateId;
+}
+
 /** The gate names of each phase, in run order. A gate is defined once and may run in several phases. */
 export type PipelinePhaseOrders = Record<GatePhase, string[]>;
 

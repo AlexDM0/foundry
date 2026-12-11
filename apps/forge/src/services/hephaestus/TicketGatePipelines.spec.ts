@@ -1,13 +1,13 @@
 /**
- * The pipeline a job's gates run on: in a hold, the Board's reading of its ticket's version, the applied one for a ticket the board no
- * longer holds; outside a hold, the same reading from the store, which lists the tickets only where more than one version exists and once
- * for every job that asks.
+ * The pipeline a job's gates run on: its ticket's version in a hold, the applied one for a ticket the board no longer holds; outside a
+ * hold the same from the store, which lists the tickets once and only where more than one version exists. A job's lines find the tools
+ * its ticket's version names, and Customs guards the applied gates and its ticket's version's, a gate a later version removed too.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { AppliedPipeline, PipelineVersionRecord } from '../../domain/tracker-model/@types/Pipeline.ts';
 import { boardWithAppliedVersions }                    from '../../testing/AppliedPipelineBoard.ts';
-import { ticketFixture }                               from '../../testing/BoardFixtures.ts';
+import { pipelineVersionFixture, ticketFixture }       from '../../testing/BoardFixtures.ts';
 import { gateMovingBoard }                             from '../../testing/GateMovingBoard.ts';
 import { gateMovingVersions }                          from '../../testing/GateMovingVersions.ts';
 import { TicketGatePipelines }                         from './TicketGatePipelines.ts';
@@ -67,5 +67,67 @@ describe('outside a hold', () => {
 
   test('no applied pipeline is none', () => {
     expect(TicketGatePipelines.storedPipelineOfJobOf(readsOf(versions, { count: 0 }), null)({ ticketIds: ['001'] })).toBeNull();
+  });
+});
+
+describe('the gate catalogue Customs guards for a job', () => {
+  /** Version 1 runs the tests gate, defined by its setup script; version 2 removed it and changed the lint gate's definition files. */
+  function boardWithTheTestsGateRemoved(): ReturnType<typeof boardWithAppliedVersions>['board'] {
+    const first = pipelineVersionFixture();
+    const [lintGate, testsGate] = first.definition.gates;
+    if (lintGate === undefined || testsGate === undefined) throw new Error('The fixture holds two gates.');
+    testsGate.definedBy = ['scripts/example-test-setup.ts'];
+    const second = pipelineVersionFixture({ versionNumber: 2, definition: structuredClone(first.definition) });
+    second.definition.gates = [{ ...structuredClone(lintGate), definedBy: ['eslint.config.js'] }];
+    second.definition.mergePhase.airlockMerge.placedGateIds = ['gate-1'];
+    const tickets = [ticketFixture({ id: '001', pipelineVersion: 1 }), ticketFixture({ id: '002', pipelineVersion: 2 })];
+    return boardWithAppliedVersions([first, second], { tickets }).board;
+  }
+
+  function definitionFilesGuardedFor(ticketIds: string[]): string[] {
+    return TicketGatePipelines.guardedGatesOfJobOnBoard(boardWithTheTestsGateRemoved(), { ticketIds }).flatMap((gate) => gate.definedBy ?? []);
+  }
+
+  test('of a ticket on an earlier version holds its version\'s gates beside the applied ones, the removed gate too', () => {
+    expect(definitionFilesGuardedFor(['001'])).toEqual(['eslint.config.js', 'scripts/example-test-setup.ts']);
+  });
+
+  test('of a ticket on the applied version holds the applied gates alone, each once', () => {
+    expect(TicketGatePipelines.guardedGatesOfJobOnBoard(boardWithTheTestsGateRemoved(), { ticketIds: ['002'] }).map((gate) => gate.name)).toEqual(['Example lint']);
+    expect(definitionFilesGuardedFor(['002'])).toEqual(['eslint.config.js']);
+  });
+
+  test('of a job of no ticket holds the applied gates, and with no pipeline applied none', () => {
+    expect(definitionFilesGuardedFor([])).toEqual(['eslint.config.js']);
+    expect(TicketGatePipelines.guardedGatesOfJobOnBoard(boardWithAppliedVersions([], { tickets: [ticketFixture({ id: '001' })] }).board, { ticketIds: ['001'] })).toEqual([]);
+  });
+});
+
+describe('the tools a job\'s agent and script hook lines find', () => {
+  /** Version 1's tests gate runs an audit tool that version 2's gates no longer name. */
+  function boardWithTheAuditToolDropped(): ReturnType<typeof boardWithAppliedVersions>['board'] {
+    const first = pipelineVersionFixture();
+    const [, testsGate] = first.definition.gates;
+    if (testsGate === undefined) throw new Error('The fixture holds two gates.');
+    testsGate.command = 'example-audit --strict';
+    const second = pipelineVersionFixture({ versionNumber: 2, definition: structuredClone(first.definition) });
+    second.definition.gates = second.definition.gates.filter((gate) => gate.gateId !== 'gate-2');
+    second.definition.mergePhase.airlockMerge.placedGateIds = ['gate-1'];
+    const tickets = [ticketFixture({ id: '001', pipelineVersion: 1 }), ticketFixture({ id: '002', pipelineVersion: 2 })];
+    return boardWithAppliedVersions([first, second], { tickets }).board;
+  }
+
+  function gateCommandsNamingToolsFor(ticketIds: string[]): string[] {
+    return TicketGatePipelines.toolNamingStepsOfJobOnBoard(boardWithTheAuditToolDropped(), { ticketIds })?.gates.map((gate) => gate.run) ?? [];
+  }
+
+  test('are named by the gates of the version its ticket runs on, a tool a later version dropped too', () => {
+    expect(gateCommandsNamingToolsFor(['001'])).toEqual(['bun run lint', 'example-audit --strict']);
+    expect(gateCommandsNamingToolsFor(['002'])).toEqual(['bun run lint']);
+  });
+
+  test('of a job of no ticket are named by the applied version, and with no pipeline applied by none', () => {
+    expect(gateCommandsNamingToolsFor([])).toEqual(['bun run lint']);
+    expect(TicketGatePipelines.toolNamingStepsOfJobOnBoard(boardWithAppliedVersions([]).board, { ticketIds: [] })).toBeNull();
   });
 });

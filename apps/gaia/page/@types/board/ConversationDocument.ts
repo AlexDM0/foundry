@@ -1,6 +1,6 @@
 /**
- * What Gaia's relay of a forge's conversation streams sends the page: a job's transcript entries, each vendor-neutral, as the `history`
- * after a cursor and each `message`, and a gate profile run's output lines.
+ * What Gaia's relay of a forge's job stream sends the page: a job's transcript entries, each vendor-neutral, as the `history` after a cursor
+ * and each `message`.
  */
 import type { PAGE_CONTRACT_VERSIONS } from '../../../src/shared/constants/PageContractVersions.ts';
 
@@ -37,16 +37,8 @@ export interface BoardTranscriptEntryDocument {
   readonly pictures:        readonly BoardTranscriptPictureDocument[];
 }
 
-export interface BoardProfileLineDocument {
-  readonly text: string;
-}
-
-/**
- * One event of a conversation stream Gaia relays: a job stream's `history`, every entry after the cursor asked for, and each `message`, and
- * a profile stream's `line`.
- */
+/** One event of a job stream Gaia relays: its `history`, every entry after the cursor asked for, and each `message`. */
 export type ConversationDocument = { readonly boardVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaBoard } & (
   | { readonly kind: 'history'; readonly entries: readonly BoardTranscriptEntryDocument[] }
   | { readonly kind: 'message'; readonly entry: BoardTranscriptEntryDocument }
-  | { readonly kind: 'line'; readonly line: BoardProfileLineDocument }
 );

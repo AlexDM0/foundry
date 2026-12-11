@@ -7,6 +7,7 @@ import { join }                 from 'node:path';
 import packageManifest from '../package.json' with { type: 'json' };
 
 import { AppBundleInfoFile, applicationsFolderIn }                       from './adapters/app-bundle/AppBundleInfoFile.ts';
+import { createFolderOpener }                                            from './adapters/folder-opener/FolderOpener.ts';
 import { createForgeProgram }                                            from './adapters/forge-program/ForgeProgram.ts';
 import { RegistryFile, registryFilePathIn }                              from './adapters/forge-registry/RegistryFile.ts';
 import { createGaiaCheckout }                                            from './adapters/gaia-checkout/GaiaCheckout.ts';
@@ -232,6 +233,7 @@ async function serve(remainingArguments: readonly string[], output: ProgramOutpu
     diagramFrameFiles:  builtDiagramFrameFilesOf(diagramFrameFolderPath()),
     artifactFrameFiles: builtArtifactFrameFilesOf(artifactFrameFolderPath()),
     carryCommand:       (command) => (isGaiaUpdateCommand(command) ? gaiaUpdate.carry(command) : forgeControl.carry(command)),
+    openFolder:         createFolderOpener({ processRun }),
     forgeAccessSources: {
       readRegistry, readings: forgeWatch.readings, presenceReadingAfterNow: forgeWatch.presenceReadingAfterNow, forgeClient
     },

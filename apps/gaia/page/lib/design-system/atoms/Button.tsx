@@ -32,6 +32,8 @@ export type ButtonProps = ButtonSizeFlags & {
   readonly busy?:               boolean;
   /** A toggle: sets `aria-pressed`. */
   readonly pressed?:            boolean;
+  /** The keys that press it from anywhere on the page, as `aria-keyshortcuts` names them, such as `?`; the host listens for them. */
+  readonly keyShortcuts?:       string;
   /** A disclosure or popover trigger: sets `aria-expanded`, with `controls` naming what it opens. */
   readonly expanded?:           boolean;
   readonly controls?:           string;
@@ -45,8 +47,8 @@ const flagAttribute = (isSet: boolean | undefined) => (isSet === true ? '' : und
 
 export function Button(props: ButtonProps) {
   const {
-    label, leading, trailing, emphasis = 'quiet', attention = false, tint, href, onPress, disabled = false, busy = false, pressed, expanded, controls,
-    accessibleName, 'aria-describedby': describingElementId, buttonRef
+    label, leading, trailing, emphasis = 'quiet', attention = false, tint, href, onPress, disabled = false, busy = false, pressed, keyShortcuts, expanded,
+    controls, accessibleName, 'aria-describedby': describingElementId, buttonRef
   } = props;
   const emphasisAttributes = {
     'data-primary':   flagAttribute(emphasis === 'primary'),
@@ -62,7 +64,14 @@ export function Button(props: ButtonProps) {
   const trailingGlyph = trailing === undefined ? null : <span className="design-system-button-trailing">{trailing}</span>;
   if (href !== undefined) {
     return (
-      <a className="design-system-button" href={href} aria-label={accessibleName} aria-describedby={describingElementId} {...emphasisAttributes}>
+      <a
+        className="design-system-button"
+        href={href}
+        aria-label={accessibleName}
+        aria-describedby={describingElementId}
+        aria-keyshortcuts={keyShortcuts}
+        {...emphasisAttributes}
+      >
         {leadingGlyph}
         {label}
         {trailingGlyph}
@@ -77,6 +86,7 @@ export function Button(props: ButtonProps) {
       aria-label={accessibleName}
       aria-describedby={describingElementId}
       aria-pressed={pressed}
+      aria-keyshortcuts={keyShortcuts}
       aria-expanded={expanded}
       aria-controls={controls}
       disabled={disabled}

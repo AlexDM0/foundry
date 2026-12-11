@@ -12,7 +12,7 @@ export const PAGE_CONTRACT_VERSIONS = {
   gaiaBoardCommand:        6,
   gaiaBoardStream:         2,
   gaiaDiagramFrame:        1,
-  gaiaArtifactFrame:       1,
+  gaiaArtifactFrame:       2,
   gaiaBoardCommandAnswer:  1,
   gaiaPictureUploadAnswer: 1,
   gaiaCrashLog:            1,

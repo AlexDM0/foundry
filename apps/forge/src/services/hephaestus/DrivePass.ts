@@ -253,7 +253,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       gateConfinement:    platformPorts.gateConfinement,
       repositoryRoot:     request.workspace.rootDirectory,
       trackerDataFolder:  request.workspace.trackerDirectory,
-      lineEnvironment:    JobSandbox.gateEnvironmentOf(jobLaunchContext, AgentTools.appliedToolNamingStepsOf(board.appliedPipeline())),
+      lineEnvironment:    JobSandbox.gateEnvironmentOf(jobLaunchContext, TicketGatePipelines.toolNamingStepsOfJobOnBoard(board, job)),
       sandboxRequestOf:   (writableFolder) => JobSandbox.processSandboxRequestOf(
         jobLaunchContext, JobSandbox.sandboxFactsFor(jobLaunchContext, job, writableFolder), { network: false, networkDomains: [], writes: [] },
       ),

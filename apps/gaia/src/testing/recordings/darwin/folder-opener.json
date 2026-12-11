@@ -1,0 +1,29 @@
+{
+  "recordingVersion": 1,
+  "recordingMinor": 0,
+  "stamp": {
+    "recordingName": "folder-opener",
+    "operatingSystem": "darwin",
+    "system": "macos",
+    "source": "recorded",
+    "systemVersion": "25.6.0"
+  },
+  "answers": [
+    {
+      "callShape": "folder-gone: run [\"/usr/bin/open\",\"-a\",\"Finder\",\".\"]",
+      "answer": {
+        "verdict": "not-found",
+        "missing": "working-directory"
+      }
+    },
+    {
+      "callShape": "opened: run [\"/usr/bin/open\",\"-a\",\"Finder\",\".\"]",
+      "answer": {
+        "verdict": "finished",
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    }
+  ]
+}

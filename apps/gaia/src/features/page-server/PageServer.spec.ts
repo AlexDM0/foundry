@@ -18,6 +18,8 @@ import {
   test
 } from 'bun:test';
 
+import { createFolderOpener }                                       from '../../adapters/folder-opener/FolderOpener.ts';
+import { recordedFolderOpenerRun }                                  from '../../adapters/folder-opener/testing/RecordedFolderOpener.ts';
 import { serverTokenPathIn }                                        from '../../adapters/gaia-files/ServerTokenFile.ts';
 import { FleetDocumentMapUtil }                                     from '../../adapters/page-api/FleetDocumentMapUtil.ts';
 import { FLEET_SNAPSHOT_EMPTY }                                     from '../../adapters/page-api/testing/fleet-snapshot-empty.ts';
@@ -124,6 +126,7 @@ function optionsWith(overrides: Partial<PageServerOptions> = {}): PageServerOpti
       carriedCommands.push(command);
       return Promise.resolve(nextCommandVerdict);
     },
+    openFolder:         createFolderOpener({ processRun: recordedFolderOpenerRun('opened') }),
     forgeAccessSources: {
       readRegistry:            () => Promise.resolve({ verdict: 'absent' }),
       readings:                () => [],
@@ -444,11 +447,11 @@ const RELAY_PATHS: readonly { readonly method: 'GET' | 'POST'; readonly endpoint
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/board' },
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/board/events' },
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/jobs/J4/stream' },
-  { method: 'GET', endpoint: 'forges/example-storefront-7c41/profiles/P1/stream' },
   { method: 'POST', endpoint: 'forges/example-storefront-7c41/pictures' },
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/pictures/6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0' },
   { method: 'POST', endpoint: 'forges/example-storefront-7c41/commands' },
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/tickets/001/artifacts' },
+  { method: 'POST', endpoint: 'forges/example-storefront-7c41/tickets/001/folder-opening' },
 ];
 
 /** One byte over the bound of every route but the picture upload. */
@@ -562,7 +565,7 @@ describe('the versioned paths', () => {
     const response = await answerOf(pageServer, '/api/versions');
     expect([response.status, response.headers.get('cache-control')]).toEqual([200, 'no-store']);
     expect(await response.json()).toEqual({ current: GAIA_SYSTEM_VERSION, minimumSupported: MINIMUM_SUPPORTED_GAIA_VERSION });
-    expect([GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION]).toEqual([{ major: 4, minor: 21 }, { major: 4, minor: 21 }]);
+    expect([GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION]).toEqual([{ major: 4, minor: 22 }, { major: 4, minor: 21 }]);
   });
 
   test('serve /api/versions at no versioned path', async () => {

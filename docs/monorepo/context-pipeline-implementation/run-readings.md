@@ -4337,6 +4337,58 @@ here: the package, the question, the options, the reading built, and why.
 
 ## Leftovers
 
+### L-B
+
+- **A Compact after a Clear (L-B, item 5).** The agent after User's Compact is given the messages delivered after the launch
+  base of the first agent launched since User's newest Clear, and the proposals of the agents since that Clear. Where that
+  first agent's launch file cannot be read, its successor is given the proposals and no message, rather than a message from
+  before the Clear, which User's Clear took away.
+- **A held write beside a board document is logged (L-B, item 9).** Options: log nothing, as 8.A read it; log the hold and the
+  discard. Built: `pipeline-document-edit-held` on the job, naming the document as a command names it, logged by
+  `PipelineDraftMoves` for each held write, a later one replacing it logging again. Why: the audit trail wants every write of a
+  board document and its fate, and an apply already logs `pipeline-draft-changed`. The discard's record needs a move of
+  `Board.ts`, L-A's file this round: `lines/L-B-to-L-A.md`.
+- **The files the editing agent of a hook's file reads (L-B, item 6).** It reads what the hook that made the file named, its
+  Context for an agent hook and its Reads for a script hook, from the version its ticket's wait entered with, the wait at a
+  later hook point too while that version still holds the hook. Once the ticket waits at no hook point, or its wait's
+  version holds no such hook, the agent reads no row's files, rather than a hook of a later version that did not make the
+  file.
+
+### L-C
+
+- **Customs' gate catalogue (L-C, `stage-9-leftovers.md` item 8, `lines/9-J-unowned.md` item 5).** Options: the applied
+  version's gates, as before; the ticket's version's; the union of the two. Built: the union
+  (`TicketGatePipelines.guardedGatesOfJobOnBoard`), read by `BuildJobCustoms.ts` and `AgentHookSessions.ts`, a gate the
+  two versions hold alike named once. Why: the applied version's gates judge every later ticket at the Airlock, so a
+  worker may not change their definition; the ticket's version's gates judge this worker's own work, so one a later
+  version removed must stay guarded while a ticket still runs it. Fail closed: guarding more files refuses more, never
+  less.
+- **The line environment and the search path (L-C, `lines/9-J-unowned.md` item 6).** Options: the applied version's
+  steps, as before; the ticket's version's; the union. Built: the ticket's version's
+  (`TicketGatePipelines.toolNamingStepsOfJobOnBoard`), for an agent's search path (`AgentChildLaunch.ts`) and a script
+  hook's line environment (`DrivePass.ts`). Why: the job's gate and prepare lines (`JobLines.ts`) and its worker's
+  toolchain (`LaunchProfile.ts`) already read the ticket's version, and the agent is told to run that version's gates;
+  the union would hand a worker tools no gate of its own names. A list of tools the board settings keep is the
+  applied one either way.
+- **A bring-up's run with no manifest (L-C, `lines/9-J-unowned.md` item 7).** Built: `BringUps.settleGate`'s fallback
+  reads the phase from the ticket's version (`BringUps.judgedPhaseOf`), as `gatePhaseOf` reads it for the run itself.
+  Why: the two readings of one run's phase must agree.
+- **`passUntilLanded`'s copy (L-C, `lines/9-J-unowned.md` item 9).** Options: remove the drive's own; give the drive a
+  hook before its passes. Built: the hook, `beforeEachDrivePass` in `BuildJobDriveSettings`, which
+  `HephaestusBuildJob.spec.ts` hands its ticket filing, so the spec uses the drive's `drivePassPlaying` and
+  `passUntilLanded` and keeps no copy of either. Why: one landing loop, and a later spec that files late needs no copy.
+- **A job's gate step run names its gate's id (L-C, `stage-9-leftovers.md` item 10, `lines/9-A-unowned.md` item 3).**
+  Built: the gate run manifest's format 2, each gate with its `gateId` (`GateRunGate`, from
+  `AppliedPipelineUtil.identifiedGatesOfPhase`), and the step verdict's format 2, whose gate step run names its
+  `gateId` and whose prepare step run names none; a file of format 1 is refused, not migrated, as before 1.0, so a job
+  mid-run at the upgrade opens `system-file-unreadable` on its manifest or verdict. The gate's id reaches the
+  `pipeline-step-ran` record, so a run of a ticket on an earlier version names its own gate where a later version gave
+  the run name to another. Not taken: an Airlock's merged tree run still carries only the run name, which `TrackerChanges.recordPipelineStepsRan` maps by the newest version that gave it; their gates come from
+  `AppliedPipelineUtil.gatesOfPhase` through `GateRun.runPipeline`, whose request this change leaves as it is. The `gate`
+  command's answer keeps its gates without ids, so no contract changes.
+
+### L-D
+
 - **Which of the board's limits are the old lists (L-D, items 11 and 12).** Options: remove every default of `limits`; remove only
   the retired pipeline file's figures. Built: the latter, `defaultInstructionsOfRole`, `defaultDocumentsOfRole` and
   `fixedDocumentsOfRole` with `InstructionEntryDocument`, `DocumentReadingRule` and the standing `out-of-date`; `defaultAgentPairOfRole`,
@@ -4353,3 +4405,59 @@ here: the package, the question, the options, the reading built, and why.
   same reason; the screen that draws them adds the mapping with its page contract.
 - **The unversioned forge of `hephaestus-fetch-versions` (L-D).** The recording was retaken from a detached worktree at `9dd3ee295`,
   the last commit before forge served `/api/versions` (install version 28), since an earlier one's `init` takes no `--json`.
+
+### L-F
+
+- **The profile stream's removal and Gaia's version (L-F, item 18).** Options: keep `forgeProfileStream` in the compatibility registry
+  with a last version; drop it. Built: dropped, and Gaia raised to 4.22 with its minimum kept at 4.21, since no page of 4.21 ever opened
+  the route (the follower reached no screen), so no client needs it. The forge client's `followProfileStream` and its recording stay:
+  they read forge's own route, which forge still serves.
+- **How "Open the ticket's folder" names its folder (L-F, item 21).** Options: the page posts the path it shows and Gaia compares it with
+  the forge's; the route takes no body and Gaia opens the path the forge names for the ticket, read afresh. Built: the latter, at
+  `POST forges/<trackerId>/tickets/<ticketId>/folder-opening`; a request cannot name another path at all, and no page contract is
+  added. Gaia runs `open -a Finder .` in the folder, so the path is never an argument, and refuses a path that is relative, steps
+  through `.` or `..`, or ends in a name with an extension, also once its links are followed, since macOS runs a package such as an `.app`
+  folder instead of showing it.
+  A folder that is gone or refused answers `not-found`; `open` failing answers `answer-failed`; the page then names the path under the
+  alert so User can still find it.
+- **The chevron on "Preview" (L-F, item 22).** A row of a ticket's artifacts whose file is HTML offers "Preview", which leads to the
+  file's own page as "Open" does. Built: the same right chevron on both, since each leaves for another page; the approval's "Preview",
+  which unfolds in place, has none.
+
+### L-H
+
+- **Which figures item 25 redraws (L-H).** `lines/9-B-unowned.md` names four figures; two more drew what it names:
+  `running-a-board/lane-versus-view.png` (a reviewed ticket waiting for its release) and `ticket-lifecycle/four-axes.png`
+  (`pending`). Built: all six redrawn as SVG sources beside their PNGs and rendered through `render-diagrams.py`, which now takes a
+  `<folder>/<name>` of `docs/figures/`; `ways-back.png`, rendered at another scale than its source, was rendered again.
+  `architecture/DocumentFigures.spec.ts` holds the sources and alt texts free of the retired words, and each PNG at its source's size.
+- **Where a draft ticket stands (L-H).** The redrawn status-to-lane figure follows Gaia's Kanban (`KanbanModel.ts`, `board-menu.md`
+  "The Kanban without drafts"): `draft` and `ready-for-review` are on no lane, Tickets' In draft holds them, and a track's `reviewed`
+  ticket sits in Done. The operations documents said the Ready lane held a Drafts and a Ready for review group; their sentences in
+  `getting-started.md` and `running-a-board.md` now say In draft. Why: the figure and the text beside it must agree, and the code and
+  Gaia's design agree with each other.
+- **The queued ticket's pill (L-H).** The status-to-lane figure keeps "Reviewing, bar open until it lands" for a queued `in-review`
+  ticket, as `running-a-board.md` says and the code does (a passing review leaves the status `in-review`, so `TicketMoves` closes no
+  review bar). The glossary's "Careful" under Status words says such a badge reads Awaiting review; left as it is, since no item of
+  this round names it. Recommendation: correct the glossary's note with the next change to the glossary.
+- **What the research names (L-H).** `data-and-improvements.md` and `compounding-v2.html` are dated to a commit; the G3 sentence now
+  says the hash is `PipelineDefinitionUtil.contentHashOf` today and keeps what was true at that commit. Their Sources lists still
+  name other files that have moved since (`cli/OpenTrackerForWriting.ts`, `src/services/overseer/`, `src/lib/talos/EventLog.ts`
+  among them); `architecture/ResearchCodeNames.spec.ts` holds only util names, so those wait for the research's next version.
+- **The root README's Kanban panel (L-H).** `docs/images/forge-kanban.png` still paints a Drafts group in Ready from an older page; it
+  draws no retired status, so item 25 does not reach it. Rendering it again needs the panel scripts' Chrome run in
+  `.readme-graphics/`, and its board screens need a live mount; left for the next render of the panels.
+
+### L-S
+
+- **The artifact frame's navigation gap (L-S, item 20).** Options probed in headless Chrome: a fresh `srcdoc` frame (a navigation
+  before its load leaves one load, the same ambiguity); a Navigation API listener that cancels it (the API fires no `navigate` event in
+  an opaque origin); `pagehide` of the written document as a witness (its message never reaches the page); CSP `navigate-to` (never
+  shipped). Built: a witness of the artifact's own trusted load, added by the frame script after it opens its document and before it
+  writes the artifact, answering with a token the page draws for each frame; the page keeps the frame hidden until that answer and takes
+  it down on a load after it, or on a second load that no answer follows within a grace time of one second. Why: no platform means stops
+  a frame with scripts from navigating itself, so what can be closed is that no other document is ever taken for the artifact, nor
+  shown before the artifact's load is witnessed (a page that accepts the policy, reached after it, shows until its own load ends, since
+  the page cannot see it begin); the witness trails the load event by a message, so without a grace time a navigation before load
+  would leave the frame hidden but unexplained. The navigation's request still leaves, as `apps/gaia/docs/architecture.md` says. `gaiaArtifactFrame` rises to 2; the page
+  and the frame ship together, so Gaia's system version does not change.

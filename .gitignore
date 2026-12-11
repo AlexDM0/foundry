@@ -1,7 +1,7 @@
 node_modules/
 .agent-progress/
 .DS_Store
-.readme-graphics/build/
+**/.readme-graphics/build/
 __pycache__/
 .idea/
 .claude/worktrees/

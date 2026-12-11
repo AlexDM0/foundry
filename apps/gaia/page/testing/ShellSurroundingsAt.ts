@@ -25,7 +25,6 @@ export function silentBoardServicesOf(trackerId: string): BoardServices {
     readBoard:           () => new Promise(() => undefined),
     openEventStream:     () => closed,
     followTranscript:    () => closed,
-    followProfileLog:    () => () => undefined,
     storage:             () => ({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined }),
     now:                 () => new Date(FLEET_FIXTURES_READ_AT),
     questionNotifier:    {

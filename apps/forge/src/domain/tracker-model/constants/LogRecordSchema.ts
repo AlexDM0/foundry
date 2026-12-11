@@ -427,10 +427,12 @@ export const LOG_RECORD_SCHEMA = {
     },
   },
   // The draft was dropped with its `changeCount` changes.
-  'pipeline-draft-dropped':   { subject: 'board', fields: { changeCount: 'count' } },
+  'pipeline-draft-dropped':      { subject: 'board', fields: { changeCount: 'count' } },
+  // Under "Ask first" the job's write of the board document it works beside waits for User; `document` as a command names it.
+  'pipeline-document-edit-held': { subject: 'job', fields: { document: 'text' } },
   // Version `versionNumber` is the applied pipeline: `application` is `update-pipeline` or `rollback`, `rolledBackTo` the version a rollback
   // copies, `changeCount` the draft's changes it applied.
-  'pipeline-version-applied': {
+  'pipeline-version-applied':    {
     subject: 'board',
     fields:  {
       versionNumber: 'count', application: 'text', through: 'text', rolledBackTo: 'optional-count', changeCount: 'count'

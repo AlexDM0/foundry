@@ -194,7 +194,7 @@ page/board/shared/ what the board's views and its shell read alike, hoisted once
 
 | Outside system | Boundary util |
 | --- | --- |
-| Other programs: `forge`, `osascript`, `clang`, `lipo`, `codesign`, `git` and forge's setup in Gaia's own clone, the relaunch shell, the browser | `apps/gaia/src/lib/process-run/ProcessRun.ts` |
+| Other programs: `forge`, `osascript`, `clang`, `lipo`, `codesign`, `git` and forge's setup in Gaia's own clone, the relaunch shell, the browser, the Finder's `open` | `apps/gaia/src/lib/process-run/ProcessRun.ts` |
 | HTTP to a Hephaestus | `apps/gaia/src/lib/forge-client/HephaestusFetch.ts` |
 | The browser's debugging pipe | `apps/gaia/src/features/launcher/BrowserWindowWatch.ts` |
 | The file system's odd corners | `apps/gaia/src/lib/atomic-file/AtomicFile.ts` |

@@ -14,10 +14,15 @@ const DOCUMENT_OF_ROLE: Readonly<Partial<Record<JobRole, TicketDocumentKind>>> =
 
 const ROLE_OF_DOCUMENT: Readonly<Record<TicketDocumentKind, DocumentAgentRole>> = Object.freeze({ spec: 'spec-agent', plan: 'plan-agent' });
 
+/** Whether a role is one an agent of a file's session runs as: the spec's, the plan's, the Ticket step's or a hook's markdown file's. */
+function roleIsADocumentAgentRole(role: JobRole | null): role is DocumentAgentRole {
+  return DOCUMENT_AGENT_ROLES.some((documentAgentRole) => documentAgentRole === role);
+}
+
 /** The role a document agent job runs as; `null` for a job that is no agent of a file's session. */
 function agentRoleOf(job: Readonly<Pick<Job, 'kind' | 'role'>>): DocumentAgentRole | null {
   if (job.kind !== DOCUMENT_AGENT_KIND) return null;
-  return DOCUMENT_AGENT_ROLES.find((role) => role === job.role) ?? null;
+  return roleIsADocumentAgentRole(job.role) ? job.role : null;
 }
 
 /** The agent of any file's session: of the spec, the plan, the ticket's own file or a hook's markdown file. */
@@ -53,6 +58,7 @@ function liveAgentOfFile(jobs: readonly Readonly<Job>[], ticketId: string, fileN
 }
 
 export const DocumentAgentJobUtil = Object.freeze({
+  roleIsADocumentAgentRole,
   agentRoleOf,
   isDocumentAgent,
   documentOf,

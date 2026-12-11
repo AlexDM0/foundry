@@ -41,7 +41,7 @@ function defaultLaunchSettingsOf(role: PipelineAgentRole): SessionLaunchSettings
   return DEFAULT_AGENT_PAIR_OF_ROLE[role];
 }
 
-/** The pipeline step whose settings and instructions the job's sessions read; `null` for a merge or refresh job, which runs no agent. */
+/** The role whose default pair the job's sessions fall back on; `null` for a hook's agent and for a merge or refresh job, which runs no agent. */
 function pipelineRoleOf(job: Readonly<Pick<Job, 'role'>>): PipelineAgentRole | null {
   return job.role === null || job.role === 'hook-agent' ? null : PIPELINE_ROLE_OF_JOB_ROLE[job.role];
 }
@@ -65,5 +65,4 @@ function launchSettingsOf(
 export const LaunchSettings = Object.freeze({
   defaultLaunchSettingsOf,
   launchSettingsOf,
-  pipelineRoleOf,
 });

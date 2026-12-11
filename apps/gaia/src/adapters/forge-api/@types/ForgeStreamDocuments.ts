@@ -1,7 +1,6 @@
 /**
- * What a forge sends that `forge-contracts` declares no type for yet: a job stream's transcript entry, a profile stream's line, and a
- * command's applied and refused answers, written down from the forge's API reference and recordings until the contract declares them
- * (`docs/forge-requirements.md`).
+ * What a forge sends that `forge-contracts` declares no type for yet: a job stream's transcript entry and a command's applied and refused
+ * answers, written down from the forge's API reference and recordings until the contract declares them (`docs/forge-requirements.md`).
  */
 import type { JsonValue } from '../../../lib/json-value/JsonValueUtil.ts';
 
@@ -30,11 +29,6 @@ export interface ForgeTranscriptPictureDocument {
   readonly name:      string | null;
   readonly mediaType: string;
   readonly bytes:     number;
-}
-
-/** A profile stream's `line` event. */
-export interface ForgeProfileLineDocument {
-  readonly text: string;
 }
 
 /** A command the forge applied, answered 200. `result` is the forge's own record of what it did, read only for the job it started. */

@@ -28,8 +28,8 @@ describe('Gaia\'s compatibility registry', () => {
     }
   });
 
-  test('Gaia 4.21 retires the old pipeline facts and command kinds, and its minimum supported is 4.21, past 4.20, the last page that read them', () => {
-    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 21 }, minimumSupported: { major: 4, minor: 21 } });
+  test('Gaia 4.22 keeps its minimum supported at 4.21, past 4.20, the last page that sent the retired command kinds', () => {
+    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 22 }, minimumSupported: { major: 4, minor: 21 } });
   });
 
   test('holds routes only, each still needed, with no compatibility path, so nothing is removable', () => {

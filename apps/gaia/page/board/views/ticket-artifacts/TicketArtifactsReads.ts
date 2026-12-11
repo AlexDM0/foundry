@@ -9,10 +9,10 @@ import {
   useState
 } from 'react';
 
-import type { GaiaArtifactStoragesDocument, GaiaTicketArtifactsDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
-import type { GaiaTicketCodeChangeDocument }                              from '../../../@types/board/TicketCodeChangeDocuments.ts';
-import { TicketArtifactsClient, type TicketArtifactsRead }                from '../../api/TicketArtifactsClient.ts';
-import { BoardTrackerContext }                                            from '../../shared/routing/BoardRouteLinks.ts';
+import type { GaiaArtifactStoragesDocument, GaiaTicketArtifactsDocument }            from '../../../@types/board/TicketArtifactsDocuments.ts';
+import type { GaiaTicketCodeChangeDocument }                                         from '../../../@types/board/TicketCodeChangeDocuments.ts';
+import { TicketArtifactsClient, type TicketArtifactsRead, type TicketFolderOpening } from '../../api/TicketArtifactsClient.ts';
+import { BoardTrackerContext }                                                       from '../../shared/routing/BoardRouteLinks.ts';
 
 /** Reads a tracker's ticket artifacts; a DOM spec hands its own relay. */
 export type TicketArtifactsReader = (trackerId: string) => TicketArtifactsClient;
@@ -24,8 +24,8 @@ export interface PaintedTicketArtifacts {
   readonly artifacts?:         GaiaTicketArtifactsDocument;
   readonly fileText?:          string;
   readonly storages?:          GaiaArtifactStoragesDocument;
-  /** The ticket's folder shown under its alert, as after "Show the ticket's folder". */
-  readonly folderIsShown?:     boolean;
+  /** How "Open the ticket's folder" ended, as after a press that Gaia could not carry out. */
+  readonly folderOpening?:     TicketFolderOpening;
   /** A file's text by `<file name>@<version>`, for the approval's previews and changes. */
   readonly fileTexts?:         Readonly<Record<string, string>>;
   /** The files of an approval whose changes since signed off are shown. */
