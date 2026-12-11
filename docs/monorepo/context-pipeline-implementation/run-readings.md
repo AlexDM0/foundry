@@ -4354,6 +4354,39 @@ here: the package, the question, the options, the reading built, and why.
   version holds no such hook, the agent reads no row's files, rather than a hook of a later version that did not make the
   file.
 
+### L-C
+
+- **Customs' gate catalogue (L-C, `stage-9-leftovers.md` item 8, `lines/9-J-unowned.md` item 5).** Options: the applied
+  version's gates, as before; the ticket's version's; the union of the two. Built: the union
+  (`TicketGatePipelines.guardedGatesOfJobOnBoard`), read by `BuildJobCustoms.ts` and `AgentHookSessions.ts`, a gate the
+  two versions hold alike named once. Why: the applied version's gates judge every later ticket at the Airlock, so a
+  worker may not change their definition; the ticket's version's gates judge this worker's own work, so one a later
+  version removed must stay guarded while a ticket still runs it. Fail closed: guarding more files refuses more, never
+  less.
+- **The line environment and the search path (L-C, `lines/9-J-unowned.md` item 6).** Options: the applied version's
+  steps, as before; the ticket's version's; the union. Built: the ticket's version's
+  (`TicketGatePipelines.toolNamingStepsOfJobOnBoard`), for an agent's search path (`AgentChildLaunch.ts`) and a script
+  hook's line environment (`DrivePass.ts`). Why: the job's gate and prepare lines (`JobLines.ts`) and its worker's
+  toolchain (`LaunchProfile.ts`) already read the ticket's version, and the agent is told to run that version's gates;
+  the union would hand a worker tools no gate of its own names. A list of tools the board settings keep is the
+  applied one either way.
+- **A bring-up's run with no manifest (L-C, `lines/9-J-unowned.md` item 7).** Built: `BringUps.settleGate`'s fallback
+  reads the phase from the ticket's version (`BringUps.judgedPhaseOf`), as `gatePhaseOf` reads it for the run itself.
+  Why: the two readings of one run's phase must agree.
+- **`passUntilLanded`'s copy (L-C, `lines/9-J-unowned.md` item 9).** Options: remove the drive's own; give the drive a
+  hook before its passes. Built: the hook, `beforeEachDrivePass` in `BuildJobDriveSettings`, which
+  `HephaestusBuildJob.spec.ts` hands its ticket filing, so the spec uses the drive's `drivePassPlaying` and
+  `passUntilLanded` and keeps no copy of either. Why: one landing loop, and a later spec that files late needs no copy.
+- **A job's gate step run names its gate's id (L-C, `stage-9-leftovers.md` item 10, `lines/9-A-unowned.md` item 3).**
+  Built: the gate run manifest's format 2, each gate with its `gateId` (`GateRunGate`, from
+  `AppliedPipelineUtil.identifiedGatesOfPhase`), and the step verdict's format 2, whose gate step run names its
+  `gateId` and whose prepare step run names none; a file of format 1 is refused, not migrated, as before 1.0, so a job
+  mid-run at the upgrade opens `system-file-unreadable` on its manifest or verdict. The gate's id reaches the
+  `pipeline-step-ran` record, so a run of a ticket on an earlier version names its own gate where a later version gave
+  the run name to another. Not taken: an Airlock's merged tree run still carries only the run name, which `TrackerChanges.recordPipelineStepsRan` maps by the newest version that gave it; their gates come from
+  `AppliedPipelineUtil.gatesOfPhase` through `GateRun.runPipeline`, whose request this change leaves as it is. The `gate`
+  command's answer keeps its gates without ids, so no contract changes.
+
 ### L-H
 
 - **Which figures item 25 redraws (L-H).** `lines/9-B-unowned.md` names four figures; two more drew what it names:

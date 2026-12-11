@@ -76,16 +76,18 @@ export interface LoggedEntry {
 }
 
 export interface BuildJobDriveSettings {
-  readonly recordedGit: RecordedGit;
-  readonly world:       RecordedTalosStages;
+  readonly recordedGit:          RecordedGit;
+  readonly world:                RecordedTalosStages;
   /** Whether the board's Assistant is on; a new board has it off. */
-  readonly assistant:   'on' | 'off';
+  readonly assistant:            'on' | 'off';
   /** The launch's texts as forge words them, for a spec that reads a role brief; the harness's example texts where absent. */
-  readonly wording?:    'forge';
+  readonly wording?:             'forge';
+  /** Awaited before each drive pass the drive makes, so a case's setup that must follow its gates, as filing its ticket, runs first. */
+  readonly beforeEachDrivePass?: () => Promise<void>;
 }
 
 export function createBuildJobDrive({
-  recordedGit, world, assistant, wording
+  recordedGit, world, assistant, wording, beforeEachDrivePass
 }: BuildJobDriveSettings) {
   const buildCase: BuildJobCase = {
     repositoryDirectory:        '',
@@ -226,6 +228,7 @@ export function createBuildJobDrive({
   }
 
   async function drivePassPlaying(steps: readonly FakeAgentStep[], gateConfinement: GateConfinement = seatbeltThatApplies()): Promise<DrivePass> {
+    await beforeEachDrivePass?.();
     if (assistant === 'on') await turnTheAssistantOn();
     return createScratchDrivePass({
       platformPorts:        { ...buildCase.ports, gateConfinement },

@@ -25,7 +25,9 @@ export type JobFileFieldExpectation =
   | 'a-cache-report'
   | 'a-step-kind'
   | 'a-step-ending'
-  | 'a-run-time';
+  | 'a-run-time'
+  | 'a-gate-id'
+  | 'absent';
 
 /** A field of a job file whose stored value is not what the field must hold, the field named from the document's root (`gates[0].run`). */
 export type JobFileFieldProblem = StoredFileProblem<'field-is-not'> & { readonly field: string; readonly expected: JobFileFieldExpectation };

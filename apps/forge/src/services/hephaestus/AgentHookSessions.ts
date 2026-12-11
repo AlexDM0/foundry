@@ -14,7 +14,6 @@ import type { DeliversEntry, HookId }                                           
 import type { AgentEffort, AgentModel }                                                   from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TicketRecordFileName }                                                      from '../../domain/tracker-model/@types/TicketArtifact.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
-import { AppliedPipelineUtil }                                                            from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { HookReadsUtil }                                                                  from '../../domain/tracker-model/utils/HookReadsUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
@@ -42,6 +41,7 @@ import { JobPipelines }                                                         
 import { JobTicketDocuments }                                                             from './JobTicketDocuments.ts';
 import { PipelineAgentSessions, SESSION_FOLDERS_FOLDER, type TurnEndContext }             from './PipelineAgentSessions.ts';
 import { SessionPlaces, type SessionPlace }                                               from './SessionPlace.ts';
+import { TicketGatePipelines }                                                            from './TicketGatePipelines.ts';
 import { TrackBranches }                                                                  from './TrackBranches.ts';
 import { HOOK_RUN_CAUSES }                                                                from './constants/HookRunCauses.ts';
 
@@ -378,7 +378,7 @@ function worktreeSubjectFieldsOf(context: TurnEndContext, board: Board, job: Rea
   return {
     ...(ticket === undefined ? {} : JobTicketDocuments.ticketTextOfCustoms(board, ticket)),
     refMovesAllowed: worktreeRefMovesAllowedOf(context, board, job),
-    gates:           pipeline === null ? [] : AppliedPipelineUtil.runGatesOf(pipeline),
+    gates:           TicketGatePipelines.guardedGatesOfJobOnBoard(board, job),
     target:          job.target ?? context.mainLine,
     ...(projectScope === null ? {} : { projectScope }),
   };

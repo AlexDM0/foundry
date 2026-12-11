@@ -1,6 +1,7 @@
 /**
- * A step's `-verdict.json` both ways: what the writer stores reads back the same, a missing file is a step not judged yet, and a verdict
- * of another version or changed by hand into the wrong shape is unreadable, so a run never reuses it, and nothing throws.
+ * A step's `-verdict.json` both ways: what the writer stores reads back the same, a gate's step run with its gate's id, a missing file is a
+ * step not judged yet, and a verdict of another version, the earlier one without gate ids too, or changed by hand into the wrong shape is
+ * unreadable, so a run never reuses it, and nothing throws.
  */
 import { writeFileSync } from 'node:fs';
 import { join }          from 'node:path';
@@ -31,7 +32,7 @@ const GATE_VERDICT: StepVerdict = {
   exitCode:    1,
   cacheReport: 'partial',
   stepRun:     {
-    stepKind: 'gate', stepName: 'tests', runMilliseconds: 1200, ending: 'failed'
+    stepKind: 'gate', stepName: 'tests', gateId: 'gate-2', runMilliseconds: 1200, ending: 'failed'
   },
 };
 
@@ -56,6 +57,18 @@ test('what the writer stores reads back as the same verdict, with its version', 
   expect(reading()).toEqual({ verdict: 'readable', stepVerdict: GATE_VERDICT });
 });
 
+test('a prepare step\'s step run reads back with no gate id', () => {
+  const prepareVerdict: StepVerdict = {
+    ...GATE_VERDICT,
+    outcome: 'passed',
+    stepRun: {
+      stepKind: 'prepare', stepName: 'install', runMilliseconds: 300, ending: 'passed'
+    }
+  };
+  createStepVerdictWriter(verdictFilePath()).write(prepareVerdict);
+  expect(reading()).toEqual({ verdict: 'readable', stepVerdict: prepareVerdict });
+});
+
 test('a prepare step\'s verdict without its optional fields reads back without them', () => {
   const prepareVerdict: StepVerdict = {
     treeId: 'example-tree', phase: 'review', phaseHash: 'example-phase-hash', outcome: 'setup-failed', output: '', exitCode: null
@@ -76,6 +89,12 @@ test('a verdict of another version, or of none, is unreadable', () => {
   expect(reading()).toEqual({ verdict: 'unreadable', problem: { code: 'version-differs', field: 'version', expectedVersion: STEP_VERDICT_FORMAT_VERSION } });
 });
 
+test('a verdict of the earlier format, version 1, whose step run named no gate id, is refused, not migrated', () => {
+  const { gateId: _gateId, ...stepRunOfTheEarlierFormat } = GATE_VERDICT.stepRun ?? {};
+  storeDocument({ ...GATE_VERDICT, version: 1, stepRun: stepRunOfTheEarlierFormat });
+  expect(reading()).toEqual({ verdict: 'unreadable', problem: { code: 'version-differs', field: 'version', expectedVersion: 2 } });
+});
+
 test.each<[string, Record<string, unknown>, StepVerdictProblem]>([
   ['treeId', { treeId: null }, { code: 'field-is-not', field: 'treeId', expected: 'text' }],
   ['phase', { phase: 'deploy' }, { code: 'field-is-not', field: 'phase', expected: 'a-gate-phase' }],
@@ -88,6 +107,9 @@ test.each<[string, Record<string, unknown>, StepVerdictProblem]>([
   ['stepRun.stepKind', { stepRun: { ...GATE_VERDICT.stepRun, stepKind: 'install' } }, { code: 'field-is-not', field: 'stepRun.stepKind', expected: 'a-step-kind' }],
   ['stepRun.runMilliseconds', { stepRun: { ...GATE_VERDICT.stepRun, runMilliseconds: -1 } }, { code: 'field-is-not', field: 'stepRun.runMilliseconds', expected: 'a-run-time' }],
   ['stepRun.ending', { stepRun: { ...GATE_VERDICT.stepRun, ending: 'lost' } }, { code: 'field-is-not', field: 'stepRun.ending', expected: 'a-step-ending' }],
+  ['stepRun.gateId of a gate, absent', { stepRun: { ...GATE_VERDICT.stepRun, gateId: undefined } }, { code: 'field-is-not', field: 'stepRun.gateId', expected: 'a-gate-id' }],
+  ['stepRun.gateId of a gate, not an id', { stepRun: { ...GATE_VERDICT.stepRun, gateId: 'tests' } }, { code: 'field-is-not', field: 'stepRun.gateId', expected: 'a-gate-id' }],
+  ['stepRun.gateId of a prepare step', { stepRun: { ...GATE_VERDICT.stepRun, stepKind: 'prepare' } }, { code: 'field-is-not', field: 'stepRun.gateId', expected: 'absent' }],
 ])('a wrong %s is unreadable', (_field, change, problem) => {
   storeDocument({ version: STEP_VERDICT_FORMAT_VERSION, ...GATE_VERDICT, ...change });
   expect(reading()).toEqual({ verdict: 'unreadable', problem });

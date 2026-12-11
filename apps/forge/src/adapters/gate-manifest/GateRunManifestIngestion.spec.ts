@@ -1,6 +1,7 @@
 /**
- * A gate run's manifest both ways: what the writer stores reads back the same, a missing file is absent since the run has not started,
- * and any manifest of the wrong version, phase or shape is unreadable, so no run goes on from a part of it, and nothing throws.
+ * A gate run's manifest both ways: what the writer stores reads back the same, each gate with its id, a missing file is absent since the
+ * run has not started, and any manifest of the wrong version, the earlier one without gate ids too, phase or shape is unreadable, so no
+ * run goes on from a part of it, and nothing throws.
  */
 import { writeFileSync } from 'node:fs';
 import { join }          from 'node:path';
@@ -28,9 +29,9 @@ const PACKAGE_BUILD_MANIFEST: GateRunManifest = {
   prepare:   [{ name: 'install', run: 'bun install', in: 'packages/tool' }],
   gates:     [
     {
-      name: 'tests', run: 'bun test', fix: 'bun run fix', in: '/', definedBy: ['*.spec.ts'], network: ['example.com'], writes: ['~/.cache'], forgeOnly: true
+      name: 'tests', run: 'bun test', fix: 'bun run fix', in: '/', definedBy: ['*.spec.ts'], network: ['example.com'], writes: ['~/.cache'], forgeOnly: true, gateId: 'gate-2'
     },
-    { name: 'lint', run: 'bun run lint' },
+    { name: 'lint', run: 'bun run lint', gateId: 'gate-1' },
   ],
 };
 
@@ -75,6 +76,12 @@ test('a manifest of another version, or of none, is unreadable', () => {
   expect(reading()).toEqual({ verdict: 'unreadable', problem: { code: 'version-differs', field: 'version', expectedVersion: GATE_RUN_MANIFEST_FORMAT_VERSION } });
 });
 
+test('a manifest of the earlier format, version 1, whose gates named no id, is refused, not migrated', () => {
+  const gatesOfTheEarlierFormat = PACKAGE_BUILD_MANIFEST.gates.map(({ gateId: _gateId, ...gate }) => gate);
+  storeDocument({ ...PACKAGE_BUILD_MANIFEST, version: 1, gates: gatesOfTheEarlierFormat });
+  expect(reading()).toEqual({ verdict: 'unreadable', problem: { code: 'version-differs', field: 'version', expectedVersion: 2 } });
+});
+
 const [OWN_GATE] = PACKAGE_BUILD_MANIFEST.gates;
 
 test.each<[string, Record<string, unknown>, GateRunManifestProblem]>([
@@ -86,6 +93,8 @@ test.each<[string, Record<string, unknown>, GateRunManifestProblem]>([
   ['gates', { gates: null }, { code: 'field-is-not', field: 'gates', expected: 'a-list' }],
   ['gate network', { gates: [{ ...OWN_GATE, network: 'example.com' }] }, { code: 'field-is-not', field: 'gates[0].network', expected: 'a-list-of-text' }],
   ['gate forgeOnly', { gates: [{ ...OWN_GATE, forgeOnly: false }] }, { code: 'field-is-not', field: 'gates[0].forgeOnly', expected: 'true' }],
+  ['gate gateId, absent', { gates: [{ ...OWN_GATE, gateId: undefined }] }, { code: 'field-is-not', field: 'gates[0].gateId', expected: 'a-gate-id' }],
+  ['gate gateId, a run name', { gates: [{ ...OWN_GATE, gateId: 'tests' }] }, { code: 'field-is-not', field: 'gates[0].gateId', expected: 'a-gate-id' }],
 ])('a wrong %s is unreadable', (_field, change, problem) => {
   storeDocument({ version: GATE_RUN_MANIFEST_FORMAT_VERSION, ...PACKAGE_BUILD_MANIFEST, ...change });
   expect(reading()).toEqual({ verdict: 'unreadable', problem });

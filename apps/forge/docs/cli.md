@@ -1064,19 +1064,21 @@ exit 0, or when it exits 0 but changes a tracked file; its output is then the di
 step is a setup failure, never a red gate, so no gate is blamed for it. Hephaestus never runs a gate's `fix`. Customs
 and a worker's sandbox read every gate, whatever phases run it.
 
-A job's gate run starts by writing its manifest, `<data>/jobs/<J>/gate-run.json`, atomically: `{ "version": 1, phase,
+A job's gate run starts by writing its manifest, `<data>/jobs/<J>/gate-run.json`, atomically: `{ "version": 2, phase,
 phaseHash, prepare, gates }`, the phase, that phase's hash, and the prepare steps and gates it runs in order, as the
-pipeline held them then. A session resumed after a red handoff runs again under `gate-run-<instance>.json`, the merge
-before review under `target-gate-run.json`, and the merge before User's Merge under `main-gate-run.json`
-(`main-gate-run-<instance>.json` in a later round). The run reads only its manifest and never rewrites it: each step's
-child folder is named by its position there, so a pipeline edited or reordered mid-run changes no step and passes no
-gate that did not run. A step's kept verdict (`<folder>-verdict.json`, `"version": 1`) counts only on the same tree
-under the same phase and hash; one that cannot be read is never judged again, and opens `system-file-unreadable` on
-the job. The settlement records the manifest's phase and hash on the row, so a green the pipeline changed under is not
-current and the ticket is gated again: such a passing review waits unqueued for its next review, and without a review
-phase such a build waits unqueued for that gate run. A manifest that cannot be read is never replaced: it opens
-`system-file-unreadable` on the job, which waits for a move on it. An Airlock's merged tree and a stale green are gated
-from one read of the pipeline, and record that read's phase and hash in the same way.
+pipeline of the ticket's version held them then, each gate with its `gateId`. A session resumed after a red handoff
+runs again under `gate-run-<instance>.json`, the merge before review under `target-gate-run.json`, and the merge
+before User's Merge under `main-gate-run.json` (`main-gate-run-<instance>.json` in a later round). The run reads only
+its manifest and never rewrites it: each step's child folder is named by its position there, so a pipeline edited or
+reordered mid-run changes no step and passes no gate that did not run. A step's kept verdict (`<folder>-verdict.json`,
+`"version": 2`) counts only on the same tree under the same phase and hash, and its step run names a gate's `gateId`,
+so the `pipeline-step-ran` record names the gate the run ran whatever a later version calls it; one that cannot be
+read is never judged again, and opens `system-file-unreadable` on the job. The settlement records the manifest's phase
+and hash on the row, so a green the pipeline changed under is not current and the ticket is gated again: such a
+passing review waits unqueued for its next review, and without a review phase such a build waits unqueued for that
+gate run. A manifest that cannot be read is never replaced: it opens `system-file-unreadable` on the job, which waits
+for a move on it. An Airlock's merged tree and a stale green are gated from one read of the pipeline, and record that
+read's phase and hash in the same way.
 
 A line is stored for the machine that runs it, in that machine's grammar, which `gate add` in `help` names. On macOS
 and Linux, `/bin/sh` joins standard error onto standard output and runs the line in the user's `SHELL`. On Windows,
@@ -1151,8 +1153,9 @@ row with a `pipelineHash` and no `greenPhase` has no current green, so Hephaestu
 (`checks-definition-changed`) when a commit in its range changes a matching path its ticket body does not name. A merge
 of the job's target brings the target's commits into that range, so a definition file another ticket landed fails each
 live job that merges the target after it; a fresh attempt started after the merge passes. V11 judges only the gates'
-definition files: no list of instruction files is read, and a board's documents under `forge/` are kept by the landing
-rule instead.
+definition files, of the applied version's gates and of the gates of the version the job's ticket runs on, so a gate a
+later version removed stays guarded for a ticket that still runs it: no list of instruction files is read, and a
+board's documents under `forge/` are kept by the landing rule instead.
 
 - `*` and `?` stay inside one folder, and `**` crosses folders.
 - A pattern without an inner `/` matches its name at any depth; one with an inner `/` is anchored at the repository
@@ -2837,7 +2840,7 @@ changes them. An unknown key or a higher format is malformed, a lower one older.
 | `billing` | no | How every agent Hephaestus starts is billed, the Assistant and the product owner included. A setup's Apply writes the billing its record chose (`pipeline billing`). Each mode is one the agent's vendor bills by (its adapter's `billingOptions`); under another, a job stands not launched `billing-not-offered`. Absent is the vendor's default way, the first it names (for Claude Code, the subscription of the Claude login); `{ "mode": "subscription" }` is the subscription of the agent's own login. `{ "mode": "api", "maxBudgetUsd": <number> }` bills the account of the API key in the variable the agent adapter names (for Claude Code, the Claude Console account of `ANTHROPIC_API_KEY`; [API billing set-up](#api-billing-set-up)); `maxBudgetUsd` is optional, a positive number that the agent adapter gives each launch of a session as its budget (for Claude Code, `--max-budget-usd`). It holds no key and no command: any other key or mode, or `maxBudgetUsd` with `subscription`, makes the file malformed. |
 | `assistant` | no | `true` while the board's Assistant is on, as `gate assistant on` writes it; absent is off, and any other value makes the file malformed. |
 | `agent` | no | The agent every job of the forge runs: `{ "vendor": "<vendor>", "program": { "follows": "machine" } }`, this machine's program of that vendor in `<monitor>/config.json`, or `{ "program": { "pinned": "<absolute path>" } }`, a program for this forge alone, kept as found. An Apply stores the setup record's; `gate agent` sets it. Absent, no agent is chosen and no job launches: each [stands not launched](#a-launch-that-is-not-launched). Any other shape makes the file malformed. |
-| `tools` | no | The programs whose folders an agent's search path holds, `[{ "name": "bun", "path": "/Users/x/.bun/bin/bun" }]`, each name once, each path absolute and kept as found. Absent, the tools follow the pipeline: each program its prepare steps and gates run (a gate's `fix` too) is found at each launch in the places `gate tools` names. `git` is always one. A launch gives the agent exactly the folders of the tools that were found, then the agent program's own folder, then the system's (`/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`), and nothing else of Hephaestus's own search path; a gate, a prepare step and a fix get the same tools' folders, then the system's. A tool kept inside a registered forge's repository or this forge's worktrees is left off, and the launch logs why. Only User sets the list: it is a board setting, and no edit a pipeline agent proposes reaches the board settings. The list is no security boundary; the sandbox is. |
+| `tools` | no | The programs whose folders an agent's search path holds, `[{ "name": "bun", "path": "/Users/x/.bun/bin/bun" }]`, each name once, each path absolute and kept as found. Absent, the tools follow the pipeline, for a job the version its ticket runs on: each program its prepare steps and gates run (a gate's `fix` too) is found at each launch in the places `gate tools` names. `git` is always one. A launch gives the agent exactly the folders of the tools that were found, then the agent program's own folder, then the system's (`/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`), and nothing else of Hephaestus's own search path; a gate, a prepare step and a fix get the same tools' folders, then the system's. A tool kept inside a registered forge's repository or this forge's worktrees is left off, and the launch logs why. Only User sets the list: it is a board setting, and no edit a pipeline agent proposes reaches the board settings. The list is no security boundary; the sandbox is. |
 | `reach` | no | the repository paths besides the project that a ticket may change, each starting with `/` and named once, never `/` alone, as `gate reach` writes them; absent reaches none. |
 
 Each launch writes `<data>/jobs/<J>/instructions-<instance>.json`, `{ "version": 1, files: [{ path, contentHash }] }`,
@@ -3185,7 +3188,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `gate-key-command-set` | none | `command` (or `null` when cleared); retired: still read, never logged |
 | `gate-cache-paths-set` | none | `paths` (empty when cleared); retired: still read, never logged |
 | `gate-ran` | none | `tree` (the gated tree's object id), `outcome` (`passed`, `failed`, `cannot-run`), `cached` (false, since no gate result is kept; true only in older logs), and `cacheReports` only once a gate reported: `{phase, gates}`, each gate run `{gateName, cacheReport}` (`hit`, `partial`, `miss` or `null`), in run order |
-| `pipeline-step-ran` | none | One step line that ran, recorded and shown only: `stepKind` (`prepare` or `gate`), `stepName`, `gateId` (the gate's id by its run name, newest version first; absent for a prepare step and in older logs), `phase` (the gate run's phase; absent for a job's install step), `runMilliseconds` (awake time, a sleep not counted), `ending` (`passed`, `failed`, `time-bound` or `cannot-run`: the step's exit says it could not run, for want of a shell or a command, or by a signal). Written in the hold that consumes the step: a job's install as it leaves `preparing`, a gate run of a job or a merged tree at its settlement, a gate profile's gate at its end; a pipeline check writes none |
+| `pipeline-step-ran` | none | One step line that ran, recorded and shown only: `stepKind` (`prepare` or `gate`), `stepName`, `gateId` (the gate's id: the one a job's gate run fixed in its manifest or a gate profile ran, else the one of its run name, newest version first; absent for a prepare step and in older logs), `phase` (the gate run's phase; absent for a job's install step), `runMilliseconds` (awake time, a sleep not counted), `ending` (`passed`, `failed`, `time-bound` or `cannot-run`: the step's exit says it could not run, for want of a shell or a command, or by a signal). Written in the hold that consumes the step: a job's install as it leaves `preparing`, a gate run of a job or a merged tree at its settlement, a gate profile's gate at its end; a pipeline check writes none |
 
 #### Hephaestus records
 

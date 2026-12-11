@@ -2,32 +2,33 @@
  * A bring-up job's rounds in the hold and after it: the agent's merge checked, the gates of the phase its role works in, its end, and an
  * abandoned bring-up's branch put back where the job started, never over uncommitted changes nobody confirmed dropping.
  */
-import type { MergeSides }                        from '../../adapters/merge-sides/MergeSidesIngestion.ts';
-import { AIRLOCK_AGENT_REPORT_SCHEMA }            from '../../adapters/reports/ReportSchemas.ts';
-import { reportVerdictOf }                        from '../../adapters/reports/ReportValidation.ts';
-import type { BringUpAbandonCause }               from '../../domain/tracker-model/@types/CodeApproval.ts';
-import type { GatePhase }                         from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { Job, JobKind, JobRole }             from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                         from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { AppliedPipeline }                   from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Board }                             from '../../domain/tracker-model/Board.ts';
-import { AppliedPipelineUtil }                    from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
-import { WorktreesFolder }                        from '../../shared/WorktreesFolder.ts';
-import { LIFECYCLE_LIMITS }                       from '../../shared/constants/LifecycleLimits.ts';
-import { CodeApprovalReadings }                   from '../lifecycle/CodeApprovalReadings.ts';
-import { MergeRun, type ResolutionScopeVerdict }  from '../lifecycle/MergeRun.ts';
-import type { BuildJobObservation, GateProgress } from './@types/BuildJobObservation.ts';
-import type { HoldContext }                       from './@types/HoldContext.ts';
-import type { GateRunPlace }                      from './@types/JobGateRun.ts';
-import type { JobLaunchContext }                  from './@types/JobLaunchContext.ts';
-import { BuildJobHold }                           from './BuildJobHold.ts';
-import { GateSettlement }                         from './GateSettlement.ts';
-import { JobGateRuns }                            from './JobGateRuns.ts';
-import { JobLaunch }                              from './JobLaunch.ts';
-import { JobResumption }                          from './JobResumption.ts';
-import { StoredFileUnreadable }                   from './StoredFileUnreadable.ts';
-import { WorktreeJobs }                           from './WorktreeJobs.ts';
-import { BUILD_JOB_CAUSES }                       from './constants/BuildJobCauses.ts';
+import type { MergeSides }                                   from '../../adapters/merge-sides/MergeSidesIngestion.ts';
+import { AIRLOCK_AGENT_REPORT_SCHEMA }                       from '../../adapters/reports/ReportSchemas.ts';
+import { reportVerdictOf }                                   from '../../adapters/reports/ReportValidation.ts';
+import type { BringUpAbandonCause }                          from '../../domain/tracker-model/@types/CodeApproval.ts';
+import type { GatePhase }                                    from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { Job, JobKind, JobRole }                        from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                                    from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { AppliedPipeline }                              from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Board }                                        from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil }                               from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { WorktreesFolder }                                   from '../../shared/WorktreesFolder.ts';
+import { LIFECYCLE_LIMITS }                                  from '../../shared/constants/LifecycleLimits.ts';
+import { CodeApprovalReadings }                              from '../lifecycle/CodeApprovalReadings.ts';
+import { MergeRun, type ResolutionScopeVerdict }             from '../lifecycle/MergeRun.ts';
+import type { BuildJobObservation, GateProgress }            from './@types/BuildJobObservation.ts';
+import type { HoldContext }                                  from './@types/HoldContext.ts';
+import type { GateRunPlace }                                 from './@types/JobGateRun.ts';
+import type { JobLaunchContext }                             from './@types/JobLaunchContext.ts';
+import { BuildJobHold }                                      from './BuildJobHold.ts';
+import { GateSettlement }                                    from './GateSettlement.ts';
+import { JobGateRuns }                                       from './JobGateRuns.ts';
+import { JobLaunch }                                         from './JobLaunch.ts';
+import { JobResumption }                                     from './JobResumption.ts';
+import { StoredFileUnreadable }                              from './StoredFileUnreadable.ts';
+import { TicketGatePipelines, type TicketGatePipelineBoard } from './TicketGatePipelines.ts';
+import { WorktreeJobs }                                      from './WorktreeJobs.ts';
+import { BUILD_JOB_CAUSES }                                  from './constants/BuildJobCauses.ts';
 
 export const BRING_UP_JOB_KIND = 'bring-up' satisfies JobKind;
 
@@ -215,12 +216,17 @@ function recordRedPastItsCount(hold: HoldContext, job: Readonly<Job>, gate: Extr
   abandon(hold, job, 'red-past-its-count');
 }
 
+/** The phase whose gates judged the run: its manifest's, else the one its ticket's version gives the role, as the run would have read. */
+function judgedPhaseOf(board: TicketGatePipelineBoard, job: Readonly<Job>, gate: Extract<GateProgress, { verdict: 'judged' }>): GatePhase {
+  return gate.manifest?.phase ?? gatePhaseOf(job, TicketGatePipelines.pipelineOfJobOnBoard(board, job));
+}
+
 /** Green, or no gate to run: the job ends brought up to date at its head. A red past its gate step's count abandons it. */
 function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation): void {
   const { gate } = observation;
   if (gate.verdict !== 'judged' || !hold.pipelineStored) return;
   const { board } = hold.change;
-  const resumesAllowed = board.redResumesAllowedOf(WorktreeJobs.ticketIdOf(job), gate.manifest?.phase ?? gatePhaseOf(job, board.appliedPipeline()));
+  const resumesAllowed = board.redResumesAllowedOf(WorktreeJobs.ticketIdOf(job), judgedPhaseOf(board, job, gate));
   if (gate.outcome === 'failed' && redResumesAreSpent(hold.context, job, resumesAllowed)) {
     recordRedPastItsCount(hold, job, gate);
     return;
@@ -335,6 +341,7 @@ function resetAbandonedBringUps(context: Pick<JobLaunchContext, 'workspace'>, bo
 export const BringUps = Object.freeze({
   isBringUp,
   gatePhaseOf,
+  judgedPhaseOf,
   gateRunOf,
   gateProgressOf,
   spawnNextGateStep,

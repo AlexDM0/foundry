@@ -13,6 +13,7 @@ import {
   test
 } from 'bun:test';
 
+import { GATE_RUN_MANIFEST_FORMAT_VERSION }         from '../../adapters/gate-manifest/GateRunManifestIngestion.ts';
 import { createJobStartWriter }                     from '../../adapters/job-start/JobStartWriter.ts';
 import type { Job }                                 from '../../domain/tracker-model/@types/Job.ts';
 import type { PipelineDefinition }                  from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -26,7 +27,6 @@ import {
   appliedPipelineOf,
   definitionWithGatesInEveryPhase,
   exampleGateOf,
-  runShapeOf,
   switchedDefinitionOf
 } from '../../testing/PipelineRecordsOfDefinition.ts';
 import { GIT_CALL_SHAPES, useRecordedGit, type RecordedGitStep } from '../../testing/RecordedGit.ts';
@@ -102,23 +102,29 @@ async function buildManifestOf(target: string): Promise<unknown> {
   return JSON.parse(readFileSync(scene.gateRunFile, 'utf8'));
 }
 
+/** The manifest of the pipeline's build gates, each with its id, as a build job's run writes it. */
+function buildManifestOfThePipeline(): unknown {
+  const pipeline = appliedPipelineOf(PIPELINE);
+  return {
+    version:   GATE_RUN_MANIFEST_FORMAT_VERSION,
+    phase:     'build',
+    phaseHash: AppliedPipelineUtil.phaseHashOf(pipeline, 'build'),
+    prepare:   [],
+    gates:     AppliedPipelineUtil.identifiedGatesOfPhase(pipeline, 'build'),
+  };
+}
+
 describe('a build job\'s gate run', () => {
   testWhenGitIsRecorded('on a proto-track runs the board\'s build gates', async () => {
-    expect(await buildManifestOf(`${TRACK_BRANCH_PREFIX}${PROTO_TRACK_KEY}`)).toEqual({
-      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: runShapeOf(PIPELINE).gates
-    });
+    expect(await buildManifestOf(`${TRACK_BRANCH_PREFIX}${PROTO_TRACK_KEY}`)).toEqual(buildManifestOfThePipeline());
   });
 
   testWhenGitIsRecorded('on a normal track runs the board\'s build gates', async () => {
-    expect(await buildManifestOf(`${TRACK_BRANCH_PREFIX}${NORMAL_TRACK_KEY}`)).toEqual({
-      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: runShapeOf(PIPELINE).gates
-    });
+    expect(await buildManifestOf(`${TRACK_BRANCH_PREFIX}${NORMAL_TRACK_KEY}`)).toEqual(buildManifestOfThePipeline());
   });
 
   testWhenGitIsRecorded('on the main line runs the board\'s build gates', async () => {
-    expect(await buildManifestOf('main')).toEqual({
-      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: runShapeOf(PIPELINE).gates
-    });
+    expect(await buildManifestOf('main')).toEqual(buildManifestOfThePipeline());
   });
 });
 

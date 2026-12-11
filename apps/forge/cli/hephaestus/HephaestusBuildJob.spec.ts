@@ -57,7 +57,18 @@ import { storedTicketStateTextIn }                           from '../testing/St
 
 const recordedGit = useRecordedGit();
 const world = useRecordedTalosStages(nativePlatformPorts());
-const drive = createBuildJobDrive({ recordedGit, world, assistant: 'on' });
+let ticketIsFiled = false;
+
+/** Filed once a case has set its pipeline up, as it first drives a pass, so the ticket's own version holds the case's gates. */
+async function fileTheTicketOnce(): Promise<void> {
+  if (ticketIsFiled) return;
+  ticketIsFiled = true;
+  await fileReadyTicket(drive.run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+}
+
+const drive = createBuildJobDrive({
+  recordedGit, world, assistant: 'on', beforeEachDrivePass: fileTheTicketOnce
+});
 const { buildCase } = drive;
 const {
   run,
@@ -74,27 +85,9 @@ const {
   buildingSession,
   airlockAgentResolvingTheConflict,
   launchCapturingAdapterOf,
+  drivePassPlaying,
+  passUntilLanded,
 } = drive;
-
-let ticketIsFiled = false;
-
-/** Filed once a case has set its pipeline up, as it first drives a pass, so the ticket's own version holds the case's gates. */
-async function fileTheTicketOnce(): Promise<void> {
-  if (ticketIsFiled) return;
-  ticketIsFiled = true;
-  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
-}
-
-async function drivePassPlaying(...parameters: Parameters<typeof drive.drivePassPlaying>): ReturnType<typeof drive.drivePassPlaying> {
-  await fileTheTicketOnce();
-  return await drive.drivePassPlaying(...parameters);
-}
-
-async function passUntilLanded(gateVerb: readonly string[]): Promise<void> {
-  await run(gateVerb);
-  const drivePass = await drivePassPlaying(buildingSession());
-  await passUntil(drivePass, () => loggedEntries('job-ended').some((entry) => entry.fields['outcome'] === 'landed'), 'the landing');
-}
 
 const WORKTREES_FOLDER = '.forge-worktrees';
 const FROZEN_ROOT_TRACKER_GIT_CALLS_PATH = join(import.meta.dir, 'FrozenRootTrackerGitCalls.json');

@@ -83,8 +83,9 @@ function stepPassed(context: JobLaunchContext, end: ChildEnd, jobFolder: string,
 }
 
 /** A step's ended line with its run time, ending as `outcome` judged it; none for a line that never ran. */
-function stepRunsOfLineWithOutcome(step: Pick<GateStep, 'kind' | 'stepName'>, end: ChildEnd, outcome: GateOutcome): PipelineStepRun[] {
-  return GateRun.stepRunsWithOutcome(step.kind, step.stepName, { endReason: end.reason, runMilliseconds: end.runMilliseconds }, outcome);
+function stepRunsOfLineWithOutcome(step: Pick<GateStep, 'kind' | 'stepName' | 'gateId'>, end: ChildEnd, outcome: GateOutcome): PipelineStepRun[] {
+  const stepIdentity = { stepKind: step.kind, stepName: step.stepName, ...(step.gateId === undefined ? {} : { gateId: step.gateId }) };
+  return GateRun.stepRunsWithOutcome(stepIdentity, { endReason: end.reason, runMilliseconds: end.runMilliseconds }, outcome);
 }
 
 /** What the newest instance of the line printed; a line stopped at its time bound gets one more line naming the bound. */
