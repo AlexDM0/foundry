@@ -845,6 +845,32 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('reviewed branch landed', flow);
   });
 
+  test('two tickets: the second\'s worktree once the first\'s builder committed, its commit, the first\'s landing, and the second\'s merge-in and landing', () => {
+    const flow = flowRepository();
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'tree changed');
+    recordFlowCall('tree changed', flow, requireTransitionTo('tree changed', 'second worktree made'));
+    recordFlowStage('second worktree made', flow);
+    const { path, message } = RECORDED_FLOW_COMMITS['second tree changed'];
+    const secondWorktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE);
+    writeFileSync(join(secondWorktree, path), 'built\n');
+    gitOutputIn(secondWorktree, ['add', path]);
+    gitOutputIn(secondWorktree, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TIP, gitOutputIn(secondWorktree, ['rev-parse', 'HEAD']));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TREE, gitOutputIn(secondWorktree, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage('second tree changed', flow);
+    recordFlowCall('second tree changed', flow, requireTransitionTo('second tree changed', 'first of two landed'));
+    recordFlowStage('first of two landed', flow);
+    // Hephaestus's merge-in names no identity of its own, so the recorded repository holds one.
+    for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
+    recordFlowCall('first of two landed', flow, requireTransitionTo('first of two landed', 'second main merged in'));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TIP, gitOutputIn(secondWorktree, ['rev-parse', 'HEAD']));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TREE, gitOutputIn(secondWorktree, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage('second main merged in', flow);
+    recordFlowCall('second main merged in', flow, requireTransitionTo('second main merged in', 'second merged branch landed'));
+    recordFlowStage('second merged branch landed', flow);
+  });
+
   test('a hook\'s snapshot of the builder\'s commit: added detached once the session committed, read for its launch, and removed', () => {
     const flow = flowRepository();
     gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
