@@ -9,6 +9,7 @@ import type {
   AppliedPipeline,
   BoardSettingsRecord,
   ConditionalReReview,
+  GateRunGate,
   PipelineApproval,
   PipelineGate,
   PipelineReview,
@@ -51,16 +52,21 @@ function prepareStepsOf(applied: Readonly<AppliedPipeline> | null): PipelineStep
   return applied === null ? [] : GateRunShapeUtil.runPrepareStepsOf(applied.definition);
 }
 
-/** The gates a run of the phase runs, in its order, as it executes them: none while the phase's gate step is switched off. */
-function gatesOfPhase(applied: Readonly<AppliedPipeline>, phase: GatePhase): PipelineGate[] {
+/** The gates a run of the phase runs, in its order, as it executes them, each with its id: none while the phase's gate step is switched off. */
+function identifiedGatesOfPhase(applied: Readonly<AppliedPipeline>, phase: GatePhase): GateRunGate[] {
   if (!PipelineDefinitionUtil.gateStepRunsItsGates(applied.definition, phase)) return [];
   const { placedGateIds } = PipelineDefinitionUtil.gateStepOfPhase(applied.definition, phase);
   const runGates = runGatesOf(applied);
   return placedGateIds.flatMap((gateId) => {
     const index = applied.definition.gates.findIndex((gate) => gate.gateId === gateId);
     const runGate = runGates[index];
-    return runGate === undefined ? [] : [runGate];
+    return runGate === undefined ? [] : [{ ...runGate, gateId }];
   });
+}
+
+/** As `identifiedGatesOfPhase`, without the ids, as the `gate` verbs and Customs read a gate. */
+function gatesOfPhase(applied: Readonly<AppliedPipeline>, phase: GatePhase): PipelineGate[] {
+  return identifiedGatesOfPhase(applied, phase).map(({ gateId: _gateId, ...runGate }) => runGate);
 }
 
 /** The gate a run of the applied pipeline names, by its run name. */
@@ -125,6 +131,7 @@ export const AppliedPipelineUtil = Object.freeze({
   documentReviewIsOn,
   gateRunStampOf,
   gatesOfPhase,
+  identifiedGatesOfPhase,
   phaseHashOf,
   prepareStepsOf,
   readingOf,

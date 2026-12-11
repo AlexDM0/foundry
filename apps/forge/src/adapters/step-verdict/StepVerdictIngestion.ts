@@ -1,6 +1,7 @@
 /** `<step folder>-verdict.json`, a gate run step's verdict as the job first read it, read into the verdict: read, validate, map. */
 import { GATE_PHASES, type GateRunStamp }                            from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { GateCacheReport, GateOutcome, PipelineStepRun }        from '../../domain/tracker-model/@types/Job.ts';
+import type { GateId }                                               from '../../domain/tracker-model/@types/Pipeline.ts';
 import { GATE_CACHE_REPORTS }                                        from '../../domain/tracker-model/constants/GateProfileVocabulary.ts';
 import { GATE_OUTCOMES, PIPELINE_STEP_ENDINGS, PIPELINE_STEP_KINDS } from '../../domain/tracker-model/constants/JobStates.ts';
 import { JsonRecordUtil }                                            from '../../lib/json-record/JsonRecordUtil.ts';
@@ -9,7 +10,7 @@ import { JobFileShapeUtil }                                          from '../ut
 import { StoredJsonDocumentUtil }                                    from '../utils/StoredJsonDocumentUtil.ts';
 import type { StepVerdictProblem }                                   from './@types/StepVerdictProblem.ts';
 
-export const STEP_VERDICT_FORMAT_VERSION = 1;
+export const STEP_VERDICT_FORMAT_VERSION = 2;
 
 /** A prepare step that does not pass is a setup failure, never a gate's red. */
 export type GateStepOutcome = GateOutcome | 'setup-failed';
@@ -37,21 +38,26 @@ function valueIsARunTime(value: unknown): boolean {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
+/** A gate's step run names its gate's id; a prepare step's has none to name. */
 function stepRunProblemOf(stepRun: unknown): JobFileFieldProblem | null {
   if (stepRun === undefined) return null;
   if (!JsonRecordUtil.valueIsAPlainObject(stepRun)) return { code: 'field-is-not', field: 'stepRun', expected: 'an-object' };
+  const gateIdCheck = stepRun['stepKind'] === 'gate' ? JobFileShapeUtil.valueIsAGateId : (value: unknown): boolean => value === undefined;
   return JobFileShapeUtil.firstMistypedFieldOf(stepRun, {
     stepKind:        [JobFileShapeUtil.oneOf(PIPELINE_STEP_KINDS), 'a-step-kind'],
     stepName:        [JobFileShapeUtil.valueIsText, 'text'],
+    gateId:          [gateIdCheck, stepRun['stepKind'] === 'gate' ? 'a-gate-id' : 'absent'],
     runMilliseconds: [valueIsARunTime, 'a-run-time'],
     ending:          [JobFileShapeUtil.oneOf(PIPELINE_STEP_ENDINGS), 'a-step-ending'],
   }, 'stepRun.');
 }
 
 function stepRunOf(stored: Readonly<Record<string, unknown>>): PipelineStepRun {
+  const gateId = stored['gateId'] as GateId | undefined;
   return {
     stepKind:        stored['stepKind'] as PipelineStepRun['stepKind'],
     stepName:        stored['stepName'] as string,
+    ...(gateId === undefined ? {} : { gateId }),
     runMilliseconds: stored['runMilliseconds'] as number,
     ending:          stored['ending'] as PipelineStepRun['ending'],
   };

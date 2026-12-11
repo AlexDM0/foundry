@@ -165,7 +165,7 @@ function gateJudged(outcome: 'passed' | 'failed'): Extract<GateProgress, { verdi
     output:       outcome === 'passed' ? '' : 'Example lint error',
     ran:          true,
     exitCode:     outcome === 'passed' ? 0 : 1,
-    manifest:     { ...stamp, prepare: [], gates: [{ name: 'lint', run: 'bun run lint' }] },
+    manifest:     { ...stamp, prepare: [], gates: [{ name: 'lint', run: 'bun run lint', gateId: 'gate-1' }] },
     cacheReports: [],
     stepRuns:     [],
   };

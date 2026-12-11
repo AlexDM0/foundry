@@ -1,7 +1,10 @@
 /** The shape checks of the files Hephaestus keeps in a job's folder, each failing field a problem, and the words of that problem. */
+import type { GateId }                                       from '../../domain/tracker-model/@types/Pipeline.ts';
 import { JsonRecordUtil }                                    from '../../lib/json-record/JsonRecordUtil.ts';
 import type { JobFileFieldExpectation, JobFileFieldProblem } from '../@types/JobFileFieldProblem.ts';
 import { StoredValueUtil }                                   from './StoredValueUtil.ts';
+
+const GATE_ID_PATTERN = /^gate-[1-9][0-9]*$/u;
 
 /** A stored field's check and what the field must hold, as a code its problem carries. */
 export type ExpectationCheck = readonly [check: (value: unknown) => boolean, expected: JobFileFieldExpectation];
@@ -16,6 +19,10 @@ function valueIsATextList(value: unknown): value is string[] {
 
 function valueIsATextRecord(value: unknown): value is Record<string, string> {
   return JsonRecordUtil.valueIsAPlainObject(value) && Object.values(value).every(valueIsText);
+}
+
+function valueIsAGateId(value: unknown): value is GateId {
+  return typeof value === 'string' && GATE_ID_PATTERN.test(value);
 }
 
 function valueIsANumberOrNull(value: unknown): value is number | null {
@@ -76,6 +83,8 @@ const EXPECTATION_WORDS: Readonly<Record<JobFileFieldExpectation, string>> = {
   'a-step-kind':          'a step kind',
   'a-step-ending':        'a step ending',
   'a-run-time':           'a run time',
+  'a-gate-id':            'a gate id',
+  'absent':               'absent',
 };
 
 function fieldProblemSentenceOf(problem: JobFileFieldProblem): string {
@@ -86,6 +95,7 @@ export const JobFileShapeUtil = {
   valueIsText,
   valueIsATextList,
   valueIsATextRecord,
+  valueIsAGateId,
   valueIsTextOrNull: StoredValueUtil.valueIsTextOrNull,
   valueIsANumberOrNull,
   oneOf,

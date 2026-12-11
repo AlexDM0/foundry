@@ -1064,19 +1064,21 @@ exit 0, or when it exits 0 but changes a tracked file; its output is then the di
 step is a setup failure, never a red gate, so no gate is blamed for it. Hephaestus never runs a gate's `fix`. Customs
 and a worker's sandbox read every gate, whatever phases run it.
 
-A job's gate run starts by writing its manifest, `<data>/jobs/<J>/gate-run.json`, atomically: `{ "version": 1, phase,
+A job's gate run starts by writing its manifest, `<data>/jobs/<J>/gate-run.json`, atomically: `{ "version": 2, phase,
 phaseHash, prepare, gates }`, the phase, that phase's hash, and the prepare steps and gates it runs in order, as the
-pipeline held them then. A session resumed after a red handoff runs again under `gate-run-<instance>.json`, the merge
-before review under `target-gate-run.json`, and the merge before User's Merge under `main-gate-run.json`
-(`main-gate-run-<instance>.json` in a later round). The run reads only its manifest and never rewrites it: each step's
-child folder is named by its position there, so a pipeline edited or reordered mid-run changes no step and passes no
-gate that did not run. A step's kept verdict (`<folder>-verdict.json`, `"version": 1`) counts only on the same tree
-under the same phase and hash; one that cannot be read is never judged again, and opens `system-file-unreadable` on
-the job. The settlement records the manifest's phase and hash on the row, so a green the pipeline changed under is not
-current and the ticket is gated again: such a passing review waits unqueued for its next review, and without a review
-phase such a build waits unqueued for that gate run. A manifest that cannot be read is never replaced: it opens
-`system-file-unreadable` on the job, which waits for a move on it. An Airlock's merged tree and a stale green are gated
-from one read of the pipeline, and record that read's phase and hash in the same way.
+pipeline of the ticket's version held them then, each gate with its `gateId`. A session resumed after a red handoff
+runs again under `gate-run-<instance>.json`, the merge before review under `target-gate-run.json`, and the merge
+before User's Merge under `main-gate-run.json` (`main-gate-run-<instance>.json` in a later round). The run reads only
+its manifest and never rewrites it: each step's child folder is named by its position there, so a pipeline edited or
+reordered mid-run changes no step and passes no gate that did not run. A step's kept verdict (`<folder>-verdict.json`,
+`"version": 2`) counts only on the same tree under the same phase and hash, and its step run names a gate's `gateId`,
+so the `pipeline-step-ran` record names the gate the run ran whatever a later version calls it; one that cannot be
+read is never judged again, and opens `system-file-unreadable` on the job. The settlement records the manifest's phase
+and hash on the row, so a green the pipeline changed under is not current and the ticket is gated again: such a
+passing review waits unqueued for its next review, and without a review phase such a build waits unqueued for that
+gate run. A manifest that cannot be read is never replaced: it opens `system-file-unreadable` on the job, which waits
+for a move on it. An Airlock's merged tree and a stale green are gated from one read of the pipeline, and record that
+read's phase and hash in the same way.
 
 A line is stored for the machine that runs it, in that machine's grammar, which `gate add` in `help` names. On macOS
 and Linux, `/bin/sh` joins standard error onto standard output and runs the line in the user's `SHELL`. On Windows,
