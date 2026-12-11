@@ -4334,3 +4334,20 @@ here: the package, the question, the options, the reading built, and why.
   panel open. Built: the latter, so every other screen still draws "Help" from its route, and `PipelineScreens.visual.spec.ts`
   claims only PV8 says `aria-expanded="true"`. The open panel lies over the bar's "Help" at 1440 px, as the panel lies over the page's
   right edge (a listed deviation).
+
+## Leftovers
+
+- **The profile stream's removal and Gaia's version (L-F, item 18).** Options: keep `forgeProfileStream` in the compatibility registry
+  with a last version; drop it. Built: dropped, and Gaia raised to 4.22 with its minimum kept at 4.21, since no page of 4.21 ever opened
+  the route (the follower reached no screen), so no client needs it. The forge client's `followProfileStream` and its recording stay:
+  they read forge's own route, which forge still serves.
+- **How "Open the ticket's folder" names its folder (L-F, item 21).** Options: the page posts the path it shows and Gaia compares it with
+  the forge's; the route takes no body and Gaia opens the path the forge names for the ticket, read afresh. Built: the latter, at
+  `POST forges/<trackerId>/tickets/<ticketId>/folder-opening`; a request cannot name another path at all, and no page contract is
+  added. Gaia runs `open -a Finder .` in the folder, so the path is never an argument, and refuses a path that is relative, steps
+  through `.` or `..`, or ends in a name with an extension, since macOS runs a package such as an `.app` folder instead of showing it.
+  A folder that is gone or refused answers `not-found`; `open` failing answers `answer-failed`; the page then names the path under the
+  alert so User can still find it.
+- **The chevron on "Preview" (L-F, item 22).** A row of a ticket's artifacts whose file is HTML offers "Preview", which leads to the
+  file's own page as "Open" does. Built: the same right chevron on both, since each leaves for another page; the approval's "Preview",
+  which unfolds in place, has none.
