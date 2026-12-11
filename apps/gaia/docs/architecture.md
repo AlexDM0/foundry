@@ -143,8 +143,8 @@ with a load token it draws fresh for each frame (`page/board/views/ticket-artifa
 which removes the frame script's listener, so the artifact's scripts are sent nothing more; adds, before the artifact's first script can
 run, a witness of the document's own trusted `load`; and writes the artifact (`page/artifact-frame/ArtifactWriter.ts`). The witness answers
 the artifact's load with the token, to the parent taken before the artifact ran. The page keeps the frame hidden until that answer, and
-takes the frame down and says so on any other ending: a load after the artifact's own, or a second load that no answer follows within a
-grace time, a navigation that cut the artifact's load short (`ArtifactFrameLoadModel.ts`). A markdown artifact is drawn from its text by
+takes the frame down and says so on a load after the artifact's own, or on a second load that no answer follows within a grace time, a
+navigation that cut the artifact's load short (`ArtifactFrameLoadModel.ts`). A markdown artifact is drawn from its text by
 the page into the sandboxed `srcdoc` frame without scripts, as a ticket's description is.
 
 Its security review, held in headless Chrome against the real frame, policy and component, with navigations made while the artifact is
@@ -157,16 +157,19 @@ accepts the policy:
 - **Refused.** `fetch` and every other connection (`connect-src 'none'`, seen as a violation), a form (the sandbox has no `allow-forms`, and
   `form-action 'none'`), a popup (no `allow-popups`), navigating Gaia's window (no `allow-top-navigation`), a nested frame, a worker, a
   plugin, media and a manifest.
-- **A navigation away.** Caught whenever it is made, and nothing it reaches is ever shown. A page that does not accept the frame's `csp`
-  attribute is refused by the browser, and its own requests are never made; a page that accepts it runs hidden, held to the policy and the
-  sandbox, until the page takes the frame down. No other document can show the frame: none holds the token, a load the artifact
+- **A navigation away.** Caught once the page it reaches has loaded. A page that does not accept the frame's `csp` attribute is refused by
+  the browser, and its own requests are never made; a page that accepts it runs held to the policy and the sandbox. Made before the
+  artifact's load is witnessed, it is never shown: no other document can show the frame, since none holds the token, a load the artifact
   dispatches itself is not trusted, and the witness is the document's first load listener, so the artifact cannot stop it. An artifact
   that opens its own document again erases the witness, and is taken down as one that navigated. A script `src` elsewhere on Gaia's
   origin is refused, so the frame asks Gaia's server for nothing but its two files.
 - **What no web platform means closes.** A frame with scripts can navigate itself: the sandbox has no flag against it, CSP's `navigate-to`
   never shipped, and the Navigation API fires no `navigate` event in an opaque origin, so nothing can cancel a navigation. Its request
-  therefore still leaves, with whatever address the artifact writes. A navigation made before the artifact loaded is told from a slow
-  artifact by the grace time alone, since the witness trails the load event by a message; until then the frame stays hidden.
+  therefore still leaves, with whatever address the artifact writes. The page sees only the frame's loads, never the moment another
+  document takes the frame's place: a page that accepts the policy, reached after the artifact was shown, is shown from then until its own
+  load ends, and for good when its load never ends; reached before, the frame stays hidden as long. A navigation made before the artifact
+  loaded is told from a slow artifact by the grace time alone, since the witness trails the load event by a message. Such a page is held
+  to the policy and the sandbox and shows nothing the artifact could not show itself.
 - **Allowed, and what can still leave.** A loaded address can carry data out in its own text: a script, stylesheet, font or image fetched
   over `https:` names any host and query the artifact writes, and so does the request of a navigation away. A `dns-prefetch` hint and a
   WebRTC connection are not governed by the policy either. What can leave this way is only what the frame holds, the artifact itself and
