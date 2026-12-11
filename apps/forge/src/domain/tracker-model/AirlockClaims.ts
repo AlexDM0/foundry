@@ -82,10 +82,17 @@ export class AirlockClaims {
   /**
    * A queued ticket is a candidate only while its green is current under the current pipeline. Where Approve the code holds the target, a
    * candidate is one whose code User approved in this pass at its branch's current commit, or moved by hand past it in this pass, whatever
-   * its green; its readiness is the place of its first approval or of its move, so a later sign-off keeps it.
+   * its green; its readiness is the place of its first approval or of its move, so a later sign-off keeps it. A ticket whose record is held
+   * is no candidate while it is held: it stays queued, so it keeps its place.
    */
   mergeCandidatesOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, branchCommitOf: BranchCommitOf): MergeCandidate[] {
-    if (!this.mergeApprovalAppliesTo(target, targetOf)) return this.queuedGreenTicketsOf(target, targetOf, branchTreeOf, this.queuedPositionByTicketId());
+    const candidates = this.mergeApprovalAppliesTo(target, targetOf)
+      ? this.approvedTicketsOf(target, targetOf, branchCommitOf)
+      : this.queuedGreenTicketsOf(target, targetOf, branchTreeOf, this.queuedPositionByTicketId());
+    return candidates.filter((candidate) => !this.records.ticketIsHeldByItsRecord(candidate.ticketId));
+  }
+
+  private approvedTicketsOf(target: string, targetOf: MergeTargetOf, branchCommitOf: BranchCommitOf): MergeCandidate[] {
     return this.queuedTicketsOf(target, targetOf).flatMap((ticket) => {
       const ticketId = ticket.frontmatter.id;
       const priority = TicketDefaultsUtil.ticketPriorityOf(ticket.frontmatter);

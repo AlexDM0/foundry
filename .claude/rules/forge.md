@@ -151,7 +151,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `src/services/artifact-storage/TicketArtifactStorage.contract.spec.ts` is what any adapter must pass. A write reads
   the record of every ticket neither delivered nor abandoned before the Board opens; a ticket whose record cannot be
   used, or whose storage is not installed or cannot be reached, is held: every change to its files is refused
-  `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits. Filing starts a ticket's
+  `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits; at Approve the code User's
+  moves are refused alike, no pass starts its review or bring-up, and it is no merge candidate, its place in the queue
+  kept (`CodeApprovalMoves.heldTicket.spec.ts`). Filing starts a ticket's
   record, and `clear --all` removes it after the hold's own write. A ticket's record `meta.json` is of format 2, raised
   for its `approval-moved-past` entry; a record of format 1 is older, and its ticket is held.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
@@ -259,7 +261,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - A ticket's `meta.json` records the commit at the start and the end of each round of a run that can change the code
   (`commit-recorded`, queued in the hold that settles the moment by `RunCommitEntries.ts` and the Airlock, and for a
   job a command's hold ended while Hephaestus runs, by its next hold): the builder, the reviewers, a bring-up, a hook
-  with "May change the code", the Airlock's parts and User's own runs at Approve the code and at a hook done by User;
+  with "May change the code", the Airlock's parts and User's own runs at Approve the code and at a hook done by User
+  whose hook point holds the code (after the build, the review and Approve the code);
   an Airlock agent's end is recorded in a hold before its slot's reset. Each
   recorded commit is kept under `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`, made after the hold, never
   pushed and dropped with the record; a keep that fails is logged `recorded-commit-not-kept` and the sweep at

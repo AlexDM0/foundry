@@ -800,22 +800,26 @@ never carries it.
                               the ticket's worktree and a commit that does not descend from the
                               review's start each ask one --confirm. Refused at exit 1
                               code-approval-off, code-review-not-started,
-                              code-approval-files-not-signed-off, code-branch-unreadable or
-                              code-approval-needs-a-confirm.
+                              code-approval-files-not-signed-off, code-branch-unreadable,
+                              code-approval-needs-a-confirm or, at a held ticket,
+                              ticket-record-unusable.
   code review-as-it-is <id> [--json]
                               While User chooses (the branch behind its target): start the review
-                              of the code on the branch as it is (code-review-started).
+                              of the code on the branch as it is (code-review-started). Refused at
+                              a held ticket (ticket-record-unusable).
   code bring-up <id> [--json] While User chooses, or at a stalled bring-up: bring the branch up to
                               date first. The next pass resumes the ticket's last worker in a
                               bring-up job, which merges the target's tip, then its gates run
                               (code-bring-up-asked). Refused at exit 1 with uncommitted changes
-                              in the ticket's worktree (code-bring-up-with-uncommitted-changes)
-                              and code-bring-up-not-offered.
+                              in the ticket's worktree (code-bring-up-with-uncommitted-changes),
+                              code-bring-up-not-offered, and at a held ticket
+                              (ticket-record-unusable).
   code bring-up-abandon <id> [--confirm drops-uncommitted-changes] [--json]
                               At a stalled bring-up: review the code as it was before. The
                               bring-up is abandoned and the branch goes back to where it started,
                               the commits taken off kept (code-bring-up-abandoned). Uncommitted
                               changes ask the confirm (code-bring-up-abandon-needs-a-confirm).
+                              Refused at a held ticket (ticket-record-unusable).
 
   worktree repair <id> --step <step> [--incident <I>] [--json]
                               Repair the ticket's worktree in the hold (worktree-repaired), the

@@ -1717,9 +1717,9 @@ Hephaestus restarted.
 |---|---|
 | `merges [--json]` | The merge queue, read as `status` reads the tracker (no lock, nothing written): each held Airlock slot `{target, jobId, ticketIds, phase, targetTip, branchTip}`, then each queued ticket `{ticketId, target, priority, queuedAt}` by target, priority, then queue order (the Airlock's own pick also weighs predicted conflicts), `queuedAt` its `merge-queued` record's place in the log. With merge approval on, the queue follows User's press order, as the Airlock does: by target, the accepted tickets by their newest accept, earliest first, then the tickets waiting for an accept in queue order. `--json` prints `{slots, queue}`. |
 | `code approve <id> [--notes <text> \| --notes-file <path>] [--confirm uncommitted-changes\|not-descending]... [--json]` | User's approval of the code of a ticket at Approve the code whose review started ([Merge approval](#merge-approval)): the branch's commit signed off, the notes kept exactly as given (none stores an empty file), and the ticket enters the hook point after Approve the code. Refused at exit 1 `code-approval-off`, `code-review-not-started`, `code-approval-files-not-signed-off`, `code-branch-unreadable`, `code-approval-needs-a-confirm`, and at a held ticket `ticket-record-unusable`. No agent may relay it. |
-| `code review-as-it-is <id> [--json]` | While User chooses: the review of the code starts on the branch as it is (`code-review-started`, `how: as-it-is`). Refused at exit 1 `code-bring-up-not-offered` at any other stage. |
-| `code bring-up <id> [--json]` | While User chooses, or at a stalled bring-up: the branch is brought up to date first (`code-bring-up-asked`); the next pass launches the `bring-up` job. Refused at exit 1 `code-bring-up-with-uncommitted-changes` and `code-bring-up-not-offered`. |
-| `code bring-up-abandon <id> [--confirm drops-uncommitted-changes] [--json]` | At a stalled bring-up: the bring-up is abandoned (`code-bring-up-abandoned`, `because: review-as-it-was-before`) and the branch goes back to where it started after the hold, dropping only the changes confirmed. Refused at exit 1 `code-bring-up-abandon-needs-a-confirm`, `code-bring-up-not-offered`, and `code-branch-unreadable` where neither the worktree nor the branch can be read. |
+| `code review-as-it-is <id> [--json]` | While User chooses: the review of the code starts on the branch as it is (`code-review-started`, `how: as-it-is`). Refused at exit 1 `code-bring-up-not-offered` at any other stage, and at a held ticket `ticket-record-unusable`. |
+| `code bring-up <id> [--json]` | While User chooses, or at a stalled bring-up: the branch is brought up to date first (`code-bring-up-asked`); the next pass launches the `bring-up` job. Refused at exit 1 `code-bring-up-with-uncommitted-changes`, `code-bring-up-not-offered`, and at a held ticket `ticket-record-unusable`. |
+| `code bring-up-abandon <id> [--confirm drops-uncommitted-changes] [--json]` | At a stalled bring-up: the bring-up is abandoned (`code-bring-up-abandoned`, `because: review-as-it-was-before`) and the branch goes back to where it started after the hold, dropping only the changes confirmed. Refused at exit 1 `code-bring-up-abandon-needs-a-confirm`, `code-bring-up-not-offered`, `code-branch-unreadable` where neither the worktree nor the branch can be read, and at a held ticket `ticket-record-unusable`. |
 | `worktree repair <id> --step prune\|reinstall\|recreate\|unlock [--incident <I>] [--json]` | A code-implemented repair of the ticket's worktree `<worktrees>/ticket-<id>/`, run inside the hold that records it (`worktree-repaired {step, patchPath}`). [Each step](#worktree-repair) is below. |
 
 
@@ -2269,6 +2269,11 @@ merge train as with merge approval off.
 | the branch moved after the sign-off, before the Airlock took it | the sweep asks the code again (`changed-after-the-sign-off`), its place kept; nothing is gated | the next review |
 
 A ticket moved by hand past Approve the code is never asked again: no code of it was signed off.
+
+A held ticket at Approve the code, whose `meta.json` cannot be used or reached, waits where it is: `code approve`,
+`code review-as-it-is`, `code bring-up` and `code bring-up-abandon` are refused (`ticket-record-unusable`), no pass
+starts its review or launches its bring-up, and it is no candidate of the Airlock. It keeps `mergeQueued`, so once its
+record reads again it goes on in its place.
 
 ### A review job
 

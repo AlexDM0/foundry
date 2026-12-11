@@ -190,13 +190,16 @@ export class CodeApprovalMoves {
     };
   }
 
-  /** User's "Review it as it is", while the ticket waits for User's choice. */
+  /** User's "Review it as it is", while the ticket waits for User's choice; refused for a held ticket. */
   reviewAsItIs(ticketId: string, branchReading: CodeBranchReading, at: string): Logged {
     this.refuseOutside(ticketId, branchReading, ['choosing'], 'review-as-it-is');
     return this.startReview(ticketId, 'as-it-is', branchReading, at);
   }
 
-  /** User's "Bring up to date first", or "Run again" at a stall: the next pass launches the bring-up, which merges `mainLineCommit`. */
+  /**
+   * User's "Bring up to date first", or "Run again" at a stall: the next pass launches the bring-up, which merges `mainLineCommit`. Refused
+   * for a held ticket.
+   */
   askBringUp(ticketId: string, branchReading: CodeBranchReading, mainLineCommit: string, at: string): Logged {
     const standing = this.refuseOutside(ticketId, branchReading, ['choosing', 'bring-up-stalled'], 'bring-up');
     if (branchReading.branchCommit === null) throw new BoardRefusal({ reason: 'code-branch-unreadable', ticketId });
@@ -214,7 +217,10 @@ export class CodeApprovalMoves {
     };
   }
 
-  /** The stalled bring-up's agent cannot go on: User's "Review it as it was before" abandons it, and the branch goes back after the hold. */
+  /**
+   * The stalled bring-up's agent cannot go on: User's "Review it as it was before" abandons it, and the branch goes back after the hold.
+   * Refused for a held ticket.
+   */
   abandonStalledBringUp(ticketId: string, branchReading: CodeBranchReading, abandoned: Omit<AbandonedBringUp, 'jobId' | 'because'>, at: string): Logged {
     const standing = this.refuseOutside(ticketId, branchReading, ['bring-up-stalled'], 'bring-up-abandon');
     const jobId = standing.stage === 'bring-up-stalled' ? standing.jobId : '';
@@ -234,8 +240,7 @@ export class CodeApprovalMoves {
    */
   approve(ticketId: string, approval: CodeApproval, at: string): Logged & { changed: boolean } {
     if (!this.appliesTo(ticketId)) throw new BoardRefusal({ reason: 'code-approval-off', ticketId });
-    const reading = this.records.ticketRecordReadings.get(ticketId);
-    if (reading !== undefined && reading.verdict !== 'read') throw new BoardRefusal({ reason: 'ticket-record-unusable', ticketId, verdict: reading.verdict });
+    this.refuseAHeldTicket(ticketId);
     const standing = this.standingOf(ticketId, { branchCommit: approval.commit, commitsBehind: null });
     if (standing.stage === 'signed-off' && standing.signedCommit === approval.commit) return { logged: [], changed: false };
     if (standing.stage !== 'in-review') throw new BoardRefusal({ reason: 'code-review-not-started', ticketId, stage: standing.stage });
@@ -298,11 +303,18 @@ export class CodeApprovalMoves {
     ticketId: string, branchReading: CodeBranchReading, stages: readonly CodeApprovalStanding['stage'][], move: 'bring-up' | 'review-as-it-is' | 'bring-up-abandon',
   ): CodeApprovalStanding {
     if (!this.ticketIsAtApproveTheCode(ticketId)) throw new BoardRefusal({ reason: 'code-approval-off', ticketId });
+    this.refuseAHeldTicket(ticketId);
     const standing = this.standingOf(ticketId, branchReading);
     if (!stages.includes(standing.stage)) throw new BoardRefusal({
       reason: 'code-bring-up-not-offered', ticketId, move, stage: standing.stage
     });
     return standing;
+  }
+
+  /** A ticket whose record cannot be used or reached is held: User's moves at Approve the code wait, as a sign-off of its files does. */
+  private refuseAHeldTicket(ticketId: string): void {
+    const reading = this.records.ticketRecordReadings.get(ticketId);
+    if (reading !== undefined && reading.verdict !== 'read') throw new BoardRefusal({ reason: 'ticket-record-unusable', ticketId, verdict: reading.verdict });
   }
 
   private logBringUpAbandoned(ticketId: string, review: number, abandoned: AbandonedBringUp, at: string): Logged {
