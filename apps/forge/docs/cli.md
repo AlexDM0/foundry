@@ -952,7 +952,9 @@ forge's own text. It is refused on a plain epic (`not-a-track`), while the track
 cleared (`track-merged`), and `track-merge-filed` is logged. Its worktree forks off the track branch, and Hephaestus
 merges the main line's tip into it when it prepares the worktree (the line merge). A clean line merge is committed;
 a conflicted one is aborted, and the builder's first message names the conflicted files to resolve. Customs refuses its
-build while its HEAD lacks the main tip the line merge recorded (`main-not-merged-in`). The ticket runs the board's
+build while its HEAD lacks the main tip the line merge recorded (`main-not-merged-in`); a HEAD that holds it owes no
+commit of its own, so after a clean line merge, or one that found the main tip held already because the main line did
+not move since the track's branch was made, the builder commits nothing and V3 passes. The ticket runs the board's
 gates; it is always reviewed, under `Track merge review` when the pipeline has no review;
 the reviewer reads the whole track's diff against the main line. It queues on the main line and, with merge approval
 on, waits at Approve the code for `code approve`. The main line's Airlock refuses its merge while its branch lacks the
@@ -971,8 +973,9 @@ in and a kind switch are refused (`track-is-merging-to-main`). A finding of one 
 **Bring main in.** `track bring-main-in <key>` files the track's bring-main-in ticket (`trackMerge: bring-main-in`),
 as `track merge` files its ticket. It is refused on a plain epic, on a frozen track and while one is open
 (`bring-main-in-already-open`), never for unsettled tickets: until it lands, Merge to main waits on it. It builds with
-the line merge and `main-not-merged-in` under the track's gates, and lands on the track as any track ticket does. The
-main line never flows into a track otherwise.
+the line merge and `main-not-merged-in` under the track's gates, and lands on the track as any track ticket does; as for
+Merge to main, a HEAD that holds the recorded main tip owes no commit of its own, so its builder commits nothing after a
+clean line merge. The main line never flows into a track otherwise.
 
 **Kind switch.** `track kind <key> normal|proto` switches the kind now (`track-kind-set`). It is refused for the kind
 the track has (`track-already-of-that-kind`), for `proto` as a proposal's mark is, on a frozen track, and while the
@@ -2061,7 +2064,7 @@ message.
 | --- | --- | --- |
 | worktree creation, the install line or a gating prepare step fails, or a gating prepare step changes a tracked file | incident `setup-failed`; the job ends `stopped` | `worktree repair`, `ticket park` |
 | the session exits without a valid report, the report says `cannot-build`, a commit carries an attribution trailer, or Customs refuses for any reason the next row does not name | a [failed pass](glossary.md#failed-pass), `job-ended` `failed` with its cause; an attribution trailer also shows the `attribution-found` notice, and a V13 refusal also opens the `branch-touches-agent-config` decision | none: the next attempt is automatic, up to the bound; answer the decision where one opened |
-| a gate fails, Customs refuses V3 (no commit), V4 (a dirty worktree), V15 (a gate of the next gate step neither claimed on HEAD nor named in `gatesNotRun`), or a session working off a red handoff spends its call budget and grace | a [red handoff](glossary.md#red-handoff): the same session resumes on `gate-failure.md`, the red-handoff note, up to the gate step's count ("returns the work at most", 2 by default) for a red gate and `RED_HANDOFF_RESUMES_BEFORE_PARKING` (2) for a refused check, then the ticket parks `parked:red-resumes-spent` with a `parked` decision; a gate step that "halts for you" parks it `parked:gate-halts-for-you` at its first red, resuming nothing. A gate step switched off runs no gate, and "Run merge gates" off lands a merged tree with no gate run | `ticket unhold` for a fresh attempt |
+| a gate fails, Customs refuses V3 (no commit, where one is owed: a track-merge ticket's build whose HEAD holds the main tip its line merge recorded owes none), V4 (a dirty worktree), V15 (a gate of the next gate step neither claimed on HEAD nor named in `gatesNotRun`), or a session working off a red handoff spends its call budget and grace | a [red handoff](glossary.md#red-handoff): the same session resumes on `gate-failure.md`, the red-handoff note, up to the gate step's count ("returns the work at most", 2 by default) for a red gate and `RED_HANDOFF_RESUMES_BEFORE_PARKING` (2) for a refused check, then the ticket parks `parked:red-resumes-spent` with a `parked` decision; a gate step that "halts for you" parks it `parked:gate-halts-for-you` at its first red, resuming nothing. A gate step switched off runs no gate, and "Run merge gates" off lands a merged tree with no gate run | `ticket unhold` for a fresh attempt |
 | the report says `blocked` | incident `blocked`; the job ends `blocked` | `job fresh`, `worktree repair`, `ticket park` |
 | the report says `wound-down`, or a session not working off a red handoff spends its call budget and grace | incident `out-of-calls` | `job fresh`, `ticket park` |
 | a gate exits 126 or 127, or a signal kills it | incident `gate-cannot-run`; the job ends `stopped` | `gate retry`, `worktree repair`, `ticket park` |

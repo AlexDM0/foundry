@@ -1111,6 +1111,33 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('track removed', flow);
   });
 
+  test('a track\'s Merge to main with nothing to merge: the main line unmoved, its merge-to-main ticket builds no commit, is reviewed and lands', () => {
+    const flow = flowRepository();
+    const takeTransition = (stage: RecordedFlowStageName, nextStage: RecordedFlowStageName): void => {
+      const transition = requireTransitionTo(stage, nextStage);
+      gitOutputIn(placeFolderOf(flow, transition.place), fillIn(flow, transition.gitArguments));
+    };
+    takeTransition('track hooks tracker ready', 'track branch made');
+    takeTransition('track branch made', 'track worktree made');
+    commitInTheTicketWorktree(flow, 'track tree changed');
+    takeTransition('track tree changed', 'track ticket integrated');
+    takeTransition('track ticket integrated', 'track merge worktree made');
+    // The round commit names no identity of its own, so the recorded repository holds one.
+    for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
+    recordFlowStage('nothing to merge built', flow);
+    recordFlowCall('nothing to merge built', flow, requireTransitionTo('nothing to merge built', 'nothing to merge reviewed'));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(placeFolderOf(flow, RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE), ['rev-parse', 'HEAD']));
+    const walkToTheMainLine: readonly (readonly [RecordedFlowStageName, RecordedFlowStageName])[] = [
+      ['nothing to merge reviewed', 'nothing to merge landed'],
+      ['nothing to merge landed', 'nothing to merge track removed'],
+    ];
+    for (const [stage, nextStage] of walkToTheMainLine) {
+      recordFlowStage(stage, flow);
+      recordFlowCall(stage, flow, requireTransitionTo(stage, nextStage));
+    }
+    recordFlowStage('nothing to merge track removed', flow);
+  });
+
   test('a folder tracker\'s flow, stage by stage: its init, the ticket worktree on its namespaced branch, the builder\'s commit, the landing', () => {
     const flow = folderFlowRepository();
     recordFlowStage('folder tracker ready', flow);

@@ -82,11 +82,15 @@ function mergeReadsAgainst(target: string): RecordedScenarioCall[] {
   ];
 }
 
+/** A track-merge build's own commits past its start, the main tip its line merge recorded left out: `<rewritten>` is a tip HEAD lacks. */
+const TRACK_MERGE_WORK_READS: readonly RecordedScenarioCall[] = [{ gitArguments: ['rev-list', '<start>..HEAD', '^<rewritten>'] }];
+
 const CUSTOMS_CALLS: readonly RecordedScenarioCall[] = [
   ...CUSTOMS_STATE_READS,
   ...CUSTOMS_WORK_STARTS.flatMap(workReadsFrom),
   { gitArguments: ['merge-base', '--is-ancestor', '<branch tip>', 'HEAD'] },
   ...CUSTOMS_MERGE_TARGETS.flatMap(mergeReadsAgainst),
+  ...TRACK_MERGE_WORK_READS,
 ];
 
 /** What the Customs checks ask a worktree of the repository: its state, the work since each named commit, and a merge against each target. */
