@@ -19,6 +19,7 @@ import {
   test,
 } from 'bun:test';
 
+import type { StartClassificationVerdict }                      from '../../adapters/presence/@types/StartClassificationVerdict.ts';
 import { TurboConfigurationProblemWording }                     from '../../adapters/turbo-configuration/TurboConfigurationProblemWording.ts';
 import type { ChildRecord }                                     from '../../domain/talos/ChildRecord.ts';
 import { createEventLogWriter, type EventLogEntry }             from '../../domain/talos/EventLog.ts';
@@ -40,6 +41,7 @@ import { createScratchDrivePass, type ScratchDrivePassRequest } from '../../test
 import { ECHOED_CONTROL_CONTEXT, echoedControlContextWith }     from '../../testing/EchoedControlContext.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }   from '../../testing/ExamplePipelineAgent.ts';
 import {
+  FAKE_HEAD_PLACEHOLDER,
   fakeAgentAdapter,
   fakeAssistantTurnLine,
   fakeQuestionLine,
@@ -538,6 +540,29 @@ function askingSteps(question: AgentQuestion): readonly FakeAgentStep[] {
 
 const ASKING_STEPS = askingSteps(EXAMPLE_QUESTION);
 
+/** The line of the session rows' one gate, `checks`, which ends green unless a row scripts it otherwise. */
+const CHECKS_GATE_LINE = 'example checks';
+const BUILDER_COMMIT_COMMAND = 'commit in the ticket worktree';
+const LINT_GATE_LINE = 'example lint';
+
+/** The start after a reboot, as the start classification judges one whose Hephaestus and Talos went down with the machine. */
+const MACHINE_WENT_DOWN: StartClassificationVerdict = {
+  kind:               'machine-went-down',
+  previousGeneration: null,
+  crashSuspected:     false,
+  crashedComponent:   null,
+  evidence:           {
+    presence:                        'read',
+    previousEnding:                  null,
+    previousBootIdentity:            'example-earlier-boot',
+    currentBootIdentity:             'example-boot',
+    newerHephaestusLockThanPresence: false,
+    talos:                           'lost-other-boot',
+    lastHeartbeatAt:                 null,
+    bootStartedAt:                   null,
+  },
+};
+
 let repository = '';
 let sessionWorkspace: Workspace;
 let monitorFolder = '';
@@ -568,6 +593,27 @@ function recordingAdapter(scenario: SessionScenario): AgentAdapter {
       return fakeAgentAdapter(steps).planOf(request);
     },
   };
+}
+
+/**
+ * A builder that commits in its ticket worktree, which moves the recorded git on to the flow stage of that commit, reports built and waits
+ * for its input to close; its job then moves on through Customs to its gates.
+ */
+function committingBuilderSteps(): readonly FakeAgentStep[] {
+  world.scriptShell(BUILDER_COMMIT_COMMAND, (workingDirectory) => {
+    if (workingDirectory.includes('/ticket-')) recordedGit.enterFlowStage('tree changed', repository);
+  });
+  const report = {
+    role:              'builder',
+    outcome:           'built',
+    headCommit:        FAKE_HEAD_PLACEHOLDER,
+    acceptance:        [],
+    alsoFixed:         [],
+    gates:             [{ name: 'checks', commit: FAKE_HEAD_PLACEHOLDER }],
+    blockedReason:     null,
+    cannotBuildReason: null,
+  };
+  return [STARTED, { kind: 'shell', command: BUILDER_COMMIT_COMMAND }, { kind: 'print', line: fakeResultLine(report) }, { kind: 'await-line' }];
 }
 
 /** The same adapter as one whose live session takes no answer line, so Hephaestus delivers an answer by a stop and a resume. */
@@ -740,6 +786,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the session rows behind the T
     launchFacts      = [];
     assistantLaunches = [];
     hephaestusLog        = [];
+    world.scriptLine(CHECKS_GATE_LINE, {});
     mkdirSync(localStoreLayoutOf(sessionWorkspace).ticketStateRecordsFolder, { recursive: true });
     writeReadableTracker(sessionWorkspace);
     const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 're-review'] as const).map(defaultInstructionsPathOf)];
@@ -753,7 +800,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the session rows behind the T
       at:        CHANGED_AT,
       now,
       mutate:    (change) => {
-        change.board.addGate({ name: 'checks', run: 'true' }, change.at);
+        change.board.addGate({ name: 'checks', run: CHECKS_GATE_LINE }, change.at);
         change.board.setAssistant(true, change.at);
         change.board.setHephaestusState('running', change.at);
       },
@@ -1374,6 +1421,45 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the session rows behind the T
     expect(freshLaunchFacts()?.facts.redHandoff).toMatchObject({
       name: 'checks', resume: 1, resumesAllowed: 2, interruptedInstance: 0
     });
+  });
+
+  test('a reboot while a ticket of version 1 stands in gating after version 2 was applied keeps version 1\'s manifest, and its resumed gate passes on it', async () => {
+    world.scriptLine(CHECKS_GATE_LINE, { runsUntilStopped: true });
+    const adapter = recordingAdapter({ fresh: committingBuilderSteps(), resumed: WAITING_STEPS });
+    const first   = await startedHephaestus(adapter);
+    await passUntil(first, () => requireBuildJob().state === 'gating' && world.linesRun().includes(CHECKS_GATE_LINE), 'the build job never stood in gating');
+    const job = requireBuildJob();
+    const manifestPath = join(sessionJobFolder(job.id), 'gate-run.json');
+    const manifestOfVersion1 = readFileSync(manifestPath, 'utf8');
+    await first.stop();
+    await writeTracker({
+      lockTaker: LIVE_HOLDERS_LOCK_TAKER,
+      workspace: sessionWorkspace,
+      at:        CHANGED_AT,
+      now,
+      mutate:    (change) => change.board.addGate({ name: 'lint', run: LINT_GATE_LINE }, change.at, ['build']),
+    });
+    expect(storedRecords().filter((record) => record.kind === 'pipeline-version-applied').map((record) => record.fields['versionNumber'])).toEqual([1, 2]);
+    rebootTheMachine(job.id, 1);
+    world.scriptLine(CHECKS_GATE_LINE, {});
+
+    const restarted = await startedHephaestus(adapter, undefined, { startClassification: MACHINE_WENT_DOWN });
+    await restarted.regroup();
+    await passOnce(restarted);
+    expect(requireBuildJob()).toMatchObject({ id: job.id, state: 'gating' });
+    expect(storedRecords().filter((record) => record.kind === 'job-line-lost').map((record) => [record.jobId, record.fields])).toEqual([
+      [job.id, { line: 'gate', cause: 'reboot' }],
+    ]);
+    expect(readFileSync(manifestPath, 'utf8')).toBe(manifestOfVersion1);
+
+    await instructResumeOf(job.id);
+    await passUntil(restarted, () => buildJobs().length === 0, 'the resumed gate never judged the build');
+
+    expect(readFileSync(manifestPath, 'utf8')).toBe(manifestOfVersion1);
+    expect(manifestOfVersion1).not.toContain(LINT_GATE_LINE);
+    expect(world.linesRun()).toEqual([CHECKS_GATE_LINE, CHECKS_GATE_LINE]);
+    expect(storedRecords().filter((record) => record.kind === 'pipeline-step-ran').map((record) => record.fields['stepName'])).toEqual(['checks']);
+    expect(storedRecords().find((record) => record.kind === 'job-ended' && record.jobId === job.id)?.fields).toMatchObject({ outcome: 'built' });
   });
 
   test('a finished session is never continued: a move of an ended job is refused job-finished', async () => {
