@@ -4730,6 +4730,30 @@ here: the package, the question, the options, the reading built, and why.
   and hands the track's tip to the gates. Recommendation: the former, in a follow-up of forge's tracks, as it keeps one path
   for the merge-to-main ticket and the reviewer still reads the track's whole diff (A4).
 
+### P-14
+
+- **A draft holding a model for a fixed agent ([179], item 14).** Read in the code, then built end to end in
+  `HephaestusDrivePass.fixedAgentSettings.spec.ts` on the setup's recorded flow stages, which answer every git call it makes, so it
+  needs no stage of its own. Refused, not ignored: no step of the definition is a fixed agent's, so a proposal naming
+  `product-owner`, `pipeline-agent` or `assistant` as an agent step is refused by the command line (`malformed-setup-command`,
+  `edits[0].stepKey`) before it reaches the Hatch, and the pair of the Ticket step, the one step beside the product owner, is
+  refused by the board (`draft-edit-field-not-of-its-step`); the draft is unchanged. A stored draft holding such a key is refused
+  by its ingestion as an unknown key. With every other agent step of version 1 on haiku and low, a product owner of an intake and
+  the Assistant each launch on forge's own pair. The pipeline agent's launch the spec shows is the setup's, before any version; a
+  pipeline agent beside a board document after version 1 has no end to end, as no flow stage records its snapshot, though its
+  launch takes no step's pair. Recommendation: leave it, as [179] says a board does not set them and the refusal names the field.
+- **Found, not fixed: the setup walk does not see a refused proposal (P-14).** `SetupWalk.relayAsTheAgent` checks only that the
+  command queued its request; a proposal the board refuses in the Hatch is logged `hatch-applied` with `outcome: refused` and the
+  walk goes on, so a walk's edits can be dropped unnoticed (this round's first try set the Ticket step's pair and applied a version
+  without it). Recommendation: have the relay fail on a refused `hatch-applied` of its request, in a follow-up of forge's end to
+  end, as every setup walk then proves its edits landed.
+- **A main line that moved before or during Apply (item 14).** Built in `HephaestusDrivePass.mainMovedAtApply.spec.ts` on new flow
+  stages (`setup main moved` to `moved setup applied`). Moved after the snapshot and before Apply: the Apply's job adds its worktree
+  on the new tip, commits and lands with no step of User's, and version 1 records that commit. Moved once the job committed on the
+  old tip: the landing finds the main line moved and not past its commit, ends the job `stopped` `target-moved`, removes its worktree,
+  and a fresh job (`constitution-commits/J3`) commits on the new tip and lands; User applied once. Nothing to decide: the
+  pipeline design's Apply says forge applies on the new main by itself.
+
 ### P-29
 
 - **A Merge to main with nothing to merge (P-29, item 29).** Reproduced end to end in

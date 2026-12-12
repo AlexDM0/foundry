@@ -1610,3 +1610,68 @@ describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitu
     recordFlowStage('constitution re-reviewed fix landed', flow);
   });
 });
+
+describeWhenGitIsPresent('a main line that moved under a setup\'s Apply', () => {
+  const { MOVED_MAIN_TIP, MOVED_MAIN_TREE } = RECORDED_FLOW_PLACEHOLDERS;
+  const MAIN_LINE_MOVE_MESSAGE = 'Move the main line';
+
+  /** A repository whose setup took its snapshot: the pipeline agent's worktree detached at the main line's tip. */
+  function snapshotTaken(): FlowRepository {
+    const flow = flowRepository();
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'pipeline agent worktree made').gitArguments));
+    return flow;
+  }
+
+  function moveTheMainLine(flow: FlowRepository): void {
+    writeFileSync(join(flow.directory, RECORDED_FLOW_MOVED_MAIN_FILE.path), RECORDED_FLOW_MOVED_MAIN_FILE.text);
+    gitOutputIn(flow.directory, ['add', RECORDED_FLOW_MOVED_MAIN_FILE.path]);
+    gitOutputIn(flow.directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', MAIN_LINE_MOVE_MESSAGE]);
+    flow.values.set(MOVED_MAIN_TIP, gitOutputIn(flow.directory, ['rev-parse', 'HEAD']));
+    flow.values.set(MOVED_MAIN_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+  }
+
+  /** The Apply's job writes the constitution in its worktree, then stages and commits it, as `commitStage`'s calls name. */
+  function commitTheConstitutionIn(flow: FlowRepository, place: RecordedFlowPlace, commitStage: RecordedFlowStageName, nextStage: RecordedFlowStageName): string {
+    const commitWorktree = placeFolderOf(flow, place);
+    mkdirSync(dirname(join(commitWorktree, RECORDED_FLOW_SETUP_CONSTITUTION.path)), { recursive: true });
+    writeFileSync(join(commitWorktree, RECORDED_FLOW_SETUP_CONSTITUTION.path), RECORDED_FLOW_SETUP_CONSTITUTION.text);
+    recordFlowStage(commitStage, flow);
+    recordFlowCall(commitStage, flow, requireTransitionTo(commitStage, nextStage));
+    return gitOutputIn(commitWorktree, ['rev-parse', 'HEAD']);
+  }
+
+  test('moved after the snapshot: the Apply\'s commit on the new tip, its landing, both worktrees removed, and the main line after it', () => {
+    const flow = snapshotTaken();
+    moveTheMainLine(flow);
+    recordFlowStage('setup main moved', flow);
+    recordFlowCall('setup main moved', flow, requireTransitionTo('setup main moved', 'moved setup commit worktree made'));
+    const committed = commitTheConstitutionIn(flow, RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT, 'moved setup commit worktree made', 'moved setup constitution committed');
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_APPLY_TIP, committed);
+    recordFlowStage('moved setup constitution committed', flow);
+    recordFlowCall('moved setup constitution committed', flow, requireTransitionTo('moved setup constitution committed', 'moved setup constitution landed'));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_APPLY_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage('moved setup constitution landed', flow);
+    recordFlowCall('moved setup constitution landed', flow, requireTransitionTo('moved setup constitution landed', 'moved setup applied'));
+    recordFlowStage('moved setup applied', flow);
+  });
+
+  test('moved once the Apply committed on the old tip: that commit\'s reads, its worktree removed, a fresh commit on the new tip and its landing', () => {
+    const flow = snapshotTaken();
+    recordFlowStage('setup apply before a main line move', flow);
+    recordFlowCall('setup apply before a main line move', flow, requireTransitionTo('setup apply before a main line move', 'setup commit worktree made before the move'));
+    const committed = commitTheConstitutionIn(
+      flow, RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT, 'setup commit worktree made before the move', 'setup main moved during the commit'
+    );
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TIP, committed);
+    moveTheMainLine(flow);
+    recordFlowStage('setup main moved during the commit', flow);
+    recordFlowCall('setup main moved during the commit', flow, requireTransitionTo('setup main moved during the commit', 'setup recommit worktree made'));
+    const recommitted = commitTheConstitutionIn(flow, RECORDED_FLOW_PLACES.CONSTITUTION_RECOMMIT, 'setup recommit worktree made', 'setup constitution recommitted');
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_APPLY_TIP, recommitted);
+    recordFlowStage('setup constitution recommitted', flow);
+    recordFlowCall('setup constitution recommitted', flow, requireTransitionTo('setup constitution recommitted', 'setup constitution relanded'));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_APPLY_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage('setup constitution relanded', flow);
+    recordFlowCall('setup constitution relanded', flow, requireTransitionTo('setup constitution relanded', 'moved setup applied'));
+  });
+});
