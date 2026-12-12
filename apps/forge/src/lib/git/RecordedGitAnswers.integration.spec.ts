@@ -1267,6 +1267,12 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
 
 /** The closing walk's later cases on the landed constitution: a reviewer's own fix, a bring-up, and a constitution changed before a resume. */
 describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitution', () => {
+  const {
+    MOVED_MAIN_TIP, MOVED_MAIN_TREE, REVIEWER_FIX_TIP, REVIEWER_FIX_TREE
+  } = RECORDED_FLOW_PLACEHOLDERS;
+  /** Another ticket's landing, which moves the main line past the ticket's branch. */
+  const MAIN_LINE_MOVE = { path: RECORDED_FLOW_MOVED_MAIN_FILE.path, message: 'Move the main line' };
+
   /** The main line holds the constitution, as a setup's Apply leaves it, and the ticket's builder committed on a worktree off it. */
   function landedConstitutionBuilt(): { flow: FlowRepository; worktree: string } {
     const flow = flowRepository();
@@ -1283,10 +1289,9 @@ describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitu
     return { flow, worktree: placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE) };
   }
 
-  /** Commits the commit stage's file in `directory` and names the new commit and its tree by the placeholders given. */
-  function commitAs(flow: FlowRepository, directory: string, stage: RecordedFlowCommitStageName, tipPlaceholder: string, treePlaceholder: string): void {
-    const { path, message } = RECORDED_FLOW_COMMITS[stage];
-    writeFileSync(join(directory, path), 'fixed\n');
+  /** Commits `path` in `directory` and names the new commit and its tree by the placeholders given. */
+  function commitAs(flow: FlowRepository, directory: string, { path, message }: { path: string; message: string }, tipPlaceholder: string, treePlaceholder: string): void {
+    writeFileSync(join(directory, path), 'changed\n');
     gitOutputIn(directory, ['add', path]);
     gitOutputIn(directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
     flow.values.set(tipPlaceholder, gitOutputIn(directory, ['rev-parse', 'HEAD']));
@@ -1297,9 +1302,24 @@ describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitu
     const { flow, worktree } = landedConstitutionBuilt();
     gitOutputIn(worktree, fillIn(flow, requireTransitionTo('constitution tree changed', 'constitution review round committed').gitArguments));
     flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
-    commitAs(flow, worktree, 'constitution reviewer fix committed', RECORDED_FLOW_PLACEHOLDERS.REVIEWER_FIX_TIP, RECORDED_FLOW_PLACEHOLDERS.REVIEWER_FIX_TREE);
+    commitAs(flow, worktree, RECORDED_FLOW_COMMITS['constitution reviewer fix committed'], REVIEWER_FIX_TIP, REVIEWER_FIX_TREE);
     recordFlowStage('constitution reviewer fix committed', flow);
     recordFlowCall('constitution reviewer fix committed', flow, requireTransitionTo('constitution reviewer fix committed', 'constitution reviewer fix landed'));
     recordFlowStage('constitution reviewer fix landed', flow);
+  });
+
+  test('a bring-up before the approval: the main line moved during the review, the round commit, the agent\'s merge, its reads and its landing', () => {
+    const { flow, worktree } = landedConstitutionBuilt();
+    commitAs(flow, flow.directory, MAIN_LINE_MOVE, MOVED_MAIN_TIP, MOVED_MAIN_TREE);
+    recordFlowStage('constitution main moved during the review', flow);
+    recordFlowCall('constitution main moved during the review', flow, requireTransitionTo('constitution main moved during the review', 'constitution main moved after the review'));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    recordFlowStage('constitution main moved after the review', flow);
+    gitOutputIn(worktree, ['merge', '--no-ff', '--no-edit', '--quiet', RECORDED_FLOW_MAIN_LINE]);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage('constitution main brought up', flow);
+    recordFlowCall('constitution main brought up', flow, requireTransitionTo('constitution main brought up', 'constitution brought-up branch landed'));
+    recordFlowStage('constitution brought-up branch landed', flow);
   });
 });
