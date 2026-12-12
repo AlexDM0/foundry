@@ -43,6 +43,9 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   /** The second ticket's builder's commit on its own branch, and its tree. */
   SECOND_TICKET_TIP:    '<second ticket tip>',
   SECOND_TICKET_TREE:   '<second ticket tree>',
+  /** The commit a reviewer whose review did not hold adds on its empty round commit to fix its own findings, and its tree. */
+  REVIEWER_FIX_TIP:     '<reviewer fix tip>',
+  REVIEWER_FIX_TREE:    '<reviewer fix tree>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -66,6 +69,8 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE]:    'e'.repeat(40),
   [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TIP]:    'ab'.repeat(20),
   [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TREE]:   'cd'.repeat(20),
+  [RECORDED_FLOW_PLACEHOLDERS.REVIEWER_FIX_TIP]:     'ef'.repeat(20),
+  [RECORDED_FLOW_PLACEHOLDERS.REVIEWER_FIX_TREE]:    'fe'.repeat(20),
 };
 
 export const RECORDED_FLOW_PLACES = {
@@ -177,7 +182,13 @@ export type RecordedFlowStageName =
   | 'merge conflicted'
   | 'conflict resolved'
   | 'resolved branch landed'
-  | RecordedFolderFlowStageName;
+  | RecordedFolderFlowStageName
+  | RecordedClosingWalkStageName;
+
+/** The closing walk's later cases on the landed constitution: the reviewer's own fix, the bring-up, and a constitution changed before a resume. */
+export type RecordedClosingWalkStageName =
+  | 'constitution reviewer fix committed'
+  | 'constitution reviewer fix landed';
 
 /**
  * The stages of the folder flow: a tracker in `apps/example` with the branch namespace `example`, from its `init` to a landing, a resolved
@@ -472,12 +483,13 @@ const MERGED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitAr
 
 /** A stage of the session's commit, entered by the spec when the session commits, since the fake session makes no git call. */
 export const RECORDED_FLOW_COMMITS = {
-  'tree changed':                   { path: 'built.txt', message: 'Build the example' },
-  'tree changed with trailer':      { path: 'built.txt', message: 'Build the example\n\nCo-Authored-By: Claude <noreply@example.com>' },
-  'agent config changed':           { path: '.claude/settings.json', message: 'Build the example' },
-  'constitution tree changed':      { path: 'built.txt', message: 'Build the example' },
-  'hook instructions tree changed': { path: 'built.txt', message: 'Build the example' },
-  'second tree changed':            { path: 'second-built.txt', message: 'Build the second example' },
+  'tree changed':                        { path: 'built.txt', message: 'Build the example' },
+  'tree changed with trailer':           { path: 'built.txt', message: 'Build the example\n\nCo-Authored-By: Claude <noreply@example.com>' },
+  'agent config changed':                { path: '.claude/settings.json', message: 'Build the example' },
+  'constitution tree changed':           { path: 'built.txt', message: 'Build the example' },
+  'hook instructions tree changed':      { path: 'built.txt', message: 'Build the example' },
+  'second tree changed':                 { path: 'second-built.txt', message: 'Build the second example' },
+  'constitution reviewer fix committed': { path: 'reviewer-fixed.txt', message: 'Fix the review\'s findings' },
 } as const;
 
 type CommitStageName = keyof typeof RECORDED_FLOW_COMMITS;
@@ -1006,6 +1018,48 @@ const FOLDER_FLOW_STAGES: Readonly<Record<RecordedFolderFlowStageName, readonly 
   'folder fixed branch landed':    FOLDER_MAIN_CHECKOUT_READS,
 };
 
+const { REVIEWER_FIX_TIP } = RECORDED_FLOW_PLACEHOLDERS;
+
+/** What a review's end and the landing ask of `tip`, a review's commit on `startTip`: the rework since, its tree and its place on the main line. */
+function reviewCommitReadsOf(startTip: string, tip: string): RecordedFlowCall[] {
+  return callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
+    ['log', '-1', '--format=%B', tip],
+    resolved(tip),
+    ['merge-base', '--is-ancestor', MAIN_TIP, tip],
+    ['merge-base', '--is-ancestor', tip, tip],
+    ['merge-base', '--is-ancestor', TICKET_TIP, tip],
+    ['merge-base', '--is-ancestor', startTip, tip],
+    ['merge-base', '--is-ancestor', startTip, 'HEAD'],
+    ['rev-parse', '--verify', '--quiet', `${tip}^{tree}`],
+    ['rev-list', '--merges', `${startTip}..${tip}`],
+    ['rev-list', '--reverse', `${startTip}..${tip}`],
+    ['rev-list', `${startTip}..HEAD`],
+    ['log', '--name-only', '--no-renames', '-z', '--format=', `${startTip}..HEAD`, '--'],
+    ['diff', '--name-only', '--no-renames', '-z', startTip, 'HEAD', '--'],
+    ['log', '--patch', '--format=', '--no-show-signature', ...REVIEW_DIFF_OPTIONS, `${startTip}..${tip}`],
+    ['diff', '--shortstat', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '--find-renames', `${RECORDED_FLOW_MAIN_LINE}...${startTip}`],
+  ]);
+}
+
+/** The landing of `tip`: the merge the main line would make, the paths a fast-forward changes, and the fast-forward into `nextStage`. */
+function landingOf(tip: string, nextStage: RecordedFlowStageName): RecordedFlowCall[] {
+  return callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
+    ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', '--end-of-options', RECORDED_FLOW_MAIN_LINE, RECORDED_FLOW_TICKET_BRANCH],
+    ['diff', '--name-only', '--no-renames', '-z', 'HEAD', tip, '--'],
+    { gitArguments: ['merge', '--ff-only', '--quiet', tip], nextStage },
+  ]);
+}
+
+/** Once the reviewer committed its fix on its empty round commit: that round's reads, the fix's, its approval and its landing. */
+const REVIEWER_FIX_STANDING = [...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS, ...reviewCommitReadsOf(REVIEWED_TIP, REVIEWER_FIX_TIP)];
+
+const CLOSING_WALK_STAGES: Readonly<Record<RecordedClosingWalkStageName, readonly RecordedFlowCall[]>> = {
+  'constitution reviewer fix committed': landedTicketStageOf([
+    ...REVIEWER_FIX_STANDING, ...codeApprovalReadsOf(REVIEWER_FIX_TIP), ...landingOf(REVIEWER_FIX_TIP, 'constitution reviewer fix landed'),
+  ]),
+  'constitution reviewer fix landed': landedTicketStageOf(REVIEWER_FIX_STANDING),
+};
+
 export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readonly RecordedFlowCall[]>> = {
   'tracker ready': [
     ...MAIN_CHECKOUT_READS,
@@ -1114,6 +1168,7 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   ]),
   'constitution reviewed branch landed': landedTicketStageOf([...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS]),
   ...FOLDER_FLOW_STAGES,
+  ...CLOSING_WALK_STAGES,
 };
 
 export type RecordedFlowCommitStageName = CommitStageName;

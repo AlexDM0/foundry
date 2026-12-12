@@ -1264,3 +1264,42 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(answer).toEqual({ exitCode: 0, standardOutput: '', standardError: '' });
   });
 });
+
+/** The closing walk's later cases on the landed constitution: a reviewer's own fix, a bring-up, and a constitution changed before a resume. */
+describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitution', () => {
+  /** The main line holds the constitution, as a setup's Apply leaves it, and the ticket's builder committed on a worktree off it. */
+  function landedConstitutionBuilt(): { flow: FlowRepository; worktree: string } {
+    const flow = flowRepository();
+    // Forge's round commit and Hephaestus's merge-in name no identity of their own, so the recorded repository holds one.
+    for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
+    mkdirSync(join(flow.directory, dirname(RECORDED_FLOW_SETUP_CONSTITUTION.path)), { recursive: true });
+    writeFileSync(join(flow.directory, RECORDED_FLOW_SETUP_CONSTITUTION.path), RECORDED_FLOW_SETUP_CONSTITUTION.text);
+    gitOutputIn(flow.directory, ['add', RECORDED_FLOW_SETUP_CONSTITUTION.path]);
+    gitOutputIn(flow.directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', 'Add the repository constitution']);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TIP, gitOutputIn(flow.directory, ['rev-parse', 'HEAD']));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('setup applied', 'constitution worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'constitution tree changed');
+    return { flow, worktree: placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE) };
+  }
+
+  /** Commits the commit stage's file in `directory` and names the new commit and its tree by the placeholders given. */
+  function commitAs(flow: FlowRepository, directory: string, stage: RecordedFlowCommitStageName, tipPlaceholder: string, treePlaceholder: string): void {
+    const { path, message } = RECORDED_FLOW_COMMITS[stage];
+    writeFileSync(join(directory, path), 'fixed\n');
+    gitOutputIn(directory, ['add', path]);
+    gitOutputIn(directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
+    flow.values.set(tipPlaceholder, gitOutputIn(directory, ['rev-parse', 'HEAD']));
+    flow.values.set(treePlaceholder, gitOutputIn(directory, ['rev-parse', 'HEAD^{tree}']));
+  }
+
+  test('a review that does not hold: forge\'s empty round commit, the reviewer\'s fix on it, its reads and the landing of the fix', () => {
+    const { flow, worktree } = landedConstitutionBuilt();
+    gitOutputIn(worktree, fillIn(flow, requireTransitionTo('constitution tree changed', 'constitution review round committed').gitArguments));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    commitAs(flow, worktree, 'constitution reviewer fix committed', RECORDED_FLOW_PLACEHOLDERS.REVIEWER_FIX_TIP, RECORDED_FLOW_PLACEHOLDERS.REVIEWER_FIX_TREE);
+    recordFlowStage('constitution reviewer fix committed', flow);
+    recordFlowCall('constitution reviewer fix committed', flow, requireTransitionTo('constitution reviewer fix committed', 'constitution reviewer fix landed'));
+    recordFlowStage('constitution reviewer fix landed', flow);
+  });
+});

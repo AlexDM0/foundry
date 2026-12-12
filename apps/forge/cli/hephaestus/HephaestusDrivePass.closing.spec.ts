@@ -2,9 +2,6 @@
  * The run's closing end to end, behind the Talos boundary: an empty board set up to version 1 on "Spec, then plan", one ticket's spec and
  * plan agents with User's approvals, the builder told version 1's Build gates, the review and Approve the code, to the landing.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join }                     from 'node:path';
-
 import {
   afterEach,
   beforeEach,
@@ -12,35 +9,16 @@ import {
   test
 } from 'bun:test';
 
-import { HatchInbox }                                        from '../../src/services/hephaestus/HatchInbox.ts';
-import { JobArtifactFolder }                                 from '../../src/services/hephaestus/JobArtifactFolder.ts';
 import { readPipelineVersions }                              from '../../src/services/tracker/PipelineRecordStore.ts';
 import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
 import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
 import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
-import { createBuildJobDrive, type LoggedEntry }             from '../testing/BuildJobDrive.ts';
-import {
-  askTheSpecAgent,
-  CLOSING_PIPELINE_EDITS,
-  CLOSING_PLAN_PROPOSAL,
-  CLOSING_SPEC_PROPOSAL,
-  CLOSING_SPEC_TEXT,
-  CLOSING_TICKET_ID
-} from '../testing/ClosingWalk.ts';
-import { sessionTakingOneTurn, writeAgentRequest } from '../testing/DocumentSessionTurns.ts';
-import { createSetupWalk, setupWalkDriveOf }       from '../testing/SetupWalk.ts';
-import { storedTicketStateIn }                     from '../testing/StoredTicketState.ts';
-
-/** The illustration a plan delivers beside `plan.md`, which the plan agent leaves in its folder and hands over. */
-const PLAN_ILLUSTRATION = { fileName: 'illustration-1.html', text: '<p>The sheet, one row per role.</p>\n' };
-
-/** The board's two Build gates, as the setup's agent proposed them; each line ends green. */
-const BUILD_GATE_LINES = ['bun run typecheck', 'bun test'];
-
-/** The document agent proposes on its document in its turn and calls it ready, each request written to its Hatch folder. */
-const DOCUMENT_AGENT_WORKS = 'document agent works';
+import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
+import { CLOSING_TICKET_ID }                                 from '../testing/ClosingWalk.ts';
+import { createClosingWalkToTheBuild }                       from '../testing/ClosingWalkToTheBuild.ts';
+import { createSetupWalk, setupWalkDriveOf }                 from '../testing/SetupWalk.ts';
 
 const recordedGit = useRecordedGit();
 const world = useRecordedTalosStages(nativePlatformPorts());
@@ -49,6 +27,8 @@ const drive = createBuildJobDrive({
 });
 const { buildCase, run } = drive;
 const walk = createSetupWalk(setupWalkDriveOf(drive), recordedGit);
+const closingWalk = createClosingWalkToTheBuild(drive, world, walk);
+const { documentAgentLaunches, loggedFieldsOf, ticketStatus } = closingWalk;
 
 beforeEach(async () => {
   await drive.reset();
@@ -59,56 +39,17 @@ afterEach(async () => {
   drive.removeCaseFolders();
 });
 
-function documentAgentLaunches(): LoggedEntry[] {
-  return drive.loggedEntries('job-launched').filter((entry) => entry.fields['kind'] === 'document-agent');
-}
-
-/** The spec's agent edits User's line; the plan's writes the plan whole and hands over its illustration; each then calls its document ready. */
-function scriptTheDocumentAgents(): void {
-  world.scriptShell(DOCUMENT_AGENT_WORKS, () => {
-    const launched = documentAgentLaunches().at(-1);
-    const jobId = String(launched?.jobId);
-    const writesThePlan = launched?.fields['fileName'] === 'plan.md';
-    if (writesThePlan) {
-      const artifactFolder = JobArtifactFolder.artifactFolderOf(HatchInbox.hatchDirectoryOf(buildCase.repositoryDirectory, jobId));
-      mkdirSync(artifactFolder, { recursive: true });
-      writeFileSync(join(artifactFolder, PLAN_ILLUSTRATION.fileName), PLAN_ILLUSTRATION.text);
-      writeAgentRequest(buildCase.repositoryDirectory, jobId, { kind: 'artifact-hand-over' });
-    }
-    writeAgentRequest(buildCase.repositoryDirectory, jobId, { kind: 'ticket-document-agent-propose', ...(writesThePlan ? CLOSING_PLAN_PROPOSAL : CLOSING_SPEC_PROPOSAL) });
-    writeAgentRequest(buildCase.repositoryDirectory, jobId, { kind: 'ticket-document-agent-ready' });
-  });
-}
-
-function ticketStatus(): unknown {
-  return storedTicketStateIn(buildCase.repositoryDirectory, CLOSING_TICKET_ID)['status'];
-}
-
-function loggedFieldsOf(kind: string): Record<string, unknown>[] {
-  return drive.loggedEntries(kind).map((entry) => entry.fields);
-}
-
 describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing end to end', () => {
   test('an empty board set up to version 1 takes one ticket through its spec, its plan, its build, its review and Approve the code to its landing', async () => {
     const workspace = requireWorkspace(buildCase.repositoryDirectory);
     expect(readPipelineVersions(workspace).verdict).toBe('absent');
-    await walk.startAtBilling();
-    await walk.walkResearch();
-    await walk.walkConstitution();
-    await walk.walkPipeline(CLOSING_PIPELINE_EDITS);
-    await walk.applyAndLand();
+    await closingWalk.applyVersionOne();
     expect(walk.committedPaths()).toEqual([['forge/constitution.md']]);
     const versions = readPipelineVersions(workspace);
     expect(versions.verdict === 'readable' ? versions.versions.map((version) => version.versionNumber) : []).toEqual([1]);
 
-    await run(['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
-    await run(['artifact', 'edit', CLOSING_TICKET_ID, 'spec.md', '--text', CLOSING_SPEC_TEXT]);
-    scriptTheDocumentAgents();
-    buildCase.sessionStepsOfReportTitle = { '': sessionTakingOneTurn('fake-document-session', DOCUMENT_AGENT_WORKS) };
-    await askTheSpecAgent(buildCase.repositoryDirectory);
-    const pass = await walk.startPass();
-    await drive.passUntil(pass, () => loggedFieldsOf('ticket-document-proposal-settled').length > 0, 'the spec agent\'s proposal applied');
-    await drive.passUntil(pass, () => true, 'a pass at Approve the spec');
+    const pass = await closingWalk.fileTheTicketAndAskItsSpec();
+    await closingWalk.untilTheSpecIsApplied(pass);
 
     expect(documentAgentLaunches().map((entry) => entry.fields['role'])).toEqual(['spec-agent']);
     expect(loggedFieldsOf('ticket-document-proposal-settled')).toEqual([expect.objectContaining({ document: 'spec', state: 'applied' })]);
@@ -117,15 +58,12 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing end to end', () =
     expect(shown).toContain('moves by hand offered:');
     expect(shown).toContain(`past approve-the-spec: forge ticket move-past-approval ${CLOSING_TICKET_ID} --reason "<why>"`);
 
-    await run(['ticket', 'sign-off', CLOSING_TICKET_ID, 'spec.md']);
-    await drive.passUntil(pass, () => loggedFieldsOf('ticket-document-versioned').some((fields) => fields['document'] === 'plan'), 'the plan written');
-    await drive.passUntil(pass, () => true, 'a pass at Approve the plan');
+    await closingWalk.signOffTheSpecUntilThePlan(pass);
     expect(documentAgentLaunches().map((entry) => entry.fields['role'])).toEqual(['spec-agent', 'plan-agent']);
     expect(ticketStatus()).toBe('draft');
 
-    await run(['ticket', 'sign-off', CLOSING_TICKET_ID, 'plan.md']);
+    await closingWalk.signOffThePlan();
     expect(ticketStatus()).toBe('committed');
-    for (const line of BUILD_GATE_LINES) world.scriptLine(line, {});
     buildCase.sessionStepsOfReportTitle = {
       ...buildCase.sessionStepsOfReportTitle,
       'builder report':  drive.buildingSession('constitution tree changed'),
