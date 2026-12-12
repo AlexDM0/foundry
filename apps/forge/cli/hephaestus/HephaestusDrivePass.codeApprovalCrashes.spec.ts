@@ -1,9 +1,9 @@
 /**
- * The approval of the code's crash rows end to end: a bring-up launched by a Hephaestus that died before its spawn is launched once by the next
- * one's first pass and starts the review on its merge; a landing whose keep git refused, or a crash cut off, is kept by the next pass's sweep
- * or the next start's; a round of a ticket whose record cannot be read waits, writing nothing, and settles once it reads.
+ * The approval of the code's crash rows end to end: a bring-up or a build's start a dead Hephaestus left is launched or recorded once by the
+ * next one's first pass; a landing whose keep git refused, or a crash cut off, is kept by the next pass's sweep or the next start's; a round
+ * of a ticket whose record cannot be read waits, writing nothing, and settles once it reads. Only the lines' ends and sessions are fakes.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import {
   afterEach,
@@ -30,12 +30,15 @@ import {
 } from '../../src/testing/RecordedGitFlow.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
+import { waitUntil }                                         from '../../src/testing/WaitUntil.ts';
 import { createBuildJobDrive, SPEC_CLOCK }                   from '../testing/BuildJobDrive.ts';
 import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
 import { storedProgressOf }                                  from '../testing/StoredProgress.ts';
 import { storedTicketStateIn }                               from '../testing/StoredTicketState.ts';
 
-const { TICKET_TIP, MERGED_TIP, PERSON_TIP } = RECORDED_FLOW_PLACEHOLDERS;
+const {
+  MAIN_TIP, TICKET_TIP, MERGED_TIP, PERSON_TIP
+} = RECORDED_FLOW_PLACEHOLDERS;
 const KEEP_ARGUMENTS = 'update-ref --stdin';
 const COMMIT_WITH_THE_RECORD_UNREADABLE_COMMAND = 'commit while the ticket record cannot be read';
 const UNREADABLE_RECORD_TEXT = 'not a ticket record\n';
@@ -73,6 +76,13 @@ function bringUpAgentMergingTheMainLine(): FakeAgentStep[] {
 
 function ticketRecordPath(): string {
   return filesTicketArtifactLayoutOf(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory).recordPathOf('001');
+}
+
+/** The commits the builder's starts in the ticket's record name; none while the record holds no entry yet. */
+function builderStartsInTheRecord(): unknown[] {
+  if (!existsSync(ticketRecordPath())) return [];
+  const { entries } = JSON.parse(readFileSync(ticketRecordPath(), 'utf8')) as { entries: { moment?: string; madeBy?: { rowId?: string }; commit?: string }[] };
+  return entries.filter((entry) => entry.moment === 'start' && entry.madeBy?.rowId === 'builder').map((entry) => entry.commit);
 }
 
 function keepCalls(): number {
@@ -189,5 +199,23 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the approval of the code\'s c
     const { entries } = JSON.parse(readFileSync(ticketRecordPath(), 'utf8')) as { entries: { moment?: string; madeBy?: { rowId?: string }; commit?: string }[] };
     const builderEnds = entries.filter((entry) => entry.moment === 'end' && entry.madeBy?.rowId === 'builder').map((entry) => entry.commit);
     expect(builderEnds).toEqual([REPLAYED_OBJECT_IDS[TICKET_TIP]]);
+  });
+
+  test('a build\'s start a crash left unrecorded after its spawn is recorded from its start file by the next start\'s first pass', async () => {
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+    const diedPass = await drive.drivePassPlaying(drive.buildingSession());
+    await waitUntil(async () => {
+      diedPass.wake(true);
+      await diedPass.idle();
+      return drive.loggedEntries('job-launched').some((entry) => entry.fields['kind'] === 'build');
+    }, 'the build launched');
+    expect(builderStartsInTheRecord()).toEqual([]);
+
+    const restartedPass = await drive.drivePassPlaying(drive.buildingSession());
+    await restartedPass.regroup();
+    restartedPass.wake(true);
+    await restartedPass.idle();
+    expect(builderStartsInTheRecord()).toEqual([REPLAYED_OBJECT_IDS[MAIN_TIP]]);
   });
 });

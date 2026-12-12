@@ -4670,9 +4670,9 @@ here: the package, the question, the options, the reading built, and why.
   launching) but is launched once by the next one's first pass; a landing whose keep git refused logs `recorded-commit-not-kept`
   and the next pass's sweep keeps it; a keep a crash cut off is kept by the sweep of the next start's first pass; a round of a
   ticket whose record cannot be read waits in Customs, writing nothing, and settles with its one end once the record reads. The
-  recorded flow call takes a `standardInput` for the walk, so a refused keep is recorded as git refuses one. Not built: a crash
-  between a run's start and the hold that records it, since a start is queued in the hold that launches the run, so no state lies
-  between the two for a crash to leave.
+  recorded flow call takes a `standardInput` for the walk, so a refused keep is recorded as git refuses one. A build's start, which
+  its spawn keeps in the job's `start` file after the launch hold and the next hold records, is recorded from that file by the next
+  start's first pass when a crash fell between the two.
 - **Found, not changed: the order of a review's start and the build's end in `meta.json` (N-B).** The hold that ends the build and
   starts the review of the code writes the review's `person` start before the builder's `end`, at the same moment. Recommendation:
   a follow-up of the ticket's commit record queues the run's ends before the moves of the Playbook, so the record reads in the
