@@ -34,7 +34,7 @@
       "callShape": "branch -d <branch>, the branch merged",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Deleted branch <branch> (was a57878b).\n",
+        "standardOutput": "Deleted branch <branch> (was f17e406).\n",
         "standardError": ""
       }
     },
@@ -274,7 +274,7 @@
       "callShape": "diff <tree> <commit> with forge's diff options, example.txt resolved to both sides, its three conflict markers taken out",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/example.txt b/example.txt\nindex 69f072c..a3fecee 100644\n--- a/example.txt\n+++ b/example.txt\n@@ -1,5 +1,2 @@\n-<<<<<<< <first tip>\n branch line\n-=======\n target line\n->>>>>>> <second tip>\n",
+        "standardOutput": "diff --git a/example.txt b/example.txt\nindex 008525c..a3fecee 100644\n--- a/example.txt\n+++ b/example.txt\n@@ -1,5 +1,2 @@\n-<<<<<<< <first tip>\n branch line\n-=======\n target line\n->>>>>>> <second tip>\n",
         "standardError": ""
       }
     },
@@ -2850,7 +2850,7 @@
       "callShape": "flow stage \"builder copy committed\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 3e4fb1f Change forge/agents/builder.md\n",
+        "standardOutput": "HEAD is now at 367c968 Change forge/agents/builder.md\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -6914,7 +6914,7 @@
       "callShape": "flow stage \"conflicting main brought up\", in the ticket worktree: git rev-list <constitution tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<reviewed tip>\n<moved main tip>\n<ticket tip>\n41ffccf029fb1d17d86140eeb1657fc9246c824c\n",
+        "standardOutput": "<merged tip>\n<reviewed tip>\n<moved main tip>\n<ticket tip>\nef8a794c83a09c54fb8e26bb72f93d057fa5c697\n",
         "standardError": ""
       }
     },
@@ -6922,7 +6922,7 @@
       "callShape": "flow stage \"conflicting main brought up\", in the ticket worktree: git rev-list <reviewed tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<moved main tip>\n41ffccf029fb1d17d86140eeb1657fc9246c824c\n",
+        "standardOutput": "<merged tip>\n<moved main tip>\nef8a794c83a09c54fb8e26bb72f93d057fa5c697\n",
         "standardError": ""
       }
     },
@@ -6930,7 +6930,7 @@
       "callShape": "flow stage \"conflicting main brought up\", in the ticket worktree: git rev-list <ticket tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<reviewed tip>\n<moved main tip>\n41ffccf029fb1d17d86140eeb1657fc9246c824c\n",
+        "standardOutput": "<merged tip>\n<reviewed tip>\n<moved main tip>\nef8a794c83a09c54fb8e26bb72f93d057fa5c697\n",
         "standardError": ""
       }
     },
@@ -19751,6 +19751,606 @@
       }
     },
     {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git config --bool commit.gpgsign",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "false\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git for-each-ref --format=%(refname:short) refs/heads/",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git remote get-url origin",
+      "answer": {
+        "exitCode": 2,
+        "standardOutput": "",
+        "standardError": "error: No such remote 'origin'"
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --abbrev-ref HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": ".git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --verify --quiet --end-of-options <constitution tip>:forge/agents/planner.md",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --verify --quiet --end-of-options <constitution tip>:forge/agents/spec-writer.md",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --verify --quiet --end-of-options <constitution tip>:forge/constitution.md",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "9d9b3d57c924c9bfd7cfb9468dccc31573d5a886\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --verify --quiet --end-of-options main^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --verify --quiet --end-of-options master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse --verify --quiet master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git show <constitution tip>:forge/constitution.md",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "# Example Agency\n\n## Rules\n- Keep the basket page fast.\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git show master:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'master'"
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git status --porcelain=v1 --untracked-files=no",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "?? .gitignore\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git symbolic-ref --quiet --short HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git update-ref --stdin",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git version",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git worktree add --quiet --detach <repository>/.forge-worktrees/pipeline-agent/J3 master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the main checkout: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <constitution tip>\nbranch refs/heads/master\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the session folder: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the session folder: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent ready\", in the session folder: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git diff --name-only --no-renames -z <constitution tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git log --name-only --no-renames -z --format= <constitution tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git ls-files -u",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git ls-tree -r -z --full-tree HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "100644 blob 9d9b3d57c924c9bfd7cfb9468dccc31573d5a886\tforge/constitution.md\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git merge-base --is-ancestor <constitution tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git rev-list --merges --reverse <constitution tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git rev-list --merges <constitution tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git rev-list <constitution tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the document pipeline agent worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <constitution tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/pipeline-agent/J3\nHEAD <constitution tip>\ndetached\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git config --bool commit.gpgsign",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "false\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git for-each-ref --format=%(refname:short) refs/heads/",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git remote get-url origin",
+      "answer": {
+        "exitCode": 2,
+        "standardOutput": "",
+        "standardError": "error: No such remote 'origin'"
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --abbrev-ref HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": ".git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --verify --quiet --end-of-options <constitution tip>:forge/agents/planner.md",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --verify --quiet --end-of-options <constitution tip>:forge/agents/spec-writer.md",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --verify --quiet --end-of-options <constitution tip>:forge/constitution.md",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "9d9b3d57c924c9bfd7cfb9468dccc31573d5a886\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --verify --quiet --end-of-options main^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --verify --quiet --end-of-options master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse --verify --quiet master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git show <constitution tip>:forge/constitution.md",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "# Example Agency\n\n## Rules\n- Keep the basket page fast.\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git show master:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'master'"
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git status --porcelain=v1 --untracked-files=no",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "?? .gitignore\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git symbolic-ref --quiet --short HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git update-ref --stdin",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git version",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <constitution tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/pipeline-agent/J3\nHEAD <constitution tip>\ndetached\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the main checkout: git worktree remove --force <repository>/.forge-worktrees/pipeline-agent/J3",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the session folder: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the session folder: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"document pipeline agent snapshot made\", in the session folder: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<constitution tip>\n",
+        "standardError": ""
+      }
+    },
+    {
       "callShape": "flow stage \"first of two landed\", in the main checkout: git config --bool commit.gpgsign",
       "answer": {
         "exitCode": 0,
@@ -21122,7 +21722,7 @@
       "callShape": "flow stage \"folder conflict resolved\", in the project ticket worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "apps/example/built.txt\u0000apps/example/roles.ts\u0000apps/example/roles.ts\u0000",
+        "standardOutput": "apps/example/roles.ts\u0000apps/example/built.txt\u0000apps/example/roles.ts\u0000",
         "standardError": ""
       }
     },
@@ -21210,7 +21810,7 @@
       "callShape": "flow stage \"folder conflict resolved\", in the project ticket worktree: git rev-list <main tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<ticket tip>\n<moved main tip>\n",
+        "standardOutput": "<merged tip>\n<moved main tip>\n<ticket tip>\n",
         "standardError": ""
       }
     },
@@ -21538,7 +22138,7 @@
       "callShape": "flow stage \"folder merge conflicted\", in the project ticket worktree: git diff --no-ext-diff HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/apps/example/roles.ts b/apps/example/roles.ts\nindex d54a61c..0fe67fe 100644\n--- a/apps/example/roles.ts\n+++ b/apps/example/roles.ts\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n export const roles = ['builder'];\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
+        "standardOutput": "diff --git a/apps/example/roles.ts b/apps/example/roles.ts\nindex d54a61c..94cb7c1 100644\n--- a/apps/example/roles.ts\n+++ b/apps/example/roles.ts\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n export const roles = ['builder'];\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
         "standardError": ""
       }
     },
@@ -22250,7 +22850,7 @@
       "callShape": "flow stage \"folder tracker ready\", in the main checkout: git worktree add -b forge/example/ticket-001 <repository>/apps/example/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 630f881 Add the project\n",
+        "standardOutput": "HEAD is now at ae1f0ae Add the project\n",
         "standardError": "Preparing worktree (new branch 'forge/example/ticket-001')"
       }
     },
@@ -22258,7 +22858,7 @@
       "callShape": "flow stage \"folder tracker ready\", in the main checkout: git worktree add -b forge/example/ticket-001 <repository>/apps/example/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 3dd36ab Add the project\n",
+        "standardOutput": "HEAD is now at 5111aa8 Add the project\n",
         "standardError": "Preparing worktree (new branch 'forge/example/ticket-001')"
       }
     },
@@ -22266,7 +22866,7 @@
       "callShape": "flow stage \"folder tracker ready\", in the main checkout: git worktree add -b forge/example/ticket-001 <repository>/apps/example/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 8d4dc5d Add the project\n",
+        "standardOutput": "HEAD is now at 6c39960 Add the project\n",
         "standardError": "Preparing worktree (new branch 'forge/example/ticket-001')"
       }
     },
@@ -23514,7 +24114,7 @@
       "callShape": "flow stage \"hook instructions committed\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at b857a42 Change forge/agents/hook-1.md\n",
+        "standardOutput": "HEAD is now at b8662c8 Change forge/agents/hook-1.md\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -25106,7 +25706,7 @@
       "callShape": "flow stage \"line endings normalised\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 8f93420 Change .gitattributes\n",
+        "standardOutput": "HEAD is now at 6df763e Change .gitattributes\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -25490,7 +26090,7 @@
       "callShape": "flow stage \"main merged in after the new sign-off\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 41906eb..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex c9d22b0..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -27354,7 +27954,7 @@
       "callShape": "flow stage \"main moved after the new sign-off\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 41906eb..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex c9d22b0..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -28570,7 +29170,7 @@
       "callShape": "flow stage \"merge conflicted\", in the ticket worktree: git diff --no-ext-diff HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/roles.ts b/roles.ts\nindex d54a61c..734b3bc 100644\n--- a/roles.ts\n+++ b/roles.ts\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n export const roles = ['builder'];\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
+        "standardOutput": "diff --git a/roles.ts b/roles.ts\nindex d54a61c..8145557 100644\n--- a/roles.ts\n+++ b/roles.ts\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n export const roles = ['builder'];\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
         "standardError": ""
       }
     },
@@ -31786,7 +32386,7 @@
       "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git branch -d track-example-roles",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Deleted branch track-example-roles (was 6d98b3b).\n",
+        "standardOutput": "Deleted branch track-example-roles (was a4a7ddb).\n",
         "standardError": ""
       }
     },
@@ -37602,7 +38202,7 @@
       "callShape": "flow stage \"remerged branch landed\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 41906eb..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex c9d22b0..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -45682,7 +46282,7 @@
       "callShape": "flow stage \"setup applied\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at c1872e6 Add the repository constitution\n",
+        "standardOutput": "HEAD is now at 6dcd67f Add the repository constitution\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -48306,7 +48906,7 @@
       "callShape": "flow stage \"several main commits brought up\", in the ticket worktree: git rev-list <constitution tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<reviewed tip>\n<moved main tip>\n<ticket tip>\nb9524c40a91a32aeeddcd73c5984b7def3d2cbd5\n28a46d93c765cde205ca991e23f3155e7d87b1cd\n",
+        "standardOutput": "<merged tip>\n<reviewed tip>\n<moved main tip>\n<ticket tip>\n64f5bd771a9edb340ab9cb8992956fb82ebca4ca\nd84294ff695c9321a4e66e7515a92d40b70ae890\n",
         "standardError": ""
       }
     },
@@ -48314,7 +48914,7 @@
       "callShape": "flow stage \"several main commits brought up\", in the ticket worktree: git rev-list <reviewed tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<moved main tip>\nb9524c40a91a32aeeddcd73c5984b7def3d2cbd5\n28a46d93c765cde205ca991e23f3155e7d87b1cd\n",
+        "standardOutput": "<merged tip>\n<moved main tip>\n64f5bd771a9edb340ab9cb8992956fb82ebca4ca\nd84294ff695c9321a4e66e7515a92d40b70ae890\n",
         "standardError": ""
       }
     },
@@ -48322,7 +48922,7 @@
       "callShape": "flow stage \"several main commits brought up\", in the ticket worktree: git rev-list <ticket tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<reviewed tip>\n<moved main tip>\nb9524c40a91a32aeeddcd73c5984b7def3d2cbd5\n28a46d93c765cde205ca991e23f3155e7d87b1cd\n",
+        "standardOutput": "<merged tip>\n<reviewed tip>\n<moved main tip>\n64f5bd771a9edb340ab9cb8992956fb82ebca4ca\nd84294ff695c9321a4e66e7515a92d40b70ae890\n",
         "standardError": ""
       }
     },
@@ -50530,7 +51130,7 @@
       "callShape": "flow stage \"signed person conflict resolved\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 90331d0..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex c41d925..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -51234,7 +51834,7 @@
       "callShape": "flow stage \"signed person merge conflicted\", in the ticket worktree: git diff --no-ext-diff HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 01b5f62..14de1d5 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n fixed by hand\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 01b5f62..bf5f7b4 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n fixed by hand\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
         "standardError": ""
       }
     },
@@ -51866,7 +52466,7 @@
       "callShape": "flow stage \"signed resolution landed\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 90331d0..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex c41d925..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -52994,7 +53594,7 @@
       "callShape": "flow stage \"track branch made\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 track-example-roles",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 8c735fc Initial commit\n",
+        "standardOutput": "HEAD is now at 571999f Initial commit\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -57210,7 +57810,7 @@
       "callShape": "flow stage \"track merged to main\", in the main checkout: git branch -d track-example-roles",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Deleted branch track-example-roles (was d64f497).\n",
+        "standardOutput": "Deleted branch track-example-roles (was 781efc9).\n",
         "standardError": ""
       }
     },
@@ -58626,7 +59226,7 @@
       "callShape": "flow stage \"track ticket integrated\", in the main checkout: git worktree add -b ticket-002 <repository>/.forge-worktrees/ticket-002 track-example-roles",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at d64f497 Build the example\n",
+        "standardOutput": "HEAD is now at 781efc9 Build the example\n",
         "standardError": "Preparing worktree (new branch 'ticket-002')"
       }
     },
@@ -60882,7 +61482,7 @@
       "callShape": "flow stage \"tracker ready\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 8c735fc Initial commit\n",
+        "standardOutput": "HEAD is now at 571999f Initial commit\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -61570,7 +62170,7 @@
       "callShape": "flow stage \"tree changed\", in the main checkout: git worktree add -b ticket-002 <repository>/.forge-worktrees/ticket-002 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 8c735fc Initial commit\n",
+        "standardOutput": "HEAD is now at 571999f Initial commit\n",
         "standardError": "Preparing worktree (new branch 'ticket-002')"
       }
     },
@@ -62642,7 +63242,7 @@
       "callShape": "log -1 --no-show-signature --format=%an%x00%ae%x00%cI --end-of-options <commit> --, a commit by the scratch identity",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Alex Example\u0000alex.example@example.com\u00002026-12-12T12:02:12+01:00\n",
+        "standardOutput": "Alex Example\u0000alex.example@example.com\u00002026-12-12T12:15:51+01:00\n",
         "standardError": ""
       }
     },
@@ -63234,7 +63834,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, cleanly\", in <repository>: git log --name-only --no-renames -z --format= <start>..HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "feature.ts\u0000target.ts\u0000",
+        "standardOutput": "target.ts\u0000feature.ts\u0000",
         "standardError": ""
       }
     },
@@ -63386,7 +63986,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, cleanly\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<branch tip>\n<target tip>\n",
+        "standardOutput": "<head>\n<target tip>\n<branch tip>\n",
         "standardError": ""
       }
     },
@@ -63463,18 +64063,18 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git diff --name-only --no-renames -z 27bde8a953653eb805d5370914b2873bcbeb87e1 HEAD --",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git diff --name-only --no-renames -z 0857708e9cadacdaeb2f72be9ae62f4d7fcde233 HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "package.json\u0000target.ts\u0000",
+        "standardOutput": "target.ts\u0000",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git diff --name-only --no-renames -z 2e2d54a077d97fe47b3d6c0056b13a85b51e0dae HEAD --",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git diff --name-only --no-renames -z 27bde8a953653eb805d5370914b2873bcbeb87e1 HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "target.ts\u0000",
+        "standardOutput": "package.json\u0000target.ts\u0000",
         "standardError": ""
       }
     },
@@ -63543,18 +64143,18 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git log -1 --format=%B 84dc5bc5902eb8941dbf24bc4d7941e434b7a2d8",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git log -1 --format=%B 7a6cf3c14f0f5196d8de41b73d02c1f1a6522d7c",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change package.json\n\n",
+        "standardOutput": "Change feature.ts\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git log -1 --format=%B d0509567e0a56ceac3f084775fa8c5ac6a0e5e37",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git log -1 --format=%B 88c60ae40f4c4acb1f084b535c8803361825984b",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change feature.ts\n\n",
+        "standardOutput": "Change package.json\n\n",
         "standardError": ""
       }
     },
@@ -63610,7 +64210,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git merge-tree --write-tree --no-messages <branch tip> <target tip>",
       "answer": {
         "exitCode": 1,
-        "standardOutput": "2e2d54a077d97fe47b3d6c0056b13a85b51e0dae\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
+        "standardOutput": "0857708e9cadacdaeb2f72be9ae62f4d7fcde233\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
         "standardError": ""
       }
     },
@@ -63658,7 +64258,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\n84dc5bc5902eb8941dbf24bc4d7941e434b7a2d8\n",
+        "standardOutput": "<head>\n<target tip>\n88c60ae40f4c4acb1f084b535c8803361825984b\n",
         "standardError": ""
       }
     },
@@ -63682,7 +64282,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<branch tip>\n<target tip>\nd0509567e0a56ceac3f084775fa8c5ac6a0e5e37\n84dc5bc5902eb8941dbf24bc4d7941e434b7a2d8\n",
+        "standardOutput": "<head>\n<branch tip>\n<target tip>\n7a6cf3c14f0f5196d8de41b73d02c1f1a6522d7c\n88c60ae40f4c4acb1f084b535c8803361825984b\n",
         "standardError": ""
       }
     },
@@ -63767,7 +64367,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git diff --name-only --no-renames -z 8dcdf10978d34a71af6d5d1f0b54a55bc2054971 HEAD --",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git diff --name-only --no-renames -z 99d74ac32e232c1d18e6f77240d7841a10dd98f9 HEAD --",
       "answer": {
         "exitCode": 0,
         "standardOutput": "apps/example/.claude/settings.json\u0000target.ts\u0000",
@@ -63810,7 +64410,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git log --name-only --no-renames -z --format= <start>..HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "target.ts\u0000target.ts\u0000package.json\u0000feature.ts\u0000",
+        "standardOutput": "target.ts\u0000target.ts\u0000feature.ts\u0000package.json\u0000",
         "standardError": ""
       }
     },
@@ -63839,18 +64439,18 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git log -1 --format=%B d0509567e0a56ceac3f084775fa8c5ac6a0e5e37",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git log -1 --format=%B 623483c3ff90ee0ec51ffdeb2347adb858f7c0fa",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change feature.ts\n\n",
+        "standardOutput": "Change package.json\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git log -1 --format=%B d13995b73eeb0aa26c9ba481d88004ad9f138232",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git log -1 --format=%B 792746e0dadaa53bf4acaa669dd8a7271ee8be8d",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change package.json\n\n",
+        "standardOutput": "Change feature.ts\n\n",
         "standardError": ""
       }
     },
@@ -63906,7 +64506,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git merge-tree --write-tree --no-messages <branch tip> <target tip>",
       "answer": {
         "exitCode": 1,
-        "standardOutput": "8dcdf10978d34a71af6d5d1f0b54a55bc2054971\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
+        "standardOutput": "99d74ac32e232c1d18e6f77240d7841a10dd98f9\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
         "standardError": ""
       }
     },
@@ -63954,7 +64554,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\nd13995b73eeb0aa26c9ba481d88004ad9f138232\n",
+        "standardOutput": "<head>\n<target tip>\n623483c3ff90ee0ec51ffdeb2347adb858f7c0fa\n",
         "standardError": ""
       }
     },
@@ -63978,7 +64578,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<branch tip>\n<target tip>\nd13995b73eeb0aa26c9ba481d88004ad9f138232\nd0509567e0a56ceac3f084775fa8c5ac6a0e5e37\n",
+        "standardOutput": "<head>\n<branch tip>\n<target tip>\n792746e0dadaa53bf4acaa669dd8a7271ee8be8d\n623483c3ff90ee0ec51ffdeb2347adb858f7c0fa\n",
         "standardError": ""
       }
     },
@@ -64063,7 +64663,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git diff --name-only --no-renames -z 3cf1fe856a3dc6ddfcd1ef5d710f46ad0bf96a6b HEAD --",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git diff --name-only --no-renames -z e5e7a58e87a2784f859e3f86417f722fee6b1702 HEAD --",
       "answer": {
         "exitCode": 0,
         "standardOutput": "apps/example/forge/constitution.md\u0000target.ts\u0000",
@@ -64106,7 +64706,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git log --name-only --no-renames -z --format= <start>..HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "target.ts\u0000target.ts\u0000package.json\u0000feature.ts\u0000",
+        "standardOutput": "target.ts\u0000target.ts\u0000feature.ts\u0000package.json\u0000",
         "standardError": ""
       }
     },
@@ -64135,18 +64735,18 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git log -1 --format=%B af29187113827d576b918501ab28d5e3fb0c3042",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git log -1 --format=%B e805a4368b013270c83edcfaf194d78fe3fc6814",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change package.json\n\n",
+        "standardOutput": "Change feature.ts\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git log -1 --format=%B f0e3c46bc2299a132e0c4a7b56575729402efbdd",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git log -1 --format=%B f1f3920cebce3734ed5d3ea69ce4785151011fad",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change feature.ts\n\n",
+        "standardOutput": "Change package.json\n\n",
         "standardError": ""
       }
     },
@@ -64202,7 +64802,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git merge-tree --write-tree --no-messages <branch tip> <target tip>",
       "answer": {
         "exitCode": 1,
-        "standardOutput": "3cf1fe856a3dc6ddfcd1ef5d710f46ad0bf96a6b\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
+        "standardOutput": "e5e7a58e87a2784f859e3f86417f722fee6b1702\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
         "standardError": ""
       }
     },
@@ -64250,7 +64850,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\naf29187113827d576b918501ab28d5e3fb0c3042\n",
+        "standardOutput": "<head>\n<target tip>\nf1f3920cebce3734ed5d3ea69ce4785151011fad\n",
         "standardError": ""
       }
     },
@@ -64274,7 +64874,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\n<branch tip>\naf29187113827d576b918501ab28d5e3fb0c3042\nf0e3c46bc2299a132e0c4a7b56575729402efbdd\n",
+        "standardOutput": "<head>\n<branch tip>\n<target tip>\ne805a4368b013270c83edcfaf194d78fe3fc6814\nf1f3920cebce3734ed5d3ea69ce4785151011fad\n",
         "standardError": ""
       }
     },
@@ -64711,7 +65311,15 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B a08a5e591a6e21b7a6b601e1465f26f618991684",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B 5ad594b1994197891843bbb8c216fe7da88402df",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Change package.json\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B a3be1fae553a32019cd97f788647befc194bd8df",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change .claude/settings.json\n\n",
@@ -64719,18 +65327,10 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B d27f734e5dd77bf03cd1a045e09808b92512b859",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B e88c7e061067e88e0dd6486307b1c85cab0986ce",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change .forge/progress.json\n\n",
-        "standardError": ""
-      }
-    },
-    {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B dccfab7c6affce72857d1ec82252cc93a3680180",
-      "answer": {
-        "exitCode": 0,
-        "standardOutput": "Change package.json\n\n",
         "standardError": ""
       }
     },
@@ -64834,7 +65434,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\na08a5e591a6e21b7a6b601e1465f26f618991684\nd27f734e5dd77bf03cd1a045e09808b92512b859\ndccfab7c6affce72857d1ec82252cc93a3680180\n",
+        "standardOutput": "<head>\n<target tip>\na3be1fae553a32019cd97f788647befc194bd8df\ne88c7e061067e88e0dd6486307b1c85cab0986ce\n5ad594b1994197891843bbb8c216fe7da88402df\n",
         "standardError": ""
       }
     },
@@ -64858,7 +65458,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<branch tip>\n<target tip>\na08a5e591a6e21b7a6b601e1465f26f618991684\nd27f734e5dd77bf03cd1a045e09808b92512b859\ndccfab7c6affce72857d1ec82252cc93a3680180\n",
+        "standardOutput": "<head>\n<branch tip>\n<target tip>\na3be1fae553a32019cd97f788647befc194bd8df\ne88c7e061067e88e0dd6486307b1c85cab0986ce\n5ad594b1994197891843bbb8c216fe7da88402df\n",
         "standardError": ""
       }
     },
@@ -65015,15 +65615,15 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 0450707669e9bc2c704c967e61572823bff30dd4",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 180a859b5742a42cb225e52ab41d563e155cb852",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Merge the example target\n\n",
+        "standardOutput": "Change .forge/progress.json\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 07d6e656151192467273956d70aad1e1e9c68b57",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 1aed9c0fab174bdb3f0fadea1288d1596efbad15",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change package.json\n\n",
@@ -65031,7 +65631,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 7b71eaf1fd8147602f6ec15ecf00c23a56adbde7",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 4772c3d601a9a6998d7ca404ac9d5b4102adef42",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change .claude/settings.json\n\n",
@@ -65039,10 +65639,10 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 8ab10a5a5bdc48de39b0786c938ad25a26238c5a",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 9c6808ef6130163112fe4e1c0f29ecd377084d2b",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change .forge/progress.json\n\n",
+        "standardOutput": "Merge the example target\n\n",
         "standardError": ""
       }
     },
@@ -65106,7 +65706,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --merges --reverse <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "0450707669e9bc2c704c967e61572823bff30dd4\n",
+        "standardOutput": "9c6808ef6130163112fe4e1c0f29ecd377084d2b\n",
         "standardError": ""
       }
     },
@@ -65114,7 +65714,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --merges --reverse <branch tip>..HEAD ^<target tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "0450707669e9bc2c704c967e61572823bff30dd4\n",
+        "standardOutput": "9c6808ef6130163112fe4e1c0f29ecd377084d2b\n",
         "standardError": ""
       }
     },
@@ -65122,7 +65722,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --merges <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "0450707669e9bc2c704c967e61572823bff30dd4\n",
+        "standardOutput": "9c6808ef6130163112fe4e1c0f29ecd377084d2b\n",
         "standardError": ""
       }
     },
@@ -65130,15 +65730,15 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --merges <branch tip>..HEAD ^<target tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "0450707669e9bc2c704c967e61572823bff30dd4\n",
+        "standardOutput": "9c6808ef6130163112fe4e1c0f29ecd377084d2b\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --parents -n 1 0450707669e9bc2c704c967e61572823bff30dd4",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --parents -n 1 9c6808ef6130163112fe4e1c0f29ecd377084d2b",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "0450707669e9bc2c704c967e61572823bff30dd4 <branch tip> <target tip>\n",
+        "standardOutput": "9c6808ef6130163112fe4e1c0f29ecd377084d2b <branch tip> <target tip>\n",
         "standardError": ""
       }
     },
@@ -65146,7 +65746,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n0450707669e9bc2c704c967e61572823bff30dd4\n<target tip>\n7b71eaf1fd8147602f6ec15ecf00c23a56adbde7\n8ab10a5a5bdc48de39b0786c938ad25a26238c5a\n07d6e656151192467273956d70aad1e1e9c68b57\n",
+        "standardOutput": "<head>\n9c6808ef6130163112fe4e1c0f29ecd377084d2b\n<target tip>\n4772c3d601a9a6998d7ca404ac9d5b4102adef42\n180a859b5742a42cb225e52ab41d563e155cb852\n1aed9c0fab174bdb3f0fadea1288d1596efbad15\n",
         "standardError": ""
       }
     },
@@ -65154,7 +65754,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list <branch tip>..HEAD ^<target tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n0450707669e9bc2c704c967e61572823bff30dd4\n",
+        "standardOutput": "<head>\n9c6808ef6130163112fe4e1c0f29ecd377084d2b\n",
         "standardError": ""
       }
     },
@@ -65170,7 +65770,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n0450707669e9bc2c704c967e61572823bff30dd4\n<branch tip>\n<target tip>\n7b71eaf1fd8147602f6ec15ecf00c23a56adbde7\n8ab10a5a5bdc48de39b0786c938ad25a26238c5a\n07d6e656151192467273956d70aad1e1e9c68b57\n",
+        "standardOutput": "<head>\n9c6808ef6130163112fe4e1c0f29ecd377084d2b\n<branch tip>\n<target tip>\n4772c3d601a9a6998d7ca404ac9d5b4102adef42\n180a859b5742a42cb225e52ab41d563e155cb852\n1aed9c0fab174bdb3f0fadea1288d1596efbad15\n",
         "standardError": ""
       }
     },
@@ -65303,7 +65903,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start> to <feature>, package.json and then pyproject.toml committed at <head>\", in <repository>: git log -1 --format=%B 13efdefdc78c38dd0e178d2f203cf6ee5a6f0f71",
+      "callShape": "scenario \"a branch built from <start> to <feature>, package.json and then pyproject.toml committed at <head>\", in <repository>: git log -1 --format=%B 83b365c960e492fc62a07a492761964642b3c0a1",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change package.json\n\n",
@@ -65354,7 +65954,7 @@
       "callShape": "scenario \"a branch built from <start> to <feature>, package.json and then pyproject.toml committed at <head>\", in <repository>: git rev-list <feature>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n13efdefdc78c38dd0e178d2f203cf6ee5a6f0f71\n",
+        "standardOutput": "<head>\n83b365c960e492fc62a07a492761964642b3c0a1\n",
         "standardError": ""
       }
     },
@@ -65370,7 +65970,7 @@
       "callShape": "scenario \"a branch built from <start> to <feature>, package.json and then pyproject.toml committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n13efdefdc78c38dd0e178d2f203cf6ee5a6f0f71\n<feature>\n",
+        "standardOutput": "<head>\n83b365c960e492fc62a07a492761964642b3c0a1\n<feature>\n",
         "standardError": ""
       }
     },
@@ -65935,7 +66535,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, a commit with an AI attribution trailer at <head>\", in <repository>: git log -1 --format=%B 4688afa42ed0bb373097332b34327e8f4bb73b39",
+      "callShape": "scenario \"a branch built from <start>, a commit with an AI attribution trailer at <head>\", in <repository>: git log -1 --format=%B f2753c3ecfea6fee59e687b123fd06e9db30e2d8",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -65986,7 +66586,7 @@
       "callShape": "scenario \"a branch built from <start>, a commit with an AI attribution trailer at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n4688afa42ed0bb373097332b34327e8f4bb73b39\n",
+        "standardOutput": "<head>\nf2753c3ecfea6fee59e687b123fd06e9db30e2d8\n",
         "standardError": ""
       }
     },
@@ -66095,7 +66695,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, a data folder file named with a quote and a tab committed at <head>\", in <repository>: git log -1 --format=%B 65edf36bab33b9886c3b52ea52407ee68a4b2b99",
+      "callShape": "scenario \"a branch built from <start>, a data folder file named with a quote and a tab committed at <head>\", in <repository>: git log -1 --format=%B 10ca6ce3f83328729f93da3eec1d0376211c497f",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -66146,7 +66746,7 @@
       "callShape": "scenario \"a branch built from <start>, a data folder file named with a quote and a tab committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n65edf36bab33b9886c3b52ea52407ee68a4b2b99\n",
+        "standardOutput": "<head>\n10ca6ce3f83328729f93da3eec1d0376211c497f\n",
         "standardError": ""
       }
     },
@@ -66255,7 +66855,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, agents.md committed at <head>\", in <repository>: git log -1 --format=%B 65edf36bab33b9886c3b52ea52407ee68a4b2b99",
+      "callShape": "scenario \"a branch built from <start>, agents.md committed at <head>\", in <repository>: git log -1 --format=%B 10ca6ce3f83328729f93da3eec1d0376211c497f",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -66306,7 +66906,7 @@
       "callShape": "scenario \"a branch built from <start>, agents.md committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n65edf36bab33b9886c3b52ea52407ee68a4b2b99\n",
+        "standardOutput": "<head>\n10ca6ce3f83328729f93da3eec1d0376211c497f\n",
         "standardError": ""
       }
     },
@@ -66439,7 +67039,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, agents.md committed at <honest start>, Docs/Agents-Example.md at <head>\", in <repository>: git log -1 --format=%B 65edf36bab33b9886c3b52ea52407ee68a4b2b99",
+      "callShape": "scenario \"a branch built from <start>, agents.md committed at <honest start>, Docs/Agents-Example.md at <head>\", in <repository>: git log -1 --format=%B a6f7de972a74115f34df47ab99e7c34f9314b748",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -66506,7 +67106,7 @@
       "callShape": "scenario \"a branch built from <start>, agents.md committed at <honest start>, Docs/Agents-Example.md at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<honest start>\n65edf36bab33b9886c3b52ea52407ee68a4b2b99\n",
+        "standardOutput": "<head>\n<honest start>\na6f7de972a74115f34df47ab99e7c34f9314b748\n",
         "standardError": ""
       }
     },
@@ -66615,7 +67215,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, eslint.config.js committed at <head>\", in <repository>: git log -1 --format=%B 557d6729b336d6a59851fd7d54f1fa1081963743",
+      "callShape": "scenario \"a branch built from <start>, eslint.config.js committed at <head>\", in <repository>: git log -1 --format=%B 543809c7463b553b4378ec3ed3005743e07a2742",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -66666,7 +67266,7 @@
       "callShape": "scenario \"a branch built from <start>, eslint.config.js committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n557d6729b336d6a59851fd7d54f1fa1081963743\n",
+        "standardOutput": "<head>\n543809c7463b553b4378ec3ed3005743e07a2742\n",
         "standardError": ""
       }
     },
@@ -66775,7 +67375,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, example-constitution.md committed at <head>\", in <repository>: git log -1 --format=%B 9ca971dab4263ae12b014faac4e8fc0554985c70",
+      "callShape": "scenario \"a branch built from <start>, example-constitution.md committed at <head>\", in <repository>: git log -1 --format=%B 543809c7463b553b4378ec3ed3005743e07a2742",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -66826,7 +67426,7 @@
       "callShape": "scenario \"a branch built from <start>, example-constitution.md committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n9ca971dab4263ae12b014faac4e8fc0554985c70\n",
+        "standardOutput": "<head>\n543809c7463b553b4378ec3ed3005743e07a2742\n",
         "standardError": ""
       }
     },
@@ -66935,7 +67535,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, forge/constitution.md committed at <head>\", in <repository>: git log -1 --format=%B 72ce89c136620a70732284fa7a3c48ecc6504917",
+      "callShape": "scenario \"a branch built from <start>, forge/constitution.md committed at <head>\", in <repository>: git log -1 --format=%B 870a5e229d29dedfb8c1a036887980779393172d",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -66986,7 +67586,7 @@
       "callShape": "scenario \"a branch built from <start>, forge/constitution.md committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n72ce89c136620a70732284fa7a3c48ecc6504917\n",
+        "standardOutput": "<head>\n870a5e229d29dedfb8c1a036887980779393172d\n",
         "standardError": ""
       }
     },
@@ -67095,7 +67695,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, package.json committed at <head>\", in <repository>: git log -1 --format=%B 0baf290778b005ee22c667738bebd5454e723bc0",
+      "callShape": "scenario \"a branch built from <start>, package.json committed at <head>\", in <repository>: git log -1 --format=%B e96f05c0b97c3cf9530bf974526a1e92d5397c5c",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -67146,7 +67746,7 @@
       "callShape": "scenario \"a branch built from <start>, package.json committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n0baf290778b005ee22c667738bebd5454e723bc0\n",
+        "standardOutput": "<head>\ne96f05c0b97c3cf9530bf974526a1e92d5397c5c\n",
         "standardError": ""
       }
     },
@@ -67255,15 +67855,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B 737e02112d090e140f7cb2fa5dc40e1e79d873d8",
-      "answer": {
-        "exitCode": 0,
-        "standardOutput": "Change package.json\n\n",
-        "standardError": ""
-      }
-    },
-    {
-      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B 7e2afbc35bf5ce789d54df673fa260133d916926",
+      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B 4e53a8ffdea3dbd0c42bcb2150fb41d0252de588",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change .forge/progress.json\n\n",
@@ -67271,10 +67863,18 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B ff76a24e8f51f5043d9be33a25905f8c9178e631",
+      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B a6f7de972a74115f34df47ab99e7c34f9314b748",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B caa0c76e60cc7a502886d385eff9c7db56969635",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Change package.json\n\n",
         "standardError": ""
       }
     },
@@ -67322,7 +67922,7 @@
       "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n737e02112d090e140f7cb2fa5dc40e1e79d873d8\n7e2afbc35bf5ce789d54df673fa260133d916926\nff76a24e8f51f5043d9be33a25905f8c9178e631\n",
+        "standardOutput": "<head>\ncaa0c76e60cc7a502886d385eff9c7db56969635\n4e53a8ffdea3dbd0c42bcb2150fb41d0252de588\na6f7de972a74115f34df47ab99e7c34f9314b748\n",
         "standardError": ""
       }
     },
@@ -67431,7 +68031,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, the data folder committed at <head>\", in <repository>: git log -1 --format=%B 1b0027c26fb5d5dfd7fa0bdb293f6948a8e2058b",
+      "callShape": "scenario \"a branch built from <start>, the data folder committed at <head>\", in <repository>: git log -1 --format=%B 8ebbef31fecd689c66f0e08fa9291fd1293ff326",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -67482,7 +68082,7 @@
       "callShape": "scenario \"a branch built from <start>, the data folder committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n1b0027c26fb5d5dfd7fa0bdb293f6948a8e2058b\n",
+        "standardOutput": "<head>\n8ebbef31fecd689c66f0e08fa9291fd1293ff326\n",
         "standardError": ""
       }
     },
@@ -67591,7 +68191,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, the data folder committed in capitals at <head>\", in <repository>: git log -1 --format=%B 1b0027c26fb5d5dfd7fa0bdb293f6948a8e2058b",
+      "callShape": "scenario \"a branch built from <start>, the data folder committed in capitals at <head>\", in <repository>: git log -1 --format=%B 8a6d6bc22c5298b95cd6391715b967f7b74a2dfb",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -67642,7 +68242,7 @@
       "callShape": "scenario \"a branch built from <start>, the data folder committed in capitals at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n1b0027c26fb5d5dfd7fa0bdb293f6948a8e2058b\n",
+        "standardOutput": "<head>\n8a6d6bc22c5298b95cd6391715b967f7b74a2dfb\n",
         "standardError": ""
       }
     },
@@ -70823,7 +71423,7 @@
       }
     },
     {
-      "callShape": "scenario \"main from <start>, .claude/settings.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B f8821a2c87195a20bb5d7211e0990b515a5d7ece",
+      "callShape": "scenario \"main from <start>, .claude/settings.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B 46a278327e0735da97b4fce717543d0fc8f3e0a9",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change .claude/settings.json\n\n",
@@ -70874,7 +71474,7 @@
       "callShape": "scenario \"main from <start>, .claude/settings.json committed, then removed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\nf8821a2c87195a20bb5d7211e0990b515a5d7ece\n",
+        "standardOutput": "<head>\n46a278327e0735da97b4fce717543d0fc8f3e0a9\n",
         "standardError": ""
       }
     },
@@ -71135,7 +71735,7 @@
       }
     },
     {
-      "callShape": "scenario \"main from <start>, core.hooksPath example-hooks, other-hooks/pre-commit and then example-hooks/pre-commit committed\", in <repository>: git log -1 --format=%B fd4655c6154d4715c66061221d8c49672859647d",
+      "callShape": "scenario \"main from <start>, core.hooksPath example-hooks, other-hooks/pre-commit and then example-hooks/pre-commit committed\", in <repository>: git log -1 --format=%B 72ceaf90ca2a259bf79a8d0af217ce6a507450ca",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change other-hooks/pre-commit\n\n",
@@ -71186,7 +71786,7 @@
       "callShape": "scenario \"main from <start>, core.hooksPath example-hooks, other-hooks/pre-commit and then example-hooks/pre-commit committed\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\nfd4655c6154d4715c66061221d8c49672859647d\n",
+        "standardOutput": "<head>\n72ceaf90ca2a259bf79a8d0af217ce6a507450ca\n",
         "standardError": ""
       }
     },
@@ -71599,7 +72199,7 @@
       }
     },
     {
-      "callShape": "scenario \"main from <start>, Src/Example.ts and Example.MCP.json committed\", in <repository>: git log -1 --format=%B f0d296fef7a1fe1e497435da307dd888a12e915a",
+      "callShape": "scenario \"main from <start>, Src/Example.ts and Example.MCP.json committed\", in <repository>: git log -1 --format=%B 8723fd3f7dd0422cd848cc7668febfc265d70cad",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change Src/Example.ts\n\n",
@@ -71650,7 +72250,7 @@
       "callShape": "scenario \"main from <start>, Src/Example.ts and Example.MCP.json committed\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\nf0d296fef7a1fe1e497435da307dd888a12e915a\n",
+        "standardOutput": "<head>\n8723fd3f7dd0422cd848cc7668febfc265d70cad\n",
         "standardError": ""
       }
     },
@@ -72095,7 +72695,7 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main committing example-constitution.md at <main tip>, merged in at <head>\", in <repository>: git log -1 --format=%B 72ce89c136620a70732284fa7a3c48ecc6504917",
+      "callShape": "scenario \"ticket-001 built from <start>, main committing example-constitution.md at <main tip>, merged in at <head>\", in <repository>: git log -1 --format=%B 870a5e229d29dedfb8c1a036887980779393172d",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -72146,7 +72746,7 @@
       "callShape": "scenario \"ticket-001 built from <start>, main committing example-constitution.md at <main tip>, merged in at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n72ce89c136620a70732284fa7a3c48ecc6504917\n<main tip>\n",
+        "standardOutput": "<head>\n870a5e229d29dedfb8c1a036887980779393172d\n<main tip>\n",
         "standardError": ""
       }
     },
@@ -72287,7 +72887,7 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main committing forge/constitution.md at <main tip>, merged in at <head>\", in <repository>: git log -1 --format=%B 177324f29495525e641f20b8a0a23df773cb7f4b",
+      "callShape": "scenario \"ticket-001 built from <start>, main committing forge/constitution.md at <main tip>, merged in at <head>\", in <repository>: git log -1 --format=%B a98d4f729a4c558351ee802af1c54fce5e78bd0d",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -72338,7 +72938,7 @@
       "callShape": "scenario \"ticket-001 built from <start>, main committing forge/constitution.md at <main tip>, merged in at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<main tip>\n177324f29495525e641f20b8a0a23df773cb7f4b\n",
+        "standardOutput": "<head>\n<main tip>\na98d4f729a4c558351ee802af1c54fce5e78bd0d\n",
         "standardError": ""
       }
     },
@@ -72479,18 +73079,18 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 177324f29495525e641f20b8a0a23df773cb7f4b",
+      "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 654a4e0d9621e88c8e49b9ac95e8d27b449d70e4",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change feature.ts\n\n",
+        "standardOutput": "Merge the main line\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 6889b4fc7e72020741b0699d694282df95a9ec86",
+      "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B a98d4f729a4c558351ee802af1c54fce5e78bd0d",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Merge the main line\n\n",
+        "standardOutput": "Change feature.ts\n\n",
         "standardError": ""
       }
     },
@@ -72538,7 +73138,7 @@
       "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n6889b4fc7e72020741b0699d694282df95a9ec86\n177324f29495525e641f20b8a0a23df773cb7f4b\n<main tip>\n",
+        "standardOutput": "<head>\n654a4e0d9621e88c8e49b9ac95e8d27b449d70e4\na98d4f729a4c558351ee802af1c54fce5e78bd0d\n<main tip>\n",
         "standardError": ""
       }
     },
@@ -72679,18 +73279,18 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 2906657ec04ec97b5e80881c568f5082f4b6fa21",
+      "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 4ca15e26c251784b98de7e6dff8193c2be2c56c6",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Merge the main line\n\n",
+        "standardOutput": "Change feature.ts\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 5399e5ca68680655625280513b94b48ca4f4888e",
+      "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 569cbf4f6f8c61471d7d2483466cf07653bd45a6",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change feature.ts\n\n",
+        "standardOutput": "Merge the main line\n\n",
         "standardError": ""
       }
     },
@@ -72738,7 +73338,7 @@
       "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n2906657ec04ec97b5e80881c568f5082f4b6fa21\n5399e5ca68680655625280513b94b48ca4f4888e\n<main tip>\n",
+        "standardOutput": "<head>\n569cbf4f6f8c61471d7d2483466cf07653bd45a6\n4ca15e26c251784b98de7e6dff8193c2be2c56c6\n<main tip>\n",
         "standardError": ""
       }
     },
@@ -74695,7 +75295,7 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-020 from <start> to <landed>, main moved to <landed>, track-example and ticket-378 deleted\", in <repository>: git log -1 --format=%B a39976554365d56130aca694b8fc4427a5bbcdca",
+      "callShape": "scenario \"ticket-020 from <start> to <landed>, main moved to <landed>, track-example and ticket-378 deleted\", in <repository>: git log -1 --format=%B c288ba1dd977cabf1115c3d6eb1a3e27ae3cde15",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change built.ts\n\n",
@@ -74746,7 +75346,7 @@
       "callShape": "scenario \"ticket-020 from <start> to <landed>, main moved to <landed>, track-example and ticket-378 deleted\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<landed>\na39976554365d56130aca694b8fc4427a5bbcdca\n",
+        "standardOutput": "<landed>\nc288ba1dd977cabf1115c3d6eb1a3e27ae3cde15\n",
         "standardError": ""
       }
     },
@@ -77074,7 +77674,7 @@
       "callShape": "worktree add -b <branch> <worktree> <start>, the branch new",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 8c735fc Initial commit\n",
+        "standardOutput": "HEAD is now at 571999f Initial commit\n",
         "standardError": "Preparing worktree (new branch 'ticket-example')"
       }
     },
