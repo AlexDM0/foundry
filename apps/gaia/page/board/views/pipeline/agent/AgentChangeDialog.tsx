@@ -1,6 +1,6 @@
 /**
  * "Change the agent" over Billing: the vendors forge runs, the chosen one checked, and the program this forge starts, each change kept
- * on the setup record as it is made.
+ * on the setup record as it is made. "Done" keeps the choice shown: this machine's program, shown chosen while the record names none.
  */
 import { useId }                         from 'react';
 import type { BoardAgentDocument }       from '../../../../@types/board/BoardAgentDocuments.ts';
@@ -13,6 +13,8 @@ import {
   Tag,
   Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { CommandWaitShown }                    from '../../../shared/commands/CommandWaitPanel.tsx';
+import { useControlCommandSequence }           from '../../../shared/commands/ControlCommandSender.ts';
 import { AgentChoiceModel }                    from './AgentChoiceModel.ts';
 import { AgentProgramPanel, useProgramChoice } from './AgentProgramPanel.tsx';
 
@@ -52,6 +54,25 @@ export function AgentChangeDialog({
   agent, record, project, isOpen, onDismiss
 }: AgentChangeDialogProps) {
   const programChoice = useProgramChoice(agent);
+  const sender = useControlCommandSequence();
+  const target = { kind: 'setup', setupId: record.setupId } as const;
+  const shownChoice = AgentChoiceModel.shownChoiceOf(agent, record.agent);
+  const shownChoiceCommands = AgentChoiceModel.shownChoiceCommandsOf(agent, record.agent, target);
+  const displayName = AgentChoiceModel.displayNameOf(agent, shownChoice?.vendor ?? null);
+  const done = async (): Promise<void> => {
+    if (shownChoiceCommands.length === 0 || await sender.sendCommands(shownChoiceCommands)) onDismiss();
+  };
+  const foot = (
+    <span className="board-control">
+      <Button label="Done" disabled={shownChoiceCommands.length > 0 && !sender.canSend} onPress={() => void done()} />
+      <CommandWaitShown
+        isSending={sender.isSending}
+        controlName="Done"
+        wait={AgentChoiceModel.programCheckWaitOf(displayName, `saves it as the setup's ${displayName}`)}
+      />
+      {sender.refusal === null ? null : <span className="board-refusal" role="status">{sender.refusal}</span>}
+    </span>
+  );
   return (
     <Dialog
       title="Change the agent"
@@ -59,16 +80,17 @@ export function AgentChangeDialog({
       onDismiss={onDismiss}
       closeLabel="Close"
       width="wide"
-      foot={<Button label="Done" onPress={onDismiss} />}
+      foot={foot}
     >
-      <VendorChoice agent={agent} chosenVendor={AgentChoiceModel.chosenVendorOf(agent, record.agent)} />
+      <VendorChoice agent={agent} chosenVendor={AgentChoiceModel.chosenVendorOf(agent, shownChoice)} />
       <AgentProgramPanel
         agent={agent}
-        choice={record.agent}
-        target={{ kind: 'setup', setupId: record.setupId }}
+        choice={shownChoice}
+        target={target}
         project={project}
         programChoice={programChoice}
         foldsWhereForgeLooked
+        choiceIsShownOnly={record.agent === null}
       />
     </Dialog>
   );

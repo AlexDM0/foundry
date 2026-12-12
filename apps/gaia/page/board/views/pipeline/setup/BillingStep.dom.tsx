@@ -117,6 +117,31 @@ describe('Billing', () => {
     expect(within(dialog).getByRole('region', { name: 'The Example Agent program' })).toBeDefined();
   });
 
+  test('with no agent stored, the dialog shows the program forge found chosen, and "Done" keeps it for the setup', async () => {
+    const agentNotFound = { cause: 'no-machine-program', programPath: null } as const;
+    const board = boardWithSetup('A0b-at-billing', { continueHold: { kind: 'no-agent-program' } }, { agent: null, agentNotFound });
+    const foundNotKept = {
+      ...board,
+      agent: {
+        ...board.agent, choice: null, machineProgramPath: null, programPath: null, check: null
+      }
+    };
+    const controls = renderBilling(foundNotKept);
+    await clickSettled(screen.getByRole('button', { name: 'Change the agent' }));
+    const dialog = screen.getByRole('dialog', { name: 'Change the agent' });
+    expect((within(dialog).getByLabelText('This machine\'s Example Agent') as HTMLInputElement).checked).toBe(true);
+    await clickSettled(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(controls.sent.map((command) => command.kind)).toEqual(['machine-agent-program-set', 'pipeline-setup-agent']);
+  });
+
+  test('with an agent stored, "Done" only closes the dialog', async () => {
+    const controls = renderBilling(pipelineBoardStateOf('A0b-at-billing'));
+    await clickSettled(screen.getByRole('button', { name: 'Change the agent' }));
+    await clickSettled(within(screen.getByRole('dialog', { name: 'Change the agent' })).getByRole('button', { name: 'Done' }));
+    expect(controls.sent).toEqual([]);
+    expect(screen.queryByRole('dialog', { name: 'Change the agent' })).toBeNull();
+  });
+
   test('a refused billing shows forge\'s sentence', async () => {
     const controls = renderBilling(pipelineBoardStateOf('A0b-at-billing'));
     controls.answerNextWith({ verdict: 'refused', refusal: 'Example refusal of the billing.' });

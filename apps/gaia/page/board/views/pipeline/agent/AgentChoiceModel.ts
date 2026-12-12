@@ -123,6 +123,21 @@ function chosenProgramCommandsOf(target: AgentChoiceTarget, vendor: string, prog
   return [machineProgramCommandOf(vendor, programPath), agentCommandOf(target, vendor, { follows: 'machine' })];
 }
 
+/** The choice the dialog shows: the stored one, else this machine's program of the default vendor once forge found one; `null` with neither. */
+function shownChoiceOf(agent: BoardAgentDocument, choice: BoardPipelineAgentDocument | null): BoardPipelineAgentDocument | null {
+  if (choice !== null) return choice;
+  const vendor = chosenVendorOf(agent, null);
+  return vendor === null || machineProgramOf(agent) === null ? null : { vendor, program: { follows: 'machine' } };
+}
+
+/** What "Done" sends so the choice shown is the one stored: nothing while one is stored, else the machine's program the dialog shows. */
+function shownChoiceCommandsOf(agent: BoardAgentDocument, choice: BoardPipelineAgentDocument | null, target: AgentChoiceTarget): readonly BoardCommandDocument[] {
+  const machineProgram = machineProgramOf(agent);
+  const shownChoice = shownChoiceOf(agent, choice);
+  if (choice !== null || shownChoice === null || machineProgram === null) return [];
+  return machineChoiceCommandsOf(target, shownChoice.vendor, machineProgram);
+}
+
 /**
  * A refusal part-way through a choice for every forge: the machine's program forge stored before it refused the forge's choice, said so the
  * page stays honest about what changed; `null` when nothing was stored first. The machine's program goes first since forge checks it there,
@@ -188,6 +203,8 @@ export const AgentChoiceModel = Object.freeze({
   placeRowsOf,
   machineChoiceCommandsOf,
   chosenProgramCommandsOf,
+  shownChoiceOf,
+  shownChoiceCommandsOf,
   storedBeforeRefusalTextOf,
   forEveryForgeByDefault,
   machineChangeAsksFirst,
