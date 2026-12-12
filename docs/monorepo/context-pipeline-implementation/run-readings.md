@@ -4754,6 +4754,25 @@ here: the package, the question, the options, the reading built, and why.
   and a fresh job (`constitution-commits/J3`) commits on the new tip and lands; User applied once. Nothing to decide: the
   pipeline design's Apply says forge applies on the new main by itself.
 
+### Q-14
+
+- **The pipeline agent beside a board document after version 1 (item 14).** Built in
+  `HephaestusDrivePass.documentAgentAfterVersionOne.spec.ts` on stages of its own (`document pipeline agent ready` and
+  `document pipeline agent snapshot made`): once the setup's Apply landed version 1, User's `pipeline document-agent constitution`
+  launches job J3 on forge's own pair, in a snapshot of its own (`pipeline-agent/J3`, detached on the main line at version 1's
+  commit, as no setup record names it). Its first message holds two texts apart: the constitution version 1 committed, under the
+  constitution of the board, and the edit draft's text beside it, the draft based on version 1. Under "Ask first" its write waits
+  until User applies it; under "Auto-apply" it lands at once. Customs passes each turn end, the idle agent closes, and its snapshot
+  goes. How the agent knows the applied version: by its text on the main line, not by its number, as no decision asks the agent
+  for the number and the draft's base names it.
+- **Found and fixed: a reopened session was not given the labelled data its launch found changed (Q-14).** User's message to the
+  closed agent reopens its session on a fresh snapshot; its launch found the document's text changed since the session was given
+  it (the agent's own write, or User's edit) and stored it for the resume line, but a reopening message took the line's place
+  whole, so the session never read it, and the data was then recorded as given. Every job reopened by a message took this path, a
+  product owner's too. Options: leave it, as the agent made the change; append the data after User's message, as a plain resume
+  line and a document agent's delivery do. Built: the latter (`JobResumption.resumeLineOf`), as User may change the draft between
+  turns and the owner's reading has each session know the current draft.
+
 ### P-29
 
 - **A Merge to main with nothing to merge (P-29, item 29).** Reproduced end to end in

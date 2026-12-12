@@ -109,22 +109,23 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
 };
 
 export const RECORDED_FLOW_PLACES = {
-  MAIN_CHECKOUT:           'main checkout',
-  SESSION_FOLDER:          'session folder',
-  TICKET_WORKTREE:         'ticket worktree',
-  SECOND_TICKET_WORKTREE:  'second ticket worktree',
-  PIPELINE_AGENT_WORKTREE: 'pipeline agent worktree',
-  DOCUMENT_AGENT_WORKTREE: 'document agent worktree',
-  PLAN_AGENT_WORKTREE:     'plan agent worktree',
-  TICKET_AGENT_WORKTREE:   'ticket agent worktree',
-  CONSTITUTION_COMMIT:     'constitution commit worktree',
-  CONSTITUTION_RECOMMIT:   'constitution recommit worktree',
-  HOOK_SNAPSHOT:           'hook snapshot',
-  RETURNED_HOOK_SNAPSHOT:  'returned hook snapshot',
-  TRACK_WORKTREE:          'track worktree',
-  PROJECT_FOLDER:          'project folder',
-  PROJECT_TICKET_WORKTREE: 'project ticket worktree',
-  PROJECT_SESSION_FOLDER:  'project session folder',
+  MAIN_CHECKOUT:                    'main checkout',
+  SESSION_FOLDER:                   'session folder',
+  TICKET_WORKTREE:                  'ticket worktree',
+  SECOND_TICKET_WORKTREE:           'second ticket worktree',
+  PIPELINE_AGENT_WORKTREE:          'pipeline agent worktree',
+  DOCUMENT_AGENT_WORKTREE:          'document agent worktree',
+  PLAN_AGENT_WORKTREE:              'plan agent worktree',
+  TICKET_AGENT_WORKTREE:            'ticket agent worktree',
+  DOCUMENT_PIPELINE_AGENT_WORKTREE: 'document pipeline agent worktree',
+  CONSTITUTION_COMMIT:              'constitution commit worktree',
+  CONSTITUTION_RECOMMIT:            'constitution recommit worktree',
+  HOOK_SNAPSHOT:                    'hook snapshot',
+  RETURNED_HOOK_SNAPSHOT:           'returned hook snapshot',
+  TRACK_WORKTREE:                   'track worktree',
+  PROJECT_FOLDER:                   'project folder',
+  PROJECT_TICKET_WORKTREE:          'project ticket worktree',
+  PROJECT_SESSION_FOLDER:           'project session folder',
 } as const;
 
 export type RecordedFlowPlace = typeof RECORDED_FLOW_PLACES[keyof typeof RECORDED_FLOW_PLACES];
@@ -145,6 +146,10 @@ const TICKET_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-tick
 const HOOK_SNAPSHOT_FOLDER = join(WORKTREES, 'sessions', 'J2', 'code');
 /** The snapshot of the hook's second run, on the builder's commit of the work its first run's no returned. */
 const RETURNED_HOOK_SNAPSHOT_FOLDER = join(WORKTREES, 'sessions', 'J4', 'code');
+/** The pipeline agent User starts beside a board document once version 1 is applied, the third job after the setup's agent and its Apply. */
+export const RECORDED_FLOW_DOCUMENT_PIPELINE_AGENT_JOB_ID = 'J3';
+/** That agent's own snapshot of the main line, named for its job, as no setup record names it. */
+const DOCUMENT_PIPELINE_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'pipeline-agent', RECORDED_FLOW_DOCUMENT_PIPELINE_AGENT_JOB_ID);
 /** The job of the first setup's Apply commit, the second job of a board whose first is the setup's pipeline agent. */
 export const RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID = 'J2';
 /** The fresh job that commits again once the main line moved under the Apply's first commit. */
@@ -170,6 +175,7 @@ export const RECORDED_FLOW_PLACE_FOLDERS: readonly (readonly [RecordedFlowPlace,
   [RECORDED_FLOW_PLACES.TICKET_WORKTREE, TICKET_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE, SECOND_TICKET_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.PIPELINE_AGENT_WORKTREE, PIPELINE_AGENT_WORKTREE_FOLDER],
+  [RECORDED_FLOW_PLACES.DOCUMENT_PIPELINE_AGENT_WORKTREE, DOCUMENT_PIPELINE_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.DOCUMENT_AGENT_WORKTREE, DOCUMENT_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.PLAN_AGENT_WORKTREE, PLAN_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.TICKET_AGENT_WORKTREE, TICKET_AGENT_WORKTREE_FOLDER],
@@ -235,7 +241,16 @@ export type RecordedFlowStageName =
   | RecordedCodeApprovalCaseStageName
   | RecordedFolderFlowStageName
   | RecordedClosingWalkStageName
-  | RecordedApplyMainMovedStageName;
+  | RecordedApplyMainMovedStageName
+  | RecordedDocumentPipelineAgentStageName;
+
+/**
+ * The stages of the pipeline agent beside a board document once version 1 committed the constitution: the main line as the Apply left it,
+ * and the agent's own snapshot detached on it while the agent runs.
+ */
+export type RecordedDocumentPipelineAgentStageName =
+  | 'document pipeline agent ready'
+  | 'document pipeline agent snapshot made';
 
 /**
  * The stages of a main line that moved under a setup's Apply: once the snapshot was taken, before User applies, and once the Apply's job
@@ -1743,6 +1758,25 @@ const NOTHING_TO_MERGE_STAGES: Readonly<Record<RecordedNothingToMergeStageName, 
   'nothing to merge track removed': [...BRANCH_MERGED_STANDING, ...TRACK_MERGED_MERGE_TICKET_STANDING],
 };
 
+const DOCUMENT_PIPELINE_AGENT_SNAPSHOT_ADD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments: ['worktree', 'add', '--quiet', '--detach', DOCUMENT_PIPELINE_AGENT_WORKTREE_FOLDER, RECORDED_FLOW_MAIN_LINE],
+  nextStage:    'document pipeline agent snapshot made',
+  leavesFolder: DOCUMENT_PIPELINE_AGENT_WORKTREE_FOLDER,
+}]);
+
+const DOCUMENT_PIPELINE_AGENT_SNAPSHOT_REMOVE = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments:  ['worktree', 'remove', '--force', DOCUMENT_PIPELINE_AGENT_WORKTREE_FOLDER],
+  nextStage:     'document pipeline agent ready',
+  removesFolder: DOCUMENT_PIPELINE_AGENT_WORKTREE_FOLDER,
+}]);
+
+const DOCUMENT_PIPELINE_AGENT_SNAPSHOT_READS = onTheLandedConstitution(documentAgentWorktreeReadsIn(RECORDED_FLOW_PLACES.DOCUMENT_PIPELINE_AGENT_WORKTREE));
+
+const DOCUMENT_PIPELINE_AGENT_STAGES: Readonly<Record<RecordedDocumentPipelineAgentStageName, readonly RecordedFlowCall[]>> = {
+  'document pipeline agent ready':         [...LANDED_MAIN_LINE_STANDING, ...DOCUMENT_PIPELINE_AGENT_SNAPSHOT_ADD],
+  'document pipeline agent snapshot made': [...LANDED_MAIN_LINE_STANDING, ...DOCUMENT_PIPELINE_AGENT_SNAPSHOT_READS, ...DOCUMENT_PIPELINE_AGENT_SNAPSHOT_REMOVE],
+};
+
 export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readonly RecordedFlowCall[]>> = {
   'tracker ready': [
     ...MAIN_CHECKOUT_READS,
@@ -1856,6 +1890,7 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   ...HOOK_CASE_STAGES,
   ...APPLY_MAIN_MOVED_STAGES,
   ...NOTHING_TO_MERGE_STAGES,
+  ...DOCUMENT_PIPELINE_AGENT_STAGES,
 };
 
 export type RecordedFlowCommitStageName = CommitStageName;
