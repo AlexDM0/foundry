@@ -1,8 +1,6 @@
 /**
- * The agents forge runs on its fixed model and effort, behind the Talos boundary. A draft cannot hold a model for one: the setup's pipeline
- * agent naming the product owner, the pipeline agent or the Assistant as a step is refused by its command line, and a pair for the Ticket
- * step, the one step beside the product owner, is refused by the board. With every other agent step of the applied version on another pair,
- * the pipeline agent, the product owner of an intake and the Assistant each launch on forge's own pair.
+ * Forge's fixed agents behind the Talos boundary: a proposal of a model for the product owner, the pipeline agent or the Assistant, or of a
+ * pair for the Ticket step, is refused; and beside a version whose agent steps run on another pair, each fixed agent launches on its own.
  */
 import {
   afterEach,
