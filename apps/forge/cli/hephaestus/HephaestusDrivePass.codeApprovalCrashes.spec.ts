@@ -3,7 +3,7 @@
  * next one's first pass; a landing whose keep git refused, or a crash cut off, is kept by the next pass's sweep or the next start's; a round
  * of a ticket whose record cannot be read waits, writing nothing, and settles once it reads. Only the lines' ends and sessions are fakes.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 import {
   afterEach,
@@ -12,7 +12,6 @@ import {
   test
 } from 'bun:test';
 
-import { filesTicketArtifactLayoutOf }                            from '../../src/services/artifact-storage/FilesTicketArtifactLayout.ts';
 import { BringUps }                                               from '../../src/services/hephaestus/BringUps.ts';
 import type { DrivePass }                                         from '../../src/services/hephaestus/DrivePass.ts';
 import { writeTracker }                                           from '../../src/services/tracker/TrackerPipeline.ts';
@@ -34,6 +33,7 @@ import { waitUntil }                                         from '../../src/tes
 import { createBuildJobDrive, SPEC_CLOCK }                   from '../testing/BuildJobDrive.ts';
 import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
 import { storedProgressOf }                                  from '../testing/StoredProgress.ts';
+import { storedRecordedCommitsIn, storedTicketRecordPathIn } from '../testing/StoredTicketRecord.ts';
 import { storedTicketStateIn }                               from '../testing/StoredTicketState.ts';
 
 const {
@@ -75,14 +75,12 @@ function bringUpAgentMergingTheMainLine(): FakeAgentStep[] {
 }
 
 function ticketRecordPath(): string {
-  return filesTicketArtifactLayoutOf(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory).recordPathOf('001');
+  return storedTicketRecordPathIn(buildCase.repositoryDirectory, '001');
 }
 
-/** The commits the builder's starts in the ticket's record name; none while the record holds no entry yet. */
-function builderStartsInTheRecord(): unknown[] {
-  if (!existsSync(ticketRecordPath())) return [];
-  const { entries } = JSON.parse(readFileSync(ticketRecordPath(), 'utf8')) as { entries: { moment?: string; madeBy?: { rowId?: string }; commit?: string }[] };
-  return entries.filter((entry) => entry.moment === 'start' && entry.madeBy?.rowId === 'builder').map((entry) => entry.commit);
+/** The commits the builder's rounds recorded at `moment`, in the record's order. */
+function builderCommitsInTheRecordAt(moment: 'start' | 'end'): (string | undefined)[] {
+  return storedRecordedCommitsIn(buildCase.repositoryDirectory, '001').filter((entry) => entry.moment === moment && entry.rowId === 'builder').map((entry) => entry.commit);
 }
 
 function keepCalls(): number {
@@ -159,14 +157,14 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the approval of the code\'s c
     const drivePass = await approvedOwnCommitAt('person committed in review');
     await drive.passUntil(drivePass, ticketIsDelivered, 'the ticket delivered');
     const keepsBefore = keepCalls();
-    const logLengthBefore = drive.loggedEntries('job-launched').length;
+    const launchesBefore = drive.loggedEntries('job-launched').length;
 
     const restartedPass = await drive.drivePassPlaying(drive.buildingSession());
     await restartedPass.regroup();
     restartedPass.wake(true);
     await restartedPass.idle();
     expect(keepCalls()).toBeGreaterThan(keepsBefore);
-    expect(drive.loggedEntries('job-launched')).toHaveLength(logLengthBefore);
+    expect(drive.loggedEntries('job-launched')).toHaveLength(launchesBefore);
     expect(drive.loggedEntries('recorded-commit-not-kept')).toEqual([]);
   });
 
@@ -196,9 +194,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the approval of the code\'s c
     writeFileSync(ticketRecordPath(), recordText);
     await drive.passUntil(drivePass, () => drive.loggedEntries('code-review-started').length === 1, 'the review started once the record reads');
     expect(drive.buildJobEnding()).toMatchObject({ outcome: 'built' });
-    const { entries } = JSON.parse(readFileSync(ticketRecordPath(), 'utf8')) as { entries: { moment?: string; madeBy?: { rowId?: string }; commit?: string }[] };
-    const builderEnds = entries.filter((entry) => entry.moment === 'end' && entry.madeBy?.rowId === 'builder').map((entry) => entry.commit);
-    expect(builderEnds).toEqual([REPLAYED_OBJECT_IDS[TICKET_TIP]]);
+    expect(builderCommitsInTheRecordAt('end')).toEqual([REPLAYED_OBJECT_IDS[TICKET_TIP]]);
   });
 
   test('a build\'s start a crash left unrecorded after its spawn is recorded from its start file by the next start\'s first pass', async () => {
@@ -210,12 +206,12 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the approval of the code\'s c
       await diedPass.idle();
       return drive.loggedEntries('job-launched').some((entry) => entry.fields['kind'] === 'build');
     }, 'the build launched');
-    expect(builderStartsInTheRecord()).toEqual([]);
+    expect(builderCommitsInTheRecordAt('start')).toEqual([]);
 
     const restartedPass = await drive.drivePassPlaying(drive.buildingSession());
     await restartedPass.regroup();
     restartedPass.wake(true);
     await restartedPass.idle();
-    expect(builderStartsInTheRecord()).toEqual([REPLAYED_OBJECT_IDS[MAIN_TIP]]);
+    expect(builderCommitsInTheRecordAt('start')).toEqual([REPLAYED_OBJECT_IDS[MAIN_TIP]]);
   });
 });
