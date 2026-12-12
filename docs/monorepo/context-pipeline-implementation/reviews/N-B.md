@@ -9,3 +9,10 @@
 | N-B-C2 | minor | `HephaestusDrivePass.personCommit.spec.ts` and `HephaestusDrivePass.codeApprovalCrashes.spec.ts` each derived the ticket record's path and parsed its entries with their own inline type, three times in all (conventions 4, a second consumer hoists) | fixed | `cli/testing/StoredTicketRecord.ts` reads the path and the `commit-recorded` entries, beside `StoredTicketState.ts`; both specs use it |
 | N-B-C3 | nit | The block's first docblock in `RecordedGitAnswers.integration.spec.ts` sat at the describe's indent, not its function's (conventions 12, 2-space indent) | fixed | indented with the function it documents |
 | N-B-C4 | nit | `codeApprovalCrashes`'s crash-cut keep case named a count of `job-launched` entries `logLengthBefore` (conventions 10, a name says what the thing is) | fixed | `launchesBefore` |
+
+Re-review of the fixes (`d66d5a2cc..75d1ff2b3`), both lenses: no finding, so no N-B-R1 row. The hold's two queues of
+`DrivePass.ts` cover the log once between them, and every lookup `RunCommitEntries.ts` makes for a record reads only what
+was logged before it, so the earlier queue gives the same entries; the Playbook reads only `person` runs from the record,
+which the earlier queue does not write. With that change undone the new order case fails, as the review said. The three
+passes at the approval run a pass each, the recording holds one answer per call shape of the block, and
+`bun run verify:forge` is green.
