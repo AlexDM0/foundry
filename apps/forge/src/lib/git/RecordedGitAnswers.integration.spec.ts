@@ -26,6 +26,7 @@ import {
 import {
   RECORDED_FLOW_BUILDER_COPY,
   RECORDED_FLOW_BUILDER_FILE,
+  RECORDED_FLOW_CHANGED_CONSTITUTION,
   RECORDED_FLOW_COMMITS,
   RECORDED_FLOW_CONFLICT,
   RECORDED_FLOW_CONFLICT_RESOLUTION,
@@ -1270,6 +1271,12 @@ describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitu
   const {
     MOVED_MAIN_TIP, MOVED_MAIN_TREE, REVIEWER_FIX_TIP, REVIEWER_FIX_TREE
   } = RECORDED_FLOW_PLACEHOLDERS;
+  interface CommittedFile {
+    readonly path:    string;
+    readonly message: string;
+    readonly text?:   string;
+  }
+
   /** Another ticket's landing, which moves the main line past the ticket's branch. */
   const MAIN_LINE_MOVE = { path: RECORDED_FLOW_MOVED_MAIN_FILE.path, message: 'Move the main line' };
 
@@ -1289,9 +1296,9 @@ describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitu
     return { flow, worktree: placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE) };
   }
 
-  /** Commits `path` in `directory` and names the new commit and its tree by the placeholders given. */
-  function commitAs(flow: FlowRepository, directory: string, { path, message }: { path: string; message: string }, tipPlaceholder: string, treePlaceholder: string): void {
-    writeFileSync(join(directory, path), 'changed\n');
+  /** Commits `path` holding `text` in `directory` and names the new commit and its tree by the placeholders given. */
+  function commitAs(flow: FlowRepository, directory: string, { path, message, text = 'changed\n' }: CommittedFile, tipPlaceholder: string, treePlaceholder: string): void {
+    writeFileSync(join(directory, path), text);
     gitOutputIn(directory, ['add', path]);
     gitOutputIn(directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
     flow.values.set(tipPlaceholder, gitOutputIn(directory, ['rev-parse', 'HEAD']));
@@ -1335,5 +1342,12 @@ describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitu
     mainLineMergedByTheBringUp(flow, worktree, 'walks');
     recordFlowCall('constitution main brought up', flow, requireTransitionTo('constitution main brought up', 'constitution bring-up abandoned'));
     recordFlowStage('constitution bring-up abandoned', flow);
+  });
+
+  test('a constitution changed on the main line once the builder committed: the reads of the ticket\'s flow with the changed text at the main tip', () => {
+    const { flow } = landedConstitutionBuilt();
+    const change = { ...RECORDED_FLOW_CHANGED_CONSTITUTION, message: 'Change the constitution' };
+    commitAs(flow, flow.directory, change, MOVED_MAIN_TIP, MOVED_MAIN_TREE);
+    recordFlowStage('constitution changed after the build', flow);
   });
 });

@@ -193,7 +193,8 @@ export type RecordedClosingWalkStageName =
   | 'constitution main moved after the review'
   | 'constitution main brought up'
   | 'constitution brought-up branch landed'
-  | 'constitution bring-up abandoned';
+  | 'constitution bring-up abandoned'
+  | 'constitution changed after the build';
 
 /**
  * The stages of the folder flow: a tracker in `apps/example` with the branch namespace `example`, from its `init` to a landing, a resolved
@@ -724,6 +725,12 @@ const RESOLVED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ git
 /** The constitution a setup's pipeline agent drafts, which the setup's Apply commits to the main line. */
 export const RECORDED_FLOW_SETUP_CONSTITUTION = { path: BOARD_CONSTITUTION_PATH, text: '# Example Agency\n\n## Rules\n- Keep the basket page fast.\n' } as const;
 
+/** The constitution the main line holds from the stage "constitution changed after the build" on, one rule added to the setup's. */
+export const RECORDED_FLOW_CHANGED_CONSTITUTION = {
+  path: BOARD_CONSTITUTION_PATH,
+  text: `${RECORDED_FLOW_SETUP_CONSTITUTION.text}- Name every role in full.\n`,
+} as const;
+
 const { CONSTITUTION_TIP, CONSTITUTION_TREE, MAIN_TREE } = RECORDED_FLOW_PLACEHOLDERS;
 
 /** The calls a stage asks once the constitution's commit landed: the main line's tip and tree are that commit's. */
@@ -1144,6 +1151,10 @@ const CLOSING_WALK_STAGES: Readonly<Record<RecordedClosingWalkStageName, readonl
   ]),
   'constitution brought-up branch landed': onTheMovedLandedConstitution(BROUGHT_UP_STANDING),
   'constitution bring-up abandoned':       onTheMovedLandedConstitution(MOVED_AFTER_THE_REVIEW_STANDING),
+  // The main line's move is a commit of a changed constitution, made after the builder's launch and before its resume.
+  'constitution changed after the build':  onTheMovedLandedConstitution([
+    ...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...movedMainNotHeldBy([TICKET_TIP, 'HEAD']), ...MOVED_MAIN_PREDICTION,
+  ]),
 };
 
 export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readonly RecordedFlowCall[]>> = {
