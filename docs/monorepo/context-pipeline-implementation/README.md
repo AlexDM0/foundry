@@ -20,8 +20,9 @@ checked `bun run verify` and `verify:integration` green. The second leftovers ro
 partly; its close checked both green again. The third leftovers round (N-D, N-A, N-B and N-C, merged `a9c010319` to
 `c9e23db0f`) is done as well: item 26 done, item 14 done but for two parts of `lines/9-N-unowned.md` item 6; its close
 checked both green again. The fourth leftovers round (P-29 and P-14, merged `8806fb5aa` and `6b2a744f1`) is done as well:
-items 29 and 14 done; its close checked both green again. Open are item 15 (the owner's gate G1) and item 30, each with its
-reason in that file. Left for User, none of it done: merging the run's
+items 29 and 14 done; its close checked both green again. The fifth leftovers round (Q-14 and Q-30, merged `3b68772cd` and
+`50f6eda3d`) is done as well: items 14 and 30 done; its close checked both green again. Open is item 15 alone (the owner's
+gate G1), with its reason in that file. Left for User, none of it done: merging the run's
 branch into `main`, pushing, and removing the merged package worktrees and branches. The state and User's standing
 instructions are in [`continuation.md`](continuation.md).
 
@@ -1043,3 +1044,15 @@ Done on 12 December 2026: two packages, each in `.claude/worktrees/P-<key>`, too
   main tip. Merged `8806fb5aa`.
 - P-14 The [179] draft holding a fixed agent's model, refused, and a main line that moved before or during Apply: done
   (item 14). Merged `6b2a744f1`.
+
+### The fifth leftovers round
+
+Done on 12 December 2026: two packages, each in `.claude/worktrees/Q-<key>`, took item 14's last case and item 30 of
+[`stage-9-leftovers.md`](stage-9-leftovers.md), each case in a spec file of its own; readings in
+[`run-readings.md`](run-readings.md), "Leftovers". The close checked `bun run verify` (19 of 19) and `verify:integration`
+(920 pass, 1 skip, 0 fail) green with no fix and marked each item there.
+
+- Q-14 A pipeline agent beside a board document launched after version 1, on flow stages of its own snapshot: done
+  (item 14); a session reopened by User's message now keeps the labelled data its launch found changed. Merged `3b68772cd`.
+- Q-30 An abandoned bring-up's `commitsTakenOff` counts only commits the ticket's target does not hold: done (item 30),
+  with a several-main-commits case and a conflict-fix case. Merged `50f6eda3d`.

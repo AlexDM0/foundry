@@ -20,6 +20,9 @@ was given, items 29 and 30 were found and are open, and item 15 stays the owner'
 The fourth leftovers round (packages P-29 and P-14, merged `8806fb5aa` and `6b2a744f1`) took item 29 and item 14's two parts
 of `lines/9-N-unowned.md` item 6. After it, items 14 and 29 are done, item 30 is open, and item 15 stays the owner's gate G1.
 
+The fifth leftovers round (packages Q-14 and Q-30, merged `3b68772cd` and `50f6eda3d`) took item 14's last case and item 30.
+After it, items 14 and 30 are done, and item 15 stays the owner's gate G1 and is the one item left open.
+
 ## The checks at the run's close
 
 - `bun install --frozen-lockfile`: no changes.
@@ -56,6 +59,13 @@ of `lines/9-N-unowned.md` item 6. After it, items 14 and 29 are done, item 30 is
 - `bun run verify` at the root: green, 19 of 19, at `6b2a744f1`.
 - `cd apps/forge && bun run verify:integration`: green at `6b2a744f1`, 915 pass, 1 skip (item 15, the owner's gate G1),
   0 fail, in 411 seconds. No fix was needed.
+
+## The checks at the fifth leftovers round's close
+
+- `bun install --frozen-lockfile`: no changes.
+- `bun run verify` at the root: green, 19 of 19, at `50f6eda3d`.
+- `cd apps/forge && bun run verify:integration`: green at `50f6eda3d`, 920 pass, 1 skip (item 15, the owner's gate G1),
+  0 fail, in 419 seconds. No fix was needed.
 
 ## Closed at the close
 
@@ -171,6 +181,12 @@ and are not built here.
     `HephaestusDrivePass.mainMovedAtApply.spec.ts` on new flow stages, where Apply commits on the new tip by itself. **Done.**
     Not built: a pipeline agent beside a board document launched after version 1, which needs flow stages of its snapshot.
     Owner: a follow-up of forge's end to end.
+    **Q-14 built** it in `HephaestusDrivePass.documentAgentAfterVersionOne.spec.ts`, on flow stages of its own snapshot
+    (`run-readings.md`, "Leftovers", Q-14): the agent beside the constitution launches on forge's own pair in a snapshot at
+    version 1's commit, its first message keeps version 1's text and the edit draft's apart, its write waits for User under
+    Ask first and lands at once under Auto-apply, no snapshot-touched incident opens, and a message after it closed resumes
+    the same session on a fresh snapshot. Building it found that a session reopened by User's message lost the labelled data
+    its launch found changed; `JobResumption.resumeLineOf` now carries it. **Done.**
 15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
     gate G1. **Open:** it needs User.
 16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,
@@ -270,5 +286,5 @@ None of it is done:
 - merging the run's branch `claude/forge-context-pipeline-eb2941` into `main` (still at `feb77846d`);
 - pushing;
 - removing the merged package worktrees (`.claude/worktrees/<stage>-<letter>` and the leftovers round's
-  `.claude/worktrees/L-<letter>`, the second round's `.claude/worktrees/M-26`, `M-27`, `M-28` and `M-E`, the third round's `N-A` to `N-D`, and the fourth round's `P-29` and `P-14`) and their branches, with `design-ahead` and the `cut-<stage>` branches;
+  `.claude/worktrees/L-<letter>`, the second round's `.claude/worktrees/M-26`, `M-27`, `M-28` and `M-E`, the third round's `N-A` to `N-D`, the fourth round's `P-29` and `P-14`, and the fifth round's `Q-14` and `Q-30`) and their branches, with `design-ahead` and the `cut-<stage>` branches;
 - item 15, the owner's gate G1.
