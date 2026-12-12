@@ -13,11 +13,12 @@ export type GaiaUpdateState =
   | 'restarting';
 
 /**
- * `origin-unreachable`: the fetch of origin's main failed. `not-a-clone`: Gaia's folder is in no git clone with an origin. `local-changes`
- * and `diverged`: the clone cannot be fast-forwarded. `forge-setup-failed`: forge's setup did not finish. `restart-not-started`: the
- * relaunch could not be started.
+ * `git-unusable`: git did not start or refused to run at all. `origin-unreachable`: the fetch of origin's main failed. `not-a-clone`: Gaia's
+ * folder is in no git clone with an origin. `local-changes` and `diverged`: the clone cannot be fast-forwarded. `forge-setup-failed`:
+ * forge's setup did not finish. `restart-not-started`: the relaunch could not be started.
  */
 export type GaiaUpdateFailure =
+  | 'git-unusable'
   | 'origin-unreachable'
   | 'not-a-clone'
   | 'local-changes'

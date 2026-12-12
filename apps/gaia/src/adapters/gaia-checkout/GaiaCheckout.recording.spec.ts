@@ -23,6 +23,8 @@ import { EXAMPLE_BUN_PROGRAM, GAIA_CHECKOUT_RECORDING_NAME, type GaiaCheckoutSit
 
 const GIT_TIMEOUT_MILLISECONDS = 120_000;
 const SETUP_TEST_TIMEOUT_MILLISECONDS = 900_000;
+/** A clone of this whole repository outlasts Bun's default test timeout. */
+const CLONE_TEST_TIMEOUT_MILLISECONDS = 120_000;
 /** Each clone that was set up holds its own installed dependencies. */
 const SCRATCH_REMOVAL_TIMEOUT_MILLISECONDS = 120_000;
 
@@ -46,9 +48,12 @@ async function gitIn(workingDirectory: string, programArguments: readonly string
   return answer.standardOutput;
 }
 
+/** A path holding one empty folder, on which no git is found. */
+const environmentWithoutGit = (): Record<string, string> => ({ ...environmentWithScratchBun(), PATH: join(scratchFolder, 'empty-path') });
+
 /** The real process-run, recording each run under its situation, with the Bun it ran named as the example Bun. */
 function recordingProcessRun(situation: GaiaCheckoutSituation): ProcessRun {
-  const processRun = realProcessRun(environmentWithScratchBun);
+  const processRun = realProcessRun(situation === 'git-unusable' ? environmentWithoutGit : environmentWithScratchBun);
   return {
     run: async (request) => {
       const answer = await processRun.run(request);
@@ -87,6 +92,7 @@ beforeAll(async () => {
   scratchBunInstallFolder = join(scratchFolder, 'bun-install');
   mkdirSync(join(scratchBunInstallFolder, 'bin'), { recursive: true });
   mkdirSync(join(scratchFolder, 'home'));
+  mkdirSync(join(scratchFolder, 'empty-path'));
   originFolder = join(scratchFolder, 'origin.git');
   await gitIn(scratchFolder, ['clone', '--quiet', '--bare', '--local', join(repositoryRoot(), '..', '..'), originFolder]);
 }, SCRATCH_REMOVAL_TIMEOUT_MILLISECONDS);
@@ -99,7 +105,7 @@ describe('a checkout of a real clone of this repository', () => {
   test('reads a clone at origin\'s main as zero commits behind', async () => {
     const cloneFolder = await cloneOfOrigin('up-to-date');
     expect(await checkoutIn(cloneFolder, 'up-to-date').upstreamReading()).toEqual({ verdict: 'read', commitsBehind: 0 });
-  });
+  }, CLONE_TEST_TIMEOUT_MILLISECONDS);
 
   test('counts the commits a clone lacks, fast-forwards it to them and runs forge\'s setup in it', async () => {
     const cloneFolder = await cloneOfOrigin('behind');
@@ -127,7 +133,7 @@ describe('a checkout of a real clone of this repository', () => {
     const checkout = checkoutIn(cloneFolder, 'local-changes');
     expect(await checkout.upstreamReading()).toEqual({ verdict: 'read', commitsBehind: await commitsBehindOf(cloneFolder) });
     expect(await checkout.fastForward()).toBe('local-changes');
-  });
+  }, CLONE_TEST_TIMEOUT_MILLISECONDS);
 
   test('leaves a clone with a commit of its own as it is', async () => {
     const cloneFolder = await cloneOfOrigin('diverged');
@@ -136,17 +142,22 @@ describe('a checkout of a real clone of this repository', () => {
     const checkout = checkoutIn(cloneFolder, 'diverged');
     expect(await checkout.upstreamReading()).toEqual({ verdict: 'read', commitsBehind: await commitsBehindOf(cloneFolder) });
     expect(await checkout.fastForward()).toBe('diverged');
-  });
+  }, CLONE_TEST_TIMEOUT_MILLISECONDS);
 
   test('reads an origin that names no repository as unreachable', async () => {
     const cloneFolder = await cloneOfOrigin('origin-unreachable');
     await gitIn(cloneFolder, ['remote', 'set-url', 'origin', join(scratchFolder, 'no-such-origin.git')]);
     expect(await checkoutIn(cloneFolder, 'origin-unreachable').upstreamReading()).toEqual({ verdict: 'origin-unreachable' });
-  });
+  }, CLONE_TEST_TIMEOUT_MILLISECONDS);
 
   test('reads a repository without an origin as no clone', async () => {
     const cloneFolder = await cloneOfOrigin('not-a-clone');
     await gitIn(cloneFolder, ['remote', 'remove', 'origin']);
     expect(await checkoutIn(cloneFolder, 'not-a-clone').upstreamReading()).toEqual({ verdict: 'not-a-clone' });
-  });
+  }, CLONE_TEST_TIMEOUT_MILLISECONDS);
+
+  test('reads a clone where no git runs as git unusable, not as no clone', async () => {
+    const cloneFolder = await cloneOfOrigin('git-unusable');
+    expect(await checkoutIn(cloneFolder, 'git-unusable').upstreamReading()).toEqual({ verdict: 'git-unusable' });
+  }, CLONE_TEST_TIMEOUT_MILLISECONDS);
 });

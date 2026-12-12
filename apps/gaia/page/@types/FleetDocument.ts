@@ -339,7 +339,7 @@ export type FleetDocumentSettingsFileState = 'read' | 'absent' | 'newer-version'
 
 export type FleetDocumentGaiaUpdateState = 'checking' | 'up-to-date' | 'available' | 'not-known' | 'updating' | 'restart-needed' | 'restarting';
 
-export type FleetDocumentGaiaUpdateFailure = 'origin-unreachable' | 'not-a-clone' | 'local-changes' | 'diverged' | 'forge-setup-failed' | 'restart-not-started';
+export type FleetDocumentGaiaUpdateFailure = 'git-unusable' | 'origin-unreachable' | 'not-a-clone' | 'local-changes' | 'diverged' | 'forge-setup-failed' | 'restart-not-started';
 
 /** Gaia's own update against origin's main: `commitsBehind` is zero but for `available`; `failure` names why the last step did not finish. */
 export interface FleetDocumentGaiaUpdate {

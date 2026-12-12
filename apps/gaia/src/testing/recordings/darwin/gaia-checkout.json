@@ -14,7 +14,16 @@
       "answer": {
         "verdict": "finished",
         "exitCode": 0,
-        "standardOutput": "\n\u001b[1m1/3 Bun\u001b[0m\n  \u001b[32m✔\u001b[0m bun 1.4.2 found (/Users/alexdemulder/.bun/bin/bun)\n\n\u001b[1m2/3 Dependencies and the global forge command (bun install, bun link)\u001b[0m\n  \u001b[32m✔\u001b[0m dependencies installed (bun install in /Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/behind/apps/forge)\n  \u001b[32m✔\u001b[0m forge is the launcher compiled at /Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/bun-install/bin/forge; it ignores a repository's bunfig.toml and .env\n  \u001b[32m✔\u001b[0m forge is on your PATH (/Users/alexdemulder/development/forge/node_modules/.bin/forge)\n\n\u001b[1m3/3 The pre-commit hook (git config core.hooksPath)\u001b[0m\n  \u001b[32m✔\u001b[0m core.hooksPath set to .githooks (it was unset)\n\n\u001b[1mTooling ready.\u001b[0m Next:  cd <a repository> && forge init\n",
+        "standardOutput": "\n\u001b[1m1/3 Bun\u001b[0m\n  \u001b[32m✔\u001b[0m bun 1.4.2 found (/Users/alexdemulder/.bun/bin/bun)\n\n\u001b[1m2/3 Dependencies and the global forge command (bun install, bun link)\u001b[0m\n  \u001b[32m✔\u001b[0m dependencies installed (bun install in /Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/behind/apps/forge)\n  \u001b[32m✔\u001b[0m forge is the launcher compiled at /Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/bun-install/bin/forge; it ignores a repository's bunfig.toml and .env\n  \u001b[32m✔\u001b[0m forge is on your PATH (/Users/alexdemulder/development/forge/node_modules/.bin/forge)\n\n\u001b[1m3/3 The pre-commit hook (git config core.hooksPath)\u001b[0m\n  \u001b[32m✔\u001b[0m core.hooksPath set to .githooks (it was unset)\n\n\u001b[1mTooling ready.\u001b[0m Next:  cd <a repository> && forge init\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "behind: run [\"git\",\"--version\"]",
+      "answer": {
+        "verdict": "finished",
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
         "standardError": ""
       }
     },
@@ -41,7 +50,7 @@
       "answer": {
         "verdict": "finished",
         "exitCode": 0,
-        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/origin.git\n",
+        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/origin.git\n",
         "standardError": ""
       }
     },
@@ -60,6 +69,15 @@
         "verdict": "finished",
         "exitCode": 0,
         "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "diverged: run [\"git\",\"--version\"]",
+      "answer": {
+        "verdict": "finished",
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
         "standardError": ""
       }
     },
@@ -86,7 +104,7 @@
       "answer": {
         "verdict": "finished",
         "exitCode": 0,
-        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/origin.git\n",
+        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/origin.git\n",
         "standardError": ""
       }
     },
@@ -109,6 +127,22 @@
       }
     },
     {
+      "callShape": "git-unusable: run [\"git\",\"--version\"]",
+      "answer": {
+        "verdict": "not-found",
+        "missing": "program"
+      }
+    },
+    {
+      "callShape": "local-changes: run [\"git\",\"--version\"]",
+      "answer": {
+        "verdict": "finished",
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
       "callShape": "local-changes: run [\"git\",\"fetch\",\"--quiet\",\"origin\",\"main\"]",
       "answer": {
         "verdict": "finished",
@@ -122,7 +156,7 @@
       "answer": {
         "verdict": "finished",
         "exitCode": 0,
-        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/origin.git\n",
+        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/origin.git\n",
         "standardError": ""
       }
     },
@@ -145,6 +179,15 @@
       }
     },
     {
+      "callShape": "not-a-clone: run [\"git\",\"--version\"]",
+      "answer": {
+        "verdict": "finished",
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
       "callShape": "not-a-clone: run [\"git\",\"remote\",\"get-url\",\"origin\"]",
       "answer": {
         "verdict": "finished",
@@ -154,12 +197,21 @@
       }
     },
     {
+      "callShape": "origin-unreachable: run [\"git\",\"--version\"]",
+      "answer": {
+        "verdict": "finished",
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
       "callShape": "origin-unreachable: run [\"git\",\"fetch\",\"--quiet\",\"origin\",\"main\"]",
       "answer": {
         "verdict": "finished",
         "exitCode": 128,
         "standardOutput": "",
-        "standardError": "fatal: '/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/no-such-origin.git' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n"
+        "standardError": "fatal: '/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/no-such-origin.git' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n"
       }
     },
     {
@@ -167,7 +219,7 @@
       "answer": {
         "verdict": "finished",
         "exitCode": 0,
-        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/no-such-origin.git\n",
+        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/no-such-origin.git\n",
         "standardError": ""
       }
     },
@@ -176,7 +228,16 @@
       "answer": {
         "verdict": "finished",
         "exitCode": 0,
-        "standardOutput": "\n\u001b[1m1/3 Bun\u001b[0m\n  \u001b[32m✔\u001b[0m bun 1.4.2 found (/Users/alexdemulder/.bun/bin/bun)\n\n\u001b[1m2/3 Dependencies and the global forge command (bun install, bun link)\u001b[0m\n  \u001b[32m✔\u001b[0m dependencies installed (bun install in /Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/setup-fails/apps/forge)\n  \u001b[31m✘\u001b[0m the launcher did not compile; forge still loads the working directory's bunfig.toml and .env\n  \u001b[32m✔\u001b[0m forge is on your PATH (/Users/alexdemulder/development/forge/node_modules/.bin/forge)\n\n\u001b[1m3/3 The pre-commit hook (git config core.hooksPath)\u001b[0m\n  \u001b[32m✔\u001b[0m core.hooksPath set to .githooks (it was unset)\n\n\u001b[1mTooling ready.\u001b[0m Next:  cd <a repository> && forge init\n",
+        "standardOutput": "\n\u001b[1m1/3 Bun\u001b[0m\n  \u001b[32m✔\u001b[0m bun 1.4.2 found (/Users/alexdemulder/.bun/bin/bun)\n\n\u001b[1m2/3 Dependencies and the global forge command (bun install, bun link)\u001b[0m\n  \u001b[32m✔\u001b[0m dependencies installed (bun install in /Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/setup-fails/apps/forge)\n  \u001b[31m✘\u001b[0m the launcher did not compile; forge still loads the working directory's bunfig.toml and .env\n  \u001b[32m✔\u001b[0m forge is on your PATH (/Users/alexdemulder/development/forge/node_modules/.bin/forge)\n\n\u001b[1m3/3 The pre-commit hook (git config core.hooksPath)\u001b[0m\n  \u001b[32m✔\u001b[0m core.hooksPath set to .githooks (it was unset)\n\n\u001b[1mTooling ready.\u001b[0m Next:  cd <a repository> && forge init\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "setup-fails: run [\"git\",\"--version\"]",
+      "answer": {
+        "verdict": "finished",
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
         "standardError": ""
       }
     },
@@ -203,7 +264,7 @@
       "answer": {
         "verdict": "finished",
         "exitCode": 0,
-        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/origin.git\n",
+        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/origin.git\n",
         "standardError": ""
       }
     },
@@ -226,6 +287,15 @@
       }
     },
     {
+      "callShape": "up-to-date: run [\"git\",\"--version\"]",
+      "answer": {
+        "verdict": "finished",
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
       "callShape": "up-to-date: run [\"git\",\"fetch\",\"--quiet\",\"origin\",\"main\"]",
       "answer": {
         "verdict": "finished",
@@ -239,7 +309,7 @@
       "answer": {
         "verdict": "finished",
         "exitCode": 0,
-        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-BTTZzA/gaia-checkout-n6BTkI/origin.git\n",
+        "standardOutput": "/Users/alexdemulder/development/forge/apps/gaia/.scratch/run-8TEz1Q/gaia-checkout-XkcPIY/origin.git\n",
         "standardError": ""
       }
     },
