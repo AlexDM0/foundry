@@ -1,0 +1,5 @@
+# Review findings of N-A
+
+| Id | Severity | Claim | Outcome | How answered |
+| --- | --- | --- | --- | --- |
+| N-A-D1 | minor | The items and decisions lens found the three hook cases of item 14 built as claimed (an agent hook's no returned to the builder and its yes on the next commit, each run's `readsVersion` naming the commit it read, decisions 24, 53 and 54; "May change the code" working in the ticket's worktree, run once, its commit gated again on its own tree and landed, decisions 116 and 163 D7; the hooks after the merge on a track board run for neither ticket until the track's Merge to main and then once for each, decision 163 D5), and no file another package of the round owns changed. One defect: the product defect the package found, a Merge to main whose line merge has nothing to merge refused by Customs' V3, was recorded only in `run-readings.md`, which the round's close does not carry into the backlog, and was given to no owner | fixed | `lines/N-A-unowned.md` item 1 names the defect, the end to end's workaround, the recommendation and its proposed owner, a follow-up of forge's tracks |
