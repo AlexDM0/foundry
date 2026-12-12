@@ -46,6 +46,9 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   /** The builder's commit on the work a hook's no returned, on the ticket tip, and its tree. */
   RETURNED_TIP:         '<returned tip>',
   RETURNED_TREE:        '<returned tree>',
+  /** The commit a hook that may change the code adds in the ticket's worktree on the builder's commit, and its tree. */
+  HOOK_TIP:             '<hook tip>',
+  HOOK_TREE:            '<hook tree>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -71,6 +74,8 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TREE]:   'cd'.repeat(20),
   [RECORDED_FLOW_PLACEHOLDERS.RETURNED_TIP]:         '4e41'.repeat(10),
   [RECORDED_FLOW_PLACEHOLDERS.RETURNED_TREE]:        '4e42'.repeat(10),
+  [RECORDED_FLOW_PLACEHOLDERS.HOOK_TIP]:             '4e43'.repeat(10),
+  [RECORDED_FLOW_PLACEHOLDERS.HOOK_TREE]:            '4e44'.repeat(10),
 };
 
 export const RECORDED_FLOW_PLACES = {
@@ -207,14 +212,18 @@ export type RecordedFolderFlowStageName =
 
 /**
  * The stages of the hook cases, each on a main line that holds an agent hook's instructions: a hook that reads a snapshot of the code says no,
- * the builder commits on the returned work and the hook's second run passes on that commit.
+ * the builder commits on the returned work and the hook's second run passes on that commit; and a hook that may change the code commits in the
+ * ticket's worktree on the builder's commit, and the ticket lands on the hook's commit.
  */
 export type RecordedHookCaseStageName =
   | 'returned hook first commit'
   | 'returned hook first snapshot made'
   | 'returned hook second commit'
   | 'returned hook second snapshot made'
-  | 'returned hook branch merged';
+  | 'returned hook branch merged'
+  | 'changing hook builder commit'
+  | 'changing hook commit'
+  | 'changing hook branch merged';
 
 /** The file the main line gains past the ticket branch's fork point in the stage "main moved". */
 export const RECORDED_FLOW_MOVED_MAIN_FILE = { path: 'moved-main.txt', text: 'so the merged tree is one no build gate judged\n' } as const;
@@ -501,6 +510,8 @@ export const RECORDED_FLOW_COMMITS = {
   'second tree changed':            { path: 'second-built.txt', message: 'Build the second example' },
   'returned hook first commit':     { path: 'built.txt', message: 'Build the example' },
   'returned hook second commit':    { path: 'rebuilt.txt', message: 'Build the example again' },
+  'changing hook builder commit':   { path: 'built.txt', message: 'Build the example' },
+  'changing hook commit':           { path: 'roles-header.txt', message: 'Add the roles sheet header' },
 } as const;
 
 type CommitStageName = keyof typeof RECORDED_FLOW_COMMITS;
@@ -1029,7 +1040,9 @@ const FOLDER_FLOW_STAGES: Readonly<Record<RecordedFolderFlowStageName, readonly 
   'folder fixed branch landed':    FOLDER_MAIN_CHECKOUT_READS,
 };
 
-const { RETURNED_TIP, RETURNED_TREE } = RECORDED_FLOW_PLACEHOLDERS;
+const {
+  RETURNED_TIP, RETURNED_TREE, HOOK_TIP, HOOK_TREE
+} = RECORDED_FLOW_PLACEHOLDERS;
 
 /** `calls` with each placeholder of `replacements` in their arguments put to the placeholder it maps to. */
 function withPlaceholdersReplaced(calls: readonly RecordedFlowCall[], replacements: readonly (readonly [string, string])[]): RecordedFlowCall[] {
@@ -1063,6 +1076,13 @@ function onTheReturnedWork(calls: readonly RecordedFlowCall[]): RecordedFlowCall
 
 const RETURNED_COMMITTED_STAGE_CALLS = [...COMMITTED_STAGE_CALLS, ...onTheReturnedWork([...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)])];
 
+/** The ticket's calls once a hook committed on the builder's commit in its worktree: they ask of the hook's commit where they asked of the builder's. */
+function onTheHookCommit(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  return withPlaceholdersReplaced(calls, [[TICKET_TIP, HOOK_TIP], [TICKET_TREE, HOOK_TREE]]);
+}
+
+const HOOK_COMMITTED_STAGE_CALLS = [...COMMITTED_STAGE_CALLS, ...onTheHookCommit([...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)])];
+
 const HOOK_CASE_STAGES: Readonly<Record<RecordedHookCaseStageName, readonly RecordedFlowCall[]>> = {
   'returned hook first commit': hookInstructionsStageOf([
     ...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...hookSnapshotOf(HOOK_SNAPSHOT_FOLDER, TICKET_TIP, 'returned hook first snapshot made'),
@@ -1083,7 +1103,12 @@ const HOOK_CASE_STAGES: Readonly<Record<RecordedHookCaseStageName, readonly Reco
     ...agentHookSnapshotReadsIn(RECORDED_FLOW_PLACES.RETURNED_HOOK_SNAPSHOT, RETURNED_TIP),
     ...hookSnapshotRemovalOf(RETURNED_HOOK_SNAPSHOT_FOLDER, 'returned hook second commit'),
   ]),
-  'returned hook branch merged': hookInstructionsStageOf(RETURNED_COMMITTED_STAGE_CALLS),
+  'returned hook branch merged':  hookInstructionsStageOf(RETURNED_COMMITTED_STAGE_CALLS),
+  'changing hook builder commit': hookInstructionsStageOf([...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP)]),
+  'changing hook commit':         hookInstructionsStageOf([
+    ...HOOK_COMMITTED_STAGE_CALLS, ...onTheHookCommit(LANDING_READS), ...mainLineFastForwardTo(HOOK_TIP, 'changing hook branch merged'),
+  ]),
+  'changing hook branch merged': hookInstructionsStageOf(HOOK_COMMITTED_STAGE_CALLS),
 };
 
 export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readonly RecordedFlowCall[]>> = {

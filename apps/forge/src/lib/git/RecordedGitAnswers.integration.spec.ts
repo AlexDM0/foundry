@@ -187,15 +187,15 @@ function commitInTheTicketWorktree(flow: FlowRepository, stage: RecordedFlowComm
   flow.values.set(RECORDED_FLOW_PLACEHOLDERS.TICKET_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
 }
 
-/** The builder's commit on the work a hook returned, on the ticket tip, which the recorded answers name as the returned tip and tree. */
-function commitTheReturnedWork(flow: FlowRepository): void {
-  const { path, message } = RECORDED_FLOW_COMMITS['returned hook second commit'];
+/** A later commit in the ticket's worktree on the ticket tip, which the recorded answers name as `tip` and `tree`; the ticket tip stays the first. */
+function commitOnTheTicketTip(flow: FlowRepository, stage: RecordedFlowCommitStageName, tip: string, tree: string): void {
+  const { path, message } = RECORDED_FLOW_COMMITS[stage];
   const worktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE);
-  writeFileSync(join(worktree, path), 'rebuilt\n');
+  writeFileSync(join(worktree, path), 'changed\n');
   gitOutputIn(worktree, ['add', path]);
   gitOutputIn(worktree, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
-  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.RETURNED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
-  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.RETURNED_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
+  flow.values.set(tip, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+  flow.values.set(tree, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
 }
 
 /** Commits `path` holding `text` on the main line, which moves the main tip and tree the recorded answers name as placeholders. */
@@ -915,13 +915,26 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowCall('returned hook first commit', flow, requireTransitionTo('returned hook first commit', 'returned hook first snapshot made'));
     recordFlowStage('returned hook first snapshot made', flow);
     recordFlowCall('returned hook first snapshot made', flow, requireTransitionTo('returned hook first snapshot made', 'returned hook first commit'));
-    commitTheReturnedWork(flow);
+    commitOnTheTicketTip(flow, 'returned hook second commit', RECORDED_FLOW_PLACEHOLDERS.RETURNED_TIP, RECORDED_FLOW_PLACEHOLDERS.RETURNED_TREE);
     recordFlowStage('returned hook second commit', flow);
     recordFlowCall('returned hook second commit', flow, requireTransitionTo('returned hook second commit', 'returned hook second snapshot made'));
     recordFlowStage('returned hook second snapshot made', flow);
     recordFlowCall('returned hook second snapshot made', flow, requireTransitionTo('returned hook second snapshot made', 'returned hook second commit'));
     recordFlowCall('returned hook second commit', flow, requireTransitionTo('returned hook second commit', 'returned hook branch merged'));
     recordFlowStage('returned hook branch merged', flow);
+  });
+
+  test('a hook that may change the code: the builder\'s commit, the hook\'s commit on it in the ticket\'s worktree and its landing', () => {
+    const flow = flowRepository();
+    mkdirSync(join(flow.directory, dirname(RECORDED_FLOW_HOOK_INSTRUCTIONS.path)), { recursive: true });
+    commitOnTheMainLine(flow, RECORDED_FLOW_HOOK_INSTRUCTIONS.path, RECORDED_FLOW_HOOK_INSTRUCTIONS.text);
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('hook instructions committed', 'hook instructions worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'changing hook builder commit');
+    recordFlowStage('changing hook builder commit', flow);
+    commitOnTheTicketTip(flow, 'changing hook commit', RECORDED_FLOW_PLACEHOLDERS.HOOK_TIP, RECORDED_FLOW_PLACEHOLDERS.HOOK_TREE);
+    recordFlowStage('changing hook commit', flow);
+    recordFlowCall('changing hook commit', flow, requireTransitionTo('changing hook commit', 'changing hook branch merged'));
+    recordFlowStage('changing hook branch merged', flow);
   });
 
   test('a folder tracker\'s flow, stage by stage: its init, the ticket worktree on its namespaced branch, the builder\'s commit, the landing', () => {
