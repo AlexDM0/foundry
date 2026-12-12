@@ -179,7 +179,7 @@ testWhenGitIsRecorded('code bring-up-abandon at a stall: uncommitted paths ask a
     noMergeInProgress,
     modifiedStatusIn(root),
     stepIn(worktreeOf(root), commitResolved('HEAD', BRANCH_TIP)),
-    stepIn(worktreeOf(root), { gitArguments: ['rev-list', '--count', `${BRANCH_TIP}..${BRANCH_TIP}`], answeredAs: GIT_CALL_SHAPES.COUNT_OF_AN_EMPTY_RANGE }),
+    stepIn(worktreeOf(root), { gitArguments: ['rev-list', '--count', `${BRANCH_TIP}..${BRANCH_TIP}`, '^refs/heads/main'], answeredAs: GIT_CALL_SHAPES.COUNT_OF_AN_EMPTY_RANGE }),
   ]);
   expect(abandoned).toMatchObject({
     logged: [{

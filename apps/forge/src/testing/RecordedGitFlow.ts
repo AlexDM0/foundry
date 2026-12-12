@@ -1381,7 +1381,7 @@ const BROUGHT_UP_READS = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
   ['merge-base', '--is-ancestor', REVIEWED_TIP, 'HEAD'],
   ['rev-parse', '--verify', '--quiet', `${MERGED_TIP}^{tree}`],
   ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
-  ['rev-list', '--count', `${REVIEWED_TIP}..${MERGED_TIP}`],
+  ['rev-list', '--count', `${REVIEWED_TIP}..${MERGED_TIP}`, `^refs/heads/${RECORDED_FLOW_MAIN_LINE}`],
   ['rev-list', `${REVIEWED_TIP}..HEAD`],
   ['log', '--name-only', '--no-renames', '-z', '--format=', `${REVIEWED_TIP}..HEAD`, '--'],
   ['diff', '--name-only', '--no-renames', '-z', REVIEWED_TIP, 'HEAD', '--'],

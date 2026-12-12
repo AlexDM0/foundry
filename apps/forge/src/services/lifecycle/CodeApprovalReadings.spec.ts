@@ -15,6 +15,7 @@ const recordedGit = useRecordedGit();
 const REPOSITORY_ROOT = '/example-agency/storefront';
 const WORKTREE = '/example-agency/storefront/.example-worktrees/ticket-001';
 const BRANCH_COMMIT = '1111111111111111111111111111111111111111';
+const MERGE_COMMIT = '2222222222222222222222222222222222222222';
 
 describe('the paths of a status', () => {
   test('names each uncommitted path once, in its order, untracked ones included', () => {
@@ -52,10 +53,10 @@ describeWhenGitIsRecorded('the readings against git', () => {
     expect(counted).toEqual([{ branchCommit: BRANCH_COMMIT, commitsBehind: 0 }, { branchCommit: null, commitsBehind: null }]);
   });
 
-  test('count the commits between two tips', async () => {
+  test('count the commits an abandoned bring-up takes off as those neither where it started nor the target\'s branch holds', async () => {
     const counted = await recordedGit.playStage([
-      { gitArguments: ['rev-list', '--count', 'ticket-001..ticket-002'], answeredAs: GIT_CALL_SHAPES.COMMITS_AHEAD_ONE },
-    ], () => Promise.resolve(CodeApprovalReadings.commitsBetweenOf(REPOSITORY_ROOT, 'ticket-001', 'ticket-002')));
+      { gitArguments: ['rev-list', '--count', `${BRANCH_COMMIT}..${MERGE_COMMIT}`, '^refs/heads/main'], answeredAs: GIT_CALL_SHAPES.COMMITS_AHEAD_ONE },
+    ], () => Promise.resolve(CodeApprovalReadings.commitsTakenOffOf(WORKTREE, BRANCH_COMMIT, MERGE_COMMIT, 'main')));
     expect(counted).toBe(1);
   });
 

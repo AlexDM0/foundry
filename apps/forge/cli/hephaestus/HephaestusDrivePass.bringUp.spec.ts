@@ -146,7 +146,9 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s bring-up 
     const reviewedTip = REPLAYED_OBJECT_IDS[RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP];
     expect(loggedFieldsOf('job-ended').at(-1)).toMatchObject({ outcome: 'bring-up-abandoned', cause: 'red-past-its-count' });
     const mergedTip = REPLAYED_OBJECT_IDS[RECORDED_FLOW_PLACEHOLDERS.MERGED_TIP];
-    expect(loggedFieldsOf('code-bring-up-abandoned')).toEqual([expect.objectContaining({ because: 'red-past-its-count', resetTo: reviewedTip, leftAt: mergedTip })]);
+    expect(loggedFieldsOf('code-bring-up-abandoned')).toEqual([expect.objectContaining({
+      because: 'red-past-its-count', resetTo: reviewedTip, leftAt: mergedTip, commitsTakenOff: 1
+    })]);
     expect(recordedGit.flowCalls()).toContainEqual(['reset', '--hard', '--quiet', RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP]);
     expect(loggedFieldsOf('code-review-started')).toEqual([expect.objectContaining({ commit: reviewedTip, how: 'bring-up-abandoned', commitsBehind: 1 })]);
   });

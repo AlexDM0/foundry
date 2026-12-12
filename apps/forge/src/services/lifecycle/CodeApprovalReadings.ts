@@ -36,6 +36,15 @@ function commitsBetweenOf(directory: string, base: string, tip: string): number 
   return GitProcess.succeeded(run) ? countOf(run.standardOutput) : null;
 }
 
+/**
+ * The commits an abandoned bring-up takes off the ticket's branch: those of `leftAt` that neither `resetTo` nor the target's branch holds, so
+ * a merge of the main line counts as its one merge commit and never the main line's own commits.
+ */
+function commitsTakenOffOf(worktree: string, resetTo: string, leftAt: string, target: string): number | null {
+  const run = GitProcess.run(worktree, ['rev-list', '--count', `${resetTo}..${leftAt}`, `^refs/heads/${target}`]);
+  return GitProcess.succeeded(run) ? countOf(run.standardOutput) : null;
+}
+
 /** The branch's commit and the commits of the main line it lacks, read in the repository root. */
 function branchReadingOf(repositoryRoot: string, branch: string, mainLine: string): CodeBranchReading {
   const branchCommit = branchCommitOf(repositoryRoot, branch);
@@ -107,7 +116,7 @@ function agentChangeInTheSlotOf(worktree: string, branchTip: string, targetTip: 
 
 export const CodeApprovalReadings = Object.freeze({
   branchCommitOf,
-  commitsBetweenOf,
+  commitsTakenOffOf,
   branchReadingOf,
   uncommittedPathsOfStatus,
   uncommittedPathsOf,

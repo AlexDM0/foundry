@@ -181,8 +181,9 @@ function modifiedStatusOf(path: string): RecordedGitStep {
   return { gitArguments: NUL_STATUS, answeredAs: GIT_CALL_SHAPES.NUL_STATUS_OF_A_MODIFIED_PATH, filledIn: { [RECORDED_PLACEHOLDERS.PATH]: path } };
 }
 
-/** The hold that abandons counts the commits its reset takes off, from where the job started to the head it left. */
-const COMMITS_TAKEN_OFF: RecordedGitStep = { gitArguments: ['rev-list', '--count', `${START_TIP}..${MERGED_TIP}`], answeredAs: GIT_CALL_SHAPES.COUNT_OF_AN_EMPTY_RANGE };
+/** The hold that abandons counts the commits its reset takes off: from where the job started to the head it left, the target's own left out. */
+const COMMITS_TAKEN_OFF_ARGUMENTS = ['rev-list', '--count', `${START_TIP}..${MERGED_TIP}`, `^refs/heads/${TARGET}`];
+const COMMITS_TAKEN_OFF: RecordedGitStep = { gitArguments: COMMITS_TAKEN_OFF_ARGUMENTS, answeredAs: GIT_CALL_SHAPES.COUNT_OF_AN_EMPTY_RANGE };
 
 const ABANDONED_AT_THE_MERGE: readonly RecordedGitStep[] = [HEAD_AT_THE_MERGE, COMMITS_TAKEN_OFF, HEAD_AT_THE_MERGE, revisionMissing('MERGE_HEAD'), CLEAN_STATUS];
 
