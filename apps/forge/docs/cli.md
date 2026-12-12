@@ -973,8 +973,9 @@ in and a kind switch are refused (`track-is-merging-to-main`). A finding of one 
 **Bring main in.** `track bring-main-in <key>` files the track's bring-main-in ticket (`trackMerge: bring-main-in`),
 as `track merge` files its ticket. It is refused on a plain epic, on a frozen track and while one is open
 (`bring-main-in-already-open`), never for unsettled tickets: until it lands, Merge to main waits on it. It builds with
-the line merge and `main-not-merged-in` under the track's gates, and lands on the track as any track ticket does. The
-main line never flows into a track otherwise.
+the line merge and `main-not-merged-in` under the track's gates, and lands on the track as any track ticket does; as for
+Merge to main, a HEAD that holds the recorded main tip owes no commit of its own, so its builder commits nothing after a
+clean line merge. The main line never flows into a track otherwise.
 
 **Kind switch.** `track kind <key> normal|proto` switches the kind now (`track-kind-set`). It is refused for the kind
 the track has (`track-already-of-that-kind`), for `proto` as a proposal's mark is, on a frozen track, and while the

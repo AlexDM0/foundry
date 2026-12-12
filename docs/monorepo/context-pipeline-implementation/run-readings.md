@@ -4745,4 +4745,6 @@ here: the package, the question, the options, the reading built, and why.
   HEAD that holds that tip and asks git nothing more; a HEAD lacking it (a conflicted line merge its builder never merged) and
   every other build still owe a commit (`Customs.trackMergeCommit.spec.ts`). The landed tip is the review's empty round commit.
   A track whose branch equals the main line's tip, which only a merge outside forge leaves, takes the same path: its reviewer
-  reads an empty diff and the landing fast-forwards the main line to the round commit.
+  reads an empty diff and the landing fast-forwards the main line to the round commit. The check reads only the recorded main
+  tip, so a Bring main in ticket takes the same path: after a clean line merge, or one that found the tip held, its builder
+  commits nothing and it lands on the track, as a no-op fast-forward where no review round commits (`docs/cli.md`, "Bring main in").
