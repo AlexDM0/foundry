@@ -1,7 +1,7 @@
 /**
  * Forge's fixed agents behind the Talos boundary: a proposal of a model for the product owner, the pipeline agent or the Assistant, or of a
- * pair for the Ticket step, is refused; beside a version whose agent steps run on another pair, a product owner and the Assistant launch on
- * forge's own, as the setup's pipeline agent did before any version.
+ * pair for the Ticket step, is refused; beside a version whose agent steps a board sets run on another pair, a product owner and the Assistant
+ * launch on forge's own, as the setup's pipeline agent did before any version. The Ticket step keeps its stored pair, the product owner's own.
  */
 import {
   afterEach,
@@ -11,6 +11,7 @@ import {
 } from 'bun:test';
 
 import type { DraftEdit }                                    from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { DEFAULT_AGENT_PAIR_OF_STEP }                        from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
 import { HatchInbox }                                        from '../../src/services/hephaestus/HatchInbox.ts';
 import { readPipelineVersions }                              from '../../src/services/tracker/PipelineRecordStore.ts';
 import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
@@ -121,7 +122,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the agents forge runs on its 
     expect(walk.setupDraft()).toEqual(draftBefore);
   });
 
-  test('with every agent step of the applied version on another pair, a product owner and the Assistant launch on forge\'s own, as the setup\'s pipeline agent did', async () => {
+  test('with every agent step a board sets on another pair, a product owner and the Assistant launch on forge\'s own, as the setup\'s pipeline agent did', async () => {
     await walk.startAtBilling();
     await walk.walkResearch();
     await walk.walkConstitution();
@@ -131,7 +132,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the agents forge runs on its 
     const [{ definition } = { definition: null }] = versions.verdict === 'readable' ? versions.versions : [];
     expect(refusedProposals()).toEqual([]);
     expect(definition).toMatchObject({
-      ticketPhase: { spec: STEP_PAIR, plan: STEP_PAIR },
+      ticketPhase: { spec: STEP_PAIR, plan: STEP_PAIR, ticket: DEFAULT_AGENT_PAIR_OF_STEP.ticket },
       buildPhase:  { builder: STEP_PAIR },
       reviewPhase: { reviewer: STEP_PAIR, reReview: STEP_PAIR },
     });
