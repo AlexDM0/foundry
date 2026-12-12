@@ -2242,7 +2242,7 @@ Where the ticket stands at Approve the code is computed from the log since it wa
 
 | stage | what it is | moves for User |
 | --- | --- | --- |
-| `choosing` | the branch is behind its target; with the branch not behind, the next pass starts the review at once (`code-review-started`, `how: up-to-date`) | `code review-as-it-is <id>`, `code bring-up <id>` |
+| `choosing` | the branch is behind its target; with the branch not behind, the next pass starts the review at once (`code-review-started`, `how: up-to-date`); User's own merge of the target into the branch is noticed at the next wake, since the branch's tip is part of what a pass observes | `code review-as-it-is <id>`, `code bring-up <id>` |
 | `bringing-up` | a `bring-up` job resumes the ticket's last worker, which merges the target's tip named by `code-bring-up-asked` and clears up what that breaks; the review's gates run where the review phase is on, the build's where it is off. It ends `brought-up-to-date`, and the next pass starts the review (`brought-up-to-date`); a red past its count, `cannot-resolve` or User's stop ends it `bring-up-abandoned` (`code-bring-up-abandoned`), the branch goes back to where the job started after the hold, the commits taken off counted, never over uncommitted changes, and the next pass starts the review (`bring-up-abandoned`) | none |
 | `bring-up-stalled` | the bring-up's agent could not run (`failed`) | `code bring-up <id>` (run again), `code bring-up-abandon <id>` (review it as it was before) |
 | `in-review` | User reviews the code | `code approve <id>`, which signs off every file of Approve the code's "You must sign off" still open; `ticket sign-off` signs a file by itself before |

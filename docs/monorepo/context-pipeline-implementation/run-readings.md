@@ -4667,3 +4667,65 @@ here: the package, the question, the options, the reading built, and why.
   a follow-up of the approval of the code, as the screen means the work the bring-up made.
 - **A setup's proposal with a re-review threshold under one (N-C).** The draft refuses it whole, so the walk then applied the
   default pipeline; the case sets the lowest threshold a board may, one line, and its fix changes two code lines.
+
+### N-B
+
+- **User's own merge of the main line into a branch at Approve the code (N-B, item 26).** Options: read every such branch at each
+  wake; leave it to the next pass that runs for another reason, as M-26 did; give the branches of the tickets at Approve the code
+  that no job holds to the pass's fingerprint, as target tips are. Built: the last (`DrivePass.branchTipsFingerprintOf`), held by
+  `HephaestusDrivePass.behindAtApproval.spec.ts` on unforced wakes, where the review starts on User's merge and it lands. Why: the
+  fingerprint is how a pass notices what moved outside the board, and a branch's tip is one `rev-parse` per ticket waiting there;
+  User's own commit on a branch in review or signed off now runs a pass too, which finds nothing to do or, for a signed one, asks
+  the code again at once rather than at the Airlock's next sweep. Nothing wakes on the change itself: the sweep's wake notices it, as
+  it notices a moved main line.
+- **A main line that moves while the builder works (N-B).** Found: the builder's Customs refuses the job `foreign-ref-moved`, since
+  the main line is a watched ref and User's commit there is no landing forge recorded; a fresh job then builds again. The end to end
+  specs move the main line once the builder's job is gating (`BuildJobDrive.enterStageOnceGating`). Recommendation: leave it, as
+  failing closed on a moved watched ref is the check's purpose; a later decision may exempt the main line's own moves.
+- **The three reviews (N-B, item 14).** Built on one flow: review 1 signed at the builder's commit; User's commit after the sign-off
+  asks it again (`changed-after-the-sign-off`, review 2); review 2 signed at User's commit meets a main line that changed User's
+  file, whose conflict the Airlock agent resolves, its report naming the file in `resolvedFiles`, past a threshold of one line, so
+  it is asked again after the merge (`agent-change-at-the-merge`, review 3); review 3 signed at the merge lands as signed with no
+  gate run where the main line held still, and where it moved is merged in again and gated before it lands (decision 160). No
+  decision settles a second agent review after the merge-in of decision 160's moved main line, so none is asked: the merge-in made
+  no agent change.
+- **The approval of the code's crash rows (N-B, item 14).** Built end to end in `HephaestusDrivePass.codeApprovalCrashes.spec.ts`:
+  a bring-up launched in a hold by a Hephaestus that died before the spawn is no respawn of the regroup (a worktree job still
+  launching) but is launched once by the next one's first pass; a landing whose keep git refused logs `recorded-commit-not-kept`
+  and the next pass's sweep keeps it; a keep a crash cut off is kept by the sweep of the next start's first pass; a round of a
+  ticket whose record cannot be read waits in Customs, writing nothing, and settles with its one end once the record reads. The
+  recorded flow call takes a `standardInput` for the walk, so a refused keep is recorded as git refuses one. A build's start, which
+  its spawn keeps in the job's `start` file after the launch hold and the next hold records, is recorded from that file by the next
+  start's first pass when a crash fell between the two.
+- **The order of a review's start and the build's end in `meta.json` (N-B, its review).** The hold that ends the build and starts
+  the review of the code wrote the review's `person` start before the builder's `end`, against `5H-commits-of-a-ticket.md` section
+  4.3 (within a hold, a round's end before the next round's start). Fixed: the hold queues the entries of what its observations
+  logged before the Playbook runs, and after it only what the Playbook and the moves after it logged, so no worktree is read twice
+  (`DrivePass.ts`, held by `HephaestusDrivePass.personCommit.spec.ts`).
+
+### N-A
+
+- **An agent hook's no passed on the next version end to end (N-A, item 14).** Built in
+  `HephaestusDrivePass.agentHookReturnedWork.spec.ts` on new flow stages (`returned hook first commit` to `returned hook
+  branch merged`), on the main line that holds the hook's instructions: an agent hook after the build reads a snapshot of the
+  builder's commit (`sessions/J2/code`), says no and returns the work; the builder's second session commits on it (`<returned
+  tip>`), the hook's second run reads a snapshot of that commit (`sessions/J4/code`), says yes, and the ticket lands on it.
+  Each run's `readsVersion` names the commit it read. Options for what the hook reads: nothing, which runs again on each pass
+  through its hook point; the code. Built: the code, as the item names the next version of what it reads.
+- **"May change the code" end to end (N-A, item 14).** Built in `HephaestusDrivePass.hookChangingTheCode.spec.ts` on the stages
+  `changing hook builder commit` to `changing hook branch merged`: the hook's agent is launched in the ticket's worktree,
+  commits on the builder's commit (`<hook tip>`) and says yes; the build's gate runs again on the hook's tree, and the ticket
+  lands on the hook's commit.
+- **The hooks after the merge on a track board end to end (N-A, item 14).** Built in
+  `HephaestusDrivePass.trackHooksAfterTheMerge.spec.ts` on the stages `track hooks tracker ready` to `track removed`, a track
+  branch `track-example-roles` with its own worktree: the track's ticket forks off it, lands on it (`integrated`) and runs no
+  hook after the merge; User's Merge to main files the merge-to-main ticket, which forks off the track, builds, is reviewed
+  (an empty round commit) and lands on the main line; both tickets are delivered, the hook after the merge runs once for each
+  and says yes, and the track's worktree and branch go.
+- **Found, not fixed: a Merge to main whose line merge has nothing to merge cannot pass Customs (N-A).** Where the main line did
+  not move since the track's branch was made, the line merge settles `merged` with no commit, the merge-to-main ticket's
+  builder has nothing within its Brief to change, and Customs' V3 refuses the build (`no-commit-since-start`) until its resumes
+  are spent and the ticket is parked. The end to end has that builder commit a note to get past it. Options: V3 passes a
+  track-merge ticket's build whose line merge found the main tip held already; Hephaestus skips the builder of such a ticket
+  and hands the track's tip to the gates. Recommendation: the former, in a follow-up of forge's tracks, as it keeps one path
+  for the merge-to-main ticket and the reviewer still reads the track's whole diff (A4).
