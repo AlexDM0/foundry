@@ -1,6 +1,7 @@
 /**
  * Forge's fixed agents behind the Talos boundary: a proposal of a model for the product owner, the pipeline agent or the Assistant, or of a
- * pair for the Ticket step, is refused; and beside a version whose agent steps run on another pair, each fixed agent launches on its own.
+ * pair for the Ticket step, is refused; beside a version whose agent steps run on another pair, a product owner and the Assistant launch on
+ * forge's own, as the setup's pipeline agent did before any version.
  */
 import {
   afterEach,
@@ -120,7 +121,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the agents forge runs on its 
     expect(walk.setupDraft()).toEqual(draftBefore);
   });
 
-  test('with every agent step of the applied version on another pair, the pipeline agent, a product owner and the Assistant launch on forge\'s own', async () => {
+  test('with every agent step of the applied version on another pair, a product owner and the Assistant launch on forge\'s own, as the setup\'s pipeline agent did', async () => {
     await walk.startAtBilling();
     await walk.walkResearch();
     await walk.walkConstitution();

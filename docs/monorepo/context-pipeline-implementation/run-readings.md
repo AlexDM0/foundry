@@ -4738,9 +4738,10 @@ here: the package, the question, the options, the reading built, and why.
   `product-owner`, `pipeline-agent` or `assistant` as an agent step is refused by the command line (`malformed-setup-command`,
   `edits[0].stepKey`) before it reaches the Hatch, and the pair of the Ticket step, the one step beside the product owner, is
   refused by the board (`draft-edit-field-not-of-its-step`); the draft is unchanged. A stored draft holding such a key is refused
-  by its ingestion as an unknown key. With every other agent step of version 1 on haiku and low, the pipeline agent, a product
-  owner of an intake and the Assistant each launch on forge's own pair. Recommendation: leave it, as [179] says a board does not
-  set them and the refusal names the field.
+  by its ingestion as an unknown key. With every other agent step of version 1 on haiku and low, a product owner of an intake and
+  the Assistant each launch on forge's own pair. The pipeline agent's launch the spec shows is the setup's, before any version; a
+  pipeline agent beside a board document after version 1 has no end to end, as no flow stage records its snapshot, though its
+  launch takes no step's pair. Recommendation: leave it, as [179] says a board does not set them and the refusal names the field.
 - **Found, not fixed: the setup walk does not see a refused proposal (P-14).** `SetupWalk.relayAsTheAgent` checks only that the
   command queued its request; a proposal the board refuses in the Hatch is logged `hatch-applied` with `outcome: refused` and the
   walk goes on, so a walk's edits can be dropped unnoticed (this round's first try set the Ticket step's pair and applied a version

@@ -155,10 +155,12 @@ and are not built here.
     package of the round was given them, and neither needs User, a real home or an outside system. Owner: a follow-up of
     forge's end to end.
     **P-14 built** both, each in a spec of its own (`run-readings.md`, "Leftovers", P-14): the [179] draft, refused, in
-    `HephaestusDrivePass.fixedAgentSettings.spec.ts`, where a proposal of a fixed agent's model is refused and the pipeline agent,
-    a product owner and the Assistant launch on forge's own pair beside a version whose agent steps run on another; and a main
-    line that moved before or during Apply, in `HephaestusDrivePass.mainMovedAtApply.spec.ts` on new flow stages, where Apply
-    commits on the new tip by itself. **Done.**
+    `HephaestusDrivePass.fixedAgentSettings.spec.ts`, where a proposal of a fixed agent's model is refused and a product owner
+    and the Assistant launch on forge's own pair beside a version whose agent steps run on another (the pipeline agent's launch
+    shown is the setup's, before any version); and a main line that moved before or during Apply, in
+    `HephaestusDrivePass.mainMovedAtApply.spec.ts` on new flow stages, where Apply commits on the new tip by itself. **Done.**
+    Not built: a pipeline agent beside a board document launched after version 1, which needs flow stages of its snapshot.
+    Owner: a follow-up of forge's end to end.
 15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
     gate G1. **Open:** it needs User.
 16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,
