@@ -937,6 +937,51 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('changing hook branch merged', flow);
   });
 
+  test('a track\'s flow: its branch made at the main line\'s tip, its ticket landed on it, its merge-to-main ticket forked off it and landed on the '
+    + 'main line, and the track removed', () => {
+    const flow = flowRepository();
+    const walk: readonly (readonly [RecordedFlowStageName, RecordedFlowStageName])[] = [
+      ['track hooks tracker ready', 'track branch made'],
+      ['track branch made', 'track worktree made'],
+    ];
+    for (const [stage, nextStage] of walk) {
+      recordFlowStage(stage, flow);
+      recordFlowCall(stage, flow, requireTransitionTo(stage, nextStage));
+    }
+    recordFlowStage('track worktree made', flow);
+    commitInTheTicketWorktree(flow, 'track tree changed');
+    const walkAfterTheCommit: readonly (readonly [RecordedFlowStageName, RecordedFlowStageName])[] = [
+      ['track tree changed', 'track ticket integrated'],
+      ['track ticket integrated', 'track merge worktree made'],
+    ];
+    for (const [stage, nextStage] of walkAfterTheCommit) {
+      recordFlowStage(stage, flow);
+      recordFlowCall(stage, flow, requireTransitionTo(stage, nextStage));
+    }
+    recordFlowStage('track merge worktree made', flow);
+    const { path, message } = RECORDED_FLOW_COMMITS['track merge tree changed'];
+    const mergeTicketWorktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE);
+    writeFileSync(join(mergeTicketWorktree, path), 'merged\n');
+    gitOutputIn(mergeTicketWorktree, ['add', path]);
+    gitOutputIn(mergeTicketWorktree, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TIP, gitOutputIn(mergeTicketWorktree, ['rev-parse', 'HEAD']));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TREE, gitOutputIn(mergeTicketWorktree, ['rev-parse', 'HEAD^{tree}']));
+    // The round commit names no identity of its own, so the recorded repository holds one.
+    for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
+    recordFlowStage('track merge tree changed', flow);
+    recordFlowCall('track merge tree changed', flow, requireTransitionTo('track merge tree changed', 'track merge reviewed'));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(mergeTicketWorktree, ['rev-parse', 'HEAD']));
+    const walkToTheMainLine: readonly (readonly [RecordedFlowStageName, RecordedFlowStageName])[] = [
+      ['track merge reviewed', 'track merged to main'],
+      ['track merged to main', 'track removed'],
+    ];
+    for (const [stage, nextStage] of walkToTheMainLine) {
+      recordFlowStage(stage, flow);
+      recordFlowCall(stage, flow, requireTransitionTo(stage, nextStage));
+    }
+    recordFlowStage('track removed', flow);
+  });
+
   test('a folder tracker\'s flow, stage by stage: its init, the ticket worktree on its namespaced branch, the builder\'s commit, the landing', () => {
     const flow = folderFlowRepository();
     recordFlowStage('folder tracker ready', flow);
