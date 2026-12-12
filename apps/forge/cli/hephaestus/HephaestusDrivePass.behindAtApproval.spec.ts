@@ -1,5 +1,5 @@
 /**
- * A ticket behind the main line at Approve the code end to end, behind the Talos boundary: the main line moved past its fork point while it
+ * A ticket behind the main line at Approve the code end to end, behind the Talos boundary: the main line moved past its fork point once it
  * built, so it stands choosing, its review not started, through wakes that are not forced. User's own merge of the main line in its worktree
  * moves only its branch, which the next unforced wake notices: the review starts on the merge, and User's approval lands it.
  */
@@ -10,7 +10,6 @@ import {
   test
 } from 'bun:test';
 
-import { fakeStartedLine }                                   from '../../src/testing/FakeAgentAdapter.ts';
 import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
 import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
 import { RECORDED_FLOW_PLACEHOLDERS, REPLAYED_OBJECT_IDS }   from '../../src/testing/RecordedGitFlow.ts';
@@ -23,7 +22,6 @@ import { storedTicketStateIn }                               from '../testing/St
 
 const { TICKET_TIP, MERGED_TIP } = RECORDED_FLOW_PLACEHOLDERS;
 const UNFORCED_WAKES_WHILE_BEHIND = 3;
-const BUILDER_COMMIT_COMMAND = 'commit while the main line moves';
 
 const recordedGit = useRecordedGit();
 const world = useRecordedTalosStages(nativePlatformPorts());
@@ -39,19 +37,6 @@ afterEach(() => {
   drive.removeCaseFolders();
 });
 
-/** A builder whose commit lands in a repository whose main line moved past the branch's fork point meanwhile. */
-function builderWhileTheMainLineMoves(): ReturnType<typeof drive.buildingSession> {
-  world.scriptShell(BUILDER_COMMIT_COMMAND, (workingDirectory) => {
-    if (workingDirectory.includes('/ticket-')) recordedGit.enterFlowStage('behind at approve the code', buildCase.repositoryDirectory);
-  });
-  return [
-    { kind: 'print', line: fakeStartedLine('fake-session') },
-    { kind: 'shell', command: BUILDER_COMMIT_COMMAND },
-    { kind: 'print', line: drive.builderReport() },
-    { kind: 'await-line' },
-  ];
-}
-
 function reviewStarts(): Record<string, unknown>[] {
   return drive.loggedEntries('code-review-started').map((entry) => entry.fields);
 }
@@ -64,8 +49,9 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket behind the main line
   test('stands choosing through unforced wakes; User\'s own merge of the main line is noticed at the next one, its review starts and it lands', async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     await run(['gate', 'approval', 'merge', 'on']);
+    drive.enterStageOnceGating('behind at approve the code');
     await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
-    const drivePass = await drive.drivePassPlaying(builderWhileTheMainLineMoves());
+    const drivePass = await drive.drivePassPlaying(drive.buildingSession());
     await drive.passUntil(drivePass, branchWasReadBehind, 'the branch read one commit behind at Approve the code');
     for (let i = 0; i < UNFORCED_WAKES_WHILE_BEHIND; i += 1) {
       drivePass.wake();

@@ -957,7 +957,7 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('person commit landed', flow);
   });
 
-  test('a ticket behind the moved main line at Approve the code, then User\'s own merge of the main line in its worktree and its landing', () => {
+  test('a ticket behind the moved main line at Approve the code, then its merge of the main line in its worktree, by User or a bring-up\'s agent, and its landing', () => {
     const flow = flowRepository();
     gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
     commitInTheTicketWorktree(flow, 'tree changed');
@@ -969,6 +969,7 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
     flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
     recordFlowStage('main merged in by User', flow);
+    recordFlowStage('brought up by its agent', flow);
     recordFlowCall('main merged in by User', flow, requireTransitionTo('main merged in by User', 'merged by User landed'));
     recordFlowStage('merged by User landed', flow);
   });

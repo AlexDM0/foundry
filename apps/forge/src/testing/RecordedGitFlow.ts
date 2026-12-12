@@ -208,7 +208,8 @@ export type RecordedCodeApprovalCaseStageName =
   | 'signed resolution landed'
   | 'main moved after the new sign-off'
   | 'main merged in after the new sign-off'
-  | 'remerged branch landed';
+  | 'remerged branch landed'
+  | 'brought up by its agent';
 
 /**
  * The stages of the folder flow: a tracker in `apps/example` with the branch namespace `example`, from its `init` to a landing, a resolved
@@ -1097,6 +1098,12 @@ const MOVED_AGAIN = [
   [TICKET_TREE, MERGED_TREE],
 ] as const;
 
+/** What a bring-up's checks ask of its agent's merge: the commits since the main line's tip it merged, as a merge's scope reads them. */
+const BRING_UP_MERGE_READS = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
+  ['log', '--name-only', '--no-renames', '-z', '--format=', `${MOVED_MAIN_TIP}..HEAD`, '--'],
+  ['diff', '--name-only', '--no-renames', '-z', MOVED_MAIN_TIP, 'HEAD', '--'],
+]);
+
 const CODE_APPROVAL_CASE_STAGES: Readonly<Record<RecordedCodeApprovalCaseStageName, readonly RecordedFlowCall[]>> = {
   'person committed in review': [
     ...PERSON_COMMITTED_STANDING,
@@ -1132,7 +1139,9 @@ const CODE_APPROVAL_CASE_STAGES: Readonly<Record<RecordedCodeApprovalCaseStageNa
     ...SIGNED_RESOLUTION_STANDING,
     ...rewrittenCalls([...MERGED_IN_READS, ...MERGED_FAST_FORWARD], MOVED_AGAIN, { 'merged branch landed': 'remerged branch landed' }),
   ],
-  'remerged branch landed': [...SIGNED_RESOLUTION_STANDING, ...rewrittenCalls(MERGED_IN_READS, MOVED_AGAIN)],
+  'remerged branch landed':  [...SIGNED_RESOLUTION_STANDING, ...rewrittenCalls(MERGED_IN_READS, MOVED_AGAIN)],
+  // A bring-up's agent merges the moved main line in the ticket's worktree as User's own merge would.
+  'brought up by its agent': [...USERS_MERGE_STANDING, ...BRING_UP_MERGE_READS],
 };
 
 const FOLDER_FLOW_STAGES: Readonly<Record<RecordedFolderFlowStageName, readonly RecordedFlowCall[]>> = {
