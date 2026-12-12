@@ -12,12 +12,17 @@ import {
   test
 } from 'bun:test';
 
-import { localStoreLayoutOf }                                from '../../src/services/tracker/LocalStoreLayout.ts';
-import { readPipelineVersions }                              from '../../src/services/tracker/PipelineRecordStore.ts';
-import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
-import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
-import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
-import { RECORDED_FLOW_PLACEHOLDERS, REPLAYED_OBJECT_IDS }   from '../../src/testing/RecordedGitFlow.ts';
+import { localStoreLayoutOf }   from '../../src/services/tracker/LocalStoreLayout.ts';
+import { readPipelineVersions } from '../../src/services/tracker/PipelineRecordStore.ts';
+import { requireWorkspace }     from '../../src/services/tracker/Workspace.ts';
+import { nativePlatformPorts }  from '../../src/testing/NativePlatformPorts.ts';
+import { useRecordedGit }       from '../../src/testing/RecordedGit.ts';
+import {
+  RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID,
+  RECORDED_FLOW_CONSTITUTION_RECOMMIT_JOB_ID,
+  RECORDED_FLOW_PLACEHOLDERS,
+  REPLAYED_OBJECT_IDS
+} from '../../src/testing/RecordedGitFlow.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
 import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
@@ -78,7 +83,9 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a main line that moved under 
 
     expect(commitWorktreeTips()).toEqual([MOVED_MAIN_TIP]);
     expect(fastForwards()).toEqual([MOVED_APPLY_TIP]);
-    expect(constitutionCommitEndings()).toEqual([expect.objectContaining({ jobId: 'J2', outcome: 'committed', commit: REPLAYED_OBJECT_IDS[MOVED_APPLY_TIP] })]);
+    expect(constitutionCommitEndings()).toEqual([
+      expect.objectContaining({ jobId: RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID, outcome: 'committed', commit: REPLAYED_OBJECT_IDS[MOVED_APPLY_TIP] }),
+    ]);
     expect(versionOne()).toMatchObject([{ versionNumber: 1, application: 'apply-pipeline', boardDocumentsCommit: REPLAYED_OBJECT_IDS[MOVED_APPLY_TIP] }]);
     expect(walk.committedPaths()).toEqual([['forge/constitution.md']]);
   });
@@ -92,8 +99,8 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a main line that moved under 
     expect(commitWorktreeTips()).toEqual([MAIN_TIP, MOVED_MAIN_TIP]);
     expect(fastForwards()).toEqual([MOVED_APPLY_TIP]);
     expect(constitutionCommitEndings()).toEqual([
-      expect.objectContaining({ jobId: 'J2', outcome: 'stopped', cause: 'target-moved' }),
-      expect.objectContaining({ jobId: 'J3', outcome: 'committed', commit: REPLAYED_OBJECT_IDS[MOVED_APPLY_TIP] }),
+      expect.objectContaining({ jobId: RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID, outcome: 'stopped', cause: 'target-moved' }),
+      expect.objectContaining({ jobId: RECORDED_FLOW_CONSTITUTION_RECOMMIT_JOB_ID, outcome: 'committed', commit: REPLAYED_OBJECT_IDS[MOVED_APPLY_TIP] }),
     ]);
     expect(versionOne()).toMatchObject([{ versionNumber: 1, boardDocumentsCommit: REPLAYED_OBJECT_IDS[MOVED_APPLY_TIP] }]);
     expect(walk.committedPaths()).toEqual([['forge/constitution.md'], ['forge/constitution.md']]);

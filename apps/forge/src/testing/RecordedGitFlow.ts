@@ -147,10 +147,12 @@ const HOOK_SNAPSHOT_FOLDER = join(WORKTREES, 'sessions', 'J2', 'code');
 const RETURNED_HOOK_SNAPSHOT_FOLDER = join(WORKTREES, 'sessions', 'J4', 'code');
 /** The job of the first setup's Apply commit, the second job of a board whose first is the setup's pipeline agent. */
 export const RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID = 'J2';
+/** The fresh job that commits again once the main line moved under the Apply's first commit. */
+export const RECORDED_FLOW_CONSTITUTION_RECOMMIT_JOB_ID = 'J3';
 /** The worktree the Apply commits in, on the main line's tip. */
 const CONSTITUTION_COMMIT_WORKTREE_FOLDER = join(WORKTREES, CONSTITUTION_COMMITS_FOLDER, RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID);
 /** The fresh job's worktree, once the main line moved under the first job's commit, on the main line's new tip. */
-const CONSTITUTION_RECOMMIT_WORKTREE_FOLDER = join(WORKTREES, CONSTITUTION_COMMITS_FOLDER, 'J3');
+const CONSTITUTION_RECOMMIT_WORKTREE_FOLDER = join(WORKTREES, CONSTITUTION_COMMITS_FOLDER, RECORDED_FLOW_CONSTITUTION_RECOMMIT_JOB_ID);
 
 /** The tracker of the folder flow: its project folder below the repository and its branch namespace. */
 export const RECORDED_FOLDER_FLOW_PROJECT = { prefix: 'apps/example', namespace: 'example' } as const;
@@ -1645,14 +1647,6 @@ function onTheMovedConstitution(calls: readonly RecordedFlowCall[]): RecordedFlo
   return withPlaceholdersReplaced(onTheMovedMainLine(calls), [[CONSTITUTION_TIP, MOVED_APPLY_TIP], [CONSTITUTION_TREE, MOVED_APPLY_TREE]]);
 }
 
-/** `calls` with each move into a stage named in `nextStageOf` led to its replacement instead. */
-function withNextStagesReplaced(calls: readonly RecordedFlowCall[], nextStageOf: Readonly<Partial<Record<RecordedFlowStageName, RecordedFlowStageName>>>): RecordedFlowCall[] {
-  return calls.map((call) => {
-    const replacement = call.nextStage === undefined ? undefined : nextStageOf[call.nextStage];
-    return replacement === undefined ? call : { ...call, nextStage: replacement };
-  });
-}
-
 function inTheRecommitWorktree(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
   return calls.map((call) => (call.place === RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT ? { ...call, place: RECORDED_FLOW_PLACES.CONSTITUTION_RECOMMIT } : call));
 }
@@ -1669,15 +1663,15 @@ const MOVED_SETUP_STANDING = [...SETUP_AGENT_STANDING, ...PIPELINE_SETUP_MAIN_RE
 
 const MOVED_LANDED_CONSTITUTION_READS = onTheMovedConstitution(LANDED_CONSTITUTION_READS);
 
-const MOVED_SETUP_AGENT_WORKTREE_REMOVE = withNextStagesReplaced(APPLIED_SETUP_AGENT_WORKTREE_REMOVE, { 'setup applied': 'moved setup applied' });
+const MOVED_SETUP_AGENT_WORKTREE_REMOVE = rewrittenCalls(APPLIED_SETUP_AGENT_WORKTREE_REMOVE, [], { 'setup applied': 'moved setup applied' });
 
 const APPLY_MAIN_MOVED_STAGES: Readonly<Record<RecordedApplyMainMovedStageName, readonly RecordedFlowCall[]>> = {
   'setup main moved': [
     ...MOVED_SETUP_STANDING, ...constitutionWorktreeAddOf(CONSTITUTION_COMMIT_WORKTREE_FOLDER, MOVED_MAIN_TIP, 'moved setup commit worktree made'),
   ],
-  'moved setup commit worktree made':   withNextStagesReplaced(CONSTITUTION_COMMIT, { 'constitution committed': 'moved setup constitution committed' }),
+  'moved setup commit worktree made':   rewrittenCalls(CONSTITUTION_COMMIT, [], { 'constitution committed': 'moved setup constitution committed' }),
   'moved setup constitution committed': [
-    ...MOVED_SETUP_STANDING, ...withNextStagesReplaced(onTheMovedConstitution(CONSTITUTION_COMMIT_READS), { 'constitution landed': 'moved setup constitution landed' }),
+    ...MOVED_SETUP_STANDING, ...rewrittenCalls(onTheMovedConstitution(CONSTITUTION_COMMIT_READS), [], { 'constitution landed': 'moved setup constitution landed' }),
   ],
   'moved setup constitution landed': [
     ...SETUP_AGENT_STANDING, ...MOVED_LANDED_CONSTITUTION_READS, ...CONSTITUTION_COMMIT_WORKTREE_REMOVE, ...MOVED_SETUP_AGENT_WORKTREE_REMOVE,
@@ -1687,7 +1681,7 @@ const APPLY_MAIN_MOVED_STAGES: Readonly<Record<RecordedApplyMainMovedStageName, 
     ...PIPELINE_SETUP_MAIN_READS,
     ...constitutionWorktreeAddOf(CONSTITUTION_COMMIT_WORKTREE_FOLDER, MAIN_TIP, 'setup commit worktree made before the move'),
   ],
-  'setup commit worktree made before the move': withNextStagesReplaced(CONSTITUTION_COMMIT, { 'constitution committed': 'setup main moved during the commit' }),
+  'setup commit worktree made before the move': rewrittenCalls(CONSTITUTION_COMMIT, [], { 'constitution committed': 'setup main moved during the commit' }),
   'setup main moved during the commit':         [
     ...MOVED_SETUP_STANDING,
     ...CONSTITUTION_COMMIT_READS.filter((call) => call.nextStage === undefined),
@@ -1695,10 +1689,10 @@ const APPLY_MAIN_MOVED_STAGES: Readonly<Record<RecordedApplyMainMovedStageName, 
     ...constitutionWorktreeRemovalOf(CONSTITUTION_COMMIT_WORKTREE_FOLDER),
     ...constitutionWorktreeAddOf(CONSTITUTION_RECOMMIT_WORKTREE_FOLDER, MOVED_MAIN_TIP, 'setup recommit worktree made'),
   ],
-  'setup recommit worktree made':   inTheRecommitWorktree(withNextStagesReplaced(CONSTITUTION_COMMIT, { 'constitution committed': 'setup constitution recommitted' })),
+  'setup recommit worktree made':   inTheRecommitWorktree(rewrittenCalls(CONSTITUTION_COMMIT, [], { 'constitution committed': 'setup constitution recommitted' })),
   'setup constitution recommitted': [
     ...MOVED_SETUP_STANDING,
-    ...inTheRecommitWorktree(withNextStagesReplaced(onTheMovedConstitution(CONSTITUTION_COMMIT_READS), { 'constitution landed': 'setup constitution relanded' })),
+    ...inTheRecommitWorktree(rewrittenCalls(onTheMovedConstitution(CONSTITUTION_COMMIT_READS), [], { 'constitution landed': 'setup constitution relanded' })),
   ],
   'setup constitution relanded': [
     ...SETUP_AGENT_STANDING, ...MOVED_LANDED_CONSTITUTION_READS, ...constitutionWorktreeRemovalOf(CONSTITUTION_RECOMMIT_WORKTREE_FOLDER), ...MOVED_SETUP_AGENT_WORKTREE_REMOVE,
