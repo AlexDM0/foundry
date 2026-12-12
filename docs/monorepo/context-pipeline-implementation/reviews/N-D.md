@@ -1,0 +1,6 @@
+# Review findings of N-D
+
+| Id | Severity | Claim | Outcome | How answered |
+| --- | --- | --- | --- | --- |
+| N-D-D0 | none | The items and decisions lens found no defect: the row in `CrashMatrix.spec.ts` plays `lines/9-J-to-9-N.md` item 2 (a reboot while the ticket stands in gating after version 2 applied a Build gate; the manifest of version 1 kept through the restart and the resume; version 2's gate never runs) and touches no file another package of the round owns. Readers outside the hold judge a written manifest alone, so the row's version claim rests on the manifest and on the board's green, whose reading on the applied version the row does not survive | no change | item 14's entry is updated at the round's close |
+| N-D-C0 | none | The code and rules lens found no defect: the row in `CrashMatrix.spec.ts` keeps the conventions (sections 10, 11, 13: full names, docblocks of two lines at most, the case named as a claim, recorded git through its flow stage), typecheck, lint and `bun run verify:forge` pass, and the row is not vacuous: with `storedPipelineOfJobOf` made to return the applied version it still passes only because the kept manifest decides the resumed gate, so a recovery that dropped the manifest would run version 2's `lint` and fail the row | no change | nothing to fix |
