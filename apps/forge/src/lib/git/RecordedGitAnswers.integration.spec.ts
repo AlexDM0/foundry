@@ -152,7 +152,7 @@ function requireTransitionTo(stage: RecordedFlowStageName, nextStage: RecordedFl
 function recordFlowCall(stage: RecordedFlowStageName, flow: FlowRepository, call: RecordedFlowCall): void {
   const directory = placeFolderOf(flow, call.place);
   mkdirSync(directory, { recursive: true });
-  const answer = GitProcess.run(directory, fillIn(flow, call.gitArguments), call.hookPolicy ?? 'hooks-off');
+  const answer = GitProcess.run(directory, fillIn(flow, call.gitArguments), call.hookPolicy ?? 'hooks-off', call.standardInput);
   const callShape = recordedFlowCallShapeOf(stage, call.place, call.gitArguments);
   if (answer === null) throw new Error(`${callShape} could not be started`);
   expect(answer.exitCode, `${callShape}: ${answer.standardError}`).toBe(call.exitCode ?? 0);
@@ -955,6 +955,16 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('person committed in review', flow);
     recordFlowCall('person committed in review', flow, requireTransitionTo('person committed in review', 'person commit landed'));
     recordFlowStage('person commit landed', flow);
+  });
+
+  test('User\'s own commit landed while git refuses the keep of its recorded commits, the refusal recorded on the landed main line', () => {
+    const flow = flowRepository();
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'tree changed');
+    commitAsUserInTheTicketWorktree(flow);
+    recordFlowStage('person committed, its landing keep refused', flow);
+    recordFlowCall('person committed, its landing keep refused', flow, requireTransitionTo('person committed, its landing keep refused', 'person commit landed, its keep refused'));
+    recordFlowStage('person commit landed, its keep refused', flow);
   });
 
   test('a ticket behind the moved main line at Approve the code, then its merge of the main line in its worktree, by User or a bring-up\'s agent, and its landing', () => {

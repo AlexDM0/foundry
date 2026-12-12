@@ -1,7 +1,11 @@
 /**
  * The approval of the code's crash rows end to end, behind the Talos boundary: a bring-up launched in a hold of a Hephaestus that died before
- * its spawn is launched once by the next Hephaestus's first pass after its regroup, brings the branch up and starts the review on its merge.
+ * its spawn is launched once by the next Hephaestus's first pass after its regroup, brings the branch up and starts the review on its merge. A
+ * landing whose keep of its recorded commits git refused, or a crash cut off, is kept by the next pass's sweep or the next start's. A round of a
+ * ticket whose record cannot be read waits, writing nothing, and settles once it reads.
  */
+import { readFileSync, writeFileSync } from 'node:fs';
+
 import {
   afterEach,
   beforeEach,
@@ -9,22 +13,33 @@ import {
   test
 } from 'bun:test';
 
-import { BringUps }                                                                 from '../../src/services/hephaestus/BringUps.ts';
-import { writeTracker }                                                             from '../../src/services/tracker/TrackerPipeline.ts';
-import { requireWorkspace }                                                         from '../../src/services/tracker/Workspace.ts';
-import { fakeResultLine, fakeStartedLine, FAKE_HEAD_PLACEHOLDER }                   from '../../src/testing/FakeAgentAdapter.ts';
-import type { FakeAgentStep }                                                       from '../../src/testing/FakeAgentAdapter.ts';
-import { LIVE_HOLDERS_LOCK_TAKER }                                                  from '../../src/testing/LockTakers.ts';
-import { nativePlatformPorts }                                                      from '../../src/testing/NativePlatformPorts.ts';
-import { useRecordedGit }                                                           from '../../src/testing/RecordedGit.ts';
-import { RECORDED_FLOW_MAIN_LINE, RECORDED_FLOW_PLACEHOLDERS, REPLAYED_OBJECT_IDS } from '../../src/testing/RecordedGitFlow.ts';
-import { useRecordedTalosStages }                                                   from '../../src/testing/RecordedTalosStages.ts';
-import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }                        from '../../src/testing/ToolGuard.ts';
-import { createBuildJobDrive, SPEC_CLOCK }                                          from '../testing/BuildJobDrive.ts';
-import { fileReadyTicket }                                                          from '../testing/ReadyTicketFiling.ts';
-import { storedProgressOf }                                                         from '../testing/StoredProgress.ts';
+import { filesTicketArtifactLayoutOf }                            from '../../src/services/artifact-storage/FilesTicketArtifactLayout.ts';
+import { BringUps }                                               from '../../src/services/hephaestus/BringUps.ts';
+import type { DrivePass }                                         from '../../src/services/hephaestus/DrivePass.ts';
+import { writeTracker }                                           from '../../src/services/tracker/TrackerPipeline.ts';
+import { requireWorkspace }                                       from '../../src/services/tracker/Workspace.ts';
+import { fakeResultLine, fakeStartedLine, FAKE_HEAD_PLACEHOLDER } from '../../src/testing/FakeAgentAdapter.ts';
+import type { FakeAgentStep }                                     from '../../src/testing/FakeAgentAdapter.ts';
+import { LIVE_HOLDERS_LOCK_TAKER }                                from '../../src/testing/LockTakers.ts';
+import { nativePlatformPorts }                                    from '../../src/testing/NativePlatformPorts.ts';
+import { useRecordedGit }                                         from '../../src/testing/RecordedGit.ts';
+import {
+  RECORDED_FLOW_MAIN_LINE,
+  RECORDED_FLOW_PLACEHOLDERS,
+  type RecordedFlowStageName,
+  REPLAYED_OBJECT_IDS
+} from '../../src/testing/RecordedGitFlow.ts';
+import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
+import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
+import { createBuildJobDrive, SPEC_CLOCK }                   from '../testing/BuildJobDrive.ts';
+import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
+import { storedProgressOf }                                  from '../testing/StoredProgress.ts';
+import { storedTicketStateIn }                               from '../testing/StoredTicketState.ts';
 
-const { TICKET_TIP, MERGED_TIP } = RECORDED_FLOW_PLACEHOLDERS;
+const { TICKET_TIP, MERGED_TIP, PERSON_TIP } = RECORDED_FLOW_PLACEHOLDERS;
+const KEEP_ARGUMENTS = 'update-ref --stdin';
+const COMMIT_WITH_THE_RECORD_UNREADABLE_COMMAND = 'commit while the ticket record cannot be read';
+const UNREADABLE_RECORD_TEXT = 'not a ticket record\n';
 const BRING_UP_MERGE_COMMAND = 'merge the main line in';
 
 const recordedGit = useRecordedGit();
@@ -55,6 +70,30 @@ function bringUpAgentMergingTheMainLine(): FakeAgentStep[] {
     { kind: 'print', line: fakeResultLine(report) },
     { kind: 'await-line' },
   ];
+}
+
+function ticketRecordPath(): string {
+  return filesTicketArtifactLayoutOf(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory).recordPathOf('001');
+}
+
+function keepCalls(): number {
+  return recordedGit.flowCalls().filter((call) => call.join(' ') === KEEP_ARGUMENTS).length;
+}
+
+function ticketIsDelivered(): boolean {
+  return storedTicketStateIn(buildCase.repositoryDirectory, '001')['status'] === 'delivered';
+}
+
+/** A built ticket whose review started, User's own commit on its branch at `stage`, and User's approval of it. */
+async function approvedOwnCommitAt(stage: RecordedFlowStageName): Promise<DrivePass> {
+  await run(['gate', 'add', 'checks', '--', 'true']);
+  await run(['gate', 'approval', 'merge', 'on']);
+  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+  const drivePass = await drive.drivePassPlaying(drive.buildingSession());
+  await drive.passUntil(drivePass, () => drive.loggedEntries('code-review-started').length === 1, 'the review of the code started');
+  recordedGit.enterFlowStage(stage, buildCase.repositoryDirectory);
+  await run(['code', 'approve', '001']);
+  return drivePass;
 }
 
 describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the approval of the code\'s crash rows end to end', () => {
@@ -91,5 +130,65 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the approval of the code\'s c
     const bringUpEnding = drive.loggedEntries('job-ended').find((entry) => entry.jobId === bringUpJobId)?.fields;
     expect(bringUpEnding).toMatchObject({ outcome: 'brought-up-to-date', commit: REPLAYED_OBJECT_IDS[MERGED_TIP] });
     expect(storedProgressOf(buildCase.repositoryDirectory).jobs?.some((job) => job.id === bringUpJobId)).toBe(false);
+  });
+
+  test('a landing whose keep of its recorded commits git refused logs the commit not kept, and the next pass\'s sweep keeps it', async () => {
+    const drivePass = await approvedOwnCommitAt('person committed, its landing keep refused');
+    await drive.passUntil(drivePass, ticketIsDelivered, 'the ticket delivered');
+    const notKept = drive.loggedEntries('recorded-commit-not-kept').map((entry) => entry.fields['commit']);
+    expect(notKept).toContain(REPLAYED_OBJECT_IDS[PERSON_TIP]);
+
+    recordedGit.enterFlowStage('person commit landed', buildCase.repositoryDirectory);
+    const keepsBefore = keepCalls();
+    drivePass.wake(true);
+    await drivePass.idle();
+    expect(keepCalls()).toBeGreaterThan(keepsBefore);
+    expect(drive.loggedEntries('recorded-commit-not-kept').map((entry) => entry.fields['commit'])).toEqual(notKept);
+  });
+
+  test('a landing whose keep a crash cut off is kept by the sweep of the next start\'s first pass, which recorded nothing itself', async () => {
+    const drivePass = await approvedOwnCommitAt('person committed in review');
+    await drive.passUntil(drivePass, ticketIsDelivered, 'the ticket delivered');
+    const keepsBefore = keepCalls();
+    const logLengthBefore = drive.loggedEntries('job-launched').length;
+
+    const restartedPass = await drive.drivePassPlaying(drive.buildingSession());
+    await restartedPass.regroup();
+    restartedPass.wake(true);
+    await restartedPass.idle();
+    expect(keepCalls()).toBeGreaterThan(keepsBefore);
+    expect(drive.loggedEntries('job-launched')).toHaveLength(logLengthBefore);
+    expect(drive.loggedEntries('recorded-commit-not-kept')).toEqual([]);
+  });
+
+  test('a builder\'s round whose ticket record cannot be read waits in Customs writing nothing, and settles with its one end once the record reads', async () => {
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await run(['gate', 'approval', 'merge', 'on']);
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+    let recordText = '';
+    world.scriptShell(COMMIT_WITH_THE_RECORD_UNREADABLE_COMMAND, (workingDirectory) => {
+      if (!workingDirectory.includes('/ticket-')) return;
+      recordText = readFileSync(ticketRecordPath(), 'utf8');
+      writeFileSync(ticketRecordPath(), UNREADABLE_RECORD_TEXT);
+      recordedGit.enterFlowStage('tree changed', buildCase.repositoryDirectory);
+    });
+    const drivePass = await drive.drivePassPlaying([
+      { kind: 'print', line: fakeStartedLine('fake-session') },
+      { kind: 'shell', command: COMMIT_WITH_THE_RECORD_UNREADABLE_COMMAND },
+      { kind: 'print', line: drive.builderReport() },
+      { kind: 'await-line' },
+    ]);
+    await drive.passUntil(drivePass, () => recordText !== '' && buildCase.buildStates.includes('in-customs'), 'the builder\'s commit in Customs');
+    for (let i = 0; i < 3; i += 1) await drive.passUntil(drivePass, () => true, 'a pass while the record cannot be read');
+    expect(drive.buildJobEnding()).toBeUndefined();
+    expect(drive.loggedEntries('code-review-started')).toEqual([]);
+    expect(readFileSync(ticketRecordPath(), 'utf8')).toBe(UNREADABLE_RECORD_TEXT);
+
+    writeFileSync(ticketRecordPath(), recordText);
+    await drive.passUntil(drivePass, () => drive.loggedEntries('code-review-started').length === 1, 'the review started once the record reads');
+    expect(drive.buildJobEnding()).toMatchObject({ outcome: 'built' });
+    const { entries } = JSON.parse(readFileSync(ticketRecordPath(), 'utf8')) as { entries: { moment?: string; madeBy?: { rowId?: string }; commit?: string }[] };
+    const builderEnds = entries.filter((entry) => entry.moment === 'end' && entry.madeBy?.rowId === 'builder').map((entry) => entry.commit);
+    expect(builderEnds).toEqual([REPLAYED_OBJECT_IDS[TICKET_TIP]]);
   });
 });

@@ -209,7 +209,9 @@ export type RecordedCodeApprovalCaseStageName =
   | 'main moved after the new sign-off'
   | 'main merged in after the new sign-off'
   | 'remerged branch landed'
-  | 'brought up by its agent';
+  | 'brought up by its agent'
+  | 'person committed, its landing keep refused'
+  | 'person commit landed, its keep refused';
 
 /**
  * The stages of the folder flow: a tracker in `apps/example` with the branch namespace `example`, from its `init` to a landing, a resolved
@@ -264,6 +266,8 @@ export interface RecordedFlowCall {
   readonly leavesFolder?:  string;
   /** The folder git removes for it, which a replay removes too. */
   readonly removesFolder?: string;
+  /** What the recording walk writes to the call's standard input; a replay answers it whatever input it is given. */
+  readonly standardInput?: string;
 }
 
 const NEGATIVE = 1;
@@ -1104,6 +1108,13 @@ const BRING_UP_MERGE_READS = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
   ['diff', '--name-only', '--no-renames', '-z', MOVED_MAIN_TIP, 'HEAD', '--'],
 ]);
 
+/** A keep of a recorded commit git refuses, as it refuses one naming an object it does not hold. */
+const REFUSED_KEEP = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments:  ['update-ref', '--stdin'],
+  exitCode:      FATAL,
+  standardInput: `create refs/forge-example/kept ${'0'.repeat(39)}1\n`,
+}]);
+
 const CODE_APPROVAL_CASE_STAGES: Readonly<Record<RecordedCodeApprovalCaseStageName, readonly RecordedFlowCall[]>> = {
   'person committed in review': [
     ...PERSON_COMMITTED_STANDING,
@@ -1139,9 +1150,15 @@ const CODE_APPROVAL_CASE_STAGES: Readonly<Record<RecordedCodeApprovalCaseStageNa
     ...SIGNED_RESOLUTION_STANDING,
     ...rewrittenCalls([...MERGED_IN_READS, ...MERGED_FAST_FORWARD], MOVED_AGAIN, { 'merged branch landed': 'remerged branch landed' }),
   ],
-  'remerged branch landed':  [...SIGNED_RESOLUTION_STANDING, ...rewrittenCalls(MERGED_IN_READS, MOVED_AGAIN)],
+  'remerged branch landed':                     [...SIGNED_RESOLUTION_STANDING, ...rewrittenCalls(MERGED_IN_READS, MOVED_AGAIN)],
   // A bring-up's agent merges the moved main line in the ticket's worktree as User's own merge would.
-  'brought up by its agent': [...USERS_MERGE_STANDING, ...BRING_UP_MERGE_READS],
+  'brought up by its agent':                    [...USERS_MERGE_STANDING, ...BRING_UP_MERGE_READS],
+  'person committed, its landing keep refused': [
+    ...PERSON_COMMITTED_STANDING,
+    ...onThePersonsCommit(LANDING_READS),
+    ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', PERSON_TIP], nextStage: 'person commit landed, its keep refused' }]),
+  ],
+  'person commit landed, its keep refused': withCallsReplaced(PERSON_COMMITTED_STANDING, REFUSED_KEEP),
 };
 
 const FOLDER_FLOW_STAGES: Readonly<Record<RecordedFolderFlowStageName, readonly RecordedFlowCall[]>> = {
