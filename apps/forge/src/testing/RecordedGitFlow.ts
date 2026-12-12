@@ -1058,8 +1058,6 @@ function reviewCommitReadsOf(startTip: string, tip: string): RecordedFlowCall[] 
       ['log', '-1', '--format=%B', tip],
       resolved(tip),
       ['merge-base', '--is-ancestor', MAIN_TIP, tip],
-      ['merge-base', '--is-ancestor', tip, tip],
-      ['merge-base', '--is-ancestor', TICKET_TIP, tip],
       ['merge-base', '--is-ancestor', startTip, tip],
       ['rev-parse', '--verify', '--quiet', `${tip}^{tree}`],
       ['rev-list', '--merges', `${startTip}..${tip}`],
@@ -1103,45 +1101,30 @@ function movedMainNotHeldBy(commits: readonly string[]): RecordedFlowCall[] {
 const REVIEWED_STANDING = [...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS];
 
 /** What the agent's merge of the moved main line into the reviewed branch is asked: its commit, its tree, and what it holds. */
-const BROUGHT_UP_READS = [
-  ...callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
-    resolved(MOVED_MAIN_TIP),
-    resolved(MERGED_TIP),
-    resolved(`refs/heads/${RECORDED_FLOW_MAIN_LINE}`),
-    ['merge-base', '--is-ancestor', MOVED_MAIN_TIP, 'HEAD'],
-    ['merge-base', '--is-ancestor', MOVED_MAIN_TIP, MERGED_TIP],
-    ['merge-base', '--is-ancestor', `refs/heads/${RECORDED_FLOW_MAIN_LINE}`, 'HEAD'],
-    ['merge-base', '--is-ancestor', REVIEWED_TIP, 'HEAD'],
-    ['merge-base', '--is-ancestor', REVIEWED_TIP, MERGED_TIP],
-    ['rev-parse', '--verify', '--quiet', `${MERGED_TIP}^{tree}`],
-    ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
-    ['rev-list', '--count', `${REVIEWED_TIP}..HEAD`],
-    ['rev-list', '--count', `${REVIEWED_TIP}..${MERGED_TIP}`],
-    ['rev-list', `${REVIEWED_TIP}..HEAD`],
-    ['log', '--name-only', '--no-renames', '-z', '--format=', `${REVIEWED_TIP}..HEAD`, '--'],
-    ['diff', '--name-only', '--no-renames', '-z', REVIEWED_TIP, 'HEAD', '--'],
-    ['log', '--name-only', '--no-renames', '-z', '--format=', `${MOVED_MAIN_TIP}..HEAD`, '--'],
-    ['diff', '--name-only', '--no-renames', '-z', MOVED_MAIN_TIP, 'HEAD', '--'],
-    ['rev-list', `${MOVED_MAIN_TIP}..HEAD`],
-    ['rev-list', '--merges', `${MOVED_MAIN_TIP}..HEAD`],
-    ['rev-list', '--merges', '--reverse', `${MOVED_MAIN_TIP}..HEAD`],
-    ['ls-files', '-u'],
-    ['rev-list', '--merges', `${REVIEWED_TIP}..HEAD`, `^${MOVED_MAIN_TIP}`],
-    ['rev-list', '--merges', '--reverse', `${REVIEWED_TIP}..HEAD`, `^${MOVED_MAIN_TIP}`],
-    ['log', '--name-only', '--no-renames', '-z', '--format=', `${REVIEWED_TIP}..HEAD`, `^${MOVED_MAIN_TIP}`, '--'],
-    { gitArguments: ['config', '--get', 'core.whitespace'], exitCode: NEGATIVE },
-    ['rev-list', '--parents', '-n', '1', MERGED_TIP],
-  ]),
-  ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
-    ['merge-base', '--is-ancestor', MERGED_TIP, MERGED_TIP],
-  ]),
-];
+const BROUGHT_UP_READS = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
+  resolved(MOVED_MAIN_TIP),
+  resolved(MERGED_TIP),
+  ['merge-base', '--is-ancestor', MOVED_MAIN_TIP, 'HEAD'],
+  ['merge-base', '--is-ancestor', MOVED_MAIN_TIP, MERGED_TIP],
+  ['merge-base', '--is-ancestor', REVIEWED_TIP, 'HEAD'],
+  ['rev-parse', '--verify', '--quiet', `${MERGED_TIP}^{tree}`],
+  ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
+  ['rev-list', '--count', `${REVIEWED_TIP}..${MERGED_TIP}`],
+  ['rev-list', `${REVIEWED_TIP}..HEAD`],
+  ['log', '--name-only', '--no-renames', '-z', '--format=', `${REVIEWED_TIP}..HEAD`, '--'],
+  ['diff', '--name-only', '--no-renames', '-z', REVIEWED_TIP, 'HEAD', '--'],
+  ['log', '--name-only', '--no-renames', '-z', '--format=', `${MOVED_MAIN_TIP}..HEAD`, '--'],
+  ['diff', '--name-only', '--no-renames', '-z', MOVED_MAIN_TIP, 'HEAD', '--'],
+  ['ls-files', '-u'],
+  { gitArguments: ['config', '--get', 'core.whitespace'], exitCode: NEGATIVE },
+  ['rev-list', '--parents', '-n', '1', MERGED_TIP],
+]);
 
 const BROUGHT_UP_STANDING = [...REVIEWED_STANDING, ...BROUGHT_UP_READS, ...codeApprovalReadsOf(MERGED_TIP)];
 
 /** The reviewed branch one commit behind the moved main line, before a bring-up and again once an abandoned one was reset. */
 const MOVED_AFTER_THE_REVIEW_STANDING = [
-  ...REVIEWED_STANDING, ...codeApprovalReadsOf(REVIEWED_TIP), ...movedMainNotHeldBy([TICKET_TIP, REVIEWED_TIP, 'HEAD']), ...MOVED_MAIN_PREDICTION,
+  ...REVIEWED_STANDING, ...codeApprovalReadsOf(REVIEWED_TIP), ...movedMainNotHeldBy([TICKET_TIP, 'HEAD']), ...MOVED_MAIN_PREDICTION,
 ];
 
 /** An abandoned bring-up's branch goes back to where the bring-up started, the reviewed commit. */
