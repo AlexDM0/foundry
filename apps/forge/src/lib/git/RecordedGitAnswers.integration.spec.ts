@@ -1675,3 +1675,25 @@ describeWhenGitIsPresent('a main line that moved under a setup\'s Apply', () => 
     recordFlowCall('setup constitution relanded', flow, requireTransitionTo('setup constitution relanded', 'moved setup applied'));
   });
 });
+
+describeWhenGitIsPresent('the pipeline agent beside a board document once version 1 is applied', () => {
+  /** The main line holds the constitution, as a setup's Apply leaves it. */
+  function constitutionLanded(): FlowRepository {
+    const flow = flowRepository();
+    mkdirSync(join(flow.directory, dirname(RECORDED_FLOW_SETUP_CONSTITUTION.path)), { recursive: true });
+    writeFileSync(join(flow.directory, RECORDED_FLOW_SETUP_CONSTITUTION.path), RECORDED_FLOW_SETUP_CONSTITUTION.text);
+    gitOutputIn(flow.directory, ['add', RECORDED_FLOW_SETUP_CONSTITUTION.path]);
+    gitOutputIn(flow.directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', 'Add the repository constitution']);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TIP, gitOutputIn(flow.directory, ['rev-parse', 'HEAD']));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+    return flow;
+  }
+
+  test('the main line holding the constitution, the agent\'s own snapshot detached on it, read at its launch and turn end, and removed', () => {
+    const flow = constitutionLanded();
+    recordFlowStage('document pipeline agent ready', flow);
+    recordFlowCall('document pipeline agent ready', flow, requireTransitionTo('document pipeline agent ready', 'document pipeline agent snapshot made'));
+    recordFlowStage('document pipeline agent snapshot made', flow);
+    recordFlowCall('document pipeline agent snapshot made', flow, requireTransitionTo('document pipeline agent snapshot made', 'document pipeline agent ready'));
+  });
+});
