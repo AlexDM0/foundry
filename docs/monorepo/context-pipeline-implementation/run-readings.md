@@ -4644,6 +4644,30 @@ here: the package, the question, the options, the reading built, and why.
   `CrashMatrix.spec.ts`, whose session rows launch builders that commit nothing, so a `gating` row needs the builder's
   commit flow brought into that harness; 9.J's unit specs hold it.
 
+### N-C
+
+- **The closing walk's later cases (N-C, item 14).** Built on stages of their own after the landed constitution, each in a spec
+  of its own over `cli/testing/ClosingWalkToTheBuild.ts`, which the closing end to end now shares: a review that does not hold
+  resumes its own reviewer, whose fix is gated again and lands (`HephaestusDrivePass.reviewerFix.spec.ts`), and a fix over the
+  re-review threshold gets a fresh reviewer in a new session; the main line moves while the review's gates run, User asks for
+  the bring-up, the reviewer's session merges the main line, the review's gates run again and the merge lands, or a red on the
+  merge returns it past its gate step's count, the bring-up is abandoned, the branch is reset to the reviewed commit and the
+  approval starts there (`HephaestusDrivePass.bringUp.spec.ts`); the main line takes a changed constitution while the
+  builder's first Build gate runs red, and the line that resumes the builder carries it (`HephaestusDrivePass.constitutionAtResume.spec.ts`).
+- **Where a bring-up can be asked for (N-C).** Observed, not changed: a main line that moves before a review job's catch-up is
+  merged in by the review itself, so the approval of the code starts up to date and no bring-up is offered; only a move
+  after the catch-up, while the reviewer works or its gates run, leaves the ticket choosing at Approve the code. Decision 129
+  asks for nothing more; recommendation: leave it.
+- **Where the changed constitution reaches a resumed session (N-C).** Observed: a resumed instance's launch carries its resume
+  line without the changed data, and the line written to the session once it started carries it (`SessionLabelledData`'s
+  notice); the spec reads that written line. Recommendation: leave it, as the session reads only the written line.
+- **The commits an abandoned bring-up takes off (N-C).** Observed: `code-bring-up-abandoned` counts every commit between the
+  reviewed commit and where the agent left the branch, the main line's own commits included, so a merge of one moved commit is
+  named as two taken off. No decision words the count; recommendation: count only the commits the main line does not hold, in
+  a follow-up of the approval of the code, as the screen means the work the bring-up made.
+- **A setup's proposal with a re-review threshold under one (N-C).** The draft refuses it whole, so the walk then applied the
+  default pipeline; the case sets the lowest threshold a board may, one line, and its fix changes two code lines.
+
 ### N-B
 
 - **User's own merge of the main line into a branch at Approve the code (N-B, item 26).** Options: read every such branch at each
