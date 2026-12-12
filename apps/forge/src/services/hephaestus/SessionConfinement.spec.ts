@@ -50,7 +50,7 @@ const FACTS: SandboxFacts = {
   cacheFolderStyle:              dataFoldersFor('linux', ''),
   sandboxDenyShape:              'path-rules',
   agentConfigurationFolderNames: ['.example-agent'],
-  guardCommand:                  ['/example/bin/bun', '/example/tool/agent-progress.ts'],
+  guardCommand:                  ['/example/bin/bun', '/example/tool/forge.ts'],
 };
 
 function roleProfileOf(role: ProfiledRole): WorkerProfile {

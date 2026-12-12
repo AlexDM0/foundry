@@ -1,5 +1,5 @@
 /**
- * Spawns the real binary for the claims an in-process `runCommandLine` cannot make: `agent-progress.ts` itself works (shebang, executable bit and
+ * Spawns the real binary for the claims an in-process `runCommandLine` cannot make: `forge.ts` itself works (shebang, executable bit and
  * exit code), a child's environment is set, which no spec may set in-process, or a command runs in its own process beside another.
  * `src/testing/BoundarySpecs.ts` lists its callers.
  */
@@ -141,7 +141,7 @@ export function childEnvironmentOf(environment: Record<string, string> | undefin
 
 /** The existence check is the point: a wrong number of `..` segments still resolves, and the spawn would then fail as a Bun entry-point error. */
 function agentProgressEntryPoint(): string {
-  const entryPoint = join(import.meta.dir, '..', '..', 'agent-progress.ts');
+  const entryPoint = join(import.meta.dir, '..', '..', 'forge.ts');
   if (!existsSync(entryPoint)) {
     throw new Error(`The CLI entry point is not at ${entryPoint}; cli/testing/CliProcess.ts has to be told where it moved to.`);
   }

@@ -82,7 +82,7 @@ const PLANTED_EXCEPTIONS: readonly (readonly [string, string, string])[] = [
   ['the environment module reading the environment', 'src/shared/Environment.ts', 'export const home = process.env[\'HOME\'];\n'],
   ['the environment module reading the Bun environment', 'src/shared/Environment.ts', 'export const home = Bun.env[\'HOME\'];\n'],
   ['the git spawn passing the inherited environment on', 'src/lib/git/GitProcess.ts', 'export const environment = { ...Bun.env };\n'],
-  ['the binary exiting', 'agent-progress.ts', 'process.exit(1);\n'],
+  ['the binary exiting', 'forge.ts', 'process.exit(1);\n'],
   ['the Talos binary exiting', 'talos.ts', 'process.exit(1);\n'],
   ['the Talos binary reading its wall clock', 'talos.ts', 'export const now = Date.now();\n'],
   ['the machine setup exiting', 'setup.ts', 'process.exit(1);\n'],

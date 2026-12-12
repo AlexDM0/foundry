@@ -77,7 +77,7 @@ test('the guard hook written back is the frozen shell-form command, the comma li
 });
 
 const BUN_RUNTIME_PATH = '/home/alex-example/.bun/bin/bun';
-const BUN_LEADING_ARGUMENTS = ['--no-env-file', '--config=/home/alex-example/example-tool/bunfig.toml', '/home/alex-example/example-tool/agent-progress.ts'];
+const BUN_LEADING_ARGUMENTS = ['--no-env-file', '--config=/home/alex-example/example-tool/bunfig.toml', '/home/alex-example/example-tool/forge.ts'];
 
 function settingsWithGuard(platform: string, programPath: string | null, guardArguments: readonly string[]): { hooks?: unknown; permissions: { deny: string[] } } {
   const guard = { allowedDomains: ['registry.example.com'], programPath, arguments: guardArguments };

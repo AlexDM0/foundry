@@ -24,7 +24,7 @@ function offerSearchPathEntry({
     report.done(`Added to ${startupFile} — takes effect in new terminals`);
     return;
   }
-  report.notice(`Then use: bun "${join(host.checkoutDirectory, 'agent-progress.ts')}" <command>, or add ${binFolder} to PATH yourself`);
+  report.notice(`Then use: bun "${join(host.checkoutDirectory, 'forge.ts')}" <command>, or add ${binFolder} to PATH yourself`);
 }
 
 /** macOS and Linux: the program file carries no extension, and a shell startup file puts Bun's bin folder on the search path. */

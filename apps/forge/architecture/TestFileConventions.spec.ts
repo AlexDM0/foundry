@@ -88,7 +88,7 @@ const SOURCES = programTypeScriptSources(repositoryRootOfThisCheckout());
 describe('suites are spec files that never create the real process context', () => {
   test('the scan sees the specs and the factory\'s real callers outside them', () => {
     expect(SOURCES.filter((source) => source.path.endsWith('.spec.ts')).length).toBeGreaterThan(MINIMUM_SPEC_FILE_COUNT);
-    expect(SOURCES.filter(namesTheProcessContextFactory).map((source) => source.path)).toEqual(['agent-progress.ts', 'cli/CommandContext.ts']);
+    expect(SOURCES.filter(namesTheProcessContextFactory).map((source) => source.path)).toEqual(['cli/CommandContext.ts', 'forge.ts']);
   });
 
   test('no file in the tree breaks either rule', () => {

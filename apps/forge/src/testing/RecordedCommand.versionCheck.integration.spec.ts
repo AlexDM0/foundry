@@ -36,7 +36,7 @@ test('the on-disk program answers both versions, and a missing program fails to 
     [VERSION_CHECK_RECORDING.CHECKOUT_PLACEHOLDER]: CHECKOUT_ROOT,
     [VERSION_CHECK_RECORDING.HOME_PLACEHOLDER]:     scratchDirectory,
   };
-  const programCommand = [process.execPath, join(CHECKOUT_ROOT, 'agent-progress.ts')];
+  const programCommand = [process.execPath, join(CHECKOUT_ROOT, 'forge.ts')];
   const answer = realCommandAnswerOf([...programCommand, ...VERSION_ARGUMENTS], { cwd: scratchDirectory, env: { HOME: scratchDirectory } });
   expect(answer.kind === 'finished' ? answer.exitCode : answer.code).toBe(0);
   const printed = answer.kind === 'finished' ? JSON.parse(answer.stdout) as { codeVersion: string; installVersion: number } : null;

@@ -21,6 +21,6 @@ test('this checkout\'s arguments name the checkout root, which holds the bin shi
   const configurationArgument = ToolRuntimeUtil.isolatingArgumentsOfThisCheckout().find((argument) => argument.startsWith('--config='));
 
   expect(ToolRuntimeUtil.isolatingArgumentsOfThisCheckout()).toEqual(ToolRuntimeUtil.isolatingArgumentsFor(checkoutRoot));
-  expect(existsSync(join(checkoutRoot, 'agent-progress.ts'))).toBe(true);
+  expect(existsSync(join(checkoutRoot, 'forge.ts'))).toBe(true);
   expect(existsSync(configurationArgument?.slice('--config='.length) ?? '')).toBe(true);
 });

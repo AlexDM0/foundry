@@ -58,7 +58,7 @@ const nativePorts = nativePlatformPorts();
 
 const SPEC_CLOCK = (): Date => new Date('2026-09-18T20:11:03Z');
 const CLAIMED_GATE_NAMES = ['checks'];
-const AGENT_PROGRESS_SCRIPT = join(import.meta.dir, '..', '..', 'agent-progress.ts');
+const FORGE_SCRIPT = join(import.meta.dir, '..', '..', 'forge.ts');
 /** Long enough a wait for each reply that the session's verb outlasts the spec's passes. */
 const REPLY_INTERVAL_MILLISECONDS = 500;
 
@@ -95,7 +95,7 @@ function printedIntoTheFolder(fileName: string, text: string): string {
 
 /** The session's own run of the verb under its job, its answer kept beside the folder for the spec to read. */
 function handOverAnsweredInto(answerFileName: string): string {
-  return `${HATCH_REPLY_INTERVAL_VARIABLE}=${REPLY_INTERVAL_MILLISECONDS} ${shellQuoted(process.execPath)} ${shellQuoted(AGENT_PROGRESS_SCRIPT)} artifact hand-over`
+  return `${HATCH_REPLY_INTERVAL_VARIABLE}=${REPLY_INTERVAL_MILLISECONDS} ${shellQuoted(process.execPath)} ${shellQuoted(FORGE_SCRIPT)} artifact hand-over`
     + ` > "$${HATCH_DIRECTORY_VARIABLE}/${answerFileName}" 2>&1`;
 }
 

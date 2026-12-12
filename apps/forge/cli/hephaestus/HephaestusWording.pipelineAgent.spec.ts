@@ -28,7 +28,7 @@ const PROMPT_FILLS = AGENT_ADAPTER.promptFills;
 const SKILL_LINE = AGENT_ADAPTER.instructionBundleLineOf(PRODUCT_NAMES.PIPELINE_SETUP_SKILL, '');
 
 /** The skill as `init` installs it: filled with the product's names, its own installed name and the line that runs it. */
-const SKILL_SOURCE_TEXT = readFileSync(join(import.meta.dir, '..', '..', 'skills', 'agent-pipeline', 'SKILL.md'), 'utf8');
+const SKILL_SOURCE_TEXT = readFileSync(join(import.meta.dir, '..', '..', 'skills', 'forge-pipeline', 'SKILL.md'), 'utf8');
 const SKILL_TEXT = filledTemplateOf(SKILL_SOURCE_TEXT, { ...productNameTemplateValuesOf(PRODUCT_NAMES), skillName: PRODUCT_NAMES.PIPELINE_SETUP_SKILL, skillLine: SKILL_LINE });
 
 const PIPELINE_AGENT_JOB = {

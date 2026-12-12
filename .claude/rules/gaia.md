@@ -28,7 +28,7 @@ its Deviations from them, each with why.
    Gaia's own dependencies and tasks. `apps/forge/` and `packages/forge-contracts` are forge's: what Gaia needs there is
    a forge requirement (`apps/gaia/docs/forge-requirements.md`). Agent-dashboard and books-explorer are read-only
    references outside this repository. They never run a forge verb in this repository or talk to a running forge, but
-   for the recordings' scratch forge: `apps/forge/agent-progress.ts` run through `apps/gaia/src/testing/ScratchForge.ts`
+   for the recordings' scratch forge: `apps/forge/forge.ts` run through `apps/gaia/src/testing/ScratchForge.ts`
    with `FORGE_ROOT` pinned to a scratch repository.
 2. **Never touch the real home.** No spec reads or writes `~/.forge-monitor` or `~/.gaia` or talks to a running forge.
    The test preload moves `HOME` and `TMPDIR` into the run's scratch folder under `apps/gaia/.scratch/`; the leak check
@@ -233,7 +233,7 @@ bring-up refused among them, at `GET /api/v6/board`, and a second board a run dr
 tickets at Approve the code, one approved and delivered, the other moved past it by hand;
 `hephaestus-fetch-versions`, older, ahead and newer through forge's test setting `FORGE_VERSIONS_ANSWER`, and from a
 forge from before system versions that `GAIA_RECORDING_UNVERSIONED_FORGE_PROGRAM` names (a scratch clone's
-`agent-progress.ts`); and one per endpoint of the pipeline's record: `hephaestus-fetch-pipeline-versions`, its versions,
+`forge.ts`); and one per endpoint of the pipeline's record: `hephaestus-fetch-pipeline-versions`, its versions,
 none and three; `hephaestus-fetch-pipeline-version`, one version and a number with none; and
 `hephaestus-fetch-pipeline-draft`, its draft with the five commands that change it, an edit refused at its row, a
 hook added and one refused at its row, an approval saved and one refused at its field, a hook done by User added, the
@@ -248,8 +248,8 @@ ticket, a ticket held for a `meta.json` changed by hand, and a second board's ti
 its hook's report with the version of the ticket's document it was made from and its builder's commit with its maker.
 `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge
 recording stamped with the newest install version. macOS's programs are stamped with the Darwin release. The forge's
-version is read only by running it: `GAIA_RECORDING_FORGE_PROGRAM=<a forge's agent-progress.ts> bun run record <name>`
-runs that forge, this repository's `apps/forge/agent-progress.ts` or a scratch clone's for an older forge, through
+version is read only by running it: `GAIA_RECORDING_FORGE_PROGRAM=<a forge's forge.ts> bun run record <name>`
+runs that forge, this repository's `apps/forge/forge.ts` or a scratch clone's for an older forge, through
 `apps/gaia/src/testing/ScratchForge.ts`, under a scratch home in scratch repositories with `FORGE_ROOT` pinned to each
 one, so its walk up for a tracker never reaches a board above the scratch root. The forge is handed that home through a
 short link under `/tmp/gaia-scratch-forges`, since its board's Talos socket path below it must fit (no folder below a

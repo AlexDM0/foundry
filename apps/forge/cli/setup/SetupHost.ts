@@ -9,7 +9,7 @@ export interface FinishedCommand {
 
 export interface SetupHost {
   readonly platform:            NodeJS.Platform;
-  /** The agent-progress checkout that setup installs: it holds `agent-progress.ts`, `launcher.ts` and `.bun-version`. */
+  /** The agent-progress checkout that setup installs: it holds `forge.ts`, `launcher.ts` and `.bun-version`. */
   readonly checkoutDirectory:   string;
   readonly homeDirectory:       string;
   /** The Bun that setup runs `install`, `link`, `build` and `upgrade` with, an absolute path. */

@@ -251,7 +251,7 @@ a worktree path past 260 characters still checks out on Windows; no repository's
 | [2](#2-the-gitignore-entries) | `.gitignore` entries for the tracker (`init` only) and for the worktrees folder | `.gitignore` | `init`, `update` | none |
 | [3](#3-the-files-beside-the-tracker) | The session instructions, from `resources/templates/SessionInstructions.md`, the reference, from `Reference.md`, the default constitution, from `Constitution.md`, and the six step agents' default instructions, from `SpecWriterInstructions.md`, `TicketWriterInstructions.md`, `PlannerInstructions.md`, `BuilderInstructions.md`, `ReviewerInstructions.md` and `ReReviewerInstructions.md` there | `<data>/session-instructions.md`, `reference.md`, `default-constitution.md`, `agents/<spec-writer\|ticket-writer\|planner\|builder\|reviewer\|re-reviewer>.md` | `init`, `update` | none |
 | [4](#4-the-hook) | The agent's session-start entry running `forge hook session-start`, written by the agent adapter; for Claude Code a `SessionStart` hook, kept current in `.claude/settings.json` when that file already holds it | for Claude Code `.claude/settings.local.json` | `init`, `update` | `--no-hooks` |
-| [5](#5-the-skills) | The two skills, copied from this checkout's `skills/agent-po/` and `skills/agent-pipeline/` into the folder the agent loads instruction bundles from, each with its `.gitignore` entry | for Claude Code `.claude/skills/forge-po/`, `.claude/skills/forge-pipeline/` | `init`, `update` | none |
+| [5](#5-the-skills) | The two skills, copied from this checkout's `skills/forge-po/` and `skills/forge-pipeline/` into the folder the agent loads instruction bundles from, each with its `.gitignore` entry | for Claude Code `.claude/skills/forge-po/`, `.claude/skills/forge-pipeline/` | `init`, `update` | none |
 | [6](#6-the-install-version) | The install version | `<data>/version.json` | `init`, `update` | none |
 
 ### Re-running
@@ -391,8 +391,8 @@ verbs, which help does not print.
 
 | installed skill | source folder | loads |
 |---|---|---|
-| `forge-po` | `skills/agent-po/` | by itself in any session asked to file, report or track a ticket, bug or research question, or with `/forge-po`; and as the first line of a Hephaestus's product-owner job |
-| `forge-pipeline` | `skills/agent-pipeline/` | by itself in any session asked to set up the pipeline, change the gates or review the pipeline, or with `/forge-pipeline`; and as the first line of a Hephaestus's pipeline agent job, whose step messages name its steps |
+| `forge-po` | `skills/forge-po/` | by itself in any session asked to file, report or track a ticket, bug or research question, or with `/forge-po`; and as the first line of a Hephaestus's product-owner job |
+| `forge-pipeline` | `skills/forge-pipeline/` | by itself in any session asked to set up the pipeline, change the gates or review the pipeline, or with `/forge-pipeline`; and as the first line of a Hephaestus's pipeline agent job, whose step messages name its steps |
 
 ## Commands
 

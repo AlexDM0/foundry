@@ -51,7 +51,6 @@ const HASH_CHARACTERS = 16;
 /** The outside system whose version stamps the recording of each boundary in `BOUNDARY_SPECS`, both lists exact. */
 export const SYSTEM_OF_BOUNDARY: Readonly<Record<string, RecordedSystem>> = {
   '.platform-probes/':                                  OPERATING_SYSTEM,
-  'agent-progress.ts':                                  BUN,
   'bunfig.toml':                                        BUN,
   'cli/ApplyCommandOfVerb.ts':                          BUN,
   'cli/CommandTable.ts':                                BUN,
@@ -61,6 +60,7 @@ export const SYSTEM_OF_BOUNDARY: Readonly<Record<string, RecordedSystem>> = {
   'cli/setup/':                                         SETUP_TOOLS,
   'cli/testing/CliProcess.ts':                          BUN,
   'eslint.config.js':                                   ESLINT,
+  'forge.ts':                                           BUN,
   'launcher.ts':                                        BUN,
   'package.json':                                       BUN,
   'setup.sh':                                           SETUP_TOOLS,

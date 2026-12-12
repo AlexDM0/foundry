@@ -8,11 +8,11 @@ paths:
 
 # Skills
 
-- Two skills, split by audience. `skills/agent-po/` is PO intake: it loads in any session asked to file a ticket and
+- Two skills, split by audience. `skills/forge-po/` is PO intake: it loads in any session asked to file a ticket and
   as a Hephaestus product-owner job's first line, holds the whole filing procedure, files every ticket as a draft with a
   numbered Acceptance and a `## Brief` (in the spec-then-plan route only its `## Report` and `## Wanted`), and readies
   drafts only on User's yes in User's own session (under Hephaestus it closes intake instead); it loads no other skill.
-  `skills/agent-pipeline/` is pipeline setup: it holds the whole setup procedure (the five relayed verbs, the questions
+  `skills/forge-pipeline/` is pipeline setup: it holds the whole setup procedure (the five relayed verbs, the questions
   rule, the lines rule, the research, constitution and pipeline steps, and the work beside a board document), runs in
   User's own session as in the pipeline agent, and loads no other skill. Its pipeline step proposes the draft's own
   edit kinds through `pipeline propose`, names what forge's default already holds so the agent does not propose it

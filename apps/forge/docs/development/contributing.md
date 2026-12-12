@@ -65,12 +65,12 @@ Setup touches nothing in any tracked repository: adopting one is `forge init`'s 
 > setup from a long-lived checkout of `main`, not from a [ticket](../glossary.md#ticket)
 > [worktree](../glossary.md#worktree) that a merge removes later.
 
-**Running from source.** The linked command runs this checkout's `agent-progress.ts`. Without the link, run the entry
+**Running from source.** The linked command runs this checkout's `forge.ts`. Without the link, run the entry
 point with Bun. Both forms take the same arguments:
 
 ```sh
-bun agent-progress.ts help
-bun /path/to/agent-progress/agent-progress.ts version
+bun forge.ts help
+bun /path/to/forge/apps/forge/forge.ts version
 ```
 
 ## Trying a change in a scratch repository
@@ -98,7 +98,7 @@ mkdir -p "$REPOSITORY" "$SCRATCH/home"
 git -C "$REPOSITORY" init -q -b main
 export HOME="$SCRATCH/home"
 
-bun agent-progress.ts init --root "$REPOSITORY" --project "Example Agency"
+bun forge.ts init --root "$REPOSITORY" --project "Example Agency"
 git -C "$REPOSITORY" add -A
 git -C "$REPOSITORY" -c user.name="Alex Example" -c user.email=alex@example.com commit -q -m "Adopt the tracker"
 
@@ -106,12 +106,12 @@ export FORGE_ROOT="$REPOSITORY"
 export FORGE_FAKE_AGENT=1
 export FORGE_FAKE_AGENT_KEEPS_WORKING=1
 
-bun agent-progress.ts ticket add "Double-click a role to edit it" --type ticket
-bun agent-progress.ts log "Scratch board started"
-bun agent-progress.ts status
+bun forge.ts ticket add "Double-click a role to edit it" --type ticket
+bun forge.ts log "Scratch board started"
+bun forge.ts status
 
-bun agent-progress.ts start --port 0
-bun agent-progress.ts status
+bun forge.ts start --port 0
+bun forge.ts status
 ```
 
 ![Ten steps along a time axis, from mktemp to rm -rf. The scratch folder's bar spans all ten. The HOME export and the other exports sit inside it. Hephaestus runs from start to stop --now, and agent sessions run on to pkill, both ending before rm -rf. Skipping stop --now leaves Hephaestus running; skipping pkill leaves the agents running.](../figures/contributing/scratch-board-spans.png)
@@ -143,13 +143,13 @@ ticket running, declare no gates, give the ticket a [Brief](../glossary.md#brief
 shell, run:
 
 ```sh
-bun agent-progress.ts gate none
-bun agent-progress.ts ticket edit 001 --append --body "## Brief
+bun forge.ts gate none
+bun forge.ts ticket edit 001 --append --body "## Brief
 
 Try a change on this ticket."
-bun agent-progress.ts ticket ready 001
-bun agent-progress.ts unpause
-bun agent-progress.ts jobs
+bun forge.ts ticket ready 001
+bun forge.ts unpause
+bun forge.ts jobs
 ```
 
 Within seconds `jobs` lists a `build/builder` [job](../glossary.md#job) on `#001`, so run it again if the job is not
@@ -164,7 +164,7 @@ claims no gate, so give the board only gates with `forgeOnly: true`. Unset it wi
 **End the scratch board:**
 
 ```sh
-bun agent-progress.ts stop --now
+bun forge.ts stop --now
 pkill -f "$REPOSITORY/.forge"
 unset FORGE_ROOT FORGE_FAKE_AGENT FORGE_FAKE_AGENT_KEEPS_WORKING
 export HOME="$USER_HOME"
@@ -264,8 +264,8 @@ lags your checkout, and `status` shows it as two hashes.
 Hephaestus watches no files. Stop and start it in the scratch shell:
 
 ```sh
-bun agent-progress.ts stop --now
-bun agent-progress.ts start --port 0
+bun forge.ts stop --now
+bun forge.ts start --port 0
 ```
 
 `status` prints the hash of the code on disk and of the code in memory. Two different hashes mean Hephaestus

@@ -50,7 +50,7 @@ function sentencesWith(installedTexts: Readonly<Record<string, string>>, planted
 describe('the scan itself', () => {
   /** Floors well under today's counts, to fail a scan that read the wrong files or a help screen it could not parse. */
   test('it reads the installed files and finds commands and flags in them and in the CLI', () => {
-    const expectedPaths = [...INSTALLED_TEMPLATE_PATHS, 'skills/agent-po/SKILL.md', 'skills/agent-pipeline/SKILL.md'];
+    const expectedPaths = [...INSTALLED_TEMPLATE_PATHS, 'skills/forge-po/SKILL.md', 'skills/forge-pipeline/SKILL.md'];
     expect(Object.keys(INSTALLED_TEXTS)).toEqual(expect.arrayContaining(expectedPaths));
     const namedSurface = namedSurfaceOf(INSTALLED_TEXTS, HELP_SURFACE);
     expect(namedSurface.commands.length, 'commands named').toBeGreaterThanOrEqual(10);
@@ -119,7 +119,7 @@ describe('the spec, planted in memory', () => {
 
   test('a name newly installed is asked for under the current version', () => {
     const program = PRODUCT_NAMES.PROGRAM;
-    const naming = withTextReplaced(INSTALLED_TEXTS, 'skills/agent-po/SKILL.md', `${program} help`, `${program} help and \`${program} usage\``);
+    const naming = withTextReplaced(INSTALLED_TEXTS, 'skills/forge-po/SKILL.md', `${program} help`, `${program} help and \`${program} usage\``);
     expect(sentencesWith(naming, HELP_SURFACE)).toEqual([
       `the installed files now name the command usage, which INSTALL_VERSION ${INSTALL_VERSION}'s frozen surface lacks: add it under "${INSTALL_VERSION}" in ${FROZEN_TABLE_PATH}`,
     ]);

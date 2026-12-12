@@ -195,7 +195,7 @@ describe('the on-disk binary, on the answers the real one gave', () => {
   }
 
   test('version --json answers the code version and the install version', async () => {
-    expect(await versionsOnRecordedAnswers([EXAMPLE_BUN, join(EXAMPLE_CHECKOUT, 'agent-progress.ts')]))
+    expect(await versionsOnRecordedAnswers([EXAMPLE_BUN, join(EXAMPLE_CHECKOUT, 'forge.ts')]))
       .toEqual({ codeVersion: expect.any(String), installVersion: expect.any(Number) });
   });
 
@@ -212,7 +212,7 @@ describe('the on-disk binary, on the answers the real one gave', () => {
     };
     const spawn = spyOn(Bun, 'spawn').mockImplementation((() => hungChild) as unknown as typeof Bun.spawn);
     try {
-      expect(await versionsFromTheBinary([EXAMPLE_BUN, join(EXAMPLE_CHECKOUT, 'agent-progress.ts')], EXAMPLE_CHECKOUT, SHORT_DEADLINE_MILLISECONDS)).toBeNull();
+      expect(await versionsFromTheBinary([EXAMPLE_BUN, join(EXAMPLE_CHECKOUT, 'forge.ts')], EXAMPLE_CHECKOUT, SHORT_DEADLINE_MILLISECONDS)).toBeNull();
       expect(killed).toBe(true);
     } finally {
       spawn.mockRestore();

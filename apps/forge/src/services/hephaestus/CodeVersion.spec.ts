@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 const PLANTED_FILES = [
-  'agent-progress.ts',
+  'forge.ts',
   'talos.ts',
   'package.json',
   'resources/prompts/BuildPrompt.md',
@@ -91,7 +91,7 @@ describe('CodeVersion.codeVersionOf', () => {
     ['a new cli/ file', 'cli/hephaestus/NewCommand.ts'],
     ['a talos.ts edit', 'talos.ts'],
     ['a talos/ edit', 'talos/Talos.ts'],
-    ['an agent-progress.ts edit', 'agent-progress.ts'],
+    ['an forge.ts edit', 'forge.ts'],
     ['a cli/ edit', 'cli/Main.ts'],
   ])('%s moves the version', (_editName, relativePath) => {
     const programRoot   = plantedProgramRoot();

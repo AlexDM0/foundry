@@ -48,7 +48,7 @@ function gitVersion(): string {
  * commit and changes no answer's shape.
  */
 function agentProgressInstallVersion(): string {
-  const printed = printedVersionOf([process.execPath, join(REPOSITORY_ROOT, 'agent-progress.ts'), 'version', '--json']);
+  const printed = printedVersionOf([process.execPath, join(REPOSITORY_ROOT, 'forge.ts'), 'version', '--json']);
   if (printed === null) return NOT_INSTALLED;
   const { installVersion, answerVersion } = JSON.parse(printed) as { installVersion?: unknown; answerVersion?: unknown };
   return `install version ${String(installVersion)}, answer version ${String(answerVersion)}`;

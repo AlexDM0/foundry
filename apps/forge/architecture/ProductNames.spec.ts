@@ -52,9 +52,9 @@ test('the test fails on a package named after the other program, planted in memo
   const { program, originalProgram } = programNamesOf(PRODUCT_NAMES_SOURCE);
   const otherProgram = program === originalProgram ? `${program}-v2` : originalProgram;
   expect(otherProgram).not.toBe(program);
-  expect(packageIsNamedTheProgram({ name: otherProgram, bin: { [otherProgram]: 'agent-progress.ts' } }, program)).toBe(false);
-  expect(packageIsNamedTheProgram({ name: program, bin: { [program]: 'agent-progress.ts', [otherProgram]: 'agent-progress.ts' } }, program)).toBe(false);
-  expect(packageIsNamedTheProgram({ name: program, bin: { [program]: 'agent-progress.ts' } }, program)).toBe(true);
+  expect(packageIsNamedTheProgram({ name: otherProgram, bin: { [otherProgram]: 'forge.ts' } }, program)).toBe(false);
+  expect(packageIsNamedTheProgram({ name: program, bin: { [program]: 'forge.ts', [otherProgram]: 'forge.ts' } }, program)).toBe(false);
+  expect(packageIsNamedTheProgram({ name: program, bin: { [program]: 'forge.ts' } }, program)).toBe(true);
 });
 
 test('the source read follows PRODUCT_NAMES to the set it is assigned, planted in memory', () => {

@@ -134,7 +134,7 @@ const GAIA_CHECKOUT_FOLDER = join(import.meta.dir, '..', '..', '..');
 
 /** Gaia runs from the monorepo's clone, whose forge program sits beside it; `null` where that clone holds none. */
 async function forgeProgramBesideGaia(): Promise<string | null> {
-  const programPath = join(GAIA_CHECKOUT_FOLDER, 'apps', 'forge', 'agent-progress.ts');
+  const programPath = join(GAIA_CHECKOUT_FOLDER, 'apps', 'forge', 'forge.ts');
   return await Bun.file(programPath).exists() ? programPath : null;
 }
 

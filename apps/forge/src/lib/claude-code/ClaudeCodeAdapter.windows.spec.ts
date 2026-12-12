@@ -153,7 +153,7 @@ describe('the Windows rendering of a plan', () => {
 
   test('the Bun-run guard names bun.exe by its absolute path, then the isolating arguments and the entry script, and no part is env or a bare name', () => {
     const runtimePath = win32.join(HOME, '.bun', 'bin', 'bun.exe');
-    const entryScript = win32.join(HOME, 'example-tool', 'agent-progress.ts');
+    const entryScript = win32.join(HOME, 'example-tool', 'forge.ts');
     const leadingArguments = ['--no-env-file', `--config=${win32.join(HOME, 'example-tool', 'bunfig.toml')}`, entryScript];
     const guardArguments = ['hook', 'bash-domains', '--allow', 'registry.example.com'];
     const guard = { allowedDomains: ['registry.example.com'], programPath: runtimePath, arguments: [...leadingArguments, ...guardArguments] };
