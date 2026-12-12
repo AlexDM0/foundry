@@ -43,6 +43,9 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   /** The second ticket's builder's commit on its own branch, and its tree. */
   SECOND_TICKET_TIP:    '<second ticket tip>',
   SECOND_TICKET_TREE:   '<second ticket tree>',
+  /** User's own commit on the ticket branch, on the builder's commit, and its tree. */
+  PERSON_TIP:           '<person tip>',
+  PERSON_TREE:          '<person tree>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -66,6 +69,8 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE]:    'e'.repeat(40),
   [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TIP]:    'ab'.repeat(20),
   [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TREE]:   'cd'.repeat(20),
+  [RECORDED_FLOW_PLACEHOLDERS.PERSON_TIP]:           '0123456789'.repeat(4),
+  [RECORDED_FLOW_PLACEHOLDERS.PERSON_TREE]:          '9876543210'.repeat(4),
 };
 
 export const RECORDED_FLOW_PLACES = {
@@ -177,7 +182,16 @@ export type RecordedFlowStageName =
   | 'merge conflicted'
   | 'conflict resolved'
   | 'resolved branch landed'
+  | RecordedCodeApprovalCaseStageName
   | RecordedFolderFlowStageName;
+
+/** The stages of the approval of the code's cases: User's own commit on the ticket branch, and the landing of what User approved. */
+export type RecordedCodeApprovalCaseStageName =
+  | 'person committed in review'
+  | 'person commit landed'
+  | 'behind at approve the code'
+  | 'main merged in by User'
+  | 'merged by User landed';
 
 /**
  * The stages of the folder flow: a tracker in `apps/example` with the branch namespace `example`, from its `init` to a landing, a resolved
@@ -988,6 +1002,49 @@ function hookInstructionsStageOf(calls: readonly RecordedFlowCall[]): RecordedFl
   return [...renamed, ...HOOK_INSTRUCTIONS_READS];
 }
 
+/** The file User's own commit on the ticket branch changes, and the message of that commit. */
+export const RECORDED_FLOW_PERSON_COMMIT = { path: 'person-fix.txt', text: 'fixed by hand\n', message: 'Fix the example by hand' } as const;
+
+const { PERSON_TIP, PERSON_TREE } = RECORDED_FLOW_PLACEHOLDERS;
+
+/** The calls of a stage whose ticket branch holds User's own commit on the builder's: the branch, its worktree and its landing ask it. */
+function onThePersonsCommit(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  const personArgumentOf = (argument: string): string => argument.replaceAll(TICKET_TIP, PERSON_TIP).replaceAll(TICKET_TREE, PERSON_TREE);
+  return calls.map((call) => ({ ...call, gitArguments: call.gitArguments.map(personArgumentOf) }));
+}
+
+/** What the approval asks of User's commit: whether it descends from the builder's, where the review started. */
+const PERSON_COMMIT_DESCENT = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [['merge-base', '--is-ancestor', TICKET_TIP, PERSON_TIP]]);
+
+const PERSON_COMMITTED_STANDING = [
+  ...COMMITTED_STAGE_CALLS, ...onThePersonsCommit([...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)]), ...PERSON_COMMIT_DESCENT,
+];
+
+/** User's own merge of the moved main line in the ticket's worktree, whose merge commit the branch, the approval and the landing ask. */
+function onUsersMergeOfTheMainLine(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  const mergedArgumentOf = (argument: string): string => argument.replaceAll(TICKET_TIP, MERGED_TIP).replaceAll(TICKET_TREE, RECORDED_FLOW_PLACEHOLDERS.MERGED_TREE);
+  return calls.map((call) => ({ ...call, gitArguments: call.gitArguments.map(mergedArgumentOf) }));
+}
+
+const USERS_MERGE_STANDING = [...COMMITTED_STAGE_CALLS, ...MERGED_IN_READS, ...onUsersMergeOfTheMainLine([...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)])];
+
+const CODE_APPROVAL_CASE_STAGES: Readonly<Record<RecordedCodeApprovalCaseStageName, readonly RecordedFlowCall[]>> = {
+  'person committed in review': [
+    ...PERSON_COMMITTED_STANDING,
+    ...onThePersonsCommit(LANDING_READS),
+    ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', PERSON_TIP], nextStage: 'person commit landed' }]),
+  ],
+  'person commit landed':       PERSON_COMMITTED_STANDING,
+  // The main line moved past the fork point before the ticket reached Approve the code, and only User's choice brings the branch up.
+  'behind at approve the code': [...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP)],
+  'main merged in by User':     [
+    ...USERS_MERGE_STANDING,
+    ...onUsersMergeOfTheMainLine(LANDING_READS),
+    ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', MERGED_TIP], nextStage: 'merged by User landed' }]),
+  ],
+  'merged by User landed': USERS_MERGE_STANDING,
+};
+
 const FOLDER_FLOW_STAGES: Readonly<Record<RecordedFolderFlowStageName, readonly RecordedFlowCall[]>> = {
   'folder tracker ready':                [...FOLDER_INIT_READS, ...FOLDER_MAIN_CHECKOUT_READS, ...FOLDER_TICKET_BRANCH_MISSING, ...FOLDER_TICKET_WORKTREE_ADD],
   'folder worktree made':                [...FOLDER_MAIN_CHECKOUT_READS, ...FOLDER_TICKET_BRANCH_PRESENT, ...FOLDER_TICKET_WORKTREE_READS],
@@ -1113,6 +1170,7 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
     ...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS, ...codeApprovalReadsOf(REVIEWED_TIP), ...REVIEWED_LANDING_READS, ...REVIEWED_FAST_FORWARD,
   ]),
   'constitution reviewed branch landed': landedTicketStageOf([...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS]),
+  ...CODE_APPROVAL_CASE_STAGES,
   ...FOLDER_FLOW_STAGES,
 };
 

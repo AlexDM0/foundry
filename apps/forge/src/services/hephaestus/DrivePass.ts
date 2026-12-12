@@ -158,6 +158,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
   const quietJobIdsDue: string[] = [];
   const forcedStopRetryJobIdsDue: string[] = [];
   let jobsAtTheLastPass: readonly Readonly<Job>[] = [];
+  let approveTheCodeBranchesAtTheLastPass: readonly string[] = [];
   let targetsHeldAtTheLastPass = 0;
   let jobWaitedOnAHeldTicketAtTheLastPass = false;
   let codeWasAskedAgainAfterTheReadings = false;
@@ -395,6 +396,15 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     )]));
   }
 
+  function approveTheCodeBranchesOf(board: Board): string[] {
+    return ticketIdsToReadAtApproveTheCodeOf(board).map((ticketId) => request.branchNames.ticketBranchOf(ticketId));
+  }
+
+  /** User's own commit or merge on a branch at Approve the code moves no target and writes no board file, so its tip joins the fingerprint. */
+  function branchTipsFingerprintOf(branches: readonly string[]): string {
+    return branches.map((branch) => `${branch}:${CodeApprovalReadings.branchCommitOf(projectLocation.repositoryRoot, branch) ?? '-'}`).join(',');
+  }
+
   /**
    * A ticket this hold brought to Approve the code, or freed of its bring-up, was not read before the Playbook ran, so only the next pass
    * can start its review; nothing that pass reads changed, so its wake must be forced.
@@ -586,7 +596,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     const jobsBeforeTheHold = request.boardStore.reads.requireProgress().jobs ?? [];
     // A script hook's line is a child under its job's folder, which no child observation covers: its state joins the fingerprint.
     const scriptHookLines = ScriptHookRuns.observe(scriptHookRunsContext, jobsBeforeTheHold);
-    if (!forced && `${observation.fingerprint} ${scriptHookFingerprintOf(scriptHookLines)}` === lastFingerprint) return;
+    const branchTips = branchTipsFingerprintOf(approveTheCodeBranchesAtTheLastPass);
+    if (!forced && `${observation.fingerprint} ${scriptHookFingerprintOf(scriptHookLines)} ${branchTips}` === lastFingerprint) return;
     const agentHookReadings = AgentHookSessions.readingsOf(request.boardChildren, request.agentAdapter, jobsBeforeTheHold);
     await request.installVersionsKnown?.();
     const at = request.formatStamp(request.now());
@@ -850,12 +861,13 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     };
     const settled = PassObservation.observe(request, jobLaunchContext);
     const settledScriptHookLines = ScriptHookRuns.observe(scriptHookRunsContext, request.boardStore.reads.requireProgress().jobs ?? []);
+    approveTheCodeBranchesAtTheLastPass = approveTheCodeBranchesOf(written.board);
     // An event Talos logged after this pass read its events is unapplied work, never a settled state an unforced wake may skip; so is a
     // script hook's line that ended or paused after this pass looked at it, which no event of Talos reports.
     lastFingerprint = settled.childObservations.some((childObservation) => childObservation.events.length > 0)
       || ScriptHookRuns.someLineMovedUnjudged(scriptHookLines, settledScriptHookLines)
       ? null
-      : `${settled.fingerprint} ${scriptHookFingerprintOf(settledScriptHookLines)}`;
+      : `${settled.fingerprint} ${scriptHookFingerprintOf(settledScriptHookLines)} ${branchTipsFingerprintOf(approveTheCodeBranchesAtTheLastPass)}`;
     // A job the merge sweep launched after this pass launched children needs one more pass, which its settled fingerprint would skip.
     const jobIdsThisPassSaw = new Set(written.board.jobs().map((job) => job.id));
     const passIsDue = BuildJobPass.someBuildJobAwaitsAPass(written.board, settled.buildJobs) || written.result.waiverAnswersAwaitAPass

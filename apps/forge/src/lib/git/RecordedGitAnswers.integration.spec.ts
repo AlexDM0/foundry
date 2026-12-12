@@ -36,6 +36,7 @@ import {
   RECORDED_FLOW_UNNORMALISED_FILE,
   RECORDED_FLOW_MAIN_LINE,
   RECORDED_FLOW_MOVED_MAIN_FILE,
+  RECORDED_FLOW_PERSON_COMMIT,
   RECORDED_FLOW_PLACE_FOLDERS,
   RECORDED_FLOW_PLACEHOLDERS,
   RECORDED_FLOW_PLACES,
@@ -185,6 +186,26 @@ function commitInTheTicketWorktree(flow: FlowRepository, stage: RecordedFlowComm
   gitOutputIn(worktree, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
   flow.values.set(RECORDED_FLOW_PLACEHOLDERS.TICKET_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
   flow.values.set(RECORDED_FLOW_PLACEHOLDERS.TICKET_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
+}
+
+/** Commits the moved main line's file on the main line past the ticket branch's fork point, its tip and tree the moved ones. */
+function moveTheMainLinePastTheForkPoint(flow: FlowRepository): void {
+  writeFileSync(join(flow.directory, RECORDED_FLOW_MOVED_MAIN_FILE.path), RECORDED_FLOW_MOVED_MAIN_FILE.text);
+  gitOutputIn(flow.directory, ['add', RECORDED_FLOW_MOVED_MAIN_FILE.path]);
+  gitOutputIn(flow.directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', 'Move the main line']);
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_MAIN_TIP, gitOutputIn(flow.directory, ['rev-parse', 'HEAD']));
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_MAIN_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+}
+
+/** User's own commit on the ticket branch, under User's own name, which moves the person tip and tree the recorded answers name. */
+function commitAsUserInTheTicketWorktree(flow: FlowRepository): void {
+  const { path, text, message } = RECORDED_FLOW_PERSON_COMMIT;
+  const worktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE);
+  writeFileSync(join(worktree, path), text);
+  gitOutputIn(worktree, ['add', path]);
+  gitOutputIn(worktree, ['-c', 'user.name=Alex Example', '-c', 'user.email=alex@example.com', 'commit', '-q', '-m', message]);
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.PERSON_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.PERSON_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
 }
 
 /** Commits `path` holding `text` on the main line, which moves the main tip and tree the recorded answers name as placeholders. */
@@ -891,6 +912,32 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('hook instructions tree changed', flow);
     recordFlowCall('hook instructions tree changed', flow, requireTransitionTo('hook instructions tree changed', 'hook instructions branch merged'));
     recordFlowStage('hook instructions branch merged', flow);
+  });
+
+  test('User\'s own commit on the ticket branch once its review started: its reads, the approval\'s descent read and its landing', () => {
+    const flow = flowRepository();
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'tree changed');
+    commitAsUserInTheTicketWorktree(flow);
+    recordFlowStage('person committed in review', flow);
+    recordFlowCall('person committed in review', flow, requireTransitionTo('person committed in review', 'person commit landed'));
+    recordFlowStage('person commit landed', flow);
+  });
+
+  test('a ticket behind the moved main line at Approve the code, then User\'s own merge of the main line in its worktree and its landing', () => {
+    const flow = flowRepository();
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'tree changed');
+    moveTheMainLinePastTheForkPoint(flow);
+    recordFlowStage('behind at approve the code', flow);
+    expect(gitOutputIn(flow.directory, fillIn(flow, ['rev-list', '--count', `${RECORDED_FLOW_PLACEHOLDERS.TICKET_TIP}..refs/heads/${RECORDED_FLOW_MAIN_LINE}`]))).toBe('1');
+    const worktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE);
+    gitOutputIn(worktree, ['-c', 'user.name=Alex Example', '-c', 'user.email=alex@example.com', 'merge', '--no-ff', '--no-edit', '--quiet', RECORDED_FLOW_MAIN_LINE]);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage('main merged in by User', flow);
+    recordFlowCall('main merged in by User', flow, requireTransitionTo('main merged in by User', 'merged by User landed'));
+    recordFlowStage('merged by User landed', flow);
   });
 
   test('a folder tracker\'s flow, stage by stage: its init, the ticket worktree on its namespaced branch, the builder\'s commit, the landing', () => {
