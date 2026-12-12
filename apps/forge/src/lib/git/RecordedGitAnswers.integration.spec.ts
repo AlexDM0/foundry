@@ -187,6 +187,17 @@ function commitInTheTicketWorktree(flow: FlowRepository, stage: RecordedFlowComm
   flow.values.set(RECORDED_FLOW_PLACEHOLDERS.TICKET_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
 }
 
+/** The builder's commit on the work a hook returned, on the ticket tip, which the recorded answers name as the returned tip and tree. */
+function commitTheReturnedWork(flow: FlowRepository): void {
+  const { path, message } = RECORDED_FLOW_COMMITS['returned hook second commit'];
+  const worktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE);
+  writeFileSync(join(worktree, path), 'rebuilt\n');
+  gitOutputIn(worktree, ['add', path]);
+  gitOutputIn(worktree, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.RETURNED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.RETURNED_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
+}
+
 /** Commits `path` holding `text` on the main line, which moves the main tip and tree the recorded answers name as placeholders. */
 function commitOnTheMainLine(flow: FlowRepository, path: string, text: string): void {
   writeFileSync(join(flow.directory, path), text);
@@ -891,6 +902,26 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('hook instructions tree changed', flow);
     recordFlowCall('hook instructions tree changed', flow, requireTransitionTo('hook instructions tree changed', 'hook instructions branch merged'));
     recordFlowStage('hook instructions branch merged', flow);
+  });
+
+  test('an agent hook\'s no returned to the builder: the hook\'s snapshot of the builder\'s commit, the builder\'s commit on the returned work, '
+    + 'the second run\'s snapshot of it and its landing', () => {
+    const flow = flowRepository();
+    mkdirSync(join(flow.directory, dirname(RECORDED_FLOW_HOOK_INSTRUCTIONS.path)), { recursive: true });
+    commitOnTheMainLine(flow, RECORDED_FLOW_HOOK_INSTRUCTIONS.path, RECORDED_FLOW_HOOK_INSTRUCTIONS.text);
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('hook instructions committed', 'hook instructions worktree made').gitArguments));
+    commitInTheTicketWorktree(flow, 'returned hook first commit');
+    recordFlowStage('returned hook first commit', flow);
+    recordFlowCall('returned hook first commit', flow, requireTransitionTo('returned hook first commit', 'returned hook first snapshot made'));
+    recordFlowStage('returned hook first snapshot made', flow);
+    recordFlowCall('returned hook first snapshot made', flow, requireTransitionTo('returned hook first snapshot made', 'returned hook first commit'));
+    commitTheReturnedWork(flow);
+    recordFlowStage('returned hook second commit', flow);
+    recordFlowCall('returned hook second commit', flow, requireTransitionTo('returned hook second commit', 'returned hook second snapshot made'));
+    recordFlowStage('returned hook second snapshot made', flow);
+    recordFlowCall('returned hook second snapshot made', flow, requireTransitionTo('returned hook second snapshot made', 'returned hook second commit'));
+    recordFlowCall('returned hook second commit', flow, requireTransitionTo('returned hook second commit', 'returned hook branch merged'));
+    recordFlowStage('returned hook branch merged', flow);
   });
 
   test('a folder tracker\'s flow, stage by stage: its init, the ticket worktree on its namespaced branch, the builder\'s commit, the landing', () => {
