@@ -1,8 +1,7 @@
 /**
- * The approval of the code's crash rows end to end, behind the Talos boundary: a bring-up launched in a hold of a Hephaestus that died before
- * its spawn is launched once by the next Hephaestus's first pass after its regroup, brings the branch up and starts the review on its merge. A
- * landing whose keep of its recorded commits git refused, or a crash cut off, is kept by the next pass's sweep or the next start's. A round of a
- * ticket whose record cannot be read waits, writing nothing, and settles once it reads.
+ * The approval of the code's crash rows end to end: a bring-up launched by a Hephaestus that died before its spawn is launched once by the next
+ * one's first pass and starts the review on its merge; a landing whose keep git refused, or a crash cut off, is kept by the next pass's sweep
+ * or the next start's; a round of a ticket whose record cannot be read waits, writing nothing, and settles once it reads.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 

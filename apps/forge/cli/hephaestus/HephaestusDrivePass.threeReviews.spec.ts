@@ -1,8 +1,7 @@
 /**
- * Three reviews of the code end to end, behind the Talos boundary. User's commit after the first sign-off asks the code again; the second
- * sign-off meets a main line that changed User's file, whose conflict the Airlock agent resolves, naming the file it resolved, past the
- * threshold, so the code is asked again after the merge. After the third sign-off the ticket lands as signed where the main line held
- * still, and where it moved, the main line is merged in again and the merge's gates judge it before it lands.
+ * Three reviews of the code end to end: User's commit after the first sign-off asks the code again; the Airlock agent's resolution, past the
+ * threshold, of a conflict with a main line that changed User's file asks the third. Signed again, the ticket lands as signed where the main
+ * line held still, and where it moved, the main line is merged in again and gated before it lands. Only the lines' ends and sessions are fakes.
  */
 import {
   afterEach,

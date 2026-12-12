@@ -4643,3 +4643,37 @@ here: the package, the question, the options, the reading built, and why.
   new gate and nothing gates it again; the second, filed after, is told and runs both. Not built: 9.J's crash case in
   `CrashMatrix.spec.ts`, whose session rows launch builders that commit nothing, so a `gating` row needs the builder's
   commit flow brought into that harness; 9.J's unit specs hold it.
+
+### N-B
+
+- **User's own merge of the main line into a branch at Approve the code (N-B, item 26).** Options: read every such branch at each
+  wake; leave it to the next pass that runs for another reason, as M-26 did; give the branches of the tickets at Approve the code
+  that no job holds to the pass's fingerprint, as target tips are. Built: the last (`DrivePass.branchTipsFingerprintOf`), held by
+  `HephaestusDrivePass.behindAtApproval.spec.ts` on unforced wakes, where the review starts on User's merge and it lands. Why: the
+  fingerprint is how a pass notices what moved outside the board, and a branch's tip is one `rev-parse` per ticket waiting there;
+  User's own commit on a branch in review or signed off now runs a pass too, which finds nothing to do or, for a signed one, asks
+  the code again at once rather than at the Airlock's next sweep. Nothing wakes on the change itself: the sweep's wake notices it, as
+  it notices a moved main line.
+- **A main line that moves while the builder works (N-B).** Found: the builder's Customs refuses the job `foreign-ref-moved`, since
+  the main line is a watched ref and User's commit there is no landing forge recorded; a fresh job then builds again. The end to end
+  specs move the main line once the builder's job is gating (`BuildJobDrive.enterStageOnceGating`). Recommendation: leave it, as
+  failing closed on a moved watched ref is the check's purpose; a later decision may exempt the main line's own moves.
+- **The three reviews (N-B, item 14).** Built on one flow: review 1 signed at the builder's commit; User's commit after the sign-off
+  asks it again (`changed-after-the-sign-off`, review 2); review 2 signed at User's commit meets a main line that changed User's
+  file, whose conflict the Airlock agent resolves, its report naming the file in `resolvedFiles`, past a threshold of one line, so
+  it is asked again after the merge (`agent-change-at-the-merge`, review 3); review 3 signed at the merge lands as signed with no
+  gate run where the main line held still, and where it moved is merged in again and gated before it lands (decision 160). No
+  decision settles a second agent review after the merge-in of decision 160's moved main line, so none is asked: the merge-in made
+  no agent change.
+- **The approval of the code's crash rows (N-B, item 14).** Built end to end in `HephaestusDrivePass.codeApprovalCrashes.spec.ts`:
+  a bring-up launched in a hold by a Hephaestus that died before the spawn is no respawn of the regroup (a worktree job still
+  launching) but is launched once by the next one's first pass; a landing whose keep git refused logs `recorded-commit-not-kept`
+  and the next pass's sweep keeps it; a keep a crash cut off is kept by the sweep of the next start's first pass; a round of a
+  ticket whose record cannot be read waits in Customs, writing nothing, and settles with its one end once the record reads. The
+  recorded flow call takes a `standardInput` for the walk, so a refused keep is recorded as git refuses one. Not built: a crash
+  between a run's start and the hold that records it, since a start is queued in the hold that launches the run, so no state lies
+  between the two for a crash to leave.
+- **Found, not changed: the order of a review's start and the build's end in `meta.json` (N-B).** The hold that ends the build and
+  starts the review of the code writes the review's `person` start before the builder's `end`, at the same moment. Recommendation:
+  a follow-up of the ticket's commit record queues the run's ends before the moves of the Playbook, so the record reads in the
+  order the steps passed; nothing reads the order today.
