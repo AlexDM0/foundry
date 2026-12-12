@@ -192,7 +192,8 @@ export type RecordedClosingWalkStageName =
   | 'constitution main moved during the review'
   | 'constitution main moved after the review'
   | 'constitution main brought up'
-  | 'constitution brought-up branch landed';
+  | 'constitution brought-up branch landed'
+  | 'constitution bring-up abandoned';
 
 /**
  * The stages of the folder flow: a tracker in `apps/example` with the branch namespace `example`, from its `init` to a landing, a resolved
@@ -1115,6 +1116,16 @@ const BROUGHT_UP_READS = [
 
 const BROUGHT_UP_STANDING = [...REVIEWED_STANDING, ...BROUGHT_UP_READS, ...codeApprovalReadsOf(MERGED_TIP)];
 
+/** The reviewed branch one commit behind the moved main line, before a bring-up and again once an abandoned one was reset. */
+const MOVED_AFTER_THE_REVIEW_STANDING = [
+  ...REVIEWED_STANDING, ...codeApprovalReadsOf(REVIEWED_TIP), ...movedMainNotHeldBy([TICKET_TIP, REVIEWED_TIP, 'HEAD']), ...MOVED_MAIN_PREDICTION,
+];
+
+/** An abandoned bring-up's branch goes back to where the bring-up started, the reviewed commit. */
+const BRING_UP_RESET = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
+  { gitArguments: ['reset', '--hard', '--quiet', REVIEWED_TIP], nextStage: 'constitution bring-up abandoned' },
+]);
+
 const CLOSING_WALK_STAGES: Readonly<Record<RecordedClosingWalkStageName, readonly RecordedFlowCall[]>> = {
   'constitution reviewer fix committed': landedTicketStageOf([
     ...REVIEWER_FIX_STANDING, ...codeApprovalReadsOf(REVIEWER_FIX_TIP), ...landingOf(REVIEWER_FIX_TIP, 'constitution reviewer fix landed'),
@@ -1127,11 +1138,12 @@ const CLOSING_WALK_STAGES: Readonly<Record<RecordedClosingWalkStageName, readonl
     ...MOVED_MAIN_PREDICTION,
     ...reviewRoundCommitTo('constitution main moved after the review'),
   ]),
-  'constitution main moved after the review': onTheMovedLandedConstitution([
-    ...REVIEWED_STANDING, ...codeApprovalReadsOf(REVIEWED_TIP), ...movedMainNotHeldBy([TICKET_TIP, REVIEWED_TIP, 'HEAD']), ...MOVED_MAIN_PREDICTION,
+  'constitution main moved after the review': onTheMovedLandedConstitution(MOVED_AFTER_THE_REVIEW_STANDING),
+  'constitution main brought up':             onTheMovedLandedConstitution([
+    ...BROUGHT_UP_STANDING, ...landingOf(MERGED_TIP, 'constitution brought-up branch landed'), ...BRING_UP_RESET,
   ]),
-  'constitution main brought up':          onTheMovedLandedConstitution([...BROUGHT_UP_STANDING, ...landingOf(MERGED_TIP, 'constitution brought-up branch landed')]),
   'constitution brought-up branch landed': onTheMovedLandedConstitution(BROUGHT_UP_STANDING),
+  'constitution bring-up abandoned':       onTheMovedLandedConstitution(MOVED_AFTER_THE_REVIEW_STANDING),
 };
 
 export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readonly RecordedFlowCall[]>> = {

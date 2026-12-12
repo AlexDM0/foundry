@@ -1308,18 +1308,32 @@ describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitu
     recordFlowStage('constitution reviewer fix landed', flow);
   });
 
-  test('a bring-up before the approval: the main line moved during the review, the round commit, the agent\'s merge, its reads and its landing', () => {
-    const { flow, worktree } = landedConstitutionBuilt();
+  /** The main line moves during the review, forge's round commit follows, and the bring-up's agent merges the moved main line in. */
+  function mainLineMergedByTheBringUp(flow: FlowRepository, worktree: string, record: 'records' | 'walks'): void {
     commitAs(flow, flow.directory, MAIN_LINE_MOVE, MOVED_MAIN_TIP, MOVED_MAIN_TREE);
-    recordFlowStage('constitution main moved during the review', flow);
-    recordFlowCall('constitution main moved during the review', flow, requireTransitionTo('constitution main moved during the review', 'constitution main moved after the review'));
+    if (record === 'records') recordFlowStage('constitution main moved during the review', flow);
+    const roundCommit = requireTransitionTo('constitution main moved during the review', 'constitution main moved after the review');
+    if (record === 'records') recordFlowCall('constitution main moved during the review', flow, roundCommit);
+    else gitOutputIn(worktree, fillIn(flow, roundCommit.gitArguments));
     flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
-    recordFlowStage('constitution main moved after the review', flow);
+    if (record === 'records') recordFlowStage('constitution main moved after the review', flow);
     gitOutputIn(worktree, ['merge', '--no-ff', '--no-edit', '--quiet', RECORDED_FLOW_MAIN_LINE]);
     flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
     flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
+  }
+
+  test('a bring-up before the approval: the main line moved during the review, the round commit, the agent\'s merge, its reads and its landing', () => {
+    const { flow, worktree } = landedConstitutionBuilt();
+    mainLineMergedByTheBringUp(flow, worktree, 'records');
     recordFlowStage('constitution main brought up', flow);
     recordFlowCall('constitution main brought up', flow, requireTransitionTo('constitution main brought up', 'constitution brought-up branch landed'));
     recordFlowStage('constitution brought-up branch landed', flow);
+  });
+
+  test('an abandoned bring-up: its merge taken off the branch, which stands at the reviewed commit behind the moved main line again', () => {
+    const { flow, worktree } = landedConstitutionBuilt();
+    mainLineMergedByTheBringUp(flow, worktree, 'walks');
+    recordFlowCall('constitution main brought up', flow, requireTransitionTo('constitution main brought up', 'constitution bring-up abandoned'));
+    recordFlowStage('constitution bring-up abandoned', flow);
   });
 });
