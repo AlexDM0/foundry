@@ -13,6 +13,10 @@ The second leftovers round (packages M-26, M-27, M-28 and M-E, merged `f78b21718
 and 28, and with item 27 the rest of item 10. After it, items 10, 13, 27 and 28 are done, item 26 is done but for a ticket
 behind the main line, item 14 is partly done with the cases it leaves open, and item 15 stays the owner's gate G1.
 
+The third leftovers round (packages N-A, N-B, N-C and N-D, merged `a9c010319` to `c9e23db0f`) took item 14's open cases and
+item 26's last case. After it, item 26 is done, item 14 is done but for two parts of `lines/9-N-unowned.md` item 6 no package
+was given, items 29 and 30 were found and are open, and item 15 stays the owner's gate G1.
+
 ## The checks at the run's close
 
 - `bun install --frozen-lockfile`: no changes.
@@ -35,6 +39,13 @@ behind the main line, item 14 is partly done with the cases it leaves open, and 
 - `bun run verify` at the root: green, 19 of 19, at `850124a41`.
 - `cd apps/forge && bun run verify:integration`: green at `850124a41`, 899 pass, 1 skip (item 15, the owner's gate G1),
   0 fail, in 339 seconds. No fix was needed.
+
+## The checks at the third leftovers round's close
+
+- `bun install --frozen-lockfile`: no changes.
+- `bun run verify` at the root: green, 19 of 19, at `c9e23db0f`.
+- `cd apps/forge && bun run verify:integration`: green at `c9e23db0f`, 912 pass, 1 skip (item 15, the owner's gate G1),
+  0 fail, in 412 seconds. No fix was needed.
 
 ## Closed at the close
 
@@ -132,6 +143,17 @@ and are not built here.
     after a review that does not hold, under and over the re-review threshold; the bring-up before the approval, landed, and
     abandoned past its gate step's count; and item 6's constitution changed between a launch and its resume. **Done** for these.
     Still left of item 6: the [179] draft holding a model for a fixed agent, and a main line that moved before or during Apply.
+    **N-A built** the agent hook's no passed on the next version of the code it reads, "May change the code" (the hook commits
+    in the ticket's worktree and the build's gate runs again on its tree), and the hooks after the merge on a track board, each
+    in a spec of its own on its own stages (`run-readings.md`, "Leftovers", N-A). **N-B built** the approval of the code's
+    cases: a person's commit accepted at the approval, three reviews with one asked again after the merge, `resolvedFiles`,
+    landing after a new sign-off where the main line held or moved, and five crash rows (`HephaestusDrivePass.codeApprovalCrashes.spec.ts`;
+    not separately checked: that the branch is deleted at the landing). **N-D built** 9.J's crash case: `CrashMatrix.spec.ts`
+    gained the builder's commit flow, and a reboot while a ticket of version 1 stands in gating after version 2 was applied
+    keeps version 1's manifest, on which its resumed gate passes. **Done** for all of these. **Partly done** as a whole: item
+    6's [179] draft holding a model for a fixed agent and a main line that moved before or during Apply are still open; no
+    package of the round was given them, and neither needs User, a real home or an outside system. Owner: a follow-up of
+    forge's end to end.
 15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
     gate G1. **Open:** it needs User.
 16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,
@@ -183,6 +205,9 @@ and are not built here.
     **Left:** a ticket behind the main line at Approve the code is held by the domain specs only, since the git recording holds
     no `rev-list --count` above zero; User's own merge of the main line into such a branch is noticed only at the next pass
     that runs for another reason (`run-readings.md`, M-26). Owner: a follow-up of forge's end to end, with item 14's stages.
+    **Done by N-B:** `HephaestusDrivePass.behindAtApproval.spec.ts` records a `rev-list --count` of 1; the ticket stands
+    choosing through unforced wakes, User's merge of the main line is noticed at the next unforced wake (the pass's
+    fingerprint in `DrivePass.ts` now takes it in), and the review starts on the merge commit and the ticket lands.
 27. **An Airlock's merged tree run names its gates by their run names** (`lines/L-C-unowned.md` item 1): a merge of a
     ticket filed under an earlier version can be counted for another gate. Setting the id needs the merged tree gate
     outcome's format to change. Owner: a follow-up of the gate run's formats. **Done by M-27:** the run hands each gate with its
@@ -194,6 +219,16 @@ and are not built here.
     needs a live mount. **Done by M-28:** every panel rendered again through `.readme-graphics/` (the board screens mount
     Gaia's page live over fixtures in headless Chrome, no forge); Ready holds no Drafts group, and the README's alt texts say
     what the panels now show. `apps/gaia/architecture/ReadmePanelBoard.spec.ts` holds it.
+
+### Found in the third leftovers round
+
+29. **A Merge to main whose line merge has nothing to merge cannot pass Customs**, found by N-A (`run-readings.md`,
+    "Leftovers", N-A): where the main line did not move since the track's branch was made, the merge-to-main ticket's builder
+    has nothing to commit and V3 refuses its build (`no-commit-since-start`) until the ticket is parked. Recommended: V3
+    passes such a build. Owner: a follow-up of forge's tracks. **Open.**
+30. **An abandoned bring-up's `commitsTakenOff` counts the main line's own commits**, found by N-C (`run-readings.md`,
+    "Leftovers", N-C): one merged commit shows as 2. Recommended: count only commits the main line does not hold. Owner: a
+    follow-up of forge's code approval. **Open.**
 
 ### Argued deviations, no work
 
@@ -209,5 +244,5 @@ None of it is done:
 - merging the run's branch `claude/forge-context-pipeline-eb2941` into `main` (still at `feb77846d`);
 - pushing;
 - removing the merged package worktrees (`.claude/worktrees/<stage>-<letter>` and the leftovers round's
-  `.claude/worktrees/L-<letter>`, and the second round's `.claude/worktrees/M-26`, `M-27`, `M-28` and `M-E`) and their branches, with `design-ahead` and the `cut-<stage>` branches;
+  `.claude/worktrees/L-<letter>`, the second round's `.claude/worktrees/M-26`, `M-27`, `M-28` and `M-E`, and the third round's `N-A` to `N-D`) and their branches, with `design-ahead` and the `cut-<stage>` branches;
 - item 15, the owner's gate G1.

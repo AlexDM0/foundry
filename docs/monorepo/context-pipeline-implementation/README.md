@@ -17,8 +17,10 @@ round that owns it, is [`stage-9-leftovers.md`](stage-9-leftovers.md). The lefto
 `bee685d6b` to `fad8511d9`) is done too: it built items 1 to 14 and 16 to 25, items 10, 13 and 14 partly, and its close
 checked `bun run verify` and `verify:integration` green. The second leftovers round (M-26, M-27, M-28 and M-E, merged
 `f78b21718` to `850124a41`) is done as well: items 10, 13, 27 and 28 done, 26 done but for a ticket behind the main line, 14
-partly; its close checked both green again. Open are item 15 (the owner's gate G1), 14's cases left and 26's ticket behind
-the main line, each with its reason in that file. Left for User, none of it done: merging the run's
+partly; its close checked both green again. The third leftovers round (N-D, N-A, N-B and N-C, merged `a9c010319` to
+`c9e23db0f`) is done as well: item 26 done, item 14 done but for two parts of `lines/9-N-unowned.md` item 6; its close
+checked both green again. Open are item 15 (the owner's gate G1), item 14's two parts of item 6, and items 29 and 30 found
+in that round, each with its reason in that file. Left for User, none of it done: merging the run's
 branch into `main`, pushing, and removing the merged package worktrees and branches. The state and User's standing
 instructions are in [`continuation.md`](continuation.md).
 
@@ -1013,3 +1015,18 @@ checked `bun run verify` (19 of 19) and `verify:integration` (899 pass, 1 skip, 
   the git recording cannot show. Merged `b5e3bd869`.
 - M-E Recordings and the end to end: item 13 done (`madeFrom` and `madeBy` recorded), item 14 partly (two tickets at
   Approve the code, 9.J's second ticket); found and fixed a crash of a hook's yes that hands a file over. Merged `850124a41`.
+
+### The third leftovers round
+
+Done on 12 December 2026: four packages, each in `.claude/worktrees/N-<key>`, took item 14's open cases and item 26's last
+case of [`stage-9-leftovers.md`](stage-9-leftovers.md), each case in a spec file of its own on flow stages of its own;
+readings in [`run-readings.md`](run-readings.md), "Leftovers". The close checked `bun run verify` (19 of 19) and
+`verify:integration` (912 pass, 1 skip, 0 fail) green with no fix and marked each item there.
+
+- N-D 9.J's crash case: done (item 14), the builder's commit flow in `CrashMatrix.spec.ts`. Merged `a9c010319`.
+- N-A The agent hook's no on the next version, "May change the code" and the hooks after the merge on a track board: done
+  (item 14); found item 29. Merged `71e667c6c`.
+- N-B The approval of the code's cases and the crash rows: done (item 14); a ticket behind the main line at Approve the
+  code: done (item 26), with the pass's fingerprint in `DrivePass.ts` taking User's merge in. Merged `053b241b1`.
+- N-C The reviewer's own fix, the bring-up before the approval and a constitution changed before a resume: done (item 14);
+  found item 30. Merged `c9e23db0f`.
