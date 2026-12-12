@@ -4678,3 +4678,30 @@ here: the package, the question, the options, the reading built, and why.
   4.3 (within a hold, a round's end before the next round's start). Fixed: the hold queues the entries of what its observations
   logged before the Playbook runs, and after it only what the Playbook and the moves after it logged, so no worktree is read twice
   (`DrivePass.ts`, held by `HephaestusDrivePass.personCommit.spec.ts`).
+
+### N-A
+
+- **An agent hook's no passed on the next version end to end (N-A, item 14).** Built in
+  `HephaestusDrivePass.agentHookReturnedWork.spec.ts` on new flow stages (`returned hook first commit` to `returned hook
+  branch merged`), on the main line that holds the hook's instructions: an agent hook after the build reads a snapshot of the
+  builder's commit (`sessions/J2/code`), says no and returns the work; the builder's second session commits on it (`<returned
+  tip>`), the hook's second run reads a snapshot of that commit (`sessions/J4/code`), says yes, and the ticket lands on it.
+  Each run's `readsVersion` names the commit it read. Options for what the hook reads: nothing, which runs again on each pass
+  through its hook point; the code. Built: the code, as the item names the next version of what it reads.
+- **"May change the code" end to end (N-A, item 14).** Built in `HephaestusDrivePass.hookChangingTheCode.spec.ts` on the stages
+  `changing hook builder commit` to `changing hook branch merged`: the hook's agent is launched in the ticket's worktree,
+  commits on the builder's commit (`<hook tip>`) and says yes; the build's gate runs again on the hook's tree, and the ticket
+  lands on the hook's commit.
+- **The hooks after the merge on a track board end to end (N-A, item 14).** Built in
+  `HephaestusDrivePass.trackHooksAfterTheMerge.spec.ts` on the stages `track hooks tracker ready` to `track removed`, a track
+  branch `track-example-roles` with its own worktree: the track's ticket forks off it, lands on it (`integrated`) and runs no
+  hook after the merge; User's Merge to main files the merge-to-main ticket, which forks off the track, builds, is reviewed
+  (an empty round commit) and lands on the main line; both tickets are delivered, the hook after the merge runs once for each
+  and says yes, and the track's worktree and branch go.
+- **Found, not fixed: a Merge to main whose line merge has nothing to merge cannot pass Customs (N-A).** Where the main line did
+  not move since the track's branch was made, the line merge settles `merged` with no commit, the merge-to-main ticket's
+  builder has nothing within its Brief to change, and Customs' V3 refuses the build (`no-commit-since-start`) until its resumes
+  are spent and the ticket is parked. The end to end has that builder commit a note to get past it. Options: V3 passes a
+  track-merge ticket's build whose line merge found the main tip held already; Hephaestus skips the builder of such a ticket
+  and hands the track's tip to the gates. Recommendation: the former, in a follow-up of forge's tracks, as it keeps one path
+  for the merge-to-main ticket and the reviewer still reads the track's whole diff (A4).
