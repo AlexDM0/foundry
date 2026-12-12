@@ -15,6 +15,9 @@ export const RECORDED_FLOW_MAIN_LINE = 'master';
 export const RECORDED_FLOW_TICKET_BRANCH = 'ticket-001';
 /** The branch of the board's second ticket, which builds once the first waits. */
 export const RECORDED_FLOW_SECOND_TICKET_BRANCH = 'ticket-002';
+/** The track whose ticket lands on its branch and whose merge-to-main ticket, the board's second, carries it to the main line. */
+export const RECORDED_FLOW_TRACK = 'example-roles';
+export const RECORDED_FLOW_TRACK_BRANCH = branchNamesOf(null).trackBranchOf(RECORDED_FLOW_TRACK);
 /** The `.gitignore` of the recorded repository, as `init` writes it: the data folder and the worktrees folder ignored. */
 export const RECORDED_FLOW_IGNORE_FILE_TEXT = `${PRODUCT_NAMES.DATA_FOLDER}/\n${PRODUCT_NAMES.WORKTREES_FOLDER}/\n`;
 
@@ -43,6 +46,12 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   /** The second ticket's builder's commit on its own branch, and its tree. */
   SECOND_TICKET_TIP:    '<second ticket tip>',
   SECOND_TICKET_TREE:   '<second ticket tree>',
+  /** The builder's commit on the work a hook's no returned, on the ticket tip, and its tree. */
+  RETURNED_TIP:         '<returned tip>',
+  RETURNED_TREE:        '<returned tree>',
+  /** The commit a hook that may change the code adds in the ticket's worktree on the builder's commit, and its tree. */
+  HOOK_TIP:             '<hook tip>',
+  HOOK_TREE:            '<hook tree>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -66,6 +75,10 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE]:    'e'.repeat(40),
   [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TIP]:    'ab'.repeat(20),
   [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TREE]:   'cd'.repeat(20),
+  [RECORDED_FLOW_PLACEHOLDERS.RETURNED_TIP]:         '4e41'.repeat(10),
+  [RECORDED_FLOW_PLACEHOLDERS.RETURNED_TREE]:        '4e42'.repeat(10),
+  [RECORDED_FLOW_PLACEHOLDERS.HOOK_TIP]:             '4e43'.repeat(10),
+  [RECORDED_FLOW_PLACEHOLDERS.HOOK_TREE]:            '4e44'.repeat(10),
 };
 
 export const RECORDED_FLOW_PLACES = {
@@ -79,6 +92,8 @@ export const RECORDED_FLOW_PLACES = {
   TICKET_AGENT_WORKTREE:   'ticket agent worktree',
   CONSTITUTION_COMMIT:     'constitution commit worktree',
   HOOK_SNAPSHOT:           'hook snapshot',
+  RETURNED_HOOK_SNAPSHOT:  'returned hook snapshot',
+  TRACK_WORKTREE:          'track worktree',
   PROJECT_FOLDER:          'project folder',
   PROJECT_TICKET_WORKTREE: 'project ticket worktree',
   PROJECT_SESSION_FOLDER:  'project session folder',
@@ -89,6 +104,7 @@ export type RecordedFlowPlace = typeof RECORDED_FLOW_PLACES[keyof typeof RECORDE
 const WORKTREES = join(RECORDED_FLOW_PLACEHOLDERS.REPOSITORY, PRODUCT_NAMES.WORKTREES_FOLDER);
 const TICKET_WORKTREE_FOLDER = join(WORKTREES, RECORDED_FLOW_TICKET_BRANCH);
 const SECOND_TICKET_WORKTREE_FOLDER = join(WORKTREES, RECORDED_FLOW_SECOND_TICKET_BRANCH);
+const TRACK_WORKTREE_FOLDER = join(WORKTREES, RECORDED_FLOW_TRACK_BRANCH);
 /** The first setup's snapshot, which its pipeline agent reads. */
 const PIPELINE_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'pipeline-agent', 'S1');
 /** The first ticket's spec snapshot, which its spec agent reads. */
@@ -99,6 +115,8 @@ const PLAN_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-plan')
 const TICKET_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-ticket.md');
 /** The snapshot of the code a hook's run reads, the second job of a board whose first is the ticket's builder. */
 const HOOK_SNAPSHOT_FOLDER = join(WORKTREES, 'sessions', 'J2', 'code');
+/** The snapshot of the hook's second run, on the builder's commit of the work its first run's no returned. */
+const RETURNED_HOOK_SNAPSHOT_FOLDER = join(WORKTREES, 'sessions', 'J4', 'code');
 /** The job of the first setup's Apply commit, the second job of a board whose first is the setup's pipeline agent. */
 export const RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID = 'J2';
 /** The worktree the Apply commits in, on the main line's tip. */
@@ -125,6 +143,8 @@ export const RECORDED_FLOW_PLACE_FOLDERS: readonly (readonly [RecordedFlowPlace,
   [RECORDED_FLOW_PLACES.TICKET_AGENT_WORKTREE, TICKET_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT, CONSTITUTION_COMMIT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.HOOK_SNAPSHOT, HOOK_SNAPSHOT_FOLDER],
+  [RECORDED_FLOW_PLACES.RETURNED_HOOK_SNAPSHOT, RETURNED_HOOK_SNAPSHOT_FOLDER],
+  [RECORDED_FLOW_PLACES.TRACK_WORKTREE, TRACK_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.SESSION_FOLDER, join(WORKTREES, 'sessions')],
   [RECORDED_FLOW_PLACES.MAIN_CHECKOUT, RECORDED_FLOW_PLACEHOLDERS.REPOSITORY],
 ];
@@ -148,6 +168,7 @@ export type RecordedFlowStageName =
   | 'hook instructions worktree made'
   | 'hook instructions tree changed'
   | 'hook instructions branch merged'
+  | RecordedHookCaseStageName
   | 'tree changed with trailer'
   | 'agent config changed'
   | 'branch merged'
@@ -194,6 +215,30 @@ export type RecordedFolderFlowStageName =
   | 'folder resolved branch landed'
   | 'folder merged tree fixed'
   | 'folder fixed branch landed';
+
+/**
+ * The stages of the hook cases: an agent hook's no returned to the builder and its yes on the builder's next commit, and a hook that may change
+ * the code committing in the ticket's worktree, each on a main line holding the hook's instructions; and a track carried to the main line.
+ */
+export type RecordedHookCaseStageName =
+  | 'returned hook first commit'
+  | 'returned hook first snapshot made'
+  | 'returned hook second commit'
+  | 'returned hook second snapshot made'
+  | 'returned hook branch merged'
+  | 'changing hook builder commit'
+  | 'changing hook commit'
+  | 'changing hook branch merged'
+  | 'track hooks tracker ready'
+  | 'track branch made'
+  | 'track worktree made'
+  | 'track tree changed'
+  | 'track ticket integrated'
+  | 'track merge worktree made'
+  | 'track merge tree changed'
+  | 'track merge reviewed'
+  | 'track merged to main'
+  | 'track removed';
 
 /** The file the main line gains past the ticket branch's fork point in the stage "main moved". */
 export const RECORDED_FLOW_MOVED_MAIN_FILE = { path: 'moved-main.txt', text: 'so the merged tree is one no build gate judged\n' } as const;
@@ -478,6 +523,12 @@ export const RECORDED_FLOW_COMMITS = {
   'constitution tree changed':      { path: 'built.txt', message: 'Build the example' },
   'hook instructions tree changed': { path: 'built.txt', message: 'Build the example' },
   'second tree changed':            { path: 'second-built.txt', message: 'Build the second example' },
+  'returned hook first commit':     { path: 'built.txt', message: 'Build the example' },
+  'returned hook second commit':    { path: 'rebuilt.txt', message: 'Build the example again' },
+  'changing hook builder commit':   { path: 'built.txt', message: 'Build the example' },
+  'changing hook commit':           { path: 'roles-header.txt', message: 'Add the roles sheet header' },
+  'track tree changed':             { path: 'built.txt', message: 'Build the example' },
+  'track merge tree changed':       { path: 'merge-notes.txt', message: 'Note the merge of the example roles' },
 } as const;
 
 type CommitStageName = keyof typeof RECORDED_FLOW_COMMITS;
@@ -1006,6 +1057,198 @@ const FOLDER_FLOW_STAGES: Readonly<Record<RecordedFolderFlowStageName, readonly 
   'folder fixed branch landed':    FOLDER_MAIN_CHECKOUT_READS,
 };
 
+const {
+  RETURNED_TIP, RETURNED_TREE, HOOK_TIP, HOOK_TREE
+} = RECORDED_FLOW_PLACEHOLDERS;
+
+/** `calls` with each placeholder of `replacements` in their arguments put to the placeholder it maps to. */
+function withPlaceholdersReplaced(calls: readonly RecordedFlowCall[], replacements: readonly (readonly [string, string])[]): RecordedFlowCall[] {
+  const replacedArgumentOf = (argument: string): string => replacements.reduce((replaced, [placeholder, replacement]) => replaced.replaceAll(placeholder, replacement), argument);
+  return calls.map((call) => ({ ...call, gitArguments: call.gitArguments.map(replacedArgumentOf) }));
+}
+
+/** A hook's snapshot of `commit` at `folder`, which leaves the flow in `nextStage`. */
+function hookSnapshotOf(folder: string, commit: string, nextStage: RecordedFlowStageName): RecordedFlowCall[] {
+  return callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['worktree', 'add', '--quiet', '--detach', folder, commit], nextStage, leavesFolder: folder }]);
+}
+
+function mainLineFastForwardTo(tip: string, nextStage: RecordedFlowStageName): RecordedFlowCall[] {
+  return callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', tip], nextStage }]);
+}
+
+function hookSnapshotRemovalOf(folder: string, nextStage: RecordedFlowStageName): RecordedFlowCall[] {
+  return callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['worktree', 'remove', '--force', folder], nextStage, removesFolder: folder }]);
+}
+
+/** What an agent hook's launch and turn end read in its snapshot of `commit`: a document agent's reads, its work measured from that commit. */
+function agentHookSnapshotReadsIn(place: RecordedFlowPlace, commit: string): RecordedFlowCall[] {
+  const launchReads = callsIn(place, [['rev-parse', 'HEAD'], ['rev-parse', '--absolute-git-dir']]);
+  return [...withPlaceholdersReplaced(documentAgentWorktreeReadsIn(place), [[MAIN_TIP, commit]]), ...launchReads];
+}
+
+/** The ticket's calls once the builder committed on the work returned to it: they ask of that commit where they asked of the first. */
+function onTheReturnedWork(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  return withPlaceholdersReplaced(calls, [[TICKET_TIP, RETURNED_TIP], [TICKET_TREE, RETURNED_TREE]]);
+}
+
+const RETURNED_COMMITTED_STAGE_CALLS = [...COMMITTED_STAGE_CALLS, ...onTheReturnedWork([...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)])];
+
+/** The ticket's calls once a hook committed on the builder's commit in its worktree: they ask of the hook's commit where they asked of the builder's. */
+function onTheHookCommit(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  return withPlaceholdersReplaced(calls, [[TICKET_TIP, HOOK_TIP], [TICKET_TREE, HOOK_TREE]]);
+}
+
+const HOOK_COMMITTED_STAGE_CALLS = [...COMMITTED_STAGE_CALLS, ...onTheHookCommit([...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)])];
+
+const TRACK_BRANCH_MISSING = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: resolved(`refs/heads/${RECORDED_FLOW_TRACK_BRANCH}`), exitCode: NEGATIVE }]);
+const TRACK_BRANCH_PRESENT = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [resolved(`refs/heads/${RECORDED_FLOW_TRACK_BRANCH}`), resolved(RECORDED_FLOW_TRACK_BRANCH)]);
+
+/** The calls of a ticket on the track that name the main line, asked of the track's branch, which is the ticket's target. */
+function towardsTheTrack(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  const namingTheMainLine = calls.filter((call) => call.gitArguments.some((argument) => argument.includes(RECORDED_FLOW_MAIN_LINE)));
+  return withPlaceholdersReplaced(namingTheMainLine, [[RECORDED_FLOW_MAIN_LINE, RECORDED_FLOW_TRACK_BRANCH]]);
+}
+
+/** What the track's own worktree is asked while it stands, where a landing on the track asks what it asks of the main checkout. */
+const TRACK_WORKTREE_READS = [
+  ...[...MAIN_CHECKOUT_READS, ...TICKET_WORKTREE_READS, ...towardsTheTrack(MAIN_CHECKOUT_READS)].map((call) => ({ ...call, place: RECORDED_FLOW_PLACES.TRACK_WORKTREE })),
+  ...callsIn(RECORDED_FLOW_PLACES.TRACK_WORKTREE, [['symbolic-ref', '--quiet', 'HEAD']]),
+];
+
+const TRACK_TICKET_WORKTREE_READS = [...TRACK_BRANCH_PRESENT, ...TRACK_WORKTREE_READS, ...towardsTheTrack(TICKET_WORKTREE_READS)];
+
+/** The track's branch made at the main line's tip with its own worktree, before the first ticket on it forks off it. */
+const TRACK_BRANCH_ADD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments: ['worktree', 'add', '--quiet', '-b', RECORDED_FLOW_TRACK_BRANCH, TRACK_WORKTREE_FOLDER, MAIN_TIP],
+  nextStage:    'track branch made',
+  leavesFolder: TRACK_WORKTREE_FOLDER,
+}]);
+
+const TRACK_TICKET_WORKTREE_ADD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments: ['worktree', 'add', '-b', RECORDED_FLOW_TICKET_BRANCH, TICKET_WORKTREE_FOLDER, RECORDED_FLOW_TRACK_BRANCH],
+  nextStage:    'track worktree made',
+  leavesFolder: TICKET_WORKTREE_FOLDER,
+}]);
+
+/** The ticket lands on the track: its merge predicted against the track's branch, the paths a fast-forward changes, then the fast-forward. */
+const TRACK_LANDING = [
+  ...towardsTheTrack([...LANDING_READS, ...codeApprovalReadsOf(TICKET_TIP)]),
+  ...callsIn(RECORDED_FLOW_PLACES.TRACK_WORKTREE, [['diff', '--name-only', '--no-renames', '-z', 'HEAD', TICKET_TIP, '--']]),
+  ...callsIn(RECORDED_FLOW_PLACES.TRACK_WORKTREE, [{ gitArguments: ['merge', '--ff-only', '--quiet', TICKET_TIP], nextStage: 'track ticket integrated' }]),
+];
+
+/** The merge-to-main ticket's worktree on its own branch off the track, which holds the first ticket's commit. */
+const TRACK_MERGE_WORKTREE_ADD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments: ['worktree', 'add', '-b', RECORDED_FLOW_SECOND_TICKET_BRANCH, SECOND_TICKET_WORKTREE_FOLDER, RECORDED_FLOW_TRACK_BRANCH],
+  nextStage:    'track merge worktree made',
+  leavesFolder: SECOND_TICKET_WORKTREE_FOLDER,
+}]);
+
+/** The first ticket's calls asked of the merge-to-main ticket, whose own branch and worktree hold the first ticket's commit, which the track holds. */
+function ofTheTrackMergeTicket(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  return calls.map((call) => ({
+    ...call,
+    place:        call.place === RECORDED_FLOW_PLACES.TICKET_WORKTREE ? RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE : call.place,
+    gitArguments: call.gitArguments.map((argument) => argument.replaceAll(RECORDED_FLOW_TICKET_BRANCH, RECORDED_FLOW_SECOND_TICKET_BRANCH)),
+  }));
+}
+
+/** Customs of the merge-to-main ticket's build: its own commits past the start and the main tip its line merge took, judged against the track. */
+const TRACK_MERGE_CUSTOMS_READS = callsIn(RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE, [
+  ['rev-list', `${TICKET_TIP}..HEAD`, `^${MAIN_TIP}`],
+  ['rev-list', '--merges', `${TICKET_TIP}..HEAD`, `^${MAIN_TIP}`],
+  ['log', '--name-only', '--no-renames', '-z', '--format=', `${TICKET_TIP}..HEAD`, `^${MAIN_TIP}`, '--'],
+  ['log', '--name-only', '--no-renames', '--format=', `${TICKET_TIP}..HEAD`, `^${MAIN_TIP}`, `^${RECORDED_FLOW_TRACK_BRANCH}`, '--'],
+  ['diff', '--name-only', '--no-renames', '-z', TICKET_TIP, 'HEAD', '--'],
+  ['diff', '--name-only', '--no-renames', TICKET_TIP, 'HEAD', '--'],
+  ['diff', '--name-only', '--no-renames', MAIN_TIP, 'HEAD', '--'],
+  ['merge-base', RECORDED_FLOW_TRACK_BRANCH, 'HEAD'],
+]);
+
+/** The merge-to-main ticket's worktree before its builder's commit: it stands at the first ticket's commit, which the track holds. */
+const TRACK_MERGE_WORKTREE_STANDING = [...ofTheTrackMergeTicket([...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS]), ...TRACK_MERGE_CUSTOMS_READS];
+
+/** Once the merge-to-main ticket's builder committed on the first ticket's commit: its own commit's reads, its approval and its landing. */
+const TRACK_MERGE_COMMITTED_STANDING = [
+  ...TRACK_MERGE_WORKTREE_STANDING,
+  ...withPlaceholdersReplaced([...ofTheTrackMergeTicket([...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP), ...LANDING_READS]), ...TRACK_MERGE_CUSTOMS_READS], [
+    [TICKET_TIP, SECOND_TICKET_TIP],
+    [TICKET_TREE, SECOND_TICKET_TREE],
+  ]),
+];
+
+/** The merge-to-main ticket's review changed nothing, so forge adds its empty round commit on the builder's commit. */
+const TRACK_MERGE_REVIEW_ROUND_COMMIT = callsIn(RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE, [{
+  gitArguments: ['commit', '--allow-empty', '--no-verify', '-q', '-m', 'Review round 1 of #002: no changes'],
+  nextStage:    'track merge reviewed',
+}]);
+
+/** Once the round committed: what the review's end and the landing ask of the reviewed tip, on the merge-to-main ticket's branch. */
+const TRACK_MERGE_REVIEWED_STANDING = [
+  ...TRACK_MERGE_COMMITTED_STANDING,
+  ...withPlaceholdersReplaced(ofTheTrackMergeTicket([...REVIEWED_COMMIT_READS, ...codeApprovalReadsOf(REVIEWED_TIP), ...REVIEWED_LANDING_READS]), [
+    [TICKET_TIP, SECOND_TICKET_TIP],
+    [TICKET_TREE, SECOND_TICKET_TREE],
+  ]),
+  ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
+    ['merge-base', '--is-ancestor', TICKET_TIP, REVIEWED_TIP],
+    ['merge-base', '--is-ancestor', SECOND_TICKET_TIP, REVIEWED_TIP],
+  ]),
+];
+
+/** The merge-to-main ticket's worktree once its branch landed, which a pass still reads, the main line's tip now its reviewed commit. */
+const TRACK_MERGED_MERGE_TICKET_STANDING = withPlaceholdersReplaced(ofTheTrackMergeTicket([
+  ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [resolved(RECORDED_FLOW_TICKET_BRANCH)]),
+]), [
+  [MAIN_TIP, REVIEWED_TIP],
+]);
+
+/** Once the track merged to main its worktree goes, never forced, and then its branch, which git deletes only once merged. */
+const TRACK_REMOVAL = [
+  ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['worktree', 'remove', TRACK_WORKTREE_FOLDER], removesFolder: TRACK_WORKTREE_FOLDER }]),
+  ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['branch', '-d', RECORDED_FLOW_TRACK_BRANCH], nextStage: 'track removed' }]),
+];
+
+const HOOK_CASE_STAGES: Readonly<Record<RecordedHookCaseStageName, readonly RecordedFlowCall[]>> = {
+  'returned hook first commit': hookInstructionsStageOf([
+    ...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...hookSnapshotOf(HOOK_SNAPSHOT_FOLDER, TICKET_TIP, 'returned hook first snapshot made'),
+  ]),
+  'returned hook first snapshot made': hookInstructionsStageOf([
+    ...COMMITTED_STAGE_CALLS,
+    ...agentHookSnapshotReadsIn(RECORDED_FLOW_PLACES.HOOK_SNAPSHOT, TICKET_TIP),
+    ...hookSnapshotRemovalOf(HOOK_SNAPSHOT_FOLDER, 'returned hook first commit'),
+  ]),
+  'returned hook second commit': hookInstructionsStageOf([
+    ...RETURNED_COMMITTED_STAGE_CALLS,
+    ...hookSnapshotOf(RETURNED_HOOK_SNAPSHOT_FOLDER, RETURNED_TIP, 'returned hook second snapshot made'),
+    ...onTheReturnedWork(LANDING_READS),
+    ...mainLineFastForwardTo(RETURNED_TIP, 'returned hook branch merged'),
+  ]),
+  'returned hook second snapshot made': hookInstructionsStageOf([
+    ...RETURNED_COMMITTED_STAGE_CALLS,
+    ...agentHookSnapshotReadsIn(RECORDED_FLOW_PLACES.RETURNED_HOOK_SNAPSHOT, RETURNED_TIP),
+    ...hookSnapshotRemovalOf(RETURNED_HOOK_SNAPSHOT_FOLDER, 'returned hook second commit'),
+  ]),
+  'returned hook branch merged':  hookInstructionsStageOf(RETURNED_COMMITTED_STAGE_CALLS),
+  'changing hook builder commit': hookInstructionsStageOf([...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP)]),
+  'changing hook commit':         hookInstructionsStageOf([
+    ...HOOK_COMMITTED_STAGE_CALLS, ...onTheHookCommit(LANDING_READS), ...mainLineFastForwardTo(HOOK_TIP, 'changing hook branch merged'),
+  ]),
+  'changing hook branch merged': hookInstructionsStageOf(HOOK_COMMITTED_STAGE_CALLS),
+  'track hooks tracker ready':   [...MAIN_LINE_STANDING, ...MAIN_CONSTITUTION_READ, ...TRACK_BRANCH_MISSING, ...TRACK_BRANCH_ADD],
+  'track branch made':           [...MAIN_LINE_STANDING, ...TRACK_BRANCH_PRESENT, ...TRACK_WORKTREE_READS, ...TRACK_TICKET_WORKTREE_ADD],
+  'track worktree made':         [...WORKTREE_STANDING, ...TRACK_TICKET_WORKTREE_READS],
+  'track tree changed':          [...COMMITTED_STAGE_CALLS, ...TRACK_TICKET_WORKTREE_READS, ...TRACK_LANDING],
+  'track ticket integrated':     [...COMMITTED_STAGE_CALLS, ...TRACK_TICKET_WORKTREE_READS, ...SECOND_TICKET_BRANCH_MISSING, ...TRACK_MERGE_WORKTREE_ADD],
+  'track merge worktree made':   [...COMMITTED_STAGE_CALLS, ...TRACK_TICKET_WORKTREE_READS, ...TRACK_MERGE_WORKTREE_STANDING],
+  'track merge tree changed':    [...COMMITTED_STAGE_CALLS, ...TRACK_TICKET_WORKTREE_READS, ...TRACK_MERGE_COMMITTED_STANDING, ...TRACK_MERGE_REVIEW_ROUND_COMMIT],
+  'track merge reviewed':        [
+    ...COMMITTED_STAGE_CALLS, ...TRACK_TICKET_WORKTREE_READS, ...TRACK_MERGE_REVIEWED_STANDING, ...mainLineFastForwardTo(REVIEWED_TIP, 'track merged to main'),
+  ],
+  'track merged to main': [...BRANCH_MERGED_STANDING, ...TRACK_MERGED_MERGE_TICKET_STANDING, ...TRACK_REMOVAL],
+  'track removed':        [...BRANCH_MERGED_STANDING, ...TRACK_MERGED_MERGE_TICKET_STANDING],
+};
+
 export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readonly RecordedFlowCall[]>> = {
   'tracker ready': [
     ...MAIN_CHECKOUT_READS,
@@ -1114,6 +1357,7 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   ]),
   'constitution reviewed branch landed': landedTicketStageOf([...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS]),
   ...FOLDER_FLOW_STAGES,
+  ...HOOK_CASE_STAGES,
 };
 
 export type RecordedFlowCommitStageName = CommitStageName;
