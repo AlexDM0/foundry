@@ -17,30 +17,32 @@ describe('the command answer of a verdict', () => {
       PageAnswerMapUtil.commandAnswerOf({ verdict: 'restart-pending' }),
     ]).toEqual([
       {
-        answerVersion: 3, outcome: 'done', refusal: null, text: null, forges: []
+        answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
       },
       {
-        answerVersion: 3, outcome: 'nothing-to-do', refusal: null, text: null, forges: []
+        answerVersion: 3, outcome: 'nothing-to-do', refusal: null, text: null, repositoryRoot: null, forges: []
       },
       {
-        answerVersion: 3, outcome: 'unreachable', refusal: null, text: null, forges: []
+        answerVersion: 3, outcome: 'unreachable', refusal: null, text: null, repositoryRoot: null, forges: []
       },
       {
-        answerVersion: 3, outcome: 'not-supported', refusal: null, text: null, forges: []
+        answerVersion: 3, outcome: 'not-supported', refusal: null, text: null, repositoryRoot: null, forges: []
       },
       {
-        answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, forges: []
+        answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, repositoryRoot: null, forges: []
       },
     ]);
   });
 
-  test('answers a chosen path as done, with the path as its text', () => {
-    expect(PageAnswerMapUtil.commandAnswerOf({ verdict: 'path-chosen', path: '/Users/example/Development/example-storefront' })).toEqual({
-      answerVersion: 3,
-      outcome:       'done',
-      refusal:       null,
-      text:          '/Users/example/Development/example-storefront',
-      forges:        [],
+  test('answers a chosen path as done, with the path as its text and the repository that holds it', () => {
+    const chosen = { verdict: 'path-chosen', path: '/Users/example/Development/example-storefront', repositoryRoot: '/Users/example' } as const;
+    expect(PageAnswerMapUtil.commandAnswerOf(chosen)).toEqual({
+      answerVersion:  3,
+      outcome:        'done',
+      refusal:        null,
+      text:           '/Users/example/Development/example-storefront',
+      repositoryRoot: '/Users/example',
+      forges:         [],
     });
   });
 
@@ -49,11 +51,12 @@ describe('the command answer of a verdict', () => {
       verdict: 'refused', refusedBy: 'forge', refusal: 'hephaestus-held', text: 'Hephaestus is held by an install change.'
     } as const;
     expect(PageAnswerMapUtil.commandAnswerOf(refusal)).toEqual({
-      answerVersion: 3,
-      outcome:       'refused',
-      refusal:       'hephaestus-held',
-      text:          'Hephaestus is held by an install change.',
-      forges:        [],
+      answerVersion:  3,
+      outcome:        'refused',
+      refusal:        'hephaestus-held',
+      text:           'Hephaestus is held by an install change.',
+      repositoryRoot: null,
+      forges:         [],
     });
   });
 
@@ -63,17 +66,18 @@ describe('the command answer of a verdict', () => {
       verdict: 'refused', refusedBy: 'forge', refusal: 'launches-held-by-install-change', text,
     }));
     expect(answers).toEqual(sentences.map((text) => ({
-      answerVersion: 3, outcome: 'refused', refusal: 'launches-held-by-install-change', text, forges: [],
+      answerVersion: 3, outcome: 'refused', refusal: 'launches-held-by-install-change', text, repositoryRoot: null, forges: [],
     })));
   });
 
   test('carries Gaia\'s own refusal as its code, with no sentence', () => {
     expect(PageAnswerMapUtil.commandAnswerOf({ verdict: 'refused', refusedBy: 'gaia', refusal: 'command-in-flight' })).toEqual({
-      answerVersion: 3,
-      outcome:       'refused',
-      refusal:       'command-in-flight',
-      text:          null,
-      forges:        [],
+      answerVersion:  3,
+      outcome:        'refused',
+      refusal:        'command-in-flight',
+      text:           null,
+      repositoryRoot: null,
+      forges:         [],
     });
   });
 });
@@ -91,11 +95,12 @@ describe('the command answer of the outage resume', () => {
 
   test('is done with one answer per forge, a forge\'s sentence unchanged even where it names a command (decision 45)', () => {
     expect(PageAnswerMapUtil.commandAnswerOf({ verdict: 'outage-resume-answered', forges: [RESUMED, REFUSED, NOTHING] })).toEqual({
-      answerVersion: 3,
-      outcome:       'done',
-      refusal:       null,
-      text:          null,
-      forges:        [RESUMED, REFUSED, NOTHING],
+      answerVersion:  3,
+      outcome:        'done',
+      refusal:        null,
+      text:           null,
+      repositoryRoot: null,
+      forges:         [RESUMED, REFUSED, NOTHING],
     });
   });
 
@@ -112,10 +117,10 @@ describe('the command answer of a command Gaia could not read', () => {
       PageAnswerMapUtil.unreadableCommandAnswerOf({ verdict: 'malformed', invalidKeys: ['trackerId'] }),
     ]).toEqual([
       {
-        answerVersion: 3, outcome: 'not-supported', refusal: 'other-version', text: null, forges: []
+        answerVersion: 3, outcome: 'not-supported', refusal: 'other-version', text: null, repositoryRoot: null, forges: []
       },
       {
-        answerVersion: 3, outcome: 'not-supported', refusal: 'malformed', text: null, forges: []
+        answerVersion: 3, outcome: 'not-supported', refusal: 'malformed', text: null, repositoryRoot: null, forges: []
       },
     ]);
   });

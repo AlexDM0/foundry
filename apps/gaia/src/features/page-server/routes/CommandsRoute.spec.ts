@@ -39,7 +39,7 @@ describe('a command Gaia can read', () => {
     const answer = await commandAnswerFor(commandRequestOf(LOOK_AGAIN_BODY), carrier.carryCommand, EXAMPLE_BODY_BOUND_BYTES);
     expect(answer.status).toBe(200);
     expect(await answer.json()).toEqual({
-      answerVersion: 3, outcome: 'done', refusal: null, text: null, forges: []
+      answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
     });
     expect(carrier.carriedCommands).toEqual([{ kind: 'fleet-look-again' }]);
   });
@@ -52,11 +52,12 @@ describe('a command Gaia can read', () => {
     const body = JSON.stringify({ commandVersion: 5, kind: 'forge-restart', trackerId: 'example-storefront-7c41' });
     const answer = await commandAnswerFor(commandRequestOf(body), carrier.carryCommand, EXAMPLE_BODY_BOUND_BYTES);
     expect([answer.status, await answer.json()]).toEqual([409, {
-      answerVersion: 3,
-      outcome:       'refused',
-      refusal:       'usage-limit-holds',
+      answerVersion:  3,
+      outcome:        'refused',
+      refusal:        'usage-limit-holds',
       text,
-      forges:        [],
+      repositoryRoot: null,
+      forges:         [],
     }]);
     expect(carrier.carriedCommands).toEqual([{ kind: 'forge-restart', trackerId: 'example-storefront-7c41' }]);
   });
@@ -64,7 +65,7 @@ describe('a command Gaia can read', () => {
   test('is answered under the status of its verdict', async () => {
     const verdicts: readonly CommandVerdict[] = [
       { verdict: 'done' },
-      { verdict: 'path-chosen', path: '/Users/example/Development/example-storefront' },
+      { verdict: 'path-chosen', path: '/Users/example/Development/example-storefront', repositoryRoot: null },
       { verdict: 'nothing-to-do' },
       { verdict: 'refused', refusedBy: 'gaia', refusal: 'command-in-flight' },
       {
@@ -90,13 +91,13 @@ describe('a command Gaia cannot read', () => {
     }));
     expect(answers).toEqual([
       [400, {
-        answerVersion: 3, outcome: 'not-supported', refusal: 'not-json', text: null, forges: []
+        answerVersion: 3, outcome: 'not-supported', refusal: 'not-json', text: null, repositoryRoot: null, forges: []
       }],
       [400, {
-        answerVersion: 3, outcome: 'not-supported', refusal: 'other-version', text: null, forges: []
+        answerVersion: 3, outcome: 'not-supported', refusal: 'other-version', text: null, repositoryRoot: null, forges: []
       }],
       [400, {
-        answerVersion: 3, outcome: 'not-supported', refusal: 'malformed', text: null, forges: []
+        answerVersion: 3, outcome: 'not-supported', refusal: 'malformed', text: null, repositoryRoot: null, forges: []
       }],
     ]);
     expect(carrier.carriedCommands).toEqual([]);

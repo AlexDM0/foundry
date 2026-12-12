@@ -24,15 +24,26 @@ const OUTCOME_SENTENCES: Readonly<Record<CommandOutcome, string>> = {
   'not-supported':   'This forge does not take this command from Gaia.',
 };
 
+/** Gaia's own refusals of a command it hands to a forge, which carry a code and no sentence. */
+const NO_REPOSITORY_SENTENCE = 'No git repository holds this folder, and forge needs one. Make it a git repository with a first commit, then add it again.';
+
+const GAIA_REFUSAL_SENTENCES: Readonly<Record<string, string>> = { 'no-repository': NO_REPOSITORY_SENTENCE };
+
 function refusalTextOf(failure: CommandFailure): RefusalText {
   const { result } = failure;
   switch (result.verdict) {
-    case 'answered':
+    case 'answered': {
+      const { outcome, refusal, text } = result.answer;
+      const gaiaSentence = refusal === null ? undefined : GAIA_REFUSAL_SENTENCES[refusal];
+      if (outcome === 'refused' && refusal !== null && gaiaSentence !== undefined) {
+        return { refusedBy: 'gaia', code: refusal, sentence: gaiaSentence };
+      }
       return {
-        refusedBy: result.answer.outcome === 'refused' && !COMMANDS_GAIA_CARRIES_ITSELF.has(failure.kind) ? 'forge' : 'gaia',
-        code:      result.answer.refusal ?? result.answer.outcome,
-        sentence:  result.answer.text ?? OUTCOME_SENTENCES[result.answer.outcome],
+        refusedBy: outcome === 'refused' && !COMMANDS_GAIA_CARRIES_ITSELF.has(failure.kind) ? 'forge' : 'gaia',
+        code:      refusal ?? outcome,
+        sentence:  text ?? OUTCOME_SENTENCES[outcome],
       };
+    }
     case 'server-unreachable':
       return { refusedBy: 'gaia', code: 'server-unreachable', sentence: 'Gaia\'s server could not be reached.' };
     case 'answer-not-understood':

@@ -667,7 +667,7 @@ describe('the outage resume\'s answer', () => {
 
   function answerOf(forges: CommandAnswerDocument['forges']): CommandAnswerDocument {
     return {
-      answerVersion: 3, outcome: 'done', refusal: null, text: null, forges
+      answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges
     };
   }
 

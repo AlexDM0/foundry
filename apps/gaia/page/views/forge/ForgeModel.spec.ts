@@ -201,7 +201,7 @@ describe('the area under the bar', () => {
 
 describe('a refusal under the bar', () => {
   const refused = {
-    answerVersion: 3, outcome: 'refused', refusal: 'hephaestus-still-live', text: 'Hephaestus did not stop within its tries.', forges: []
+    answerVersion: 3, outcome: 'refused', refusal: 'hephaestus-still-live', text: 'Hephaestus did not stop within its tries.', repositoryRoot: null, forges: []
   } as const;
 
   test('names the bar\'s command and shows the forge\'s code and sentence; Stop asks its question again rather than resending', () => {

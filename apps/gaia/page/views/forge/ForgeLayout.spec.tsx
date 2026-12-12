@@ -165,7 +165,7 @@ describe('the Stop question as a popover under its button (B2)', () => {
 
 describe('a refusal under the bar', () => {
   const refused = {
-    answerVersion: 3, outcome: 'refused', refusal: 'hephaestus-still-live', text: 'Hephaestus did not stop within its tries.', forges: []
+    answerVersion: 3, outcome: 'refused', refusal: 'hephaestus-still-live', text: 'Hephaestus did not stop within its tries.', repositoryRoot: null, forges: []
   } as const;
 
   test('shows the forge\'s code and sentence, with no Try again for Stop, and dismisses', () => {

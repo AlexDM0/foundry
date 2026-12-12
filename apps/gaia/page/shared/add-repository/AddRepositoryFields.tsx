@@ -12,10 +12,10 @@ import {
   type CommandStates,
   type CommandSubject
 } from '../../api/CommandSender.ts';
-import { ConditionDot }          from '../../components/ConditionDot.tsx';
-import { Button, TextField }     from '../../lib/design-system/DesignSystemInterface.ts';
-import { CommandFailureRefusal } from '../CommandFailureRefusal.tsx';
-import { AddRepositoryForm }     from './AddRepositoryForm.ts';
+import { ConditionDot }                                                  from '../../components/ConditionDot.tsx';
+import { Button, TextField }                                             from '../../lib/design-system/DesignSystemInterface.ts';
+import { CommandFailureRefusal }                                         from '../CommandFailureRefusal.tsx';
+import { AddRepositoryForm, type FolderRepository, type RepositoryNote } from './AddRepositoryForm.ts';
 
 /** The result of the form's own last send behind each chooser, so a failure shows beside the button that caused it and nowhere else. */
 export interface AddRepositorySentResults {
@@ -57,6 +57,21 @@ const SETTINGS_SET: CommandSubject = { fleetCommand: 'settings-set' };
 
 const ADD_AND_START_SENTENCE = 'Gaia sets up the board in that repository and starts its Hephaestus.';
 const ADD_AND_START_WAITS_SENTENCE = 'Add and start waits for the forge program. Choose it below.';
+const NO_REPOSITORY_SENTENCE = 'No git repository holds this folder, and forge needs one. Make it a git repository with a first commit, then choose it again.';
+
+/** The repository fact under the folder: no repository as a missing dot beside its words, a larger one as a plain hint. */
+function RepositoryNoteLine({ note }: { readonly note: RepositoryNote | null }) {
+  if (note === null) return null;
+  if (note.kind === 'no-repository') {
+    return (
+      <p className="gaia-add-repository-hint" role="status">
+        <ConditionDot condition="missing" />
+        {` ${NO_REPOSITORY_SENTENCE}`}
+      </p>
+    );
+  }
+  return <p className="gaia-add-repository-hint" role="status">{`Part of the repository at ${note.repositoryRoot}: forge tracks this folder inside it.`}</p>;
+}
 
 function isOnItsWay(commandStates: CommandStates, subject: CommandSubject): boolean {
   return CommandSender.stateOf(commandStates, subject).onItsWay !== null;
@@ -78,6 +93,7 @@ export function AddRepositoryFields({
         <TextField label="Repository folder" mono value={form.folder} onChange={handlers.onFolderTyped} placeholder="~/development/example-storefront" />
         <Button label="Choose a folder" disabled={isOnItsWay(commandStates, PATH_CHOOSE)} onPress={handlers.onChooseFolder} />
       </div>
+      <RepositoryNoteLine note={AddRepositoryForm.repositoryNoteOf(form)} />
       <div className="gaia-add-repository-field">
         <TextField label="Project name" value={form.project} onChange={handlers.onProjectTyped} placeholder="Example Storefront" />
         <p className="gaia-add-repository-hint">Starts as the folder&apos;s name.</p>
@@ -153,10 +169,19 @@ function chosenPathOf(result: CommandResult): string | null {
   return result.answer.text;
 }
 
+/** A chosen folder and the repository it lies in. */
+export interface ChosenFolder {
+  readonly folder:     string;
+  readonly repository: FolderRepository;
+}
+
 /** The commands behind the form's buttons, each a sequence of sends: a folder is chosen; a forge program is chosen, then kept in the settings. */
 export const AddRepositoryCommands = {
-  async chosenFolderOf(send: Send): Promise<string | null> {
-    return chosenPathOf(await send({ kind: 'path-choose', what: 'folder' }));
+  async chosenFolderOf(send: Send): Promise<ChosenFolder | null> {
+    const result = await send({ kind: 'path-choose', what: 'folder' });
+    const folder = chosenPathOf(result);
+    if (folder === null || result.verdict !== 'answered') return null;
+    return { folder, repository: AddRepositoryForm.folderRepositoryOf(result.answer.repositoryRoot) };
   },
 
   async chooseAndKeepForgeProgram(sendChoice: Send, sendKeeping: Send): Promise<void> {
@@ -205,8 +230,8 @@ export function useAddRepositoryForm(send: Send, onAdded?: () => void): AddRepos
       onFolderTyped:  (folder) => setForm((current) => AddRepositoryForm.formAfterFolder(current, folder)),
       onProjectTyped: (project) => setForm((current) => AddRepositoryForm.formAfterProject(current, project)),
       onChooseFolder: () => {
-        void AddRepositoryCommands.chosenFolderOf(sendRecordedAs('folderChoice')).then((folder) => {
-          if (folder !== null && formIsOpen.current) setForm((current) => AddRepositoryForm.formAfterFolder(current, folder));
+        void AddRepositoryCommands.chosenFolderOf(sendRecordedAs('folderChoice')).then((chosen) => {
+          if (chosen !== null && formIsOpen.current) setForm((current) => AddRepositoryForm.formAfterFolder(current, chosen.folder, chosen.repository));
         });
       },
       onAddAndStart: () => {

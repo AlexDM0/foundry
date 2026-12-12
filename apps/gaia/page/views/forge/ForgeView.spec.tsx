@@ -246,7 +246,7 @@ describe('the bar\'s commands', () => {
 
   test('the forge\'s refusal shows under the bar with its own code and sentence', async () => {
     const refused: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'refused', refusal: 'hephaestus-still-live', text: 'Hephaestus did not stop within its tries.', forges: []
+      answerVersion: 3, outcome: 'refused', refusal: 'hephaestus-still-live', text: 'Hephaestus did not stop within its tries.', repositoryRoot: null, forges: []
     };
     const sender = senderOver([async () => answerResponse(refused)]);
     await sender.send({ kind: 'forge-stop', trackerId: TRACKER_IDS.exampleStorefront, agents: 'keep' });

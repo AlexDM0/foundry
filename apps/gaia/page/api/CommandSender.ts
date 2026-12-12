@@ -134,7 +134,8 @@ function answerDocumentOf(body: unknown): CommandAnswerDocument | null {
   if (typeof body !== 'object' || body === null || !Object.hasOwn(body, 'outcome')) return null;
   const { outcome } = body as { readonly outcome: unknown };
   if (ContractVersionUtil.readMajorOf(body, ANSWER_VERSION_KEYS, PAGE_CONTRACT_VERSIONS.gaiaCommandAnswer) === null || !COMMAND_OUTCOMES.has(outcome)) return null;
-  if (!nullableStringIsIn(body, 'refusal') || !nullableStringIsIn(body, 'text') || !forgeAnswersAreIn(body)) return null;
+  if (!nullableStringIsIn(body, 'refusal') || !nullableStringIsIn(body, 'text') || !nullableStringIsIn(body, 'repositoryRoot')) return null;
+  if (!forgeAnswersAreIn(body)) return null;
   return body as CommandAnswerDocument;
 }
 

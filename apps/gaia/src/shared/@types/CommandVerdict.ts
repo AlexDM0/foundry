@@ -13,7 +13,7 @@ export type RegistryRefusal = 'registry-unreadable' | 'registry-newer-version';
 /**
  * `command-in-flight`: a command to the same forge, repository or machine limit is on its way. `program-not-found`: no forge program the registry
  * or the settings name runs. The settings refusals keep the file as it is; `path-chooser-failed`: the chooser ended without a choice and without
- * being cancelled.
+ * being cancelled; `no-repository`: no git repository holds the folder of an add, which forge needs.
  */
 export type GaiaRefusal =
   | 'command-in-flight'
@@ -26,7 +26,8 @@ export type GaiaRefusal =
   | 'token-rejected'
   | 'settings-newer-version'
   | 'settings-unwritable'
-  | 'path-chooser-failed';
+  | 'path-chooser-failed'
+  | 'no-repository';
 
 /**
  * How one forge took the fleet's resume of the jobs a network outage stopped: `resumed` those it held, the count Gaia last read of it;
@@ -50,7 +51,7 @@ export interface OutageResumeForgeAnswer {
 export type CommandVerdict =
   | { readonly verdict: 'done' }
   | { readonly verdict: 'outage-resume-answered'; readonly forges: readonly OutageResumeForgeAnswer[] }
-  | { readonly verdict: 'path-chosen'; readonly path: string }
+  | { readonly verdict: 'path-chosen'; readonly path: string; readonly repositoryRoot: string | null }
   | { readonly verdict: 'nothing-to-do' }
   | { readonly verdict: 'restart-pending' }
   | { readonly verdict: 'refused'; readonly refusedBy: 'forge'; readonly refusal: string | null; readonly text: string | null }

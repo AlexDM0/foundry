@@ -37,36 +37,39 @@ const READINGS = FLEET_FIVE_FORGES_READINGS;
 const ARTBOARD_CLOCK: ClockReading = { nowEpochMilliseconds: Date.parse(FLEET_FIXTURES_READ_AT), timeZone: 'UTC' };
 
 const DONE: CommandAnswerDocument = {
-  answerVersion: 3, outcome: 'done', refusal: null, text: null, forges: []
+  answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
 };
 
 /** The refusal under Example Mobile App's row, as `docs/design/screens.md` draws it. */
 const STOP_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'hephaestus-still-live',
-  text:          'Hephaestus did not stop within its tries.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'hephaestus-still-live',
+  text:           'Hephaestus did not stop within its tries.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 const START_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'hephaestus-did-not-answer',
-  text:          'Hephaestus started but its API did not answer.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'hephaestus-did-not-answer',
+  text:           'Hephaestus started but its API did not answer.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 const LIMIT_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'concurrency-above-ceiling',
-  text:          'The agent limit is at most 10.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'concurrency-above-ceiling',
+  text:           'The agent limit is at most 10.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 const RESTART_PENDING: CommandAnswerDocument = {
-  answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, forges: []
+  answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, repositoryRoot: null, forges: []
 };
 
 const IDLE_STATES: CommandStates = senderOver([]).states();
@@ -599,7 +602,7 @@ describe('a command on its way and its refusal (B2 acceptance 2, 3 and 4)', () =
 
   test('a held forge\'s refused update shows on its banner, not under its row', async () => {
     const refusedUpdate: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'refused', refusal: 'update-in-progress', text: 'An update already runs in this repository.', forges: []
+      answerVersion: 3, outcome: 'refused', refusal: 'update-in-progress', text: 'An update already runs in this repository.', repositoryRoot: null, forges: []
     };
     const sender = senderOver([() => Promise.resolve(answerResponse(refusedUpdate))]);
     await sender.send({ kind: 'forge-update', trackerId: TRACKER_IDS.exampleMobileApp });
@@ -632,7 +635,7 @@ describe('a command on its way and its refusal (B2 acceptance 2, 3 and 4)', () =
 
   test('a held forge\'s refused restart, pressed on its banner, shows on the banner beside Restart, not under its row', async () => {
     const refusedRestart: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'refused', refusal: 'update-in-progress', text: 'An update already runs in this repository.', forges: []
+      answerVersion: 3, outcome: 'refused', refusal: 'update-in-progress', text: 'An update already runs in this repository.', repositoryRoot: null, forges: []
     };
     const sender = senderOver([() => Promise.resolve(answerResponse(RESTART_PENDING)), () => Promise.resolve(answerResponse(refusedRestart))]);
     await sender.send({ kind: 'forge-update', trackerId: TRACKER_IDS.exampleMobileApp });
@@ -690,11 +693,12 @@ describe('a command on its way and its refusal (B2 acceptance 2, 3 and 4)', () =
 const VERSIONS_IDS = FLEET_VERSIONS_TRACKER_IDS;
 
 const UPDATE_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'repository-busy',
-  text:          'Another forge command holds the repository.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'repository-busy',
+  text:           'Another forge command holds the repository.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 /** Example Billing's Update forge at one step, as the command sender holds it. */
