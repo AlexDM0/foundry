@@ -493,13 +493,13 @@ const MERGED_IN_READS = [
 
 const MERGED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', MERGED_TIP], nextStage: 'merged branch landed' }]);
 
-/** A stage of the session's commit, entered by the spec when the session commits, since the fake session makes no git call. */
 /** The commits of the closing walk's later cases: a reviewer's fix in its own session, under the re-review threshold and over it. */
 const CLOSING_WALK_COMMITS = {
   'constitution reviewer fix committed':                    { path: 'reviewer-fixed.txt', message: 'Fix the review\'s findings' },
   'constitution reviewer fix over the threshold committed': { path: 'roles-sheet.ts', message: 'Fix the review\'s findings in the code' },
 } as const;
 
+/** A stage of the session's commit, entered by the spec when the session commits, since the fake session makes no git call. */
 export const RECORDED_FLOW_COMMITS = {
   'tree changed':                   { path: 'built.txt', message: 'Build the example' },
   'tree changed with trailer':      { path: 'built.txt', message: 'Build the example\n\nCo-Authored-By: Claude <noreply@example.com>' },

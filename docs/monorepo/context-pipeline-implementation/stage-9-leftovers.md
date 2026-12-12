@@ -131,6 +131,7 @@ and are not built here.
     **N-C built** the closing walk's cases on stages of their own (`run-readings.md`, "Leftovers", N-C): the reviewer's own fix
     after a review that does not hold, under and over the re-review threshold; the bring-up before the approval, landed, and
     abandoned past its gate step's count; and item 6's constitution changed between a launch and its resume. **Done** for these.
+    Still left of item 6: the [179] draft holding a model for a fixed agent, and a main line that moved before or during Apply.
 15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
     gate G1. **Open:** it needs User.
 16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,

@@ -128,7 +128,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s reviewer 
     ]);
   });
 
-  test('a fix over the re-review threshold gets a fresh reviewer, who is then the most recent, and its round lands at User\'s approval', async () => {
+  test('a fix over the re-review threshold gets a fresh reviewer in a session of its own, and its round lands at User\'s approval', async () => {
     const pass = await closingWalk.walkToTheBuild([
       { kind: 'define-gate', gate: REVIEW_GATE, placeInGateStep: 'review-gates' },
       {
