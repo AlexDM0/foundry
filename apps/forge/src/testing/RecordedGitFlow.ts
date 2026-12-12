@@ -235,7 +235,8 @@ export type RecordedFlowStageName =
   | RecordedCodeApprovalCaseStageName
   | RecordedFolderFlowStageName
   | RecordedClosingWalkStageName
-  | RecordedApplyMainMovedStageName;
+  | RecordedApplyMainMovedStageName
+  | RecordedBringUpTakenOffStageName;
 
 /**
  * The stages of a main line that moved under a setup's Apply: once the snapshot was taken, before User applies, and once the Apply's job
@@ -1743,6 +1744,59 @@ const NOTHING_TO_MERGE_STAGES: Readonly<Record<RecordedNothingToMergeStageName, 
   'nothing to merge track removed': [...BRANCH_MERGED_STANDING, ...TRACK_MERGED_MERGE_TICKET_STANDING],
 };
 
+/**
+ * The stages of the commits an abandoned bring-up takes off, after the closing walk's review: the main line moved by several commits, which
+ * the agent merges, and a main line whose move conflicts with the builder's file, which the agent's merge fixes.
+ */
+export type RecordedBringUpTakenOffStageName =
+  | 'several main commits moved during the review'
+  | 'several main commits moved after the review'
+  | 'several main commits brought up'
+  | 'several main commits bring-up abandoned'
+  | 'conflicting main moved during the review'
+  | 'conflicting main moved after the review'
+  | 'conflicting main brought up'
+  | 'conflicting main bring-up abandoned';
+
+/** The builder's file as the moved main line adds it in the conflicting case, and the text the bring-up's agent fixes the conflict with. */
+export const RECORDED_FLOW_BRING_UP_CONFLICT = {
+  path:         RECORDED_FLOW_COMMITS['constitution tree changed'].path,
+  mainLineText: 'built on the main line\n',
+  resolvedText: 'built\nbuilt on the main line\n',
+} as const;
+
+/** The main line moved during the review, the branch not holding it, and forge's round commit that leaves the stage for `nextStage`. */
+function mainMovedDuringTheReviewTo(nextStage: RecordedFlowStageName, prediction: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  return onTheMovedLandedConstitution([
+    ...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...movedMainNotHeldBy([TICKET_TIP, 'HEAD']), ...prediction, ...reviewRoundCommitTo(nextStage),
+  ]);
+}
+
+/** The agent's merge, gated red past its count: the branch goes back to the reviewed commit, which leaves the stage for `nextStage`. */
+function broughtUpUntilTheResetTo(nextStage: RecordedFlowStageName, conflictFixReads: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  return onTheMovedLandedConstitution([...BROUGHT_UP_STANDING, ...conflictFixReads, ...BRING_UP_RESET.map((call) => ({ ...call, nextStage }))]);
+}
+
+const CONFLICTING_MAIN_AFTER_THE_REVIEW_STANDING = withCallsReplaced(MOVED_AFTER_THE_REVIEW_STANDING, CONFLICT_PREDICTION);
+
+/** What the soundness check asks of the agent's merge commit that fixed the conflict on the builder's file. */
+const BRING_UP_CONFLICT_FIX_READS = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
+  ['rev-list', '--merges', '--reverse', `${REVIEWED_TIP}..HEAD`, `^${MOVED_MAIN_TIP}`],
+  { gitArguments: ['config', '--get', 'core.whitespace'], exitCode: NEGATIVE },
+  ['-c', 'core.whitespace=cr-at-eol', 'diff', '--check', REVIEWED_TIP, 'HEAD', '--', RECORDED_FLOW_BRING_UP_CONFLICT.path],
+]);
+
+const BRING_UP_TAKEN_OFF_STAGES: Readonly<Record<RecordedBringUpTakenOffStageName, readonly RecordedFlowCall[]>> = {
+  'several main commits moved during the review': mainMovedDuringTheReviewTo('several main commits moved after the review', MOVED_MAIN_PREDICTION),
+  'several main commits moved after the review':  onTheMovedLandedConstitution(MOVED_AFTER_THE_REVIEW_STANDING),
+  'several main commits brought up':              broughtUpUntilTheResetTo('several main commits bring-up abandoned', []),
+  'several main commits bring-up abandoned':      onTheMovedLandedConstitution(MOVED_AFTER_THE_REVIEW_STANDING),
+  'conflicting main moved during the review':     mainMovedDuringTheReviewTo('conflicting main moved after the review', CONFLICT_PREDICTION),
+  'conflicting main moved after the review':      onTheMovedLandedConstitution(CONFLICTING_MAIN_AFTER_THE_REVIEW_STANDING),
+  'conflicting main brought up':                  broughtUpUntilTheResetTo('conflicting main bring-up abandoned', BRING_UP_CONFLICT_FIX_READS),
+  'conflicting main bring-up abandoned':          onTheMovedLandedConstitution(CONFLICTING_MAIN_AFTER_THE_REVIEW_STANDING),
+};
+
 export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readonly RecordedFlowCall[]>> = {
   'tracker ready': [
     ...MAIN_CHECKOUT_READS,
@@ -1856,6 +1910,7 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   ...HOOK_CASE_STAGES,
   ...APPLY_MAIN_MOVED_STAGES,
   ...NOTHING_TO_MERGE_STAGES,
+  ...BRING_UP_TAKEN_OFF_STAGES,
 };
 
 export type RecordedFlowCommitStageName = CommitStageName;

@@ -29,6 +29,7 @@ import {
   recordedLongConflictedPaths
 } from '../../testing/RecordedGit.ts';
 import {
+  RECORDED_FLOW_BRING_UP_CONFLICT,
   RECORDED_FLOW_BUILDER_COPY,
   RECORDED_FLOW_BUILDER_FILE,
   RECORDED_FLOW_CHANGED_CONSTITUTION,
@@ -1510,44 +1511,44 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
   });
 });
 
+interface CommittedFile {
+  readonly path:    string;
+  readonly message: string;
+  readonly text?:   string;
+}
+
+/** The main line holds the constitution, as a setup's Apply leaves it, and the ticket's builder committed on a worktree off it. */
+function landedConstitutionBuilt(): { flow: FlowRepository; worktree: string } {
+  const flow = flowRepository();
+  // Forge's round commit and Hephaestus's merge-in name no identity of their own, so the recorded repository holds one.
+  for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
+  mkdirSync(join(flow.directory, dirname(RECORDED_FLOW_SETUP_CONSTITUTION.path)), { recursive: true });
+  writeFileSync(join(flow.directory, RECORDED_FLOW_SETUP_CONSTITUTION.path), RECORDED_FLOW_SETUP_CONSTITUTION.text);
+  gitOutputIn(flow.directory, ['add', RECORDED_FLOW_SETUP_CONSTITUTION.path]);
+  gitOutputIn(flow.directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', 'Add the repository constitution']);
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TIP, gitOutputIn(flow.directory, ['rev-parse', 'HEAD']));
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+  gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('setup applied', 'constitution worktree made').gitArguments));
+  commitInTheTicketWorktree(flow, 'constitution tree changed');
+  return { flow, worktree: placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE) };
+}
+
+/** Commits `path` holding `text` in `directory` and names the new commit and its tree by the placeholders given. */
+function commitAs(flow: FlowRepository, directory: string, { path, message, text = 'changed\n' }: CommittedFile, tipPlaceholder: string, treePlaceholder: string): void {
+  writeFileSync(join(directory, path), text);
+  gitOutputIn(directory, ['add', path]);
+  gitOutputIn(directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
+  flow.values.set(tipPlaceholder, gitOutputIn(directory, ['rev-parse', 'HEAD']));
+  flow.values.set(treePlaceholder, gitOutputIn(directory, ['rev-parse', 'HEAD^{tree}']));
+}
+
 /** The closing walk's later cases on the landed constitution: a reviewer's own fix, a bring-up, and a constitution changed before a resume. */
 describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitution', () => {
   const {
     MOVED_MAIN_TIP, MOVED_MAIN_TREE, REVIEWER_FIX_TIP, REVIEWER_FIX_TREE
   } = RECORDED_FLOW_PLACEHOLDERS;
-  interface CommittedFile {
-    readonly path:    string;
-    readonly message: string;
-    readonly text?:   string;
-  }
-
   /** Another ticket's landing, which moves the main line past the ticket's branch. */
   const MAIN_LINE_MOVE = { path: RECORDED_FLOW_MOVED_MAIN_FILE.path, message: 'Move the main line' };
-
-  /** The main line holds the constitution, as a setup's Apply leaves it, and the ticket's builder committed on a worktree off it. */
-  function landedConstitutionBuilt(): { flow: FlowRepository; worktree: string } {
-    const flow = flowRepository();
-    // Forge's round commit and Hephaestus's merge-in name no identity of their own, so the recorded repository holds one.
-    for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
-    mkdirSync(join(flow.directory, dirname(RECORDED_FLOW_SETUP_CONSTITUTION.path)), { recursive: true });
-    writeFileSync(join(flow.directory, RECORDED_FLOW_SETUP_CONSTITUTION.path), RECORDED_FLOW_SETUP_CONSTITUTION.text);
-    gitOutputIn(flow.directory, ['add', RECORDED_FLOW_SETUP_CONSTITUTION.path]);
-    gitOutputIn(flow.directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', 'Add the repository constitution']);
-    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TIP, gitOutputIn(flow.directory, ['rev-parse', 'HEAD']));
-    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
-    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('setup applied', 'constitution worktree made').gitArguments));
-    commitInTheTicketWorktree(flow, 'constitution tree changed');
-    return { flow, worktree: placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE) };
-  }
-
-  /** Commits `path` holding `text` in `directory` and names the new commit and its tree by the placeholders given. */
-  function commitAs(flow: FlowRepository, directory: string, { path, message, text = 'changed\n' }: CommittedFile, tipPlaceholder: string, treePlaceholder: string): void {
-    writeFileSync(join(directory, path), text);
-    gitOutputIn(directory, ['add', path]);
-    gitOutputIn(directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
-    flow.values.set(tipPlaceholder, gitOutputIn(directory, ['rev-parse', 'HEAD']));
-    flow.values.set(treePlaceholder, gitOutputIn(directory, ['rev-parse', 'HEAD^{tree}']));
-  }
 
   test('a review that does not hold: forge\'s empty round commit, the reviewer\'s fix on it, its reads and the landing of the fix', () => {
     const { flow, worktree } = landedConstitutionBuilt();
@@ -1608,6 +1609,79 @@ describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitu
     recordFlowStage('constitution reviewer fix re-reviewed', flow);
     recordFlowCall('constitution reviewer fix re-reviewed', flow, requireTransitionTo('constitution reviewer fix re-reviewed', 'constitution re-reviewed fix landed'));
     recordFlowStage('constitution re-reviewed fix landed', flow);
+  });
+});
+
+/** The commits an abandoned bring-up takes off: its merge of a main line moved by several commits, and its merge that fixed a conflict. */
+describeWhenGitIsPresent('the commits an abandoned bring-up takes off', () => {
+  const {
+    MOVED_MAIN_TIP, MOVED_MAIN_TREE, MERGED_TIP, MERGED_TREE, REVIEWED_TIP
+  } = RECORDED_FLOW_PLACEHOLDERS;
+  /** Other tickets' landings before the last one, which moves the main line to its moved tip. */
+  const EARLIER_MAIN_LINE_MOVES = [
+    { path: 'moved-first.txt', message: 'Move the main line a first time' },
+    { path: 'moved-second.txt', message: 'Move the main line a second time' },
+  ];
+  const LAST_MAIN_LINE_MOVE = { path: RECORDED_FLOW_MOVED_MAIN_FILE.path, message: 'Move the main line a third time' };
+  const CONFLICTING_MAIN_LINE_MOVE = { path: RECORDED_FLOW_BRING_UP_CONFLICT.path, message: 'Main line builds the example', text: RECORDED_FLOW_BRING_UP_CONFLICT.mainLineText };
+
+  function mainLineMovedBy(flow: FlowRepository, earlierMoves: readonly CommittedFile[], lastMove: CommittedFile): void {
+    for (const { path, message } of earlierMoves) commitFileOnTheMainLine(flow.directory, path, message);
+    commitAs(flow, flow.directory, lastMove, MOVED_MAIN_TIP, MOVED_MAIN_TREE);
+  }
+
+  function commitFileOnTheMainLine(directory: string, path: string, message: string): void {
+    writeFileSync(join(directory, path), 'changed\n');
+    gitOutputIn(directory, ['add', path]);
+    gitOutputIn(directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', message]);
+  }
+
+  /** The stage the main line moved in during the review, forge's round commit, and the stage that commit leaves. */
+  function recordTheReviewRound(
+    flow: FlowRepository, worktree: string, movedDuringTheReview: RecordedFlowStageName, movedAfterTheReview: RecordedFlowStageName
+  ): void {
+    recordFlowStage(movedDuringTheReview, flow);
+    recordFlowCall(movedDuringTheReview, flow, requireTransitionTo(movedDuringTheReview, movedAfterTheReview));
+    flow.values.set(REVIEWED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    recordFlowStage(movedAfterTheReview, flow);
+  }
+
+  /** The agent's merge as it stands, the reset an abandon makes, and the stage the reset leaves. */
+  function recordTheAbandon(flow: FlowRepository, worktree: string, broughtUp: RecordedFlowStageName, abandoned: RecordedFlowStageName): void {
+    flow.values.set(MERGED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    flow.values.set(MERGED_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage(broughtUp, flow);
+    recordFlowCall(broughtUp, flow, requireTransitionTo(broughtUp, abandoned));
+    recordFlowStage(abandoned, flow);
+  }
+
+  function commitsOfTheMergeIn(flow: FlowRepository, worktree: string): { inTheRange: string; notOnTheMainLine: string } {
+    const range = fillIn(flow, [`${REVIEWED_TIP}..${MERGED_TIP}`]).join('');
+    return {
+      inTheRange:       gitOutputIn(worktree, ['rev-list', '--count', range]),
+      notOnTheMainLine: gitOutputIn(worktree, ['rev-list', '--count', range, `^refs/heads/${RECORDED_FLOW_MAIN_LINE}`]),
+    };
+  }
+
+  test('a merge of a main line moved by three commits: four commits in its range, its one merge commit not on the main line', () => {
+    const { flow, worktree } = landedConstitutionBuilt();
+    mainLineMovedBy(flow, EARLIER_MAIN_LINE_MOVES, LAST_MAIN_LINE_MOVE);
+    recordTheReviewRound(flow, worktree, 'several main commits moved during the review', 'several main commits moved after the review');
+    gitOutputIn(worktree, ['merge', '--no-ff', '--no-edit', '--quiet', RECORDED_FLOW_MAIN_LINE]);
+    recordTheAbandon(flow, worktree, 'several main commits brought up', 'several main commits bring-up abandoned');
+    expect(commitsOfTheMergeIn(flow, worktree)).toEqual({ inTheRange: '4', notOnTheMainLine: '1' });
+  });
+
+  test('a merge whose conflict with the main line\'s two commits the agent fixed: three commits in its range, its one merge commit not on the main line', () => {
+    const { flow, worktree } = landedConstitutionBuilt();
+    mainLineMovedBy(flow, EARLIER_MAIN_LINE_MOVES.slice(0, 1), CONFLICTING_MAIN_LINE_MOVE);
+    recordTheReviewRound(flow, worktree, 'conflicting main moved during the review', 'conflicting main moved after the review');
+    expect(GitProcess.run(worktree, ['merge', '--no-ff', '--no-edit', '--quiet', RECORDED_FLOW_MAIN_LINE])?.exitCode).not.toBe(0);
+    writeFileSync(join(worktree, RECORDED_FLOW_BRING_UP_CONFLICT.path), RECORDED_FLOW_BRING_UP_CONFLICT.resolvedText);
+    gitOutputIn(worktree, ['add', RECORDED_FLOW_BRING_UP_CONFLICT.path]);
+    gitOutputIn(worktree, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '--no-edit']);
+    recordTheAbandon(flow, worktree, 'conflicting main brought up', 'conflicting main bring-up abandoned');
+    expect(commitsOfTheMergeIn(flow, worktree)).toEqual({ inTheRange: '3', notOnTheMainLine: '1' });
   });
 });
 
