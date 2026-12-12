@@ -35,7 +35,7 @@ const closingWalk = createClosingWalkToTheBuild(drive, world, walk);
 const RESUMED_INSTANCE = 2;
 
 /** The rule the changed constitution adds, which only the resumed session is told. */
-const ADDED_RULE = RECORDED_FLOW_CHANGED_CONSTITUTION.text.replace(SETUP_CONSTITUTION_TEXT, '').trim();
+const ADDED_RULE = RECORDED_FLOW_CHANGED_CONSTITUTION.addedRule;
 
 beforeEach(async () => {
   await drive.reset();

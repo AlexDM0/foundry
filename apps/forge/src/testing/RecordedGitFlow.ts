@@ -737,10 +737,13 @@ const RESOLVED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ git
 /** The constitution a setup's pipeline agent drafts, which the setup's Apply commits to the main line. */
 export const RECORDED_FLOW_SETUP_CONSTITUTION = { path: BOARD_CONSTITUTION_PATH, text: '# Example Agency\n\n## Rules\n- Keep the basket page fast.\n' } as const;
 
+const CHANGED_CONSTITUTION_ADDED_RULE = '- Name every role in full.';
+
 /** The constitution the main line holds from the stage "constitution changed after the build" on, one rule added to the setup's. */
 export const RECORDED_FLOW_CHANGED_CONSTITUTION = {
-  path: BOARD_CONSTITUTION_PATH,
-  text: `${RECORDED_FLOW_SETUP_CONSTITUTION.text}- Name every role in full.\n`,
+  path:      BOARD_CONSTITUTION_PATH,
+  text:      `${RECORDED_FLOW_SETUP_CONSTITUTION.text}${CHANGED_CONSTITUTION_ADDED_RULE}\n`,
+  addedRule: CHANGED_CONSTITUTION_ADDED_RULE,
 } as const;
 
 const { CONSTITUTION_TIP, CONSTITUTION_TREE, MAIN_TREE } = RECORDED_FLOW_PLACEHOLDERS;
