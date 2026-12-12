@@ -154,6 +154,11 @@ and are not built here.
     6's [179] draft holding a model for a fixed agent and a main line that moved before or during Apply are still open; no
     package of the round was given them, and neither needs User, a real home or an outside system. Owner: a follow-up of
     forge's end to end.
+    **P-14 built** both, each in a spec of its own (`run-readings.md`, "Leftovers", P-14): the [179] draft, refused, in
+    `HephaestusDrivePass.fixedAgentSettings.spec.ts`, where a proposal of a fixed agent's model is refused and the pipeline agent,
+    a product owner and the Assistant launch on forge's own pair beside a version whose agent steps run on another; and a main
+    line that moved before or during Apply, in `HephaestusDrivePass.mainMovedAtApply.spec.ts` on new flow stages, where Apply
+    commits on the new tip by itself. **Done.**
 15. **The network-outage session of the fake agent** is still the one skip of `verify:integration`. Owner: the owner's
     gate G1. **Open:** it needs User.
 16. **Six forge boundaries with no darwin recording** (`lines/9-N-unowned.md` item 10): `.platform-probes/`,

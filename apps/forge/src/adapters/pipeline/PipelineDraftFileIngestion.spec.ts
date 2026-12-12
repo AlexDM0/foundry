@@ -1,6 +1,7 @@
 /**
  * The draft is read whole or judged: a draft of another definition format holds a definition forge cannot read, so it is `older` as a
- * lower draft format is, and each damaged field of the envelope or a change is malformed with the field named. Never a throw.
+ * lower draft format is, and each damaged field of the envelope or a change is malformed with the field named. Never a throw. A pair for
+ * the product owner, the pipeline agent or the Assistant has no key in a definition, so a draft holding one is malformed at it.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
@@ -198,5 +199,22 @@ describe('a malformed draft', () => {
     ['a change with an unknown key', { changes: [{ ...EXAMPLE_CHANGE, undone: true }] }, { code: 'unknown-pipeline-key', field: 'changes[0]', key: 'undone' }],
   ])('%s is malformed, never a throw', (_case, overrides, problem) => {
     expect(readingOfText(storedText(overrides))).toMatchObject({ verdict: 'malformed', problem });
+  });
+});
+
+describe('a draft holding a model for an agent forge runs on its fixed settings', () => {
+  const FIXED_PAIR = { model: 'haiku', effort: 'low' };
+  const definition = STORED_DRAFT['definition'] as Record<string, Record<string, unknown>>;
+
+  test.each(['productOwner', 'pipelineAgent', 'assistant'])('a definition whose ticket phase holds the %s\'s pair is malformed at that key', (agent) => {
+    const ticketPhase = { ...definition['ticketPhase'], [agent]: FIXED_PAIR };
+    const reading = readingOfText(storedText({ definition: { ...definition, ticketPhase } }));
+    expect(reading).toMatchObject({ verdict: 'malformed', problem: { code: 'unknown-pipeline-key', key: agent } });
+  });
+
+  test('a definition holding a pair for the fixed agents beside its phases is malformed at that key', () => {
+    const fixedAgents = { productOwner: FIXED_PAIR, pipelineAgent: FIXED_PAIR, assistant: FIXED_PAIR };
+    const reading = readingOfText(storedText({ definition: { ...definition, fixedAgents } }));
+    expect(reading).toMatchObject({ verdict: 'malformed', problem: { code: 'unknown-pipeline-key', key: 'fixedAgents' } });
   });
 });
