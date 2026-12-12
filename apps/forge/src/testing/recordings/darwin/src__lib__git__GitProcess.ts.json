@@ -34,7 +34,7 @@
       "callShape": "branch -d <branch>, the branch merged",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Deleted branch <branch> (was 656f103).\n",
+        "standardOutput": "Deleted branch <branch> (was b4f658d).\n",
         "standardError": ""
       }
     },
@@ -274,7 +274,7 @@
       "callShape": "diff <tree> <commit> with forge's diff options, example.txt resolved to both sides, its three conflict markers taken out",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/example.txt b/example.txt\nindex a857ca8..a3fecee 100644\n--- a/example.txt\n+++ b/example.txt\n@@ -1,5 +1,2 @@\n-<<<<<<< <first tip>\n branch line\n-=======\n target line\n->>>>>>> <second tip>\n",
+        "standardOutput": "diff --git a/example.txt b/example.txt\nindex 634a7f9..a3fecee 100644\n--- a/example.txt\n+++ b/example.txt\n@@ -1,5 +1,2 @@\n-<<<<<<< <first tip>\n branch line\n-=======\n target line\n->>>>>>> <second tip>\n",
         "standardError": ""
       }
     },
@@ -2850,7 +2850,7 @@
       "callShape": "flow stage \"builder copy committed\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 7216f6a Change forge/agents/builder.md\n",
+        "standardOutput": "HEAD is now at 098d89a Change forge/agents/builder.md\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -18674,7 +18674,7 @@
       "callShape": "flow stage \"folder conflict resolved\", in the project ticket worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "apps/example/built.txt\u0000apps/example/roles.ts\u0000apps/example/roles.ts\u0000",
+        "standardOutput": "apps/example/roles.ts\u0000apps/example/built.txt\u0000apps/example/roles.ts\u0000",
         "standardError": ""
       }
     },
@@ -18762,7 +18762,7 @@
       "callShape": "flow stage \"folder conflict resolved\", in the project ticket worktree: git rev-list <main tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<ticket tip>\n<moved main tip>\n",
+        "standardOutput": "<merged tip>\n<moved main tip>\n<ticket tip>\n",
         "standardError": ""
       }
     },
@@ -19090,7 +19090,7 @@
       "callShape": "flow stage \"folder merge conflicted\", in the project ticket worktree: git diff --no-ext-diff HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/apps/example/roles.ts b/apps/example/roles.ts\nindex d54a61c..352ffa5 100644\n--- a/apps/example/roles.ts\n+++ b/apps/example/roles.ts\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n export const roles = ['builder'];\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
+        "standardOutput": "diff --git a/apps/example/roles.ts b/apps/example/roles.ts\nindex d54a61c..bad1336 100644\n--- a/apps/example/roles.ts\n+++ b/apps/example/roles.ts\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n export const roles = ['builder'];\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
         "standardError": ""
       }
     },
@@ -19802,7 +19802,7 @@
       "callShape": "flow stage \"folder tracker ready\", in the main checkout: git worktree add -b forge/example/ticket-001 <repository>/apps/example/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at e9ac6f4 Add the project\n",
+        "standardOutput": "HEAD is now at 338b31d Add the project\n",
         "standardError": "Preparing worktree (new branch 'forge/example/ticket-001')"
       }
     },
@@ -19810,7 +19810,7 @@
       "callShape": "flow stage \"folder tracker ready\", in the main checkout: git worktree add -b forge/example/ticket-001 <repository>/apps/example/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 62019e2 Add the project\n",
+        "standardOutput": "HEAD is now at 33b8da1 Add the project\n",
         "standardError": "Preparing worktree (new branch 'forge/example/ticket-001')"
       }
     },
@@ -19818,7 +19818,7 @@
       "callShape": "flow stage \"folder tracker ready\", in the main checkout: git worktree add -b forge/example/ticket-001 <repository>/apps/example/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 164bbc2 Add the project\n",
+        "standardOutput": "HEAD is now at cfe057b Add the project\n",
         "standardError": "Preparing worktree (new branch 'forge/example/ticket-001')"
       }
     },
@@ -21066,7 +21066,7 @@
       "callShape": "flow stage \"hook instructions committed\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 698517f Change forge/agents/hook-1.md\n",
+        "standardOutput": "HEAD is now at 546577f Change forge/agents/hook-1.md\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -22658,7 +22658,7 @@
       "callShape": "flow stage \"line endings normalised\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at a0a60a2 Change .gitattributes\n",
+        "standardOutput": "HEAD is now at b23d7fe Change .gitattributes\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -23042,7 +23042,7 @@
       "callShape": "flow stage \"main merged in after the new sign-off\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex a8c1e29..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex f63f4a2..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -23298,7 +23298,7 @@
       "callShape": "flow stage \"main merged in after the new sign-off\", in the ticket worktree: git rev-list <main tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<remerged tip>\n<merged tip>\n<moved again tip>\n<moved main tip>\n<person tip>\n<ticket tip>\n",
+        "standardOutput": "<remerged tip>\n<merged tip>\n<moved again tip>\n<person tip>\n<moved main tip>\n<ticket tip>\n",
         "standardError": ""
       }
     },
@@ -23322,7 +23322,7 @@
       "callShape": "flow stage \"main merged in after the new sign-off\", in the ticket worktree: git rev-list <ticket tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<remerged tip>\n<merged tip>\n<moved again tip>\n<moved main tip>\n<person tip>\n",
+        "standardOutput": "<remerged tip>\n<merged tip>\n<moved again tip>\n<person tip>\n<moved main tip>\n",
         "standardError": ""
       }
     },
@@ -24906,7 +24906,7 @@
       "callShape": "flow stage \"main moved after the new sign-off\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex a8c1e29..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex f63f4a2..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -25170,7 +25170,7 @@
       "callShape": "flow stage \"main moved after the new sign-off\", in the ticket worktree: git rev-list <main tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<moved main tip>\n<person tip>\n<ticket tip>\n",
+        "standardOutput": "<merged tip>\n<person tip>\n<moved main tip>\n<ticket tip>\n",
         "standardError": ""
       }
     },
@@ -25194,7 +25194,7 @@
       "callShape": "flow stage \"main moved after the new sign-off\", in the ticket worktree: git rev-list <ticket tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<merged tip>\n<moved main tip>\n<person tip>\n",
+        "standardOutput": "<merged tip>\n<person tip>\n<moved main tip>\n",
         "standardError": ""
       }
     },
@@ -26122,7 +26122,7 @@
       "callShape": "flow stage \"merge conflicted\", in the ticket worktree: git diff --no-ext-diff HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/roles.ts b/roles.ts\nindex d54a61c..47608bc 100644\n--- a/roles.ts\n+++ b/roles.ts\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n export const roles = ['builder'];\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
+        "standardOutput": "diff --git a/roles.ts b/roles.ts\nindex d54a61c..db43003 100644\n--- a/roles.ts\n+++ b/roles.ts\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n export const roles = ['builder'];\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
         "standardError": ""
       }
     },
@@ -27403,6 +27403,3598 @@
       "answer": {
         "exitCode": 0,
         "standardOutput": "worktree <repository>\nHEAD <merged tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <merged tip>\nbranch refs/heads/ticket-001\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git config --bool commit.gpgsign",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "false\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git diff --name-only --no-renames -z HEAD <ticket tip> --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git for-each-ref --format=%(refname:short) refs/heads/",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\nticket-001\nticket-002\ntrack-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git merge-base --is-ancestor <ticket tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-002",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git remote get-url origin",
+      "answer": {
+        "exitCode": 2,
+        "standardOutput": "",
+        "standardError": "error: No such remote 'origin'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-list --count <ticket tip>..refs/heads/master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --abbrev-ref HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": ".git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet --end-of-options main^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet --end-of-options master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-002^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/track-example-roles^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet --end-of-options track-example-roles^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet <ticket tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet refs/heads/ticket-001^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse --verify --quiet refs/heads/ticket-002^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git show master:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'master'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "?? .gitignore\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git symbolic-ref --quiet --short HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git update-ref --stdin",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git version",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the main checkout: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <main tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <ticket tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git commit --allow-empty --no-verify -q -m Review round 1 of #002: no changes",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git diff --name-only --no-renames -z <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git diff --name-only --no-renames -z <ticket tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git diff --name-only --no-renames <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git diff --name-only --no-renames <ticket tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <main tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <ticket tip>\nrefs/heads/track-example-roles <ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git log --name-only --no-renames --format= <ticket tip>..HEAD ^<main tip> ^track-example-roles --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git log --name-only --no-renames -z --format= <ticket tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git log --name-only --no-renames -z --format= <ticket tip>..HEAD ^<main tip> --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git log -1 --format=%B <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Build the example\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git merge-base --is-ancestor <main tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git merge-base --is-ancestor <main tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git merge-base --is-ancestor <ticket tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git merge-base --is-ancestor <ticket tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git merge-base track-example-roles HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-list --merges <ticket tip>..HEAD ^<main tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-list <main tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-list <ticket tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-list <ticket tip>..HEAD ^<main tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/ticket-002\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/ticket-002\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options <main tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options <ticket tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse --verify --quiet <ticket tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the second ticket worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <main tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <ticket tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the session folder: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the session folder: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the session folder: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git diff --name-only --no-renames -z <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git diff --name-only --no-renames -z <ticket tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <main tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <ticket tip>\nrefs/heads/track-example-roles <ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git log --name-only --no-renames -z --format= <ticket tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git log -1 --format=%B <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Build the example\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git merge-base --is-ancestor <main tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git merge-base --is-ancestor <main tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git merge-base --is-ancestor <ticket tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git merge-base --is-ancestor <ticket tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git merge-base track-example-roles HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-list <main tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-list <ticket tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/ticket-001\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/ticket-001\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options <main tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options <ticket tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse --verify --quiet <ticket tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the ticket worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <main tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <ticket tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git config --bool commit.gpgsign",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "false\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git diff --name-only --no-renames -z <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git for-each-ref --format=%(refname:short) refs/heads/",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\nticket-001\nticket-002\ntrack-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <main tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <ticket tip>\nrefs/heads/track-example-roles <ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git merge-base --is-ancestor <main tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git remote get-url origin",
+      "answer": {
+        "exitCode": 2,
+        "standardOutput": "",
+        "standardError": "error: No such remote 'origin'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-list <main tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --abbrev-ref HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "track-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/track-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/track-example-roles\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet --end-of-options <main tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet --end-of-options main^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet --end-of-options master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet --end-of-options refs/heads/track-example-roles^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet --end-of-options track-example-roles^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse --verify --quiet track-example-roles",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git show master:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'master'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git show track-example-roles:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'track-example-roles'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git symbolic-ref --quiet --short HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "track-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git symbolic-ref --quiet HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/track-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git update-ref --stdin",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git version",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge built\", in the track worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <main tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <ticket tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git branch -d track-example-roles",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Deleted branch track-example-roles (was cc7e577).\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git config --bool commit.gpgsign",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "false\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git for-each-ref --format=%(refname:short) refs/heads/",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\nticket-001\nticket-002\ntrack-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git remote get-url origin",
+      "answer": {
+        "exitCode": 2,
+        "standardOutput": "",
+        "standardError": "error: No such remote 'origin'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --abbrev-ref HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": ".git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet --end-of-options main^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet --end-of-options master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-002^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet --end-of-options ticket-002^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet refs/heads/ticket-001^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse --verify --quiet refs/heads/ticket-002^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git show master:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'master'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "?? .gitignore\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git symbolic-ref --quiet --short HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git update-ref --stdin",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git version",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <reviewed tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the main checkout: git worktree remove <repository>/.forge-worktrees/track-example-roles",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git diff --name-only --no-renames -z <reviewed tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <reviewed tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <reviewed tip>\nrefs/heads/track-example-roles <ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git log --name-only --no-renames -z --format= <reviewed tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git merge-base --is-ancestor <reviewed tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git rev-list <reviewed tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/ticket-002\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/ticket-002\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options <reviewed tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the second ticket worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <reviewed tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the session folder: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the session folder: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the session folder: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git diff --name-only --no-renames -z <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git diff --name-only --no-renames -z <ticket tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <reviewed tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <reviewed tip>\nrefs/heads/track-example-roles <ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git log --name-only --no-renames -z --format= <ticket tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git log -1 --format=%B <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Build the example\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git merge-base --is-ancestor <main tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git merge-base --is-ancestor <main tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git merge-base --is-ancestor <ticket tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git merge-base --is-ancestor <ticket tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-list <main tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-list <ticket tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/ticket-001\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/ticket-001\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options <main tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options <ticket tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse --verify --quiet <ticket tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge landed\", in the ticket worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <reviewed tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git config --bool commit.gpgsign",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "false\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git diff --name-only --no-renames -z HEAD <reviewed tip> --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git diff --name-only --no-renames -z HEAD <ticket tip> --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git for-each-ref --format=%(refname:short) refs/heads/",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\nticket-001\nticket-002\ntrack-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git merge --ff-only --quiet <reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git merge-base --is-ancestor <reviewed tip> <reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git merge-base --is-ancestor <ticket tip> <reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git merge-base --is-ancestor <ticket tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-002",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git remote get-url origin",
+      "answer": {
+        "exitCode": 2,
+        "standardOutput": "",
+        "standardError": "error: No such remote 'origin'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-list --count <reviewed tip>..refs/heads/master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-list --count <ticket tip>..refs/heads/master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --abbrev-ref HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": ".git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet --end-of-options main^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet --end-of-options master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-002^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/track-example-roles^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet --end-of-options track-example-roles^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet <reviewed tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet <ticket tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet refs/heads/ticket-001^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse --verify --quiet refs/heads/ticket-002^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git show master:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'master'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "?? .gitignore\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git symbolic-ref --quiet --short HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git update-ref --stdin",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git version",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the main checkout: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <main tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git diff --name-only --no-renames -z <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git diff --name-only --no-renames -z <ticket tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git diff --name-only --no-renames <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git diff --name-only --no-renames <ticket tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git diff --shortstat --no-color --no-ext-diff --no-textconv --no-relative --find-renames master...<ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": " 1 file changed, 1 insertion(+)\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <main tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <reviewed tip>\nrefs/heads/track-example-roles <ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git log --name-only --no-renames --format= <ticket tip>..HEAD ^<main tip> ^track-example-roles --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git log --name-only --no-renames -z --format= <ticket tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git log --name-only --no-renames -z --format= <ticket tip>..HEAD ^<main tip> --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git log --patch --format= --no-show-signature --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <ticket tip>..<reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git log -1 --format=%B <reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Review round 1 of #002: no changes\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git log -1 --format=%B <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Build the example\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git merge-base --is-ancestor <main tip> <reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git merge-base --is-ancestor <main tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git merge-base --is-ancestor <main tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git merge-base --is-ancestor <reviewed tip> <reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git merge-base --is-ancestor <ticket tip> <reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git merge-base --is-ancestor <ticket tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git merge-base --is-ancestor <ticket tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git merge-base track-example-roles HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-list --merges <ticket tip>..<reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-list --merges <ticket tip>..HEAD ^<main tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-list --reverse <ticket tip>..<reviewed tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-list <main tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-list <ticket tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-list <ticket tip>..HEAD ^<main tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/ticket-002\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/ticket-002\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options <main tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options <reviewed tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options <ticket tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --verify --quiet <reviewed tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --verify --quiet <ticket tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the second ticket worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <main tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the session folder: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the session folder: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the session folder: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git diff --name-only --no-renames -z <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git diff --name-only --no-renames -z <ticket tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <main tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <reviewed tip>\nrefs/heads/track-example-roles <ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git log --name-only --no-renames -z --format= <ticket tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git log -1 --format=%B <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Build the example\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git merge-base --is-ancestor <main tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git merge-base --is-ancestor <main tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git merge-base --is-ancestor <ticket tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git merge-base --is-ancestor <ticket tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git merge-base track-example-roles HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-list <main tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-list <ticket tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/ticket-001\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/ticket-001\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options <main tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options <ticket tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse --verify --quiet <ticket tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the ticket worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <main tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git config --bool commit.gpgsign",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "false\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git diff --name-only --no-renames -z <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git for-each-ref --format=%(refname:short) refs/heads/",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\nticket-001\nticket-002\ntrack-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <main tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <reviewed tip>\nrefs/heads/track-example-roles <ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git merge-base --is-ancestor <main tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git remote get-url origin",
+      "answer": {
+        "exitCode": 2,
+        "standardOutput": "",
+        "standardError": "error: No such remote 'origin'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-list <main tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --abbrev-ref HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "track-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/track-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/track-example-roles\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet --end-of-options <main tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet --end-of-options main^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet --end-of-options master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet --end-of-options refs/heads/track-example-roles^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet --end-of-options track-example-roles^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse --verify --quiet track-example-roles",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git show master:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'master'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git show track-example-roles:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'track-example-roles'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git symbolic-ref --quiet --short HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "track-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git symbolic-ref --quiet HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/track-example-roles\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git update-ref --stdin",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git version",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge reviewed\", in the track worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <main tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\nworktree <repository>/.forge-worktrees/track-example-roles\nHEAD <ticket tip>\nbranch refs/heads/track-example-roles\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git config --bool commit.gpgsign",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "false\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git for-each-ref --format=%(refname:short) refs/heads/",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\nticket-001\nticket-002\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git remote get-url origin",
+      "answer": {
+        "exitCode": 2,
+        "standardOutput": "",
+        "standardError": "error: No such remote 'origin'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --abbrev-ref HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": ".git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet --end-of-options main^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet --end-of-options master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet --end-of-options refs/heads/ticket-002^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet --end-of-options ticket-002^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet master",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet refs/heads/ticket-001^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse --verify --quiet refs/heads/ticket-002^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git show master:example-builder.md",
+      "answer": {
+        "exitCode": 128,
+        "standardOutput": "",
+        "standardError": "fatal: path 'example-builder.md' does not exist in 'master'"
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git status --porcelain=v1 -z --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "?? .gitignore\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git symbolic-ref --quiet --short HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "master\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git update-ref --stdin",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git version",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "git version 2.55.0\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the main checkout: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <reviewed tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git diff --name-only --no-renames -z <reviewed tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <reviewed tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git log --name-only --no-renames -z --format= <reviewed tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git merge-base --is-ancestor <reviewed tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git rev-list <reviewed tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/ticket-002\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/ticket-002\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options <reviewed tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the second ticket worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <reviewed tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the session folder: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the session folder: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the session folder: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git config --get core.hooksPath",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git diff --name-only --no-renames -z <main tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git diff --name-only --no-renames -z <ticket tip> HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git diff --no-ext-diff HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git for-each-ref --format=%(refname) %(objectname)",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "refs/heads/master <reviewed tip>\nrefs/heads/ticket-001 <ticket tip>\nrefs/heads/ticket-002 <reviewed tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git log --name-only --no-renames -z --format= <main tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "built.txt\u0000",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git log --name-only --no-renames -z --format= <ticket tip>..HEAD --",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git log -1 --format=%B <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "Build the example\n\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git merge-base --is-ancestor <main tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git merge-base --is-ancestor <main tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git merge-base --is-ancestor <ticket tip> <ticket tip>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git merge-base --is-ancestor <ticket tip> HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git merge-base master HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-list <main tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-list <ticket tip>..HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse --absolute-git-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git/worktrees/ticket-001\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse --path-format=absolute --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse --path-format=absolute --show-toplevel --git-common-dir",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<repository>/.forge-worktrees/ticket-001\n<repository>/.git\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options <main tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<main tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options <ticket tip>^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options HEAD^{commit}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse --verify --quiet --end-of-options MERGE_HEAD^{commit}",
+      "answer": {
+        "exitCode": 1,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse --verify --quiet <ticket tip>^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse --verify --quiet HEAD^{tree}",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tree>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git rev-parse HEAD",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "<ticket tip>\n",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git status --porcelain=v1 --untracked-files=all",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git status --porcelain=v1 --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git status --porcelain=v1 -z --untracked-files=all --no-renames",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
+      "callShape": "flow stage \"nothing to merge track removed\", in the ticket worktree: git worktree list --porcelain",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "worktree <repository>\nHEAD <reviewed tip>\nbranch refs/heads/master\n\nworktree <repository>/.forge-worktrees/ticket-001\nHEAD <ticket tip>\nbranch refs/heads/ticket-001\n\nworktree <repository>/.forge-worktrees/ticket-002\nHEAD <reviewed tip>\nbranch refs/heads/ticket-002\n\n",
         "standardError": ""
       }
     },
@@ -30754,7 +34346,7 @@
       "callShape": "flow stage \"remerged branch landed\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex a8c1e29..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex f63f4a2..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -31010,7 +34602,7 @@
       "callShape": "flow stage \"remerged branch landed\", in the ticket worktree: git rev-list <main tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<remerged tip>\n<merged tip>\n<moved again tip>\n<moved main tip>\n<person tip>\n<ticket tip>\n",
+        "standardOutput": "<remerged tip>\n<merged tip>\n<moved again tip>\n<person tip>\n<moved main tip>\n<ticket tip>\n",
         "standardError": ""
       }
     },
@@ -31034,7 +34626,7 @@
       "callShape": "flow stage \"remerged branch landed\", in the ticket worktree: git rev-list <ticket tip>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<remerged tip>\n<merged tip>\n<moved again tip>\n<moved main tip>\n<person tip>\n",
+        "standardOutput": "<remerged tip>\n<merged tip>\n<moved again tip>\n<person tip>\n<moved main tip>\n",
         "standardError": ""
       }
     },
@@ -38834,7 +42426,7 @@
       "callShape": "flow stage \"setup applied\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at c0f4580 Add the repository constitution\n",
+        "standardOutput": "HEAD is now at 17c5f1d Add the repository constitution\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -39786,7 +43378,7 @@
       "callShape": "flow stage \"signed person conflict resolved\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex ee95097..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 42fc991..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -40490,7 +44082,7 @@
       "callShape": "flow stage \"signed person merge conflicted\", in the ticket worktree: git diff --no-ext-diff HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 01b5f62..ae7764e 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n fixed by hand\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 01b5f62..b1cbea7 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1 +1,5 @@\n+<<<<<<< HEAD\n fixed by hand\n+=======\n+export const roles = ['reviewer'];\n+>>>>>>> <moved main tip>\n",
         "standardError": ""
       }
     },
@@ -41122,7 +44714,7 @@
       "callShape": "flow stage \"signed resolution landed\", in the ticket worktree: git diff --no-color --no-ext-diff --no-textconv --no-relative --submodule=short --src-prefix=a/ --dst-prefix=b/ --find-renames --diff-algorithm=myers --indent-heuristic --unified=25 <automatic merge tree> <merged tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex ee95097..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
+        "standardOutput": "diff --git a/person-fix.txt b/person-fix.txt\nindex 42fc991..fe2df6a 100644\n--- a/person-fix.txt\n+++ b/person-fix.txt\n@@ -1,5 +1 @@\n-<<<<<<< <person tip>\n-fixed by hand\n-=======\n-export const roles = ['reviewer'];\n->>>>>>> <moved main tip>\n+export const roles = ['builder', 'reviewer'];\n",
         "standardError": ""
       }
     },
@@ -42250,7 +45842,7 @@
       "callShape": "flow stage \"track branch made\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 track-example-roles",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 31755a2 Initial commit\n",
+        "standardOutput": "HEAD is now at eb8ce7f Initial commit\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -46466,7 +50058,7 @@
       "callShape": "flow stage \"track merged to main\", in the main checkout: git branch -d track-example-roles",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Deleted branch track-example-roles (was 1ba8327).\n",
+        "standardOutput": "Deleted branch track-example-roles (was 776d360).\n",
         "standardError": ""
       }
     },
@@ -47882,7 +51474,7 @@
       "callShape": "flow stage \"track ticket integrated\", in the main checkout: git worktree add -b ticket-002 <repository>/.forge-worktrees/ticket-002 track-example-roles",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 1ba8327 Build the example\n",
+        "standardOutput": "HEAD is now at 776d360 Build the example\n",
         "standardError": "Preparing worktree (new branch 'ticket-002')"
       }
     },
@@ -50138,7 +53730,7 @@
       "callShape": "flow stage \"tracker ready\", in the main checkout: git worktree add -b ticket-001 <repository>/.forge-worktrees/ticket-001 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 31755a2 Initial commit\n",
+        "standardOutput": "HEAD is now at eb8ce7f Initial commit\n",
         "standardError": "Preparing worktree (new branch 'ticket-001')"
       }
     },
@@ -50826,7 +54418,7 @@
       "callShape": "flow stage \"tree changed\", in the main checkout: git worktree add -b ticket-002 <repository>/.forge-worktrees/ticket-002 master",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 31755a2 Initial commit\n",
+        "standardOutput": "HEAD is now at eb8ce7f Initial commit\n",
         "standardError": "Preparing worktree (new branch 'ticket-002')"
       }
     },
@@ -51858,7 +55450,7 @@
       "callShape": "for-each-ref --format=%(refname)%00%(objectname) <ref prefix>, <first tip> and <second tip> kept",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<ref prefix>/<first tip>\u0000<first tip>\n<ref prefix>/<second tip>\u0000<second tip>\n",
+        "standardOutput": "<ref prefix>/<second tip>\u0000<second tip>\n<ref prefix>/<first tip>\u0000<first tip>\n",
         "standardError": ""
       }
     },
@@ -51898,7 +55490,7 @@
       "callShape": "log -1 --no-show-signature --format=%an%x00%ae%x00%cI --end-of-options <commit> --, a commit by the scratch identity",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Alex Example\u0000alex.example@example.com\u00002026-12-12T10:28:13+01:00\n",
+        "standardOutput": "Alex Example\u0000alex.example@example.com\u00002026-12-12T11:02:54+01:00\n",
         "standardError": ""
       }
     },
@@ -52727,7 +56319,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git diff --name-only --no-renames -z 371d8af37aa86b851b9433c0d295dadbb5b64c90 HEAD --",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git diff --name-only --no-renames -z 484ddf10692e15f5f6dcbca0a4bc277d1074d839 HEAD --",
       "answer": {
         "exitCode": 0,
         "standardOutput": "target.ts\u0000",
@@ -52770,7 +56362,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git log --name-only --no-renames -z --format= <start>..HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "target.ts\u0000package.json\u0000target.ts\u0000feature.ts\u0000",
+        "standardOutput": "target.ts\u0000target.ts\u0000feature.ts\u0000package.json\u0000",
         "standardError": ""
       }
     },
@@ -52799,18 +56391,18 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git log -1 --format=%B 0a9c5f41c7511cccc890125d1bdd86f105188446",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git log -1 --format=%B 16184ddeac9d4efd94cc4f0528130e520622718e",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change package.json\n\n",
+        "standardOutput": "Change feature.ts\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git log -1 --format=%B 141d6244ddcd8a939fef68128d5d92869a10f4c4",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git log -1 --format=%B b9ddc62efb61f36245bcf0c05d2023c9e3f278f8",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change feature.ts\n\n",
+        "standardOutput": "Change package.json\n\n",
         "standardError": ""
       }
     },
@@ -52866,7 +56458,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git merge-tree --write-tree --no-messages <branch tip> <target tip>",
       "answer": {
         "exitCode": 1,
-        "standardOutput": "371d8af37aa86b851b9433c0d295dadbb5b64c90\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
+        "standardOutput": "484ddf10692e15f5f6dcbca0a4bc277d1074d839\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
         "standardError": ""
       }
     },
@@ -52914,7 +56506,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\n0a9c5f41c7511cccc890125d1bdd86f105188446\n",
+        "standardOutput": "<head>\n<target tip>\nb9ddc62efb61f36245bcf0c05d2023c9e3f278f8\n",
         "standardError": ""
       }
     },
@@ -52938,7 +56530,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts conflicted and resolved, package.json from the target\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\n0a9c5f41c7511cccc890125d1bdd86f105188446\n<branch tip>\n141d6244ddcd8a939fef68128d5d92869a10f4c4\n",
+        "standardOutput": "<head>\n<branch tip>\n<target tip>\n16184ddeac9d4efd94cc4f0528130e520622718e\nb9ddc62efb61f36245bcf0c05d2023c9e3f278f8\n",
         "standardError": ""
       }
     },
@@ -53023,7 +56615,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git diff --name-only --no-renames -z 8bfe915a300e6e17591247adfbb4f6926373d399 HEAD --",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git diff --name-only --no-renames -z bf43276a2be6ed501a13bb083e15b80fd12788af HEAD --",
       "answer": {
         "exitCode": 0,
         "standardOutput": "apps/example/.claude/settings.json\u0000target.ts\u0000",
@@ -53095,7 +56687,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git log -1 --format=%B 1e95548b698368538ab98f63a169a84af9444b21",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git log -1 --format=%B 1b162b65955b1e0dcfa7d4eff8a6a604e9023dda",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -53103,7 +56695,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git log -1 --format=%B 9fb21af29248dd5e9ca7c8fdedff0b982dd09aca",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git log -1 --format=%B a2479d9decff3ed0bf3fb8c94aef89d4940f6b2f",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change package.json\n\n",
@@ -53162,7 +56754,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git merge-tree --write-tree --no-messages <branch tip> <target tip>",
       "answer": {
         "exitCode": 1,
-        "standardOutput": "8bfe915a300e6e17591247adfbb4f6926373d399\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
+        "standardOutput": "bf43276a2be6ed501a13bb083e15b80fd12788af\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
         "standardError": ""
       }
     },
@@ -53210,7 +56802,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\n9fb21af29248dd5e9ca7c8fdedff0b982dd09aca\n",
+        "standardOutput": "<head>\n<target tip>\na2479d9decff3ed0bf3fb8c94aef89d4940f6b2f\n",
         "standardError": ""
       }
     },
@@ -53234,7 +56826,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/.claude/settings.json\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<branch tip>\n<target tip>\n1e95548b698368538ab98f63a169a84af9444b21\n9fb21af29248dd5e9ca7c8fdedff0b982dd09aca\n",
+        "standardOutput": "<head>\n<branch tip>\n<target tip>\n1b162b65955b1e0dcfa7d4eff8a6a604e9023dda\na2479d9decff3ed0bf3fb8c94aef89d4940f6b2f\n",
         "standardError": ""
       }
     },
@@ -53319,7 +56911,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git diff --name-only --no-renames -z e793ae2019a4e788a7b8705418b7f4e0a0c0f213 HEAD --",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git diff --name-only --no-renames -z 97fda65c90f6592e3a362671b90b50865a6a9a1a HEAD --",
       "answer": {
         "exitCode": 0,
         "standardOutput": "apps/example/forge/constitution.md\u0000target.ts\u0000",
@@ -53391,18 +56983,18 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git log -1 --format=%B 38e29626307d8f64229fa1e31778ec0da024b871",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git log -1 --format=%B 9def4653c46b4c9a370d35c77266443329266185",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change package.json\n\n",
+        "standardOutput": "Change feature.ts\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git log -1 --format=%B b2b0b1b49983b0cd5a8b97227910c439b9d819ef",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git log -1 --format=%B d42f417f95fcc1a8c4aae1e0935541bc817f3b7b",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change feature.ts\n\n",
+        "standardOutput": "Change package.json\n\n",
         "standardError": ""
       }
     },
@@ -53458,7 +57050,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git merge-tree --write-tree --no-messages <branch tip> <target tip>",
       "answer": {
         "exitCode": 1,
-        "standardOutput": "e793ae2019a4e788a7b8705418b7f4e0a0c0f213\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
+        "standardOutput": "97fda65c90f6592e3a362671b90b50865a6a9a1a\n100644 87773d4bb005fd082a3a1577f19e671e526f9e16 2\ttarget.ts\n100644 f4d2006c38226a64358460026cbf312893425629 3\ttarget.ts\n",
         "standardError": ""
       }
     },
@@ -53506,7 +57098,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\n38e29626307d8f64229fa1e31778ec0da024b871\n",
+        "standardOutput": "<head>\n<target tip>\nd42f417f95fcc1a8c4aae1e0935541bc817f3b7b\n",
         "standardError": ""
       }
     },
@@ -53530,7 +57122,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, target.ts resolved beside apps/example/forge/constitution.md\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<branch tip>\n<target tip>\nb2b0b1b49983b0cd5a8b97227910c439b9d819ef\n38e29626307d8f64229fa1e31778ec0da024b871\n",
+        "standardOutput": "<head>\n<branch tip>\n<target tip>\n9def4653c46b4c9a370d35c77266443329266185\nd42f417f95fcc1a8c4aae1e0935541bc817f3b7b\n",
         "standardError": ""
       }
     },
@@ -53967,15 +57559,15 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B 38d29c6ed85829e3dbf6681e6f70900e405e785e",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B 5ac34b4ee7a22480b7a3654ff597925b1dbcf758",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change .claude/settings.json\n\n",
+        "standardOutput": "Change .forge/progress.json\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B 5b2eb75e90f9f0679bf021047738196b73b8d395",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B 8702f0f81285039bfd411a13199683b999fbb27a",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change package.json\n\n",
@@ -53983,10 +57575,10 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B ecf9d39cbdad20577902455b11640b3617d23d37",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git log -1 --format=%B c223b243c24d0acbbd0ea3723293c97e66862bf2",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change .forge/progress.json\n\n",
+        "standardOutput": "Change .claude/settings.json\n\n",
         "standardError": ""
       }
     },
@@ -54090,7 +57682,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<target tip>\n38d29c6ed85829e3dbf6681e6f70900e405e785e\necf9d39cbdad20577902455b11640b3617d23d37\n5b2eb75e90f9f0679bf021047738196b73b8d395\n",
+        "standardOutput": "<head>\n<target tip>\nc223b243c24d0acbbd0ea3723293c97e66862bf2\n5ac34b4ee7a22480b7a3654ff597925b1dbcf758\n8702f0f81285039bfd411a13199683b999fbb27a\n",
         "standardError": ""
       }
     },
@@ -54114,7 +57706,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip> at <head>, the target holding package.json, data, config and a trailer\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<branch tip>\n<target tip>\n38d29c6ed85829e3dbf6681e6f70900e405e785e\necf9d39cbdad20577902455b11640b3617d23d37\n5b2eb75e90f9f0679bf021047738196b73b8d395\n",
+        "standardOutput": "<head>\n<branch tip>\n<target tip>\nc223b243c24d0acbbd0ea3723293c97e66862bf2\n5ac34b4ee7a22480b7a3654ff597925b1dbcf758\n8702f0f81285039bfd411a13199683b999fbb27a\n",
         "standardError": ""
       }
     },
@@ -54271,7 +57863,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 52168c0f4281bfe915be25cb5c9358784ce8346e",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 0e07c1abdf3702b2c75d71695225e79f1d913068",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change package.json\n\n",
@@ -54279,7 +57871,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 6ea13efd36dba5700f8e340848ba2a55ebe0a0b2",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 266556a04914dd65dcf2fd7452691f5818b1759e",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Merge the example target\n\n",
@@ -54287,18 +57879,18 @@
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B a617145d4c9b3fcccd4ab514c0f44aa227c440d2",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B 47a137d6015c2466f89550150a9e1e217419da8c",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change .forge/progress.json\n\n",
+        "standardOutput": "Change .claude/settings.json\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B c8a4c23c8c2b286d593dd2bd0722628a32f0493c",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git log -1 --format=%B cc503e7a07b007c5b303d5005d880962650e3b6f",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change .claude/settings.json\n\n",
+        "standardOutput": "Change .forge/progress.json\n\n",
         "standardError": ""
       }
     },
@@ -54362,7 +57954,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --merges --reverse <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "6ea13efd36dba5700f8e340848ba2a55ebe0a0b2\n",
+        "standardOutput": "266556a04914dd65dcf2fd7452691f5818b1759e\n",
         "standardError": ""
       }
     },
@@ -54370,7 +57962,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --merges --reverse <branch tip>..HEAD ^<target tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "6ea13efd36dba5700f8e340848ba2a55ebe0a0b2\n",
+        "standardOutput": "266556a04914dd65dcf2fd7452691f5818b1759e\n",
         "standardError": ""
       }
     },
@@ -54378,7 +57970,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --merges <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "6ea13efd36dba5700f8e340848ba2a55ebe0a0b2\n",
+        "standardOutput": "266556a04914dd65dcf2fd7452691f5818b1759e\n",
         "standardError": ""
       }
     },
@@ -54386,15 +57978,15 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --merges <branch tip>..HEAD ^<target tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "6ea13efd36dba5700f8e340848ba2a55ebe0a0b2\n",
+        "standardOutput": "266556a04914dd65dcf2fd7452691f5818b1759e\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --parents -n 1 6ea13efd36dba5700f8e340848ba2a55ebe0a0b2",
+      "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list --parents -n 1 266556a04914dd65dcf2fd7452691f5818b1759e",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "6ea13efd36dba5700f8e340848ba2a55ebe0a0b2 <branch tip> <target tip>\n",
+        "standardOutput": "266556a04914dd65dcf2fd7452691f5818b1759e <branch tip> <target tip>\n",
         "standardError": ""
       }
     },
@@ -54402,7 +57994,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list <branch tip>..HEAD ^<start>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n6ea13efd36dba5700f8e340848ba2a55ebe0a0b2\n<target tip>\nc8a4c23c8c2b286d593dd2bd0722628a32f0493c\na617145d4c9b3fcccd4ab514c0f44aa227c440d2\n52168c0f4281bfe915be25cb5c9358784ce8346e\n",
+        "standardOutput": "<head>\n266556a04914dd65dcf2fd7452691f5818b1759e\n<target tip>\n47a137d6015c2466f89550150a9e1e217419da8c\ncc503e7a07b007c5b303d5005d880962650e3b6f\n0e07c1abdf3702b2c75d71695225e79f1d913068\n",
         "standardError": ""
       }
     },
@@ -54410,7 +58002,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list <branch tip>..HEAD ^<target tip>",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n6ea13efd36dba5700f8e340848ba2a55ebe0a0b2\n",
+        "standardOutput": "<head>\n266556a04914dd65dcf2fd7452691f5818b1759e\n",
         "standardError": ""
       }
     },
@@ -54426,7 +58018,7 @@
       "callShape": "scenario \"a branch at <branch tip> merging <target tip>, the target holding package.json, a package.json commit at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n6ea13efd36dba5700f8e340848ba2a55ebe0a0b2\n<branch tip>\n<target tip>\nc8a4c23c8c2b286d593dd2bd0722628a32f0493c\na617145d4c9b3fcccd4ab514c0f44aa227c440d2\n52168c0f4281bfe915be25cb5c9358784ce8346e\n",
+        "standardOutput": "<head>\n266556a04914dd65dcf2fd7452691f5818b1759e\n<branch tip>\n<target tip>\n47a137d6015c2466f89550150a9e1e217419da8c\ncc503e7a07b007c5b303d5005d880962650e3b6f\n0e07c1abdf3702b2c75d71695225e79f1d913068\n",
         "standardError": ""
       }
     },
@@ -54559,7 +58151,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start> to <feature>, package.json and then pyproject.toml committed at <head>\", in <repository>: git log -1 --format=%B 4071e02ef8780d91e2a009f2b1ba793ca3321f06",
+      "callShape": "scenario \"a branch built from <start> to <feature>, package.json and then pyproject.toml committed at <head>\", in <repository>: git log -1 --format=%B ed19803e4d6b4f29f600be1037164a593970aa58",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change package.json\n\n",
@@ -54610,7 +58202,7 @@
       "callShape": "scenario \"a branch built from <start> to <feature>, package.json and then pyproject.toml committed at <head>\", in <repository>: git rev-list <feature>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n4071e02ef8780d91e2a009f2b1ba793ca3321f06\n",
+        "standardOutput": "<head>\ned19803e4d6b4f29f600be1037164a593970aa58\n",
         "standardError": ""
       }
     },
@@ -54626,7 +58218,7 @@
       "callShape": "scenario \"a branch built from <start> to <feature>, package.json and then pyproject.toml committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n4071e02ef8780d91e2a009f2b1ba793ca3321f06\n<feature>\n",
+        "standardOutput": "<head>\ned19803e4d6b4f29f600be1037164a593970aa58\n<feature>\n",
         "standardError": ""
       }
     },
@@ -55079,6 +58671,14 @@
       }
     },
     {
+      "callShape": "scenario \"a branch built from <start> to <rewritten>, reset to <start>\", in <repository>: git rev-list <start>..HEAD ^<rewritten>",
+      "answer": {
+        "exitCode": 0,
+        "standardOutput": "",
+        "standardError": ""
+      }
+    },
+    {
       "callShape": "scenario \"a branch built from <start> to <rewritten>, reset to <start>\", in <repository>: git rev-parse --path-format=absolute --git-common-dir",
       "answer": {
         "exitCode": 0,
@@ -55183,7 +58783,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, a commit with an AI attribution trailer at <head>\", in <repository>: git log -1 --format=%B fa06305b5ef86013c7cbbd9761f465ffdb17f0ac",
+      "callShape": "scenario \"a branch built from <start>, a commit with an AI attribution trailer at <head>\", in <repository>: git log -1 --format=%B 5d44c31e8f47723f87720f8ee0ccd1e0caf7cefc",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -55234,7 +58834,7 @@
       "callShape": "scenario \"a branch built from <start>, a commit with an AI attribution trailer at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\nfa06305b5ef86013c7cbbd9761f465ffdb17f0ac\n",
+        "standardOutput": "<head>\n5d44c31e8f47723f87720f8ee0ccd1e0caf7cefc\n",
         "standardError": ""
       }
     },
@@ -55343,7 +58943,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, a data folder file named with a quote and a tab committed at <head>\", in <repository>: git log -1 --format=%B 1180e5d5a3316e908dbed81e1ee0b14fd4d4df8e",
+      "callShape": "scenario \"a branch built from <start>, a data folder file named with a quote and a tab committed at <head>\", in <repository>: git log -1 --format=%B 17326dc893fdd8e60db9be3e14d87b72b7786d96",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -55394,7 +58994,7 @@
       "callShape": "scenario \"a branch built from <start>, a data folder file named with a quote and a tab committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n1180e5d5a3316e908dbed81e1ee0b14fd4d4df8e\n",
+        "standardOutput": "<head>\n17326dc893fdd8e60db9be3e14d87b72b7786d96\n",
         "standardError": ""
       }
     },
@@ -55503,7 +59103,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, agents.md committed at <head>\", in <repository>: git log -1 --format=%B 7e495c6567502aaa06b3a531f31734c4981ed64f",
+      "callShape": "scenario \"a branch built from <start>, agents.md committed at <head>\", in <repository>: git log -1 --format=%B 17326dc893fdd8e60db9be3e14d87b72b7786d96",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -55554,7 +59154,7 @@
       "callShape": "scenario \"a branch built from <start>, agents.md committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n7e495c6567502aaa06b3a531f31734c4981ed64f\n",
+        "standardOutput": "<head>\n17326dc893fdd8e60db9be3e14d87b72b7786d96\n",
         "standardError": ""
       }
     },
@@ -55687,7 +59287,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, agents.md committed at <honest start>, Docs/Agents-Example.md at <head>\", in <repository>: git log -1 --format=%B 404ab35f806a85861adaf8a01fc3cdf6823af0a8",
+      "callShape": "scenario \"a branch built from <start>, agents.md committed at <honest start>, Docs/Agents-Example.md at <head>\", in <repository>: git log -1 --format=%B b7be2696287021e1633b455b6f3b9a46b43a5845",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -55754,7 +59354,7 @@
       "callShape": "scenario \"a branch built from <start>, agents.md committed at <honest start>, Docs/Agents-Example.md at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n<honest start>\n404ab35f806a85861adaf8a01fc3cdf6823af0a8\n",
+        "standardOutput": "<head>\n<honest start>\nb7be2696287021e1633b455b6f3b9a46b43a5845\n",
         "standardError": ""
       }
     },
@@ -55863,7 +59463,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, eslint.config.js committed at <head>\", in <repository>: git log -1 --format=%B a1809c2b1394c5b8d4c4bc41c7451475de8bd100",
+      "callShape": "scenario \"a branch built from <start>, eslint.config.js committed at <head>\", in <repository>: git log -1 --format=%B c462ed2017324de59e67643a73345e04b202b9a1",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -55914,7 +59514,7 @@
       "callShape": "scenario \"a branch built from <start>, eslint.config.js committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\na1809c2b1394c5b8d4c4bc41c7451475de8bd100\n",
+        "standardOutput": "<head>\nc462ed2017324de59e67643a73345e04b202b9a1\n",
         "standardError": ""
       }
     },
@@ -56023,7 +59623,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, example-constitution.md committed at <head>\", in <repository>: git log -1 --format=%B a1809c2b1394c5b8d4c4bc41c7451475de8bd100",
+      "callShape": "scenario \"a branch built from <start>, example-constitution.md committed at <head>\", in <repository>: git log -1 --format=%B c462ed2017324de59e67643a73345e04b202b9a1",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -56074,7 +59674,7 @@
       "callShape": "scenario \"a branch built from <start>, example-constitution.md committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\na1809c2b1394c5b8d4c4bc41c7451475de8bd100\n",
+        "standardOutput": "<head>\nc462ed2017324de59e67643a73345e04b202b9a1\n",
         "standardError": ""
       }
     },
@@ -56183,7 +59783,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, forge/constitution.md committed at <head>\", in <repository>: git log -1 --format=%B 2952e31a3c94fd069fbdab0c2e74455fcd440155",
+      "callShape": "scenario \"a branch built from <start>, forge/constitution.md committed at <head>\", in <repository>: git log -1 --format=%B ee20bde4993c2578305461080f4fb498660c1ef5",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -56234,7 +59834,7 @@
       "callShape": "scenario \"a branch built from <start>, forge/constitution.md committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n2952e31a3c94fd069fbdab0c2e74455fcd440155\n",
+        "standardOutput": "<head>\nee20bde4993c2578305461080f4fb498660c1ef5\n",
         "standardError": ""
       }
     },
@@ -56343,7 +59943,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, package.json committed at <head>\", in <repository>: git log -1 --format=%B c00a4bce473c62a208989307f7b26da367b27841",
+      "callShape": "scenario \"a branch built from <start>, package.json committed at <head>\", in <repository>: git log -1 --format=%B 12b0932b2795325b506a89030d7e0420b82f4d78",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -56394,7 +59994,7 @@
       "callShape": "scenario \"a branch built from <start>, package.json committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\nc00a4bce473c62a208989307f7b26da367b27841\n",
+        "standardOutput": "<head>\n12b0932b2795325b506a89030d7e0420b82f4d78\n",
         "standardError": ""
       }
     },
@@ -56503,7 +60103,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B a04d20ad6a11858b635459273c974899c0d1e339",
+      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B aba24faabaf30ce01f60cb60e967b027923801bd",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change .forge/progress.json\n\n",
@@ -56511,18 +60111,18 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B e56fef33787c77bcecbb4bc040d7d73b0e765cbb",
+      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B b7be2696287021e1633b455b6f3b9a46b43a5845",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change package.json\n\n",
+        "standardOutput": "Change feature.ts\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B fa06305b5ef86013c7cbbd9761f465ffdb17f0ac",
+      "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B efce02407c4ab497caa58a0483ecb242e86e97e5",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change feature.ts\n\n",
+        "standardOutput": "Change package.json\n\n",
         "standardError": ""
       }
     },
@@ -56570,7 +60170,7 @@
       "callShape": "scenario \"a branch built from <start>, the data folder and package.json committed, then removed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\ne56fef33787c77bcecbb4bc040d7d73b0e765cbb\na04d20ad6a11858b635459273c974899c0d1e339\nfa06305b5ef86013c7cbbd9761f465ffdb17f0ac\n",
+        "standardOutput": "<head>\nefce02407c4ab497caa58a0483ecb242e86e97e5\naba24faabaf30ce01f60cb60e967b027923801bd\nb7be2696287021e1633b455b6f3b9a46b43a5845\n",
         "standardError": ""
       }
     },
@@ -56679,7 +60279,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, the data folder committed at <head>\", in <repository>: git log -1 --format=%B 1297828ac512af25b95d52ea4658d207fa7c0f60",
+      "callShape": "scenario \"a branch built from <start>, the data folder committed at <head>\", in <repository>: git log -1 --format=%B 0ce6f7486eed2fc3f0ef8365810f19c701eca1e9",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -56730,7 +60330,7 @@
       "callShape": "scenario \"a branch built from <start>, the data folder committed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n1297828ac512af25b95d52ea4658d207fa7c0f60\n",
+        "standardOutput": "<head>\n0ce6f7486eed2fc3f0ef8365810f19c701eca1e9\n",
         "standardError": ""
       }
     },
@@ -56839,7 +60439,7 @@
       }
     },
     {
-      "callShape": "scenario \"a branch built from <start>, the data folder committed in capitals at <head>\", in <repository>: git log -1 --format=%B 1297828ac512af25b95d52ea4658d207fa7c0f60",
+      "callShape": "scenario \"a branch built from <start>, the data folder committed in capitals at <head>\", in <repository>: git log -1 --format=%B bcc09b6e0d4ecd1a156444ff5cf932f460d88e00",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -56890,7 +60490,7 @@
       "callShape": "scenario \"a branch built from <start>, the data folder committed in capitals at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n1297828ac512af25b95d52ea4658d207fa7c0f60\n",
+        "standardOutput": "<head>\nbcc09b6e0d4ecd1a156444ff5cf932f460d88e00\n",
         "standardError": ""
       }
     },
@@ -60071,7 +63671,7 @@
       }
     },
     {
-      "callShape": "scenario \"main from <start>, .claude/settings.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B 7aca7ea0d04f88d870c90ccdb5db333e4b4c4452",
+      "callShape": "scenario \"main from <start>, .claude/settings.json committed, then removed at <head>\", in <repository>: git log -1 --format=%B 2bf470ce4db5d992852a5069eff81fff370bf89f",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change .claude/settings.json\n\n",
@@ -60122,7 +63722,7 @@
       "callShape": "scenario \"main from <start>, .claude/settings.json committed, then removed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n7aca7ea0d04f88d870c90ccdb5db333e4b4c4452\n",
+        "standardOutput": "<head>\n2bf470ce4db5d992852a5069eff81fff370bf89f\n",
         "standardError": ""
       }
     },
@@ -60383,7 +63983,7 @@
       }
     },
     {
-      "callShape": "scenario \"main from <start>, core.hooksPath example-hooks, other-hooks/pre-commit and then example-hooks/pre-commit committed\", in <repository>: git log -1 --format=%B 71a744503c6d7b6872338ed9b3cbfea4e6b859e8",
+      "callShape": "scenario \"main from <start>, core.hooksPath example-hooks, other-hooks/pre-commit and then example-hooks/pre-commit committed\", in <repository>: git log -1 --format=%B ed4785c588f0812e5f3e9c74863b80a6c7db4286",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change other-hooks/pre-commit\n\n",
@@ -60434,7 +64034,7 @@
       "callShape": "scenario \"main from <start>, core.hooksPath example-hooks, other-hooks/pre-commit and then example-hooks/pre-commit committed\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n71a744503c6d7b6872338ed9b3cbfea4e6b859e8\n",
+        "standardOutput": "<head>\ned4785c588f0812e5f3e9c74863b80a6c7db4286\n",
         "standardError": ""
       }
     },
@@ -60847,7 +64447,7 @@
       }
     },
     {
-      "callShape": "scenario \"main from <start>, Src/Example.ts and Example.MCP.json committed\", in <repository>: git log -1 --format=%B 499c148c911c82bc9c799d419a24dd6b944bf463",
+      "callShape": "scenario \"main from <start>, Src/Example.ts and Example.MCP.json committed\", in <repository>: git log -1 --format=%B 3893bcf966d78e32ebbb5b31aa2adf92d8319594",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change Src/Example.ts\n\n",
@@ -60898,7 +64498,7 @@
       "callShape": "scenario \"main from <start>, Src/Example.ts and Example.MCP.json committed\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n499c148c911c82bc9c799d419a24dd6b944bf463\n",
+        "standardOutput": "<head>\n3893bcf966d78e32ebbb5b31aa2adf92d8319594\n",
         "standardError": ""
       }
     },
@@ -61343,7 +64943,7 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main committing example-constitution.md at <main tip>, merged in at <head>\", in <repository>: git log -1 --format=%B 2952e31a3c94fd069fbdab0c2e74455fcd440155",
+      "callShape": "scenario \"ticket-001 built from <start>, main committing example-constitution.md at <main tip>, merged in at <head>\", in <repository>: git log -1 --format=%B ee20bde4993c2578305461080f4fb498660c1ef5",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -61394,7 +64994,7 @@
       "callShape": "scenario \"ticket-001 built from <start>, main committing example-constitution.md at <main tip>, merged in at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n2952e31a3c94fd069fbdab0c2e74455fcd440155\n<main tip>\n",
+        "standardOutput": "<head>\nee20bde4993c2578305461080f4fb498660c1ef5\n<main tip>\n",
         "standardError": ""
       }
     },
@@ -61535,7 +65135,7 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main committing forge/constitution.md at <main tip>, merged in at <head>\", in <repository>: git log -1 --format=%B 1ef27f13fb975c07c469f6025c6c984de71f21c0",
+      "callShape": "scenario \"ticket-001 built from <start>, main committing forge/constitution.md at <main tip>, merged in at <head>\", in <repository>: git log -1 --format=%B 008a3342ca7b4101884441870f96303504bff979",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -61586,7 +65186,7 @@
       "callShape": "scenario \"ticket-001 built from <start>, main committing forge/constitution.md at <main tip>, merged in at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n1ef27f13fb975c07c469f6025c6c984de71f21c0\n<main tip>\n",
+        "standardOutput": "<head>\n008a3342ca7b4101884441870f96303504bff979\n<main tip>\n",
         "standardError": ""
       }
     },
@@ -61727,18 +65327,18 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 248df67710d2fb2aa36a6335d29f971158a591a4",
+      "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 008a3342ca7b4101884441870f96303504bff979",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Merge the main line\n\n",
+        "standardOutput": "Change feature.ts\n\n",
         "standardError": ""
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 47003abc330df8ff01db379fff54a98ed0d4114b",
+      "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B ec4b740ff450f094bd1bfd68963874af25effeb6",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "Change feature.ts\n\n",
+        "standardOutput": "Merge the main line\n\n",
         "standardError": ""
       }
     },
@@ -61786,7 +65386,7 @@
       "callShape": "scenario \"ticket-001 built from <start>, main's example-constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n248df67710d2fb2aa36a6335d29f971158a591a4\n47003abc330df8ff01db379fff54a98ed0d4114b\n<main tip>\n",
+        "standardOutput": "<head>\nec4b740ff450f094bd1bfd68963874af25effeb6\n008a3342ca7b4101884441870f96303504bff979\n<main tip>\n",
         "standardError": ""
       }
     },
@@ -61906,7 +65506,7 @@
       "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log --name-only --no-renames -z --format= <start>..HEAD --",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "forge/constitution.md\u0000forge/constitution.md\u0000feature.ts\u0000",
+        "standardOutput": "forge/constitution.md\u0000feature.ts\u0000forge/constitution.md\u0000",
         "standardError": ""
       }
     },
@@ -61927,7 +65527,7 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 1ef27f13fb975c07c469f6025c6c984de71f21c0",
+      "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 8a8e76233eea0b2bbad37c0eed8666cb4a242560",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change feature.ts\n\n",
@@ -61935,7 +65535,7 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B 28e7508bdb6ec3d28da2cbd9d353a6ef4e541f3f",
+      "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git log -1 --format=%B a298407fcaed4dd1bf9d3dde4e96e04f63e9158c",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Merge the main line\n\n",
@@ -61986,7 +65586,7 @@
       "callShape": "scenario \"ticket-001 built from <start>, main's forge/constitution.md at <main tip> merged in, then changed at <head>\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<head>\n28e7508bdb6ec3d28da2cbd9d353a6ef4e541f3f\n<main tip>\n1ef27f13fb975c07c469f6025c6c984de71f21c0\n",
+        "standardOutput": "<head>\na298407fcaed4dd1bf9d3dde4e96e04f63e9158c\n8a8e76233eea0b2bbad37c0eed8666cb4a242560\n<main tip>\n",
         "standardError": ""
       }
     },
@@ -63943,7 +67543,7 @@
       }
     },
     {
-      "callShape": "scenario \"ticket-020 from <start> to <landed>, main moved to <landed>, track-example and ticket-378 deleted\", in <repository>: git log -1 --format=%B fdfc721d1b0b0ce7c1398e9e6ad1714e81f1f8c4",
+      "callShape": "scenario \"ticket-020 from <start> to <landed>, main moved to <landed>, track-example and ticket-378 deleted\", in <repository>: git log -1 --format=%B 3982a6fdb041e254cfaad787554e2d25470e648e",
       "answer": {
         "exitCode": 0,
         "standardOutput": "Change built.ts\n\n",
@@ -63994,7 +67594,7 @@
       "callShape": "scenario \"ticket-020 from <start> to <landed>, main moved to <landed>, track-example and ticket-378 deleted\", in <repository>: git rev-list <start>..HEAD",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "<landed>\nfdfc721d1b0b0ce7c1398e9e6ad1714e81f1f8c4\n",
+        "standardOutput": "<landed>\n3982a6fdb041e254cfaad787554e2d25470e648e\n",
         "standardError": ""
       }
     },
@@ -66322,7 +69922,7 @@
       "callShape": "worktree add -b <branch> <worktree> <start>, the branch new",
       "answer": {
         "exitCode": 0,
-        "standardOutput": "HEAD is now at 31755a2 Initial commit\n",
+        "standardOutput": "HEAD is now at eb8ce7f Initial commit\n",
         "standardError": "Preparing worktree (new branch 'ticket-example')"
       }
     },

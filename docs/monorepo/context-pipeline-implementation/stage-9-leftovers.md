@@ -225,7 +225,11 @@ and are not built here.
 29. **A Merge to main whose line merge has nothing to merge cannot pass Customs**, found by N-A (`run-readings.md`,
     "Leftovers", N-A): where the main line did not move since the track's branch was made, the merge-to-main ticket's builder
     has nothing to commit and V3 refuses its build (`no-commit-since-start`) until the ticket is parked. Recommended: V3
-    passes such a build. Owner: a follow-up of forge's tracks. **Open.**
+    passes such a build. Owner: a follow-up of forge's tracks. **Done by P-29:** V3 asks no commit of a track-merge ticket's
+    build whose HEAD holds the main tip its line merge recorded, whether Hephaestus committed a clean line merge or found the
+    tip held; a HEAD that lacks it, and every other build, still owes one (`Customs.trackMergeCommit.spec.ts`). The merge is
+    filed and lands as delivered with its review's round commit as its one commit
+    (`HephaestusDrivePass.trackMergeWithNothingToMerge.spec.ts`, `run-readings.md`, "Leftovers", P-29).
 30. **An abandoned bring-up's `commitsTakenOff` counts the main line's own commits**, found by N-C (`run-readings.md`,
     "Leftovers", N-C): one merged commit shows as 2. Recommended: count only commits the main line does not hold. Owner: a
     follow-up of forge's code approval. **Open.**

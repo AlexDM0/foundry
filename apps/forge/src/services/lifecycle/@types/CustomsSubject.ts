@@ -56,8 +56,8 @@ export interface CustomsSubject {
   /** The merge `mergeIsResolved` judges, for an Airlock agent. */
   merge?:                 MergeUnderVerification;
   /**
-   * A track-merge ticket's build: the main tip its line merge recorded. Its commits never count as the branch's own, and
-   * `mainIsMergedIn` refuses a HEAD that does not hold it.
+   * A track-merge ticket's build, Merge to main or Bring main in: the main tip its line merge recorded. Its commits never count as the
+   * branch's own, `mainIsMergedIn` refuses a HEAD that does not hold it, and `aCommitSinceTheStart` asks no commit of a HEAD that does.
    */
   mergedLineTip?:         string;
   /** The gate catalogue, every gate whatever phases run it, whose `definedBy` `checksDefinitionUnchanged` reads; absent or empty, it passes. */

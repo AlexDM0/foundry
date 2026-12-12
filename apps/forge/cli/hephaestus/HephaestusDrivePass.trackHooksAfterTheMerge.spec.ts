@@ -69,9 +69,8 @@ function hookRunEndingsOfTicket(ticketId: string): unknown[] {
 }
 
 /**
- * Each builder commits in its own worktree: the track ticket's on the track, the merge-to-main ticket's on the track's tip it forked off, since
- * Customs refuses a build with no commit even where the line merge found the main tip held. That ticket's builder and reviewer account for its
- * own Acceptance, and its reviewer changes nothing.
+ * Each builder commits in its own worktree: the track ticket's on the track, the merge-to-main ticket's a note on the track's tip it forked off.
+ * That ticket's builder and reviewer account for its own Acceptance, and its reviewer changes nothing.
  */
 function buildersOfTheTrack(): FakeAgentStep[] {
   const command = 'commit on the track';
