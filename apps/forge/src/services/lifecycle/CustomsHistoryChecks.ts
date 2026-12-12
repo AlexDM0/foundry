@@ -20,14 +20,23 @@ function commitMessageIsAttributed(message: string, agentNaming: Pick<AgentNamin
   return [...agentNaming.attributionPatterns, GENERATED_COMMIT_PATTERN].some((pattern) => pattern.test(message));
 }
 
+function headHoldsTheMergedLineTip({ worktreePath, mergedLineTip }: CustomsSubject): boolean {
+  if (mergedLineTip === undefined) return false;
+  return GitProcess.succeeded(CustomsReadings.worktreeGitRun(worktreePath, ['merge-base', '--is-ancestor', mergedLineTip, 'HEAD']));
+}
+
 function headDescendsFromTheStart(subject: CustomsSubject): CheckVerdict {
   const run = CustomsReadings.worktreeGitRun(subject.worktreePath, ['merge-base', '--is-ancestor', subject.startCommit, 'HEAD']);
   return GitProcess.succeeded(run) ? PASSED : CustomsReadings.refused('history-rewritten', [subject.startCommit]);
 }
 
-/** A builder owes a commit only when it reports `built`; a reviewer and a resolution reviewer never do. */
+/**
+ * A builder owes a commit only when it reports `built`; a reviewer and a resolution reviewer never do. A track-merge ticket's builder owes
+ * the merge of the main tip its line merge recorded, which a HEAD holding that tip already has.
+ */
 function aCommitSinceTheStart(subject: CustomsSubject): CheckVerdict {
   if (subject.role === 'builder' && CustomsReadings.reportFieldOf(subject.report, 'outcome') !== 'built') return PASSED;
+  if (headHoldsTheMergedLineTip(subject)) return PASSED;
   const measured = { ...subject, startCommit: subject.workStartCommit ?? subject.startCommit };
   const commits = CustomsReadings.gitLines(subject.worktreePath, ['rev-list', ...CustomsReadings.rangeArgumentsOf(measured)]);
   if (commits === null) return CustomsReadings.refused('git-failed', [CustomsReadings.rangeOf(measured)]);
@@ -109,8 +118,7 @@ function headUnmoved(subject: CustomsSubject): CheckVerdict {
 /** Passes for every build but a track-merge ticket's, whose branch must hold the main tip its line merge recorded. */
 function mainIsMergedIn(subject: CustomsSubject): CheckVerdict {
   if (subject.mergedLineTip === undefined) return PASSED;
-  const run = CustomsReadings.worktreeGitRun(subject.worktreePath, ['merge-base', '--is-ancestor', subject.mergedLineTip, 'HEAD']);
-  return GitProcess.succeeded(run) ? PASSED : CustomsReadings.refused('main-not-merged-in', [subject.mergedLineTip]);
+  return headHoldsTheMergedLineTip(subject) ? PASSED : CustomsReadings.refused('main-not-merged-in', [subject.mergedLineTip]);
 }
 
 export const CustomsHistoryChecks = Object.freeze({
