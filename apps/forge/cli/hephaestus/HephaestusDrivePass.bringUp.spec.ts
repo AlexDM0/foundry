@@ -1,9 +1,6 @@
 /**
- * The closing walk's bring-up before the approval, behind the Talos boundary on the landed constitution: the main line moved while the review
- * ran, so the approval waits for User's choice, and User asks to have the branch brought up to date. The agent that last had the code, the
- * reviewer, merges the main line in its own session, the review's gates run again on the merge, and only then does the approval start;
- * User's approval lands the merge as it is. A red on the merge returns it to that agent up to its gate step's count; past it the bring-up is
- * abandoned, the branch goes back to the reviewed commit and the approval starts there.
+ * The closing walk's bring-up before the approval: the main line moved during the review, the reviewer's session merges it, the review's
+ * gates run again and the approval then lands the merge; a red past its gate step's count abandons it, and the approval starts as before.
  */
 import {
   afterEach,

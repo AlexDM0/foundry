@@ -72,7 +72,7 @@ function reviewEndedAs(outcome: string): boolean {
   return drive.loggedEntries('job-ended').some((entry) => entry.fields['outcome'] === outcome);
 }
 
-/** The first review finds A1 failing and changes nothing; it waits for its input to close. */
+/** The first review finds the ticket's Acceptance item failing and changes nothing; it waits for its input to close. */
 function reviewerFindingAGap(): FakeAgentStep[] {
   const report = {
     role: 'reviewer', headCommit: FAKE_HEAD_PLACEHOLDER, claims: [{ item: 'A1', result: 'does-not-hold', note: 'No row names its role.' }], findings: [],
@@ -80,7 +80,7 @@ function reviewerFindingAGap(): FakeAgentStep[] {
   return [{ kind: 'print', line: fakeStartedLine('fake-review-session') }, { kind: 'print', line: fakeResultLine(report) }, { kind: 'await-line' }];
 }
 
-/** The same reviewer resumed: it commits its fix in the ticket's worktree and finds A1 holding, its finding fixed on that commit. */
+/** The same reviewer resumed: it commits its fix in the ticket's worktree and finds the item holding, its finding fixed on that commit. */
 function reviewerFixingItsFinding(fixStage: 'constitution reviewer fix committed' | 'constitution reviewer fix over the threshold committed'): FakeAgentStep[] {
   const report = {
     role:       'reviewer',
