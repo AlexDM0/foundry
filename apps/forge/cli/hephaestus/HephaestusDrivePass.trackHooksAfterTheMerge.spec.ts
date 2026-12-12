@@ -1,8 +1,7 @@
 /**
- * The hooks after the merge on a track board: a track's ticket lands on the track's branch and runs no hook after the merge there, and once
- * User's Merge to main carries the track to the main line, its merge-to-main ticket built, reviewed and landed, the hook runs for each ticket
- * the merge delivered and the track's branch goes. The case matters because a ticket of a track is delivered only when its track reaches the
- * main line. Only the sessions and the lines' ends are fakes.
+ * The hooks after the merge on a track board: a ticket landed on its track runs none, and once User's Merge to main lands the track, the hook
+ * runs for each ticket delivered and the track goes. It matters because a track's ticket is delivered only when its track reaches the main
+ * line. Only the sessions and the lines' ends are fakes.
  */
 import {
   afterEach,

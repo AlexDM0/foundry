@@ -217,10 +217,8 @@ export type RecordedFolderFlowStageName =
   | 'folder fixed branch landed';
 
 /**
- * The stages of the hook cases, each on a main line that holds an agent hook's instructions: a hook that reads a snapshot of the code says no,
- * the builder commits on the returned work and the hook's second run passes on that commit; and a hook that may change the code commits in the
- * ticket's worktree on the builder's commit, and the ticket lands on the hook's commit; and a track's ticket, which lands on the track's branch,
- * and the track's merge-to-main ticket, which carries the track to the main line.
+ * The stages of the hook cases: an agent hook's no returned to the builder and its yes on the builder's next commit, and a hook that may change
+ * the code committing in the ticket's worktree, each on a main line holding the hook's instructions; and a track carried to the main line.
  */
 export type RecordedHookCaseStageName =
   | 'returned hook first commit'
