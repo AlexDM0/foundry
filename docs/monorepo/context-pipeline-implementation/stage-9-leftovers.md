@@ -17,6 +17,9 @@ The third leftovers round (packages N-A, N-B, N-C and N-D, merged `a9c010319` to
 item 26's last case. After it, item 26 is done, item 14 is done but for two parts of `lines/9-N-unowned.md` item 6 no package
 was given, items 29 and 30 were found and are open, and item 15 stays the owner's gate G1.
 
+The fourth leftovers round (packages P-29 and P-14, merged `8806fb5aa` and `6b2a744f1`) took item 29 and item 14's two parts
+of `lines/9-N-unowned.md` item 6. After it, items 14 and 29 are done, item 30 is open, and item 15 stays the owner's gate G1.
+
 ## The checks at the run's close
 
 - `bun install --frozen-lockfile`: no changes.
@@ -46,6 +49,13 @@ was given, items 29 and 30 were found and are open, and item 15 stays the owner'
 - `bun run verify` at the root: green, 19 of 19, at `c9e23db0f`.
 - `cd apps/forge && bun run verify:integration`: green at `c9e23db0f`, 912 pass, 1 skip (item 15, the owner's gate G1),
   0 fail, in 412 seconds. No fix was needed.
+
+## The checks at the fourth leftovers round's close
+
+- `bun install --frozen-lockfile`: no changes.
+- `bun run verify` at the root: green, 19 of 19, at `6b2a744f1`.
+- `cd apps/forge && bun run verify:integration`: green at `6b2a744f1`, 915 pass, 1 skip (item 15, the owner's gate G1),
+  0 fail, in 411 seconds. No fix was needed.
 
 ## Closed at the close
 
@@ -255,5 +265,5 @@ None of it is done:
 - merging the run's branch `claude/forge-context-pipeline-eb2941` into `main` (still at `feb77846d`);
 - pushing;
 - removing the merged package worktrees (`.claude/worktrees/<stage>-<letter>` and the leftovers round's
-  `.claude/worktrees/L-<letter>`, the second round's `.claude/worktrees/M-26`, `M-27`, `M-28` and `M-E`, and the third round's `N-A` to `N-D`) and their branches, with `design-ahead` and the `cut-<stage>` branches;
+  `.claude/worktrees/L-<letter>`, the second round's `.claude/worktrees/M-26`, `M-27`, `M-28` and `M-E`, the third round's `N-A` to `N-D`, and the fourth round's `P-29` and `P-14`) and their branches, with `design-ahead` and the `cut-<stage>` branches;
 - item 15, the owner's gate G1.

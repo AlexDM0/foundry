@@ -19,8 +19,9 @@ checked `bun run verify` and `verify:integration` green. The second leftovers ro
 `f78b21718` to `850124a41`) is done as well: items 10, 13, 27 and 28 done, 26 done but for a ticket behind the main line, 14
 partly; its close checked both green again. The third leftovers round (N-D, N-A, N-B and N-C, merged `a9c010319` to
 `c9e23db0f`) is done as well: item 26 done, item 14 done but for two parts of `lines/9-N-unowned.md` item 6; its close
-checked both green again. Open are item 15 (the owner's gate G1), item 14's two parts of item 6, and items 29 and 30 found
-in that round, each with its reason in that file. Left for User, none of it done: merging the run's
+checked both green again. The fourth leftovers round (P-29 and P-14, merged `8806fb5aa` and `6b2a744f1`) is done as well:
+items 29 and 14 done; its close checked both green again. Open are item 15 (the owner's gate G1) and item 30, each with its
+reason in that file. Left for User, none of it done: merging the run's
 branch into `main`, pushing, and removing the merged package worktrees and branches. The state and User's standing
 instructions are in [`continuation.md`](continuation.md).
 
@@ -1030,3 +1031,15 @@ readings in [`run-readings.md`](run-readings.md), "Leftovers". The close checked
   code: done (item 26), with the pass's fingerprint in `DrivePass.ts` taking User's merge in. Merged `053b241b1`.
 - N-C The reviewer's own fix, the bring-up before the approval and a constitution changed before a resume: done (item 14);
   found item 30. Merged `c9e23db0f`.
+
+### The fourth leftovers round
+
+Done on 12 December 2026: two packages, each in `.claude/worktrees/P-<key>`, took item 29 and item 14's last two parts of
+[`stage-9-leftovers.md`](stage-9-leftovers.md), each case in a spec file of its own; readings in
+[`run-readings.md`](run-readings.md), "Leftovers". The close checked `bun run verify` (19 of 19) and `verify:integration`
+(915 pass, 1 skip, 0 fail) green with no fix and marked each item there.
+
+- P-29 A Merge to main with nothing to merge: done (item 29), V3 passes a track-merge build whose HEAD holds the recorded
+  main tip. Merged `8806fb5aa`.
+- P-14 The [179] draft holding a fixed agent's model, refused, and a main line that moved before or during Apply: done
+  (item 14). Merged `6b2a744f1`.
