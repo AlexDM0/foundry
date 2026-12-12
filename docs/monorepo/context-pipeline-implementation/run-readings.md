@@ -4729,3 +4729,20 @@ here: the package, the question, the options, the reading built, and why.
   track-merge ticket's build whose line merge found the main tip held already; Hephaestus skips the builder of such a ticket
   and hands the track's tip to the gates. Recommendation: the former, in a follow-up of forge's tracks, as it keeps one path
   for the merge-to-main ticket and the reviewer still reads the track's whole diff (A4).
+
+### P-29
+
+- **A Merge to main with nothing to merge (P-29, item 29).** Reproduced end to end in
+  `HephaestusDrivePass.trackMergeWithNothingToMerge.spec.ts` on the stages `nothing to merge built` to `nothing to merge track
+  removed`: with the main line unmoved since the track's branch was made, the merge-to-main ticket's builder commits nothing,
+  and before the fix V3 refused its build `no-commit-since-start` until its resumes were spent and the job ended. The same held
+  after a clean line merge of a moved main line, since Hephaestus commits that merge before the builder's start is recorded.
+  No decision settles it; decision 163 and `docs/cli.md`, "Tracks", say only that the merge-to-main ticket's landing delivers the
+  track. Options: the merge is never filed when the track already holds the main tip; it is filed and lands with no commit of its
+  builder's own. Built: the latter. Merge to main is the only way a track's tickets are delivered and its mark removed, the
+  track still holds work the main line lacks, and the reviewer still reads the track's whole diff (A4). The commit a track-merge
+  builder owes is the merge of the main tip its line merge recorded, so V3 (`CustomsHistoryChecks.aCommitSinceTheStart`) passes a
+  HEAD that holds that tip and asks git nothing more; a HEAD lacking it (a conflicted line merge its builder never merged) and
+  every other build still owe a commit (`Customs.trackMergeCommit.spec.ts`). The landed tip is the review's empty round commit.
+  A track whose branch equals the main line's tip, which only a merge outside forge leaves, takes the same path: its reviewer
+  reads an empty diff and the landing fast-forwards the main line to the round commit.
