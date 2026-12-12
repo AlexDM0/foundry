@@ -10,7 +10,6 @@ import {
   test
 } from 'bun:test';
 
-import type { GateFields }                                       from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { DEFAULT_AGENT_PAIR_OF_STEP, DEFAULT_STEP_NAME_OF_STEP } from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
 import type { AgentLaunchRequest }                               from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
 import {
@@ -19,15 +18,15 @@ import {
   fakeStartedLine,
   type FakeAgentStep
 } from '../../src/testing/FakeAgentAdapter.ts';
-import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
-import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
-import { RECORDED_FLOW_PLACEHOLDERS }                        from '../../src/testing/RecordedGitFlow.ts';
-import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
-import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
-import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
-import { CLOSING_TICKET_ID }                                 from '../testing/ClosingWalk.ts';
-import { createClosingWalkToTheBuild }                       from '../testing/ClosingWalkToTheBuild.ts';
-import { createSetupWalk, setupWalkDriveOf }                 from '../testing/SetupWalk.ts';
+import { nativePlatformPorts }                                                           from '../../src/testing/NativePlatformPorts.ts';
+import { useRecordedGit }                                                                from '../../src/testing/RecordedGit.ts';
+import { RECORDED_FLOW_PLACEHOLDERS }                                                    from '../../src/testing/RecordedGitFlow.ts';
+import { useRecordedTalosStages }                                                        from '../../src/testing/RecordedTalosStages.ts';
+import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }                             from '../../src/testing/ToolGuard.ts';
+import { createBuildJobDrive }                                                           from '../testing/BuildJobDrive.ts';
+import { CLOSING_TICKET_ID }                                                             from '../testing/ClosingWalk.ts';
+import { CLOSING_REVIEW_GATE, CLOSING_REVIEW_GATE_DEFINED, createClosingWalkToTheBuild } from '../testing/ClosingWalkToTheBuild.ts';
+import { createSetupWalk, setupWalkDriveOf }                                             from '../testing/SetupWalk.ts';
 
 const recordedGit = useRecordedGit();
 const world = useRecordedTalosStages(nativePlatformPorts());
@@ -38,11 +37,6 @@ const { buildCase, run } = drive;
 const walk = createSetupWalk(setupWalkDriveOf(drive), recordedGit);
 const closingWalk = createClosingWalkToTheBuild(drive, world, walk);
 const { loggedFieldsOf, ticketStatus } = closingWalk;
-
-/** A gate of the review's gate step, which runs on each review's commit, the fix's among them; its line ends green. */
-const REVIEW_GATE: GateFields = {
-  name: 'checks', folder: null, command: 'bun run check', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: [],
-};
 
 /** The lowest threshold a board may set, which the fix's two code lines pass. */
 const LOWEST_RE_REVIEW_THRESHOLD_LINES = 1;
@@ -98,8 +92,8 @@ function reviewerFixingItsFinding(fixStage: 'constitution reviewer fix committed
 
 describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s reviewer that fixes its own findings', () => {
   test('a review that does not hold resumes its own reviewer, whose fix is gated again and lands at User\'s approval, the builder launched once', async () => {
-    const pass = await closingWalk.walkToTheBuild([{ kind: 'define-gate', gate: REVIEW_GATE, placeInGateStep: 'review-gates' }]);
-    world.scriptLine(REVIEW_GATE.command, {});
+    const pass = await closingWalk.walkToTheBuild([CLOSING_REVIEW_GATE_DEFINED]);
+    world.scriptLine(CLOSING_REVIEW_GATE.command, {});
     buildCase.sessionStepsOfReportTitle = {
       ...buildCase.sessionStepsOfReportTitle,
       'builder report':  drive.buildingSession('constitution tree changed'),
@@ -117,7 +111,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s reviewer 
     expect(fixingReview?.sessionId).toBe(firstReview?.sessionId);
     expect(drive.loggedEntries('job-launched').filter((entry) => entry.fields['kind'] === 'build')).toHaveLength(1);
     expect(loggedFieldsOf('review-recorded').map((fields) => fields['verdict'])).toEqual(['does-not-hold', 'released']);
-    const reviewGateRuns = loggedFieldsOf('pipeline-step-ran').filter((fields) => fields['stepName'] === REVIEW_GATE.name);
+    const reviewGateRuns = loggedFieldsOf('pipeline-step-ran').filter((fields) => fields['stepName'] === CLOSING_REVIEW_GATE.name);
     expect(reviewGateRuns.map((fields) => fields['ending'])).toEqual(['passed', 'passed']);
 
     await run(['code', 'approve', CLOSING_TICKET_ID]);
@@ -130,7 +124,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s reviewer 
 
   test('a fix over the re-review threshold gets a fresh reviewer in a session of its own, and its round lands at User\'s approval', async () => {
     const pass = await closingWalk.walkToTheBuild([
-      { kind: 'define-gate', gate: REVIEW_GATE, placeInGateStep: 'review-gates' },
+      CLOSING_REVIEW_GATE_DEFINED,
       {
         kind:           'save-agent-step',
         stepKey:        're-review',
@@ -139,7 +133,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s reviewer 
         thresholdLines: LOWEST_RE_REVIEW_THRESHOLD_LINES,
       },
     ]);
-    world.scriptLine(REVIEW_GATE.command, {});
+    world.scriptLine(CLOSING_REVIEW_GATE.command, {});
     buildCase.sessionStepsOfReportTitle = {
       ...buildCase.sessionStepsOfReportTitle,
       'builder report':  drive.buildingSession('constitution tree changed'),

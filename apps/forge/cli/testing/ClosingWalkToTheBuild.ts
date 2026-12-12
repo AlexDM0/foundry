@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
 
-import type { DraftEdit }                  from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type { DraftEdit, GateFields }      from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { DrivePass }                  from '../../src/services/hephaestus/DrivePass.ts';
 import { HatchInbox }                      from '../../src/services/hephaestus/HatchInbox.ts';
 import { JobArtifactFolder }               from '../../src/services/hephaestus/JobArtifactFolder.ts';
@@ -28,6 +28,13 @@ const PLAN_ILLUSTRATION = { fileName: 'illustration-1.html', text: '<p>The sheet
 
 /** The board's two Build gates, as the setup's agent proposed them; each line ends green. */
 export const CLOSING_BUILD_GATE_LINES = ['bun run typecheck', 'bun test'];
+
+/** A gate of the review's gate step, which runs on each review's commit and on a bring-up's merge; a case defines it in its setup. */
+export const CLOSING_REVIEW_GATE: GateFields = {
+  name: 'checks', folder: null, command: 'bun run check', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: [],
+};
+
+export const CLOSING_REVIEW_GATE_DEFINED: DraftEdit = { kind: 'define-gate', gate: CLOSING_REVIEW_GATE, placeInGateStep: 'review-gates' };
 
 /** The document agent proposes on its document in its turn and calls it ready, each request written to its Hatch folder. */
 const DOCUMENT_AGENT_WORKS = 'document agent works';

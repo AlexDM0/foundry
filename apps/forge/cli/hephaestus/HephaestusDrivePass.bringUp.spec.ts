@@ -9,7 +9,6 @@ import {
   test
 } from 'bun:test';
 
-import type { GateFields }         from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { PipelineDefinitionUtil }  from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import type { AgentLaunchRequest } from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
 import type { DrivePass }          from '../../src/services/hephaestus/DrivePass.ts';
@@ -21,15 +20,15 @@ import {
   fakeStartedLine,
   type FakeAgentStep
 } from '../../src/testing/FakeAgentAdapter.ts';
-import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
-import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
-import { RECORDED_FLOW_PLACEHOLDERS, REPLAYED_OBJECT_IDS }   from '../../src/testing/RecordedGitFlow.ts';
-import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
-import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
-import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
-import { CLOSING_TICKET_ID }                                 from '../testing/ClosingWalk.ts';
-import { createClosingWalkToTheBuild }                       from '../testing/ClosingWalkToTheBuild.ts';
-import { createSetupWalk, setupWalkDriveOf }                 from '../testing/SetupWalk.ts';
+import { nativePlatformPorts }                                                           from '../../src/testing/NativePlatformPorts.ts';
+import { useRecordedGit }                                                                from '../../src/testing/RecordedGit.ts';
+import { RECORDED_FLOW_PLACEHOLDERS, REPLAYED_OBJECT_IDS }                               from '../../src/testing/RecordedGitFlow.ts';
+import { useRecordedTalosStages }                                                        from '../../src/testing/RecordedTalosStages.ts';
+import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }                             from '../../src/testing/ToolGuard.ts';
+import { createBuildJobDrive }                                                           from '../testing/BuildJobDrive.ts';
+import { CLOSING_TICKET_ID }                                                             from '../testing/ClosingWalk.ts';
+import { CLOSING_REVIEW_GATE, CLOSING_REVIEW_GATE_DEFINED, createClosingWalkToTheBuild } from '../testing/ClosingWalkToTheBuild.ts';
+import { createSetupWalk, setupWalkDriveOf }                                             from '../testing/SetupWalk.ts';
 
 const recordedGit = useRecordedGit();
 const world = useRecordedTalosStages(nativePlatformPorts());
@@ -40,11 +39,6 @@ const { buildCase, run } = drive;
 const walk = createSetupWalk(setupWalkDriveOf(drive), recordedGit);
 const closingWalk = createClosingWalkToTheBuild(drive, world, walk);
 const { loggedFieldsOf, ticketStatus } = closingWalk;
-
-/** A gate of the review's gate step, which runs on the review's commit and again on the bring-up's merge; its line ends green. */
-const REVIEW_GATE: GateFields = {
-  name: 'checks', folder: null, command: 'bun run check', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: [],
-};
 
 const BRINGS_THE_MAIN_LINE_IN = 'merge the main line in';
 
@@ -67,7 +61,7 @@ function reportTitleOf(request: AgentLaunchRequest): string {
  */
 function scriptTheReviewGateWhileTheMainLineMoves(): void {
   let mainLineMoved = false;
-  world.scriptLine(REVIEW_GATE.command, {
+  world.scriptLine(CLOSING_REVIEW_GATE.command, {
     readsSeen: () => {
       if (mainLineMoved) return;
       mainLineMoved = true;
@@ -102,7 +96,7 @@ function reviewGateStepResumesAllowed(): number {
 
 /** The walk to Approve the code with the review held and the main line one commit ahead, the approval waiting for User's choice. */
 async function untilTheApprovalWaitsOneCommitBehind(): Promise<DrivePass> {
-  const pass = await closingWalk.walkToTheBuild([{ kind: 'define-gate', gate: REVIEW_GATE, placeInGateStep: 'review-gates' }]);
+  const pass = await closingWalk.walkToTheBuild([CLOSING_REVIEW_GATE_DEFINED]);
   scriptTheReviewGateWhileTheMainLineMoves();
   buildCase.sessionStepsOfReportTitle = {
     ...buildCase.sessionStepsOfReportTitle,
@@ -125,7 +119,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s bring-up 
     const [bringUpLaunch] = buildCase.launchRequests.filter((request) => reportTitleOf(request) === 'airlock agent report');
     expect(bringUpLaunch?.sessionId).toBe(reviewLaunch?.sessionId);
     expect(drive.loggedEntries('job-launched').filter((entry) => entry.fields['kind'] === 'bring-up').map((entry) => entry.fields['role'])).toEqual(['reviewer']);
-    expect(loggedFieldsOf('pipeline-step-ran').filter((fields) => fields['stepName'] === REVIEW_GATE.name).map((fields) => fields['ending'])).toEqual(['passed', 'passed']);
+    expect(loggedFieldsOf('pipeline-step-ran').filter((fields) => fields['stepName'] === CLOSING_REVIEW_GATE.name).map((fields) => fields['ending'])).toEqual(['passed', 'passed']);
 
     await run(['code', 'approve', CLOSING_TICKET_ID]);
     await drive.passUntil(pass, () => ticketStatus() === 'delivered', 'the landing of the brought-up branch');
@@ -137,7 +131,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s bring-up 
 
   test('a review gate red on the bring-up\'s merge returns it to the reviewer up to its count, then abandons it and the approval starts as before', async () => {
     const pass = await untilTheApprovalWaitsOneCommitBehind();
-    world.scriptLine(REVIEW_GATE.command, { exitCode: 1, output: 'expected 2, received 3\n' });
+    world.scriptLine(CLOSING_REVIEW_GATE.command, { exitCode: 1, output: 'expected 2, received 3\n' });
 
     await run(['code', 'bring-up', CLOSING_TICKET_ID]);
     await drive.passUntil(pass, () => drive.loggedEntries('code-review-started').length > 0, 'the approval started after the bring-up was abandoned');
@@ -146,7 +140,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s bring-up 
     const [reviewLaunch] = buildCase.launchRequests.filter((request) => reportTitleOf(request) === 'reviewer report');
     expect(bringUpLaunches).toHaveLength(resumesAllowed + 1);
     expect(bringUpLaunches.every((request) => request.sessionId === reviewLaunch?.sessionId)).toBe(true);
-    const reviewGateEndings = loggedFieldsOf('pipeline-step-ran').filter((fields) => fields['stepName'] === REVIEW_GATE.name).map((fields) => fields['ending']);
+    const reviewGateEndings = loggedFieldsOf('pipeline-step-ran').filter((fields) => fields['stepName'] === CLOSING_REVIEW_GATE.name).map((fields) => fields['ending']);
     expect(reviewGateEndings).toEqual(['passed', ...Array.from({ length: resumesAllowed + 1 }, () => 'failed')]);
 
     const reviewedTip = REPLAYED_OBJECT_IDS[RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP];
