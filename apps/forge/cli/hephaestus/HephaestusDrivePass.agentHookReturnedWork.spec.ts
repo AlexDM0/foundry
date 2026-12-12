@@ -1,7 +1,7 @@
 /**
- * An agent hook after the build that reads a snapshot of the code says no and returns the work: the builder commits on the returned work, and
- * the hook's second run reads a snapshot of that commit, says yes, and the ticket lands on it. The case matters because a hook runs once for
- * each version of what it reads, so its no on one commit is no verdict on the next. Only the sessions and the lines' ends are fakes.
+ * An agent hook after the build reading a snapshot of the code says no: its findings resume the builder's own session, the builder commits,
+ * and the hook's second run reads that commit, says yes, and the ticket lands on it. It matters because a hook runs once for each version of
+ * what it reads, so its no on one commit is no verdict on the next. Only the sessions and the lines' ends are fakes.
  */
 import {
   afterEach,
@@ -36,7 +36,9 @@ const ROLES_CHECK_HOOK = {
 
 const recordedGit = useRecordedGit();
 const world = useRecordedTalosStages(nativePlatformPorts());
-const drive = createBuildJobDrive({ recordedGit, world, assistant: 'off' });
+const drive = createBuildJobDrive({
+  recordedGit, world, assistant: 'off', wording: 'forge'
+});
 const { buildCase, run } = drive;
 
 beforeEach(async () => {
@@ -107,7 +109,10 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'an agent hook\'s no returned 
       const firstCommit = REPLAYED_OBJECT_IDS[RECORDED_FLOW_PLACEHOLDERS.TICKET_TIP];
       const returnedCommit = REPLAYED_OBJECT_IDS[RECORDED_FLOW_PLACEHOLDERS.RETURNED_TIP];
       expect(hookRuns.map((launch) => launch.fields['readsVersion'])).toEqual([expect.stringContaining(firstCommit), expect.stringContaining(returnedCommit)]);
-      expect(buildCase.launchRequests.filter((request) => reportTitleOf(request) === BUILDER_REPORT_TITLE)).toHaveLength(2);
+      const [firstBuilderLaunch, returnedBuilderLaunch, ...laterBuilderLaunches] = buildCase.launchRequests.filter((request) => reportTitleOf(request) === BUILDER_REPORT_TITLE);
+      expect(laterBuilderLaunches).toEqual([]);
+      expect(returnedBuilderLaunch).toMatchObject({ resume: true, sessionId: firstBuilderLaunch?.sessionId });
+      expect(returnedBuilderLaunch?.firstMessage).toContain(ROLES_CHECK_FINDING);
       expect(drive.loggedEntries('job-ended').filter((entry) => entry.fields['outcome'] === 'landed').map((entry) => entry.fields['commit'])).toEqual([returnedCommit]);
     });
 });
