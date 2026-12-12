@@ -65,6 +65,9 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   /** The commit a hook that may change the code adds in the ticket's worktree on the builder's commit, and its tree. */
   HOOK_TIP:             '<hook tip>',
   HOOK_TREE:            '<hook tree>',
+  /** The commit of a setup's Apply on a main line that moved since the setup's snapshot, and its tree. */
+  MOVED_APPLY_TIP:      '<moved apply tip>',
+  MOVED_APPLY_TREE:     '<moved apply tree>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -101,6 +104,8 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.RETURNED_TREE]:        '4e42'.repeat(10),
   [RECORDED_FLOW_PLACEHOLDERS.HOOK_TIP]:             '4e43'.repeat(10),
   [RECORDED_FLOW_PLACEHOLDERS.HOOK_TREE]:            '4e44'.repeat(10),
+  [RECORDED_FLOW_PLACEHOLDERS.MOVED_APPLY_TIP]:      'a9a1'.repeat(10),
+  [RECORDED_FLOW_PLACEHOLDERS.MOVED_APPLY_TREE]:     'a9a2'.repeat(10),
 };
 
 export const RECORDED_FLOW_PLACES = {
@@ -113,6 +118,7 @@ export const RECORDED_FLOW_PLACES = {
   PLAN_AGENT_WORKTREE:     'plan agent worktree',
   TICKET_AGENT_WORKTREE:   'ticket agent worktree',
   CONSTITUTION_COMMIT:     'constitution commit worktree',
+  CONSTITUTION_RECOMMIT:   'constitution recommit worktree',
   HOOK_SNAPSHOT:           'hook snapshot',
   RETURNED_HOOK_SNAPSHOT:  'returned hook snapshot',
   TRACK_WORKTREE:          'track worktree',
@@ -143,6 +149,8 @@ const RETURNED_HOOK_SNAPSHOT_FOLDER = join(WORKTREES, 'sessions', 'J4', 'code');
 export const RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID = 'J2';
 /** The worktree the Apply commits in, on the main line's tip. */
 const CONSTITUTION_COMMIT_WORKTREE_FOLDER = join(WORKTREES, CONSTITUTION_COMMITS_FOLDER, RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID);
+/** The fresh job's worktree, once the main line moved under the first job's commit, on the main line's new tip. */
+const CONSTITUTION_RECOMMIT_WORKTREE_FOLDER = join(WORKTREES, CONSTITUTION_COMMITS_FOLDER, 'J3');
 
 /** The tracker of the folder flow: its project folder below the repository and its branch namespace. */
 export const RECORDED_FOLDER_FLOW_PROJECT = { prefix: 'apps/example', namespace: 'example' } as const;
@@ -164,6 +172,7 @@ export const RECORDED_FLOW_PLACE_FOLDERS: readonly (readonly [RecordedFlowPlace,
   [RECORDED_FLOW_PLACES.PLAN_AGENT_WORKTREE, PLAN_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.TICKET_AGENT_WORKTREE, TICKET_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT, CONSTITUTION_COMMIT_WORKTREE_FOLDER],
+  [RECORDED_FLOW_PLACES.CONSTITUTION_RECOMMIT, CONSTITUTION_RECOMMIT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.HOOK_SNAPSHOT, HOOK_SNAPSHOT_FOLDER],
   [RECORDED_FLOW_PLACES.RETURNED_HOOK_SNAPSHOT, RETURNED_HOOK_SNAPSHOT_FOLDER],
   [RECORDED_FLOW_PLACES.TRACK_WORKTREE, TRACK_WORKTREE_FOLDER],
@@ -222,7 +231,25 @@ export type RecordedFlowStageName =
   | 'resolved branch landed'
   | RecordedCodeApprovalCaseStageName
   | RecordedFolderFlowStageName
-  | RecordedClosingWalkStageName;
+  | RecordedClosingWalkStageName
+  | RecordedApplyMainMovedStageName;
+
+/**
+ * The stages of a main line that moved under a setup's Apply: once the snapshot was taken, before User applies, and once the Apply's job
+ * committed on the earlier tip, before its landing, where a fresh job commits again on the new tip.
+ */
+export type RecordedApplyMainMovedStageName =
+  | 'setup main moved'
+  | 'moved setup commit worktree made'
+  | 'moved setup constitution committed'
+  | 'moved setup constitution landed'
+  | 'setup apply before a main line move'
+  | 'setup commit worktree made before the move'
+  | 'setup main moved during the commit'
+  | 'setup recommit worktree made'
+  | 'setup constitution recommitted'
+  | 'setup constitution relanded'
+  | 'moved setup applied';
 
 /** The closing walk's later cases on the landed constitution: the reviewer's own fix, the bring-up, and a constitution changed before a resume. */
 export type RecordedClosingWalkStageName =
@@ -1606,6 +1633,79 @@ const HOOK_CASE_STAGES: Readonly<Record<RecordedHookCaseStageName, readonly Reco
   'track removed':        [...BRANCH_MERGED_STANDING, ...TRACK_MERGED_MERGE_TICKET_STANDING],
 };
 
+const { MOVED_APPLY_TIP, MOVED_APPLY_TREE } = RECORDED_FLOW_PLACEHOLDERS;
+
+/** The main line's reads once it moved past the setup's snapshot: they ask of its new tip where they asked of the snapshot's. */
+function onTheMovedMainLine(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  return withPlaceholdersReplaced(calls, [[MAIN_TIP, MOVED_MAIN_TIP], [MAIN_TREE, RECORDED_FLOW_PLACEHOLDERS.MOVED_MAIN_TREE]]);
+}
+
+/** An Apply's commit calls made on the moved main line: the commit is the one on its new tip. */
+function onTheMovedConstitution(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  return withPlaceholdersReplaced(onTheMovedMainLine(calls), [[CONSTITUTION_TIP, MOVED_APPLY_TIP], [CONSTITUTION_TREE, MOVED_APPLY_TREE]]);
+}
+
+/** `calls` with each move into a stage named in `nextStageOf` led to its replacement instead. */
+function withNextStagesReplaced(calls: readonly RecordedFlowCall[], nextStageOf: Readonly<Partial<Record<RecordedFlowStageName, RecordedFlowStageName>>>): RecordedFlowCall[] {
+  return calls.map((call) => {
+    const replacement = call.nextStage === undefined ? undefined : nextStageOf[call.nextStage];
+    return replacement === undefined ? call : { ...call, nextStage: replacement };
+  });
+}
+
+function inTheRecommitWorktree(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  return calls.map((call) => (call.place === RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT ? { ...call, place: RECORDED_FLOW_PLACES.CONSTITUTION_RECOMMIT } : call));
+}
+
+function constitutionWorktreeAddOf(folder: string, tip: string, nextStage: RecordedFlowStageName): RecordedFlowCall[] {
+  return callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['worktree', 'add', '--quiet', '--detach', folder, tip], nextStage, leavesFolder: folder }]);
+}
+
+function constitutionWorktreeRemovalOf(folder: string): RecordedFlowCall[] {
+  return callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['worktree', 'remove', '--force', folder], removesFolder: folder }]);
+}
+
+const MOVED_SETUP_STANDING = [...SETUP_AGENT_STANDING, ...PIPELINE_SETUP_MAIN_READS, ...onTheMovedMainLine(MAIN_CONSTITUTION_READ)];
+
+const MOVED_LANDED_CONSTITUTION_READS = onTheMovedConstitution(LANDED_CONSTITUTION_READS);
+
+const MOVED_SETUP_AGENT_WORKTREE_REMOVE = withNextStagesReplaced(APPLIED_SETUP_AGENT_WORKTREE_REMOVE, { 'setup applied': 'moved setup applied' });
+
+const APPLY_MAIN_MOVED_STAGES: Readonly<Record<RecordedApplyMainMovedStageName, readonly RecordedFlowCall[]>> = {
+  'setup main moved': [
+    ...MOVED_SETUP_STANDING, ...constitutionWorktreeAddOf(CONSTITUTION_COMMIT_WORKTREE_FOLDER, MOVED_MAIN_TIP, 'moved setup commit worktree made'),
+  ],
+  'moved setup commit worktree made':   withNextStagesReplaced(CONSTITUTION_COMMIT, { 'constitution committed': 'moved setup constitution committed' }),
+  'moved setup constitution committed': [
+    ...MOVED_SETUP_STANDING, ...withNextStagesReplaced(onTheMovedConstitution(CONSTITUTION_COMMIT_READS), { 'constitution landed': 'moved setup constitution landed' }),
+  ],
+  'moved setup constitution landed': [
+    ...SETUP_AGENT_STANDING, ...MOVED_LANDED_CONSTITUTION_READS, ...CONSTITUTION_COMMIT_WORKTREE_REMOVE, ...MOVED_SETUP_AGENT_WORKTREE_REMOVE,
+  ],
+  'setup apply before a main line move': [
+    ...SETUP_AGENT_STANDING,
+    ...PIPELINE_SETUP_MAIN_READS,
+    ...constitutionWorktreeAddOf(CONSTITUTION_COMMIT_WORKTREE_FOLDER, MAIN_TIP, 'setup commit worktree made before the move'),
+  ],
+  'setup commit worktree made before the move': withNextStagesReplaced(CONSTITUTION_COMMIT, { 'constitution committed': 'setup main moved during the commit' }),
+  'setup main moved during the commit':         [
+    ...MOVED_SETUP_STANDING,
+    ...CONSTITUTION_COMMIT_READS.filter((call) => call.nextStage === undefined),
+    ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge-base', '--is-ancestor', CONSTITUTION_TIP, MOVED_MAIN_TIP], exitCode: NEGATIVE }]),
+    ...constitutionWorktreeRemovalOf(CONSTITUTION_COMMIT_WORKTREE_FOLDER),
+    ...constitutionWorktreeAddOf(CONSTITUTION_RECOMMIT_WORKTREE_FOLDER, MOVED_MAIN_TIP, 'setup recommit worktree made'),
+  ],
+  'setup recommit worktree made':   inTheRecommitWorktree(withNextStagesReplaced(CONSTITUTION_COMMIT, { 'constitution committed': 'setup constitution recommitted' })),
+  'setup constitution recommitted': [
+    ...MOVED_SETUP_STANDING,
+    ...inTheRecommitWorktree(withNextStagesReplaced(onTheMovedConstitution(CONSTITUTION_COMMIT_READS), { 'constitution landed': 'setup constitution relanded' })),
+  ],
+  'setup constitution relanded': [
+    ...SETUP_AGENT_STANDING, ...MOVED_LANDED_CONSTITUTION_READS, ...constitutionWorktreeRemovalOf(CONSTITUTION_RECOMMIT_WORKTREE_FOLDER), ...MOVED_SETUP_AGENT_WORKTREE_REMOVE,
+  ],
+  'moved setup applied': [...MAIN_LINE_STANDING, ...MOVED_LANDED_CONSTITUTION_READS],
+};
+
 export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readonly RecordedFlowCall[]>> = {
   'tracker ready': [
     ...MAIN_CHECKOUT_READS,
@@ -1717,6 +1817,7 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   ...FOLDER_FLOW_STAGES,
   ...CLOSING_WALK_STAGES,
   ...HOOK_CASE_STAGES,
+  ...APPLY_MAIN_MOVED_STAGES,
 };
 
 export type RecordedFlowCommitStageName = CommitStageName;
