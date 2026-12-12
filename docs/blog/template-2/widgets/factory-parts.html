@@ -1,0 +1,77 @@
+<div class="diagram-layout">
+  <svg class="diagram" viewBox="0 0 760 440" role="img" aria-label="The parts of a factory. Company systems feed intake into the factory state, a data service that owns the factory's data. The personal dashboard reads the state and sends commands through it. Factory machines, each with a Workflow Loop, subagents and an agent bridge, claim stages from the state and move code through the code host. Other machines and a scaler are optional.">
+    <defs>
+      <marker id="parts-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-head" d="M0 0L10 5L0 10z"/></marker>
+    </defs>
+    <g>
+      <path class="edge" d="M380 76V120" marker-start="url(#parts-arrow)" marker-end="url(#parts-arrow)"/>
+      <path class="edge" d="M174 162H250" marker-end="url(#parts-arrow)"/>
+      <path class="edge" d="M380 204V250" marker-start="url(#parts-arrow)" marker-end="url(#parts-arrow)"/>
+      <path class="edge edge-dashed" d="M590 148H510" marker-end="url(#parts-arrow)"/>
+      <path class="edge edge-dashed" d="M665 214V176" marker-end="url(#parts-arrow)"/>
+      <path class="edge" d="M550 336H590" marker-start="url(#parts-arrow)" marker-end="url(#parts-arrow)"/>
+      <text class="edge-label" x="390" y="102">reads · commands · sessions</text>
+      <text class="edge-label" x="212" y="154" text-anchor="middle">intake</text>
+      <text class="edge-label" x="390" y="232">claims · writes · stream</text>
+      <text class="edge-label" x="550" y="140" text-anchor="middle">claim</text>
+      <text class="edge-label" x="675" y="200">adds</text>
+      <text class="edge-label" x="570" y="328" text-anchor="middle">git</text>
+    </g>
+    <g data-part="personal-dashboard">
+      <rect class="box" x="250" y="16" width="260" height="60" rx="8"/>
+      <text class="label" x="380" y="41">Personal dashboard</text>
+      <text class="sublabel" x="380" y="59">the interface: one view per team member</text>
+    </g>
+    <g data-part="company-systems">
+      <rect class="zone-solid" x="24" y="104" width="150" height="176" rx="8"/>
+      <text class="zone-label" x="38" y="127">Company systems</text>
+      <rect class="box" x="38" y="140" width="122" height="34" rx="6"/><text class="sublabel" x="99" y="162">Jira</text>
+      <rect class="box" x="38" y="182" width="122" height="34" rx="6"/><text class="sublabel" x="99" y="204">Azure DevOps</text>
+      <rect class="box" x="38" y="224" width="122" height="34" rx="6"/><text class="sublabel" x="99" y="246">Confluence</text>
+    </g>
+    <g data-part="factory-state">
+      <rect class="box box-green" x="250" y="120" width="260" height="84" rx="8"/>
+      <text class="label" x="380" y="150">Factory state</text>
+      <text class="sublabel" x="380" y="168">a data service: owns the data, streams, forwards</text>
+      <text class="sublabel" x="380" y="185">none of the workflow's rules</text>
+    </g>
+    <g data-part="factory-machine">
+      <rect class="zone-solid" x="210" y="250" width="340" height="166" rx="8"/>
+      <text class="zone-label" x="226" y="273">Factory machine</text>
+      <g data-part="workflow-loop">
+        <rect class="box box-orange" x="226" y="286" width="156" height="114" rx="8"/>
+        <text class="label" x="304" y="322">Workflow Loop</text>
+        <text class="sublabel" x="304" y="342">the workflow's rules,</text>
+        <text class="sublabel" x="304" y="358">gates and git</text>
+      </g>
+      <g data-part="subagents">
+        <rect class="box" x="394" y="286" width="140" height="50" rx="8"/>
+        <text class="label" x="464" y="308">Subagents</text>
+        <text class="sublabel" x="464" y="325">work inside a step</text>
+      </g>
+      <g data-part="agent-bridge">
+        <rect class="box" x="394" y="350" width="140" height="50" rx="8"/>
+        <text class="label" x="464" y="372">Agent bridge</text>
+        <text class="sublabel" x="464" y="389">requests, by role</text>
+      </g>
+    </g>
+    <g data-part="other-machines">
+      <rect class="box-dashed" x="590" y="120" width="150" height="56" rx="8"/>
+      <rect class="hit-area" x="590" y="120" width="150" height="56" rx="8"/>
+      <text class="label" x="665" y="144">Other machines</text>
+      <text class="sublabel" x="665" y="161">claim when they have room</text>
+    </g>
+    <g data-part="scaler">
+      <rect class="box-dashed" x="590" y="214" width="150" height="56" rx="8"/>
+      <rect class="hit-area" x="590" y="214" width="150" height="56" rx="8"/>
+      <text class="label" x="665" y="238">Scaler</text>
+      <text class="sublabel" x="665" y="255">optional · a proposal</text>
+    </g>
+    <g data-part="code-host">
+      <rect class="box" x="590" y="300" width="150" height="72" rx="8"/>
+      <text class="label" x="665" y="330">Code host</text>
+      <text class="sublabel" x="665" y="348">how code moves</text>
+    </g>
+  </svg>
+  <div class="detail-panel" data-role="detail-panel" aria-live="polite"></div>
+</div>

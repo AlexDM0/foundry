@@ -1,0 +1,41 @@
+/* Added for the second post: the part diagrams with modes and the stage road. */
+
+@media (min-width: 1000px) {
+  .widget-foundry-target .diagram-layout { grid-template-columns: minmax(0, 2.5fr) minmax(260px, 1fr); }
+}
+.diagram .hit-area { fill: transparent; stroke: none; }
+.diagram [data-part]:hover > .box-dashed, .diagram [data-part].is-selected > .box-dashed, .diagram [data-part]:focus-visible > .box-dashed { stroke: var(--orange); stroke-width: 2.5; }
+.diagram .sublabel-warning { fill: var(--orange-text); font-weight: 600; }
+
+.mode-controls { display: flex; flex-wrap: wrap; gap: 14px 28px; margin-bottom: 16px; }
+.diagram-layout[data-engine='running'] [data-only-engine='stopped'],
+.diagram-layout[data-engine='stopped'] [data-only-engine='running'] { display: none; }
+.diagram .engine-parts, .diagram .engine-link { transition: opacity 0.2s ease; }
+.diagram-layout[data-engine='stopped'] .engine-parts { opacity: 0.32; }
+.diagram-layout[data-engine='stopped'] .engine-link { opacity: 0.2; }
+.diagram-layout[data-engine='stopped'] [data-part='gaia'] > .box { stroke: var(--orange-border); stroke-dasharray: 6 4; }
+
+.roadmap-stage.stage-built::before, .roadmap-stage.stage-largely-built::before { background: var(--orange); }
+.roadmap-stage.stage-partly-built .roadmap-marker { border-color: var(--orange); border-style: dashed; background: var(--orange-tint); color: var(--orange-text); }
+.roadmap-stage.stage-built .roadmap-marker { border-color: var(--orange); background: var(--orange); color: #fff; }
+.roadmap-stage.stage-largely-built .roadmap-marker { border-color: var(--orange); background: var(--orange-tint); color: var(--orange-text); }
+.roadmap-stage.stage-designed .roadmap-marker, .roadmap-stage.stage-researched .roadmap-marker { border-color: var(--teal); border-style: dashed; background: var(--teal-tint); color: var(--teal-text); }
+
+/* Long questions in the first column would squeeze the answers to a narrow strip. */
+td:first-child { white-space: normal; min-width: 11em; }
+
+/* Timeline: a proportional axis of dated events. */
+.timeline-axis { position: relative; height: calc(44px + var(--lane-count) * 26px); margin: 8px 10px 14px; }
+.timeline-axis::before { content: ''; position: absolute; left: 0; right: 0; bottom: 24px; height: 2px; background: var(--line-strong); }
+.timeline-month { position: absolute; bottom: 0; transform: translateX(-50%); font-size: 12px; color: var(--ink-quiet); }
+.timeline-month::before { content: ''; position: absolute; left: 50%; bottom: 18px; width: 1px; height: 12px; background: var(--line-strong); }
+.timeline-event { position: absolute; bottom: calc(34px + var(--lane) * 26px); height: 14px; min-width: 14px; margin-left: -7px; padding: 0; border: 2px solid var(--kind-color); border-radius: 7px; background: var(--kind-tint); cursor: pointer; }
+.timeline-event:hover, .timeline-event[aria-pressed='true'] { background: var(--kind-color); box-shadow: 0 0 0 3px var(--kind-tint); }
+.kind-milestone { --kind-color: var(--orange); --kind-tint: var(--orange-tint); }
+.kind-build { --kind-color: var(--ink-soft); --kind-tint: var(--zone); }
+.kind-research { --kind-color: var(--teal); --kind-tint: var(--teal-tint); }
+.timeline-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.timeline-step { padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.timeline-step:disabled { opacity: 0.4; cursor: default; }
+.timeline-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 12.5px; color: var(--ink-soft); }
+.timeline-legend-item::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid var(--kind-color); border-radius: 50%; background: var(--kind-tint); vertical-align: -1px; }

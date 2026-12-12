@@ -1,0 +1,18 @@
+<svg class="hero-strip" viewBox="0 0 1000 170" role="img" aria-label="A ticket in foundry: intake, approval, build, review, the owner's approval of the code and the Airlock. Gates run after the build, after the review and in the Airlock.">
+      <path class="hero-rail" d="M40 80H960"/>
+      <g class="hero-gates">
+        <path d="M500 62v36"/><path d="M660 62v36"/><path d="M830 62v36"/>
+        <text x="500" y="52">gates</text><text x="660" y="52">gates</text><text x="830" y="52">gates</text>
+      </g>
+      <g class="hero-station tone-ticket"><circle cx="100" cy="80" r="17"/><text class="hero-station-name" x="100" y="124">Intake</text><text class="hero-station-actor" x="100" y="142">owner and agent</text></g>
+      <g class="hero-station tone-ticket"><circle cx="260" cy="80" r="17"/><text class="hero-station-name" x="260" y="124">Approve</text><text class="hero-station-actor" x="260" y="142">the owner</text></g>
+      <g class="hero-station tone-build"><circle cx="420" cy="80" r="17"/><text class="hero-station-name" x="420" y="124">Build</text><text class="hero-station-actor" x="420" y="142">Hephaestus</text></g>
+      <g class="hero-station tone-review"><circle cx="580" cy="80" r="17"/><text class="hero-station-name" x="580" y="124">Review</text><text class="hero-station-actor" x="580" y="142">Hephaestus</text></g>
+      <g class="hero-station tone-review"><circle cx="740" cy="80" r="17"/><text class="hero-station-name" x="740" y="124">Approve the code</text><text class="hero-station-actor" x="740" y="142">the owner, if on</text></g>
+      <g class="hero-station tone-merge"><circle cx="900" cy="80" r="17"/><text class="hero-station-name" x="900" y="124">The Airlock</text><text class="hero-station-actor" x="900" y="142">Hephaestus</text></g>
+      <path class="hero-ticket" d="M0 -10 10 0 0 10 -10 0Z">
+        <animateMotion dur="16s" repeatCount="indefinite" path="M40 80H960" calcMode="linear"
+          keyPoints="0;0.065;0.065;0.239;0.239;0.413;0.587;0.761;0.761;0.935;1"
+          keyTimes="0;0.05;0.15;0.25;0.35;0.47;0.62;0.74;0.86;0.96;1"/>
+      </path>
+    </svg>

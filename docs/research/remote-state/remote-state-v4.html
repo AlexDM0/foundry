@@ -132,6 +132,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 </div>
 <div class="note"><b>Three rules hold through every milestone.</b> An agent's output is a claim, and only a loop turns a claim into state; Customs and the gates enforce that today. Only one engine holds the claim on a stage of a ticket at a time. Only Hestia writes the forge's storage, and of its clients only an engine changes the forge's state. A connector writes only its inbox and its own bookkeeping; Gaia writes nothing.</div>
 <div class="note"><b>The terms on this page.</b> <b>A forge</b> is one tracked repository with its Hestia and its engines. <b>Hestia</b> serves the forge's state: it owns the data, answers queries on it through a service contract of its own, keeps its history, owns the protocol for live flows and relays between Gaia and engines. It holds no behaviour and no git. <b>An engine</b> is Hephaestus with its Talos and agents. Hephaestus is the state machine over the data in Hestia, with the driver that observes, carries out the steps and records the outcome; the whole domain lives there: the rules, the Playbook, the Bouncer, Customs, the gates, the Airlock and git. <b>Talos</b> runs the agents and is free of domain. <b>Gaia</b> is the portal: it shows the forge to a person and is how a person acts on it. <b><code>agent-bridge</code></b> is Hephaestus's own tool for the sessions it launches.</div>
+<div class="note"><b>No board.</b> This page does not use the word "board" for the forge's state, for what Hestia serves or for what Gaia shows: the concept has no data model and no interface of its own. The code keeps its board names until Gaia's data refactor is done, in the second run; then the concept is removed altogether, not renamed.</div>
 </section>
 
 <section id="asks">
@@ -310,7 +311,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
   <li><b>One road for code.</b> A ticket's branch leaves a machine only by a push to origin, and landing is a compare-and-swap there. No machine reads another machine's disk.</li>
 </ul>
 <div class="note"><b>Why the domain is not behind the API.</b> Validation behind the API, in one place, would make that place a whole forge. It would need git, since the constitution and the agent briefs are commits in the repository and a ticket's code change is read from it,<sup><a href="#s38">[38]</a></sup> and it would change as often as the domain does. So the domain stays where git is, in the engine. Hestia is then a data service that changes when the data models change, and an engine restarts or updates without taking the forge's state, or Gaia's view of it, down.</div>
-<div class="note"><b>One storage adapter, files included.</b> All stored data goes through one storage adapter, which holds files as well as records. The separate artifact storage adapter of <a href="../../monorepo/context-pipeline.md">the pipeline design</a>, decisions 72 to 78, is not part of this design. Only Hestia calls the adapter, so what it needs to connect stays on the machine that runs Hestia, out of reach of every engine and session.<sup><a href="#s41">[41]</a></sup></div>
+<div class="note"><b>One storage adapter, files included.</b> All stored data goes through one storage adapter, which holds files as well as records. The separate artifact storage adapter of <a href="../../monorepo/context-pipeline.md">the pipeline design</a>, decisions 72 to 78, is not part of this design: its decisions 74 (every version kept) and 77 (a ticket's artifact changes only through a command) become Hestia's rules, 76 (forge alone writes <code>forge/</code>) stays, and the pipeline's artifact storage setting goes. Only Hestia calls the adapter, so what it needs to connect stays on the machine that runs Hestia, out of reach of every engine and session.<sup><a href="#s41">[41]</a></sup></div>
 </section>
 
 <section id="hestia">
@@ -347,7 +348,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
   <li><b>It knows the data's models</b> and answers queries on them: tickets, epics, specs, plans, their resources, the pipeline and the rest. Search in tickets is Hestia's; sorting and paging happen near the data.</li>
   <li><b>Data is fetched when it is needed.</b> A client that gets everything and then sorts is ruled out, and "all tickets ever" is never pulled.</li>
   <li><b>A write is an update of a model.</b> Hephaestus sends what changes, for example: update ticket 12 <code>{status: approved, approver: alex, approvedAt: &lt;ISO time&gt;}</code>. That format can be mapped one to one onto storage, but does not have to be.</li>
-  <li><b>Every change is an event</b> to the clients that follow it. One event per transaction, applied by Gaia in one step <span class="tag part">To confirm</span>.</li>
+  <li><b>Every change is an event</b> to the clients that follow it. One event per transaction, applied by Gaia to its stores in one step.</li>
   <li><b>Its protocol is versioned per endpoint,</b> as forge's API is today: <code>/api/versions</code> with a current and a minimum supported version, and versioned paths.</li>
 </ul>
 
@@ -356,17 +357,19 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 <div class="tablewrap"><table><thead><tr><th>What</th><th>Written by</th><th>Notes</th></tr></thead><tbody>
 <tr><td><b>The forge's models</b>: tickets, epics, drafts, specs, plans, the pipeline, gate profiles, incidents</td><td>Engines</td><td>Tickets, specs and plans live in the database, not as files of the repository</td></tr>
 <tr><td><b>Versions</b> of tickets, specs, plans and their resources</td><td>Hestia, on each change</td><td>Sign-offs are per version, so versioning them is Hestia's to add</td></tr>
-<tr><td><b>Resources</b>: designs, screenshots and documents a later agent may need, each with a description</td><td>Engines</td><td>A free-form collection per ticket and per spec.<sup><a href="#s42">[42]</a></sup> A pipeline step names "resources" instead of ticket-level file names. A new or changed resource makes a new version and cancels the sign-off. Pictures fold into resources; the separate picture store goes</td></tr>
+<tr><td><b>Resources</b>: designs, screenshots and documents a later agent may need, each with a description</td><td>Engines</td><td>A free-form collection per ticket and per spec.<sup><a href="#s42">[42]</a></sup> A pipeline step names "resources" instead of ticket-level file names. A new or changed resource makes a new version and cancels the sign-off. The separate picture store goes: a picture sent in a chat becomes a resource only when User places it there explicitly</td></tr>
 <tr><td><b>The change history</b>: who changed what, and when</td><td>Hestia itself</td><td>Every change passes through it</td></tr>
 <tr><td><b>The activity record</b>: events with meaning, such as a gate that went red and sent the work back</td><td>Hephaestus</td><td>Only the state machine knows what a change means</td></tr>
 <tr><td><b>Measurements</b>: a gate run with its start, end and result; a job with its tokens and cost</td><td>Hephaestus, as they happen</td><td>A statistic, such as how long a gate takes, is a query over what Hestia keeps, so a new statistic covers the past too. Adding one must be easy; compounding needs them</td></tr>
+<tr><td><b>The conversation of an interactive session</b>: what User wrote and what the agent answered</td><td>Engines</td><td>The Assistant, intake, a document's edit session and the pipeline setup agent. The conversation is kept; the agent's transcript is not</td></tr>
 <tr><td><b>Connected engines and claims</b></td><td>Hestia, from the connections; engines claim</td><td>Each engine's capacity, and which holds which claim. A claim is a lease; the first one wins</td></tr>
 <tr><td><b>A connector's inbox and its bookkeeping</b></td><td>The connector</td><td>Requests from outside, waiting for an engine. See <a href="#outside">input from outside</a></td></tr>
 </tbody></table></div>
 
 <h3>What Hestia does not keep</h3>
 <ul>
-  <li><b>Transcripts.</b> Not worth keeping. An agent's output is a live flow while it runs, relayed through Hestia, and nothing of it is stored.</li>
+  <li><b>Transcripts.</b> Not worth keeping. An agent's output is a live flow while it runs, relayed through Hestia, and the transcript is not stored. The conversation of an interactive session is the exception: what User wrote and what the agent answered is kept.</li>
+  <li><b>A picture sent in a chat.</b> It is there to illustrate, and it lives in the agent's context until the chat is done. Unless User explicitly places it in the resources, it is lost then.</li>
   <li><b>Crash logs.</b> In the cloud they come from the platform's logging; on one machine from a file on disk.</li>
   <li><b>What only runs a stage.</b> Scratch files of artifacts, the Hatch and job folders live in Hephaestus and go when the engine goes.</li>
   <li><b>The constitution and the agent briefs.</b> They live in the repository, or are taken from forge's defaults, and are versioned by git.</li>
@@ -386,8 +389,8 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 <h3>Live flows and the relay</h3>
 <p>Hestia owns the protocol, live flows included, and Hephaestus adheres to it: Gaia never sees a vendor's raw transcript format. An engine only dials out and may sit behind a private network, so Gaia cannot reach one. Hestia is the one place both reach, and she keeps the list of connected engines. Each engine holds one connection to her, which carries everything for that engine.</p>
 <ul>
-  <li><b>A command is a request to a live engine,</b> and its answer comes straight back, so a refusal is as immediate as today and reads as the engine's own sentence. A command about a running stage goes to the engine that holds its claim; any other goes to any connected engine <span class="tag part">To confirm</span>.</li>
-  <li><b>A session is a live channel.</b> The Assistant, intake, a document's edit session and the pipeline setup agent are conversations between User and an agent, and they are essential. The engine publishes the agent's output in Hestia's format; Gaia subscribes and sends User's input. Channels are not stored.</li>
+  <li><b>A command is a request to a live engine,</b> and its answer comes straight back, so a refusal is as immediate as today and reads as the engine's own sentence. A command about a running stage goes to the engine that holds its claim; any other goes to any connected engine.</li>
+  <li><b>A session is a live channel.</b> The Assistant, intake, a document's edit session and the pipeline setup agent are conversations between User and an agent, and they are essential. The engine publishes the agent's output in Hestia's format; Gaia subscribes and sends User's input. The channel is not stored, but the conversation is: what User wrote and what the agent answered.</li>
   <li><b>Live output of any agent travels the same way,</b> so Gaia shows a running agent on any machine.</li>
   <li><b>Observations are flows, not stored</b> <span class="tag part">To confirm</span>: a running agent's last line, the slots in use, a merge forecast read from git. They exist while an engine is connected.</li>
 </ul>
@@ -416,7 +419,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 
 <h3>One forge version per forge <span class="tag part">To confirm</span></h3>
 <p>Hestia records the forge version its forge runs and refuses an engine on another. Without it two engines could decide the same ticket by two Playbooks. Checking a number is storage, not domain. An update drains the engines and moves the forge's version once.</p>
-<div class="note warn"><b>Hestia is the one point everything waits on.</b> The whitepaper's state "lives in the shared factory state, not on any single machine". Hestia on files is one machine. Only the database adapter, with its lease, lets a second Hestia stand by and take over. Until one does, an engine that cannot reach it finishes its stage and waits.</div>
+<div class="note warn"><b>Hestia is the one point everything waits on.</b> The whitepaper's state "lives in the shared factory state, not on any single machine". Hestia on files is one machine. Only the database adapter, with its lease, lets a second Hestia stand by and take over. When Hestia dies, work waits, and the engine and Gaia start it again. What a remote Hestia that cannot be reached means for the work is an <a href="#decisions">open decision</a>.</div>
 <div class="note"><b>Many forges in the cloud.</b> One Hestia per forge is many small processes, or one host process that runs separate instances of the same code. That is the build's choice.</div>
 </section>
 
@@ -437,7 +440,8 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
   <li><b>No commands if no engine runs,</b> and the UI shows it. Nothing is queued.</li>
   <li><b>An engine is expected to run whenever someone is working.</b> A forge with none is the exception, not a mode to work in.</li>
   <li><b>With none connected,</b> Gaia shows that no engine is working, shows the state as of the last engine, marks running work accordingly, and offers to start one, ideally on the person's own machine. See <a href="#gaia">Gaia</a>.</li>
-  <li><b>Starting an engine for one action</b> brings it up with launches held, applies that one command, and stays held until the person resumes.</li>
+  <li><b>Starting an engine for one action</b> brings it up with launches held, applies that one command, and stays held until the person resumes. "Held" holds every launch; Pause keeps today's meaning.</li>
+  <li><b>A local forge takes one engine.</b> A second is refused with the reason.</li>
 </ul>
 
 <h3>Finding Hestia</h3>
@@ -492,7 +496,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
   <li><b>Only Hestia's data.</b> There is no assembled document: Gaia computes no state for all pages at once, and the board document that Hephaestus assembles today is removed.</li>
   <li><b>What a view needs, when it needs it.</b> Search, sorting and paging are asked of Hestia, close to the data. Gaia never pulls every ticket to sort them itself.</li>
   <li><b>Live flows through the relay:</b> a running agent's output, a session's conversation, observations of a running engine.</li>
-  <li><b>It interprets, never predicts</b> <span class="tag part">To confirm</span>. Gaia may show what the data means in the domain, but never what the state machine will do next.</li>
+  <li><b>It interprets, never predicts.</b> Gaia may show what the data means in the domain, but never what the state machine will do next.</li>
 </ul>
 
 <h3>The data layer</h3>
@@ -525,6 +529,10 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 
 <h3>Gaia writes nothing</h3>
 <p>Everything Gaia changes is a command, tunnelled through Hestia to an engine: editing the constitution, which changes the repository; readying or building a ticket; an edit of the data. The engine judges it and writes to Hestia or commits to git, and the result reaches Gaia as an event like any other change.</p>
+<ul>
+  <li><b>Every change shows a clear loading state</b> while it is being made, and a modal with an explanation when it takes longer than two seconds.</li>
+  <li><b>A picture User sends in a chat</b> illustrates the conversation and stays in the agent's context. Unless User explicitly places it in the resources, it is lost when the chat is done.</li>
+</ul>
 
 <h3>When no engine runs</h3>
 <ul>
@@ -533,8 +541,8 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
   <li><b>Started for one action,</b> the engine comes up with launches held, applies that one command and stays held until the person resumes.</li>
 </ul>
 
-<h3>Gaia's server and Hestia <span class="tag part">To confirm</span></h3>
-<p>Gaia's server stays the only part of Gaia connected to Hestia and holds the tokens; the page reaches Hestia's data through it. A token never reaches the page.</p>
+<h3>Gaia's server and Hestia</h3>
+<p>Gaia's page reaches Hestia only through Gaia's server. The server stays the only part of Gaia connected to Hestia and holds the tokens. A token never reaches the page.</p>
 
 <h3>What changes in Gaia</h3>
 <ul>
@@ -543,7 +551,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
   <li><b>A dormant forge is shown.</b> A forge that was not running when Gaia started shows nothing today, only a notice.<sup><a href="#s39">[39]</a></sup> With Hestia it shows the state as of the last engine.</li>
   <li><b>Recordings are retaken.</b> Thirteen recorded forge boundaries pin today's shape, and the tooling that makes them builds state through verbs.<sup><a href="#s39">[39]</a></sup></li>
   <li><b>Two views go.</b> Hestia keeps no transcript and no crash log, so the views of an ended job's transcript and of a crash log go. A running agent's live output stays, through the relay.</li>
-  <li><b>The names go.</b> Gaia's <code>page/board/</code> and everything named after the board document are renamed.</li>
+  <li><b>The names stay until the concept goes.</b> Gaia's <code>page/board/</code> and everything named after the board document keep their names until Gaia's data refactor is done, in the second run. Then the concept is removed altogether, not renamed.</li>
 </ul>
 </section>
 
@@ -551,7 +559,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 <h2>The programs</h2>
 <p class="lede">Today one program, <code>forge</code>, serves three callers: agents, Gaia, and a person or a skill in a plain session. No person runs a verb by hand, so the program splits by who uses it.</p>
 <div class="tablewrap"><table><thead><tr><th>Program</th><th>Used by</th><th>Does</th></tr></thead><tbody>
-<tr><td><b><code>forge</code></b>, the launcher</td><td>Gaia and setup</td><td><code>start</code>, <code>stop</code>, <code>init</code>, <code>update</code>: what no running engine can do for itself. No domain logic. Gaia and Hephaestus also call <code>version</code> today, and <code>init</code> writes the store, so creating a forge's first data becomes the engine's work and the engine gets an entry program of its own<sup><a href="#s39">[39]</a></sup></td></tr>
+<tr><td><b><code>forge</code></b>, the launcher</td><td>Gaia and setup</td><td><code>start</code>, <code>stop</code>, <code>init</code>, <code>update</code>: what no running engine can do for itself, with <code>version</code> and <code>help</code>, which say nothing about a forge. No domain logic. <code>machine</code> goes, and none of the sixteen kinds of command that only a verb gives today survives. <code>init</code> writes the store today, so creating a forge's first data becomes the engine's work and the engine gets an entry program of its own<sup><a href="#s39">[39]</a></sup></td></tr>
 <tr><td><b>Hestia</b></td><td>Engines, Gaia and connectors</td><td>Owns and serves the forge's data, its history, versions and measurements; owns the protocol for live flows and relays; one per forge</td></tr>
 <tr><td><b>Hephaestus</b></td><td>Gaia and agents, through Hestia and the Hatch</td><td>The engine: the state machine over the data, and all git work</td></tr>
 <tr><td><b><code>agent-bridge</code></b></td><td>A session inside a job</td><td>Hephaestus's own tool for its agents. It writes a request into the job's Hatch folder, waits for the reply and prints the outcome. It offers only the requests the job's role may make. A session also reads the forge's state today, from the files beside it; <code>agent-bridge</code> carries those reads too, and the network guard a worker's launch sets<sup><a href="#s39">[39]</a></sup></td></tr>
@@ -568,7 +576,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 <ul>
   <li><b>Every verb a person would run.</b> Gaia is the one way a person acts on a forge.</li>
   <li><b>A verb that writes the store in its own process.</b> With it goes the last writer beside the engine, and the reason the store's lock works across processes.</li>
-  <li><b>PO and pipeline work from a plain Claude Code session.</b> The <code>forge-po</code> and <code>forge-pipeline</code> skills go as skills. Forge runs that work as jobs: intake and the pipeline setup agent, started in Gaia. Those two jobs open with the skills today, so the skills' text moves into the program's own prompts; only what served a plain session is deleted.<sup><a href="#s39">[39]</a></sup></li>
+  <li><b>PO and pipeline work from a plain Claude Code session.</b> The <code>forge-po</code> and <code>forge-pipeline</code> skills go as skills. Forge runs that work as jobs: intake and the pipeline setup agent, started in Gaia. Those two jobs open with the skills today, so the skills' text moves into the program's own prompts; everything that served a plain session is deleted, and <code>update</code> removes what an earlier install left.<sup><a href="#s39">[39]</a></sup></li>
 </ul>
 </section>
 <section id="claims">
@@ -653,7 +661,7 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
   </li>
   <li>
     <h4>Split the program <span class="tag part">Medium</span></h4>
-    <p><span class="label">Adds</span><code>agent-bridge</code>, shipped with Hephaestus and handed to each session it launches, with only the requests a role may make. <code>forge</code> keeps <code>start</code>, <code>stop</code>, <code>init</code> and <code>update</code>. Every other verb goes, and with it the verb that writes the store in its own process. The <code>forge-po</code> and <code>forge-pipeline</code> skills go as skills: their text moves into the prompts of the intake and pipeline jobs, which open with them today. <code>agent-bridge</code> also carries a session's reads of the forge's state. The engine gets an entry program of its own, since it lives among the verbs today.</p>
+    <p><span class="label">Adds</span><code>agent-bridge</code>, shipped with Hephaestus and handed to each session it launches, with only the requests a role may make. <code>forge</code> keeps <code>start</code>, <code>stop</code>, <code>init</code>, <code>update</code>, <code>version</code> and <code>help</code>. Every other verb goes, <code>machine</code> included, and with it the verb that writes the store in its own process. The <code>forge-po</code> and <code>forge-pipeline</code> skills go as skills: their text moves into the prompts of the intake and pipeline jobs, which open with them today. <code>agent-bridge</code> also carries a session's reads of the forge's state. The engine gets an entry program of its own, since it lives among the verbs today.</p>
     <p><span class="label">User sees</span>Nothing in Gaia. A plain Claude Code session can no longer file a ticket.</p>
     <p><span class="label">Why early</span>It needs nothing else, and it leaves the engine as the store's one writer, which milestone 5 builds on.</p>
   </li>
@@ -671,13 +679,14 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
   <li>
     <h4>Hestia, on one machine <span class="tag no">Large</span></h4>
     <p><span class="label">Adds</span>Hestia as a program of its own: one per forge, on loopback, on files behind the one storage adapter, which holds records and files.</p>
-    <p><span class="label">Hestia</span>The service contract with the forge's typed data models, human readable and versioned per endpoint, with queries, search, sorting and paging in Hestia; the data contract behind it. Every ticket gets a record of its own. The change history Hestia keeps, the activity record Hephaestus writes, and the measurements it reports as they happen, with the first statistics as queries over them. Versions of tickets, specs, plans and their resources, with sign-offs per version; pictures fold into resources. Who may write what, per client. The protocol for live flows and the relay. The list of connected engines.</p>
-    <p><span class="label">Engine</span>Hephaestus writes through Hestia and wakes on its events, which replace the watch of the stored records and the nudge; the watch of the Hatch and of Talos's job folders stays. The stored records move into a folder of their own, so that Hestia owns one folder and the engine the rest. The board document is no longer assembled. The lock machinery shrinks to one writer's. <code>forge start</code> starts Hestia, then the engine.</p>
+    <p><span class="label">Hestia</span>The service contract with the forge's typed data models, human readable and versioned per endpoint, with queries, search, sorting and paging in Hestia; the data contract behind it. Every ticket gets a record of its own. The change history Hestia keeps, the activity record Hephaestus writes, and the measurements it reports as they happen, with the first statistics as queries over them. Versions of tickets, specs, plans and their resources, with sign-offs per version; the picture store goes. The conversations of interactive sessions. Who may write what, per client. The protocol for live flows and the relay. The list of connected engines.</p>
+    <p><span class="label">Engine</span>Hephaestus writes through Hestia and wakes on its events, which replace the watch of the stored records and the nudge; the watch of the Hatch and of Talos's job folders stays. The stored records move into a folder of their own, so that Hestia owns one folder and the engine the rest. The board document is no longer assembled. The lock machinery shrinks to one writer's. <code>forge start</code> starts Hestia, then the engine; <code>forge stop</code> stops the engine. Hestia outlives the engine and ends by itself when idle. When Hestia dies, work waits, and the engine and Gaia start it again. A local forge takes one engine; a second is refused with the reason.</p>
     <p><span class="label">Gaia</span>Its data layer: domain stores on zustand fed by Hestia and updated by events, its own models behind one mapping layer, a class with a subscription for chat sessions. Gaia writes nothing; every change is a command relayed to the engine, as are sessions, live output and content whose truth is git. Its state for a forge with no engine. The views of transcripts and crash logs go.</p>
-    <p><span class="label">Names</span>The code's <code>Board</code>, <code>BoardStore</code>, <code>BoardTransaction</code>, the board document and Gaia's <code>page/board/</code> are renamed after the models that replace them. How far this milestone takes that is for its plan to say.</p>
+    <p><span class="label">Two runs</span>Run 1 builds Hestia, the launcher and <code>agent-bridge</code> of milestone 2, and moves Gaia's ticket views onto the domain stores. Run 2 moves the rest of Gaia's views; the fleet views lose their assembled document then too.</p>
+    <p><span class="label">Names</span>Nothing is renamed. The code's <code>Board</code>, <code>BoardStore</code>, <code>BoardTransaction</code>, the board document and Gaia's <code>page/board/</code> keep their names until Gaia's data refactor is done in run 2; then the concept is removed altogether.</p>
     <p><span class="label">User sees</span>With the engine stopped, Gaia still shows the state as of the last engine, with its actions switched off and Start beside them. Restarting or updating the engine leaves the forge's state and Gaia's view standing. Durations of gates and the cost of a ticket can be asked of the forge's history.</p>
     <p><span class="label">Needs</span>Milestone 2, and part of milestone 1: with one engine and a transaction that names what it read, nothing is held across a git call, so the full split of the pass can wait for milestone 8.<sup><a href="#s39">[39]</a></sup> No decision about hosting: it is the local preset.</p>
-    <p><span class="label">Cost</span>A forge from before it is set up again: before 1.0 an older stored format is refused, not migrated. History from before it is not carried over.</p>
+    <p><span class="label">Cost</span>An existing forge is refused after run 1 and set up again with <code>init</code>: before 1.0 an older stored format is refused, not migrated. History from before it is not carried over.</p>
     <p><span class="label">Note</span>It can be built in steps: first Hestia's service as a module inside Hephaestus, then as its own process; Gaia's stores can follow the service one domain at a time.</p>
   </li>
   <li>
@@ -705,6 +714,26 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 <section id="decisions">
 <h2>Decisions</h2>
 <p class="lede">What is still open about how the system behaves, each with a recommendation, and the points of this design still to confirm. Everything else on this page is decided. Mechanics such as the database product, the cloud platform, the token format and the transport of events are the build's to choose.</p>
+<h3>Answered by the owner, evening of 12 December 2026</h3>
+<p>The owner's answers to the open decisions of the plan of attack for Hestia on one machine.<sup><a href="#s41">[41]</a></sup> They are reflected throughout this page.</p>
+<div class="tablewrap"><table><thead><tr><th>Question</th><th>The owner's answer</th></tr></thead><tbody>
+<tr><td><b>How many runs</b></td><td>Two. Run 1 builds Hestia, the launcher and <code>agent-bridge</code> and moves Gaia's ticket views. Run 2 moves the rest of Gaia's views; the fleet views lose their assembled document then too</td></tr>
+<tr><td><b>The domains and data models; explicit state and flows</b></td><td>As the plan proposes; its list of domains and models stands until the owner marks changes</td></tr>
+<tr><td><b>Interactive sessions</b></td><td>The conversation is kept, what User wrote and what the agent answered; transcripts are not</td></tr>
+<tr><td><b>The word "board" in the code</b></td><td>Not renamed. The names stay until Gaia's data refactor is done; then the concept is removed altogether. Documents for readers do not use the word for the target design</td></tr>
+<tr><td><b>How Gaia's page reaches Hestia</b></td><td>Only through Gaia's server</td></tr>
+<tr><td><b>Events, commands and what Gaia shows</b></td><td>One event per transaction, applied to Gaia's stores in one step. A command about a running stage goes to the engine that holds it. Gaia interprets the data but never predicts the state machine. Every change User makes shows a clear loading state, and a modal with an explanation when it takes longer than two seconds</td></tr>
+<tr><td><b>Existing forges</b></td><td>Refused after run 1 and set up again with <code>init</code></td></tr>
+<tr><td><b>The context pipeline's storage decisions</b></td><td>74 and 77 become Hestia's rules, 76 stays; the pipeline's artifact storage setting goes</td></tr>
+<tr><td><b>When a local Hestia runs, and what Stop stops</b></td><td>Hestia outlives the engine and ends by itself when idle. Start starts Hestia, then the engine; Stop stops the engine</td></tr>
+<tr><td><b>When Hestia dies</b></td><td>Work waits, and the engine and Gaia start Hestia again</td></tr>
+<tr><td><b>The launcher's commands</b></td><td><code>start</code>, <code>stop</code>, <code>init</code>, <code>update</code>, <code>version</code> and <code>help</code>; <code>machine</code> goes, and none of the sixteen kinds of command given only by a verb survives</td></tr>
+<tr><td><b>A plain Claude Code session</b></td><td>Everything for it goes, and <code>update</code> removes what an earlier install left</td></tr>
+<tr><td><b>Engines on a local forge</b></td><td>One; a second is refused with the reason</td></tr>
+<tr><td><b>"Held"</b></td><td>Holds every launch; Pause keeps today's meaning</td></tr>
+<tr><td><b>A picture sent in a chat</b></td><td>Lost when the chat is done, kept only in the agent's context, unless User explicitly places it in the resources</td></tr>
+</tbody></table></div>
+
 <h3>Open, for the owner</h3>
 <div id="openDecisions"></div>
 
@@ -712,8 +741,6 @@ details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;
 <ul>
   <li>Content whose truth is git, a ticket's code change and the text and versions of the constitution and the briefs, reaches Gaia from an engine through the relay; Hestia holds only the commit id (<a href="#hestia">Hestia</a>).</li>
   <li>Values worked out on every read today become explicit state that the state machine writes when they change; observations are flows, not stored (<a href="#hestia">Hestia</a>).</li>
-  <li>Gaia interprets the data but never predicts what the state machine will do next; Gaia's server is the only part of Gaia connected to Hestia and holds the tokens (<a href="#gaia">Gaia</a>).</li>
-  <li>A command about a running stage goes to the engine that holds its claim, any other to any connected engine; one event per transaction, applied to Gaia's stores in one step.</li>
   <li>One forge version per forge, which Hestia checks; the scaler; the milestone order and what each milestone holds.</li>
   <li>For a remote forge, starting an engine locally needs a clone and forge installed, and Gaia says so when either is missing.</li>
   <li>The connector's way of keeping an outside system in sync (<a href="#outside">input from outside</a>).</li>
@@ -784,7 +811,7 @@ const INVENTORY = [
   {path:".forge/epics/", holds:"Epics", kind:"durable", port:"Yes", target:"Hestia"},
   {path:".forge/filing-cabinet/", holds:"Filing drafts", kind:"durable", port:"Yes", target:"Hestia"},
   {path:".forge/committed-content/", holds:"A committed ticket's content, kept by its hash", kind:"durable", port:"Yes", target:"Hestia, as versions of the ticket"},
-  {path:".forge/pictures/", holds:"Pictures User sent with an intake or a message", kind:"durable", port:"No", target:"Hestia: they fold into resources, and the picture store goes"},
+  {path:".forge/pictures/", holds:"Pictures User sent with an intake or a message", kind:"durable", port:"No", target:"The picture store goes. A picture sent in a chat stays in the agent's context and is lost when the chat is done, unless User explicitly places it in the resources"},
   {path:".forge/log.jsonl", holds:"Record of every change, with token and cost figures per agent", kind:"durable", port:"Yes", target:"Hestia, split by who writes it: the change history Hestia keeps, the activity record and the measurements Hephaestus writes"},
   {path:".forge/ pipeline versions, pipeline setup, gate profiles", holds:"How the forge builds, checks and reviews", kind:"durable", port:"Yes", target:"Hestia"},
   {path:"forge/ constitution and agent briefs", holds:"The repository's rules and the briefs agents work by", kind:"durable", port:"No, committed", target:"The repository, versioned by git; an engine commits a change. Hestia holds no copy"},
@@ -815,14 +842,8 @@ const OPEN_DECISIONS = [
   {question:"How long does Hestia keep the change history and the measurements?",
    explanation:"Statistics are queries over what Hestia keeps, so a new statistic covers the past only as far back as the history goes. Compounding needs that past. Kept for ever, the history grows with every change.",
    recommendation:"Measurements and the activity record for the life of the forge: they are small and compounding needs them. The change history of a ticket for as long as the ticket exists. Events kept for replay to a client that reconnects are a separate, short window."},
-  {question:"Which commands does the launcher keep beside start, stop, init and update?",
-   explanation:"Gaia and Hephaestus both run version today, and Gaia sets the machine's agent limit through the program when no forge is up. Sixteen kinds of command can be given only through a verb.",
-   recommendation:"Version and a one-screen help stay: they say nothing about a forge. The machine limit is set through a running engine. The sixteen kinds go with their verbs, and one that User still needs returns as a control in Gaia, carried to an engine like any other command."},
-  {question:"When does a local Hestia run, and what does stop stop?",
-   explanation:"A local forge is now three programs. Gaia must be able to show the state as of the last engine while none runs, so Hestia cannot simply start and stop with the engine.",
-   recommendation:"Start starts Hestia, then the engine. Stop stops the engine and leaves Hestia. Gaia starts a forge's Hestia when it shows that forge, and Hestia ends by itself once no engine and no client has been connected for a while."},
-  {question:"What happens while Hestia cannot be reached, or is down?",
-   explanation:"Everything waits on Hestia. An engine can stop, keep working on a local copy and sync later, or carry on to the next write and wait there. Only the database adapter, with its lease, allows a second Hestia to stand by.",
+  {question:"What happens while a remote Hestia cannot be reached?",
+   explanation:"The owner decided that when Hestia dies, work waits, and the engine and Gaia start it again. A remote Hestia that cannot be reached, behind a lost network, is not one they can start. An engine can stop, keep working on a local copy and sync later, or carry on to the next write and wait there. Only the database adapter, with its lease, allows a second Hestia to stand by.",
    recommendation:"A running session or gate carries on to the end of its stage and waits there. Nothing lands, no claim is released and no ticket changes status. The engine retries with a growing pause, and no engine writes to a local copy. A standby Hestia waits until a forge needs it."},
   {question:"What happens to a stage when its engine is lost?",
    explanation:"The engine's lease on the stage runs out. What is safe to continue from is the last commit pushed to origin, which a code stage makes at every handover, and the stage's continuation record if it stopped on a question.",

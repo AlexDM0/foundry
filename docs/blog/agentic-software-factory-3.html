@@ -1,0 +1,2219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foundry: the first stages of an agentic software factory</title>
+<meta name="description" content="The software that runs the first stages of the factory: where it stands, where it goes next, and how it got here.">
+<script>
+  document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ground: #f6f6f6;
+  --card: #fefefe;
+  --zone: #f1f1f1;
+  --ink: #181818;
+  --ink-soft: #474747;
+  --ink-quiet: #707070;
+  --line: #e1e1e1;
+  --line-strong: #bdbdbd;
+  --orange: #fa5f01;
+  --orange-button: #f55a00;
+  --orange-text: #c43300;
+  --orange-tint: #ffece2;
+  --orange-border: #ff814c;
+  --ticket: #fb9d59;
+  --teal: #2196a7;
+  --teal-text: #14707e;
+  --teal-tint: #e3f3f5;
+  --green: #19a24e;
+  --green-text: #177a3d;
+  --green-tint: #e2f5e9;
+  --crimson: #b7014d;
+  --crimson-tint: #f8eaf0;
+  --code-ground: #efefef;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.05);
+  --serif: 'Newsreader', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --brand-tile-from: #ffffff;
+  --brand-tile-to: #d6d6d6;
+  --brand-line: #3d3d3d;
+  --brand-core: rgba(250, 95, 1, 0.5);
+  --brand-rim: rgba(0, 0, 0, 0.14);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --ground: #121212;
+  --card: #1b1b1b;
+  --zone: #222222;
+  --ink: #ededed;
+  --ink-soft: #bcbcbc;
+  --ink-quiet: #8c8c8c;
+  --line: #2f2f2f;
+  --line-strong: #505050;
+  --orange: #fa5f01;
+  --orange-button: #e15306;
+  --orange-text: #ff9450;
+  --orange-tint: #33190b;
+  --orange-border: #a44a16;
+  --ticket: #feb073;
+  --teal: #46b3c3;
+  --teal-text: #6fcad8;
+  --teal-tint: #102b31;
+  --green: #35b866;
+  --green-text: #5fd088;
+  --green-tint: #102c1b;
+  --crimson: #ff6a9f;
+  --crimson-tint: #351222;
+  --code-ground: #252525;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+  --brand-tile-from: #343434;
+  --brand-tile-to: #121212;
+  --brand-line: #dcdcdc;
+  --brand-core: rgba(255, 148, 80, 0.85);
+  --brand-rim: rgba(255, 255, 255, 0.12);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a { color: var(--orange-text); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--code-ground);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+button { font: inherit; color: inherit; }
+
+:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+/* Top bar */
+
+.reading-progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 40; }
+.reading-progress-bar { height: 100%; width: 0; background: var(--orange); }
+
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background: color-mix(in srgb, var(--ground) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+.brand-mark { width: 30px; height: 30px; }
+.brand-tile-from { stop-color: var(--brand-tile-from); }
+.brand-tile-to { stop-color: var(--brand-tile-to); }
+.brand-line { stroke: var(--brand-line); }
+.brand-core { fill: var(--brand-core); }
+.brand-rim { stroke: var(--brand-rim); }
+.brand-name { font-family: var(--serif); font-size: 21px; font-weight: 500; letter-spacing: -0.01em; }
+
+.top-navigation { display: flex; align-items: center; gap: 6px; margin-left: auto; min-width: 0; }
+.part-links { display: flex; gap: 2px; }
+.part-link {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.part-link:hover { background: var(--zone); }
+.part-link[aria-current='true'] { color: var(--orange-text); background: var(--orange-tint); }
+
+.chapter-menu { position: relative; }
+.chapter-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 14px;
+  max-width: 300px;
+}
+.chapter-menu summary::-webkit-details-marker { display: none; }
+.chapter-menu summary svg { width: 12px; height: 12px; flex: none; }
+.chapter-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chapter-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(360px, 86vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.chapter-menu-part { margin: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-quiet); }
+.chapter-menu-link { display: flex; gap: 10px; padding: 6px 8px; border-radius: 6px; font-size: 14px; color: var(--ink); text-decoration: none; }
+.chapter-menu-link:hover { background: var(--zone); }
+.chapter-menu-link[aria-current='true'] { background: var(--orange-tint); color: var(--orange-text); }
+.chapter-menu-number { width: 18px; color: var(--ink-quiet); font-variant-numeric: tabular-nums; }
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  cursor: pointer;
+}
+.icon-button svg { width: 18px; height: 18px; }
+
+/* Page grid */
+
+main {
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(20px, 1fr)
+    [wide-start] minmax(0, 190px)
+    [text-start] min(720px, calc(100% - 40px)) [text-end]
+    minmax(0, 190px) [wide-end]
+    minmax(20px, 1fr) [full-end];
+  padding-bottom: 80px;
+}
+main > * { grid-column: text; min-width: 0; }
+main > .wide { grid-column: wide; }
+main > .full { grid-column: full; }
+
+/* Hero */
+
+.hero { padding: 72px 20px 28px; border-bottom: 1px solid var(--line); margin-bottom: 44px; background: linear-gradient(180deg, var(--card), var(--ground)); }
+.hero-text { max-width: 1100px; margin: 0 auto; }
+.eyebrow { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange-text); }
+.hero h1 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: clamp(42px, 7vw, 84px); line-height: 1.02; letter-spacing: -0.025em; }
+.deck { max-width: 760px; margin: 22px 0 0; font-family: var(--serif); font-size: clamp(20px, 2.4vw, 26px); line-height: 1.35; color: var(--ink-soft); }
+.byline { margin: 22px 0 0; font-size: 14px; color: var(--ink-quiet); }
+
+.hero-strip { display: block; width: 100%; max-width: 1100px; margin: 44px auto 0; height: auto; font-family: var(--sans); }
+.hero-rail { stroke: var(--line-strong); stroke-width: 2; fill: none; }
+.hero-gates path { stroke: var(--ink-quiet); stroke-width: 3; stroke-linecap: round; }
+.hero-gates text { font-size: 11px; fill: var(--ink-quiet); text-anchor: middle; letter-spacing: 0.06em; text-transform: uppercase; }
+.hero-station circle { fill: var(--card); stroke-width: 3; }
+.hero-station-name { font-size: 15px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
+.hero-station-actor { font-size: 12px; fill: var(--ink-quiet); text-anchor: middle; }
+.tone-ticket circle { stroke: var(--ticket); }
+.tone-build circle { stroke: var(--orange); }
+.tone-review circle { stroke: var(--teal); }
+.tone-merge circle { stroke: var(--green); }
+.hero-ticket { fill: var(--orange); stroke: var(--card); stroke-width: 2; }
+
+/* Prose */
+
+main > p, main > ul, main > ol { margin: 0 0 20px; }
+main > ul, main > ol { padding-left: 24px; }
+main li { margin-bottom: 8px; }
+main li > ul, main li > ol { margin-top: 8px; }
+
+.part-heading {
+  margin: 72px 0 8px;
+  padding: 56px 20px;
+  background: #1b1b1b;
+  color: #f6f6f6;
+  text-align: center;
+  border-block: 1px solid var(--line);
+}
+.part-label { margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ticket); }
+.part-title { margin: 0; font-family: var(--serif); font-weight: 500; font-size: clamp(34px, 5vw, 56px); line-height: 1.05; letter-spacing: -0.02em; }
+
+.chapter-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin: 64px 0 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-strong);
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(28px, 3.6vw, 38px);
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+}
+.chapter-number { flex: none; font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--orange-text); padding: 3px 9px; border: 1px solid var(--orange-border); border-radius: 999px; background: var(--orange-tint); transform: translateY(-5px); }
+
+main > h3 { margin: 40px 0 12px; font-family: var(--serif); font-weight: 500; font-size: 25px; line-height: 1.2; letter-spacing: -0.01em; }
+main > h4 { margin: 28px 0 8px; font-size: 16px; font-weight: 600; }
+
+.pull-quote {
+  margin: 8px 0 28px;
+  padding: 4px 0 4px 22px;
+  border-left: 3px solid var(--orange);
+  font-family: var(--serif);
+  font-size: 25px;
+  line-height: 1.32;
+  color: var(--ink);
+}
+
+.callout { margin: 28px 0; padding: 18px 20px; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--orange); border-radius: 10px; font-size: 16px; }
+.callout p { margin: 0; }
+
+.citation { font-size: 0.68em; line-height: 0; }
+.citation a { text-decoration: none; font-weight: 600; padding: 0 1px; }
+
+.table-frame { margin: 8px 0 24px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-quiet); background: var(--zone); }
+tbody tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+
+.code-block { margin: 0 0 20px; padding: 14px 16px; overflow: auto; background: var(--code-ground); border-radius: 10px; font-size: 13.5px; line-height: 1.5; }
+.code-block code { background: none; padding: 0; }
+
+.source-list { font-size: 15px; color: var(--ink-soft); }
+.source-list li { padding: 2px 6px; border-radius: 6px; }
+.source-list li:target { background: var(--orange-tint); }
+
+.page-footer { margin-top: 64px; padding: 28px 20px 0; border-top: 1px solid var(--line); text-align: center; font-size: 14px; color: var(--ink-quiet); }
+
+/* Widgets: the shared frame */
+
+.widget { margin: 28px 0 32px; }
+main > .widget.full { padding: 0 20px; width: 100%; max-width: 1360px; justify-self: center; }
+.widget-body { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 22px; }
+.widget figcaption, .screenshot figcaption { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--ink-quiet); }
+.widget figcaption p, .screenshot figcaption p { margin: 0; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:hover { border-color: var(--ink-quiet); }
+.button:disabled { opacity: 0.45; cursor: not-allowed; }
+.button-primary { background: var(--orange-button); border-color: var(--orange-button); color: #fff; }
+.button-primary:hover { border-color: var(--orange-text); filter: brightness(1.05); }
+.button-small { padding: 5px 10px; font-size: 13px; }
+
+.segmented { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--zone); flex-wrap: wrap; }
+.segmented-option { padding: 5px 11px; border: 0; border-radius: 6px; background: transparent; font-size: 13.5px; font-weight: 500; color: var(--ink-soft); cursor: pointer; }
+.segmented-option[aria-pressed='true'] { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px var(--line-strong); }
+.segmented-option:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.pill { display: inline-block; padding: 2px 10px; border-radius: 10px; background: var(--orange-tint); color: var(--orange-text); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.pill-teal { background: var(--teal-tint); color: var(--teal-text); }
+.pill-green { background: var(--green-tint); color: var(--green-text); }
+.pill-neutral { background: var(--zone); color: var(--ink-soft); }
+.pill-crimson { background: var(--crimson-tint); color: var(--crimson); }
+
+.chip { padding: 5px 11px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--card); font-size: 13px; cursor: pointer; }
+.chip[aria-pressed='true'] { border-color: var(--orange-border); background: var(--orange-tint); color: var(--orange-text); font-weight: 600; }
+
+.field-label { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-quiet); }
+.field { margin-bottom: 16px; }
+.field-hint { margin: 6px 0 0; font-size: 13px; color: var(--ink-quiet); line-height: 1.45; }
+.text-input { width: 100%; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); font: inherit; font-size: 14px; color: var(--ink); }
+input[type='range'] { width: 100%; accent-color: var(--orange); }
+
+/* Selector: cards or a rail, with one detail panel */
+
+.selector-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.selector-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 14px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  cursor: pointer;
+}
+.selector-option:hover { border-color: var(--line-strong); }
+.selector-option[aria-pressed='true'] { border-color: var(--orange-border); background: var(--orange-tint); }
+.selector-tag { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--orange-text); }
+.selector-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.selector-detail { margin-top: 14px; padding: 16px 18px; border-radius: 10px; background: var(--ground); border: 1px solid var(--line); font-size: 16px; }
+.selector-detail p { margin: 0 0 10px; }
+.selector-detail p:last-child { margin-bottom: 0; }
+.selector-detail-title { margin: 0 0 6px; font-family: var(--serif); font-size: 21px; font-weight: 500; }
+
+.selector-options[data-layout='rail'] { display: flex; gap: 0; overflow-x: auto; padding-bottom: 4px; }
+.selector-options[data-layout='rail'] .selector-option { flex: 1 0 130px; position: relative; border-radius: 0; border-right-width: 0; background: var(--card); }
+.selector-options[data-layout='rail'] .selector-option:first-child { border-radius: 10px 0 0 10px; }
+.selector-options[data-layout='rail'] .selector-option:last-child { border-radius: 0 10px 10px 0; border-right-width: 1px; }
+.selector-options[data-layout='rail'] .selector-option[aria-pressed='true'] { background: var(--orange-tint); border-color: var(--orange-border); border-right-width: 1px; }
+.selector-options[data-layout='rail'] .selector-option[aria-pressed='true'] + .selector-option { border-left-width: 0; }
+
+/* Diagrams with a detail panel */
+
+.diagram-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (min-width: 980px) {
+  .diagram-layout { grid-template-columns: minmax(0, 1.9fr) minmax(250px, 1fr); }
+}
+@media (min-width: 1100px) {
+  .widget-foundry-architecture .diagram-layout { grid-template-columns: minmax(0, 2.5fr) minmax(260px, 1fr); }
+}
+.diagram { display: block; width: 100%; height: auto; font-family: var(--sans); }
+.diagram .box { fill: var(--card); stroke: var(--line-strong); stroke-width: 1.25; }
+.diagram .zone { fill: var(--zone); stroke: var(--line-strong); stroke-width: 1.25; stroke-dasharray: 6 5; }
+.diagram .zone-solid { fill: var(--zone); stroke: var(--line-strong); stroke-width: 1.25; }
+.diagram .box-orange { fill: var(--orange-tint); stroke: var(--orange-border); stroke-width: 1.5; }
+.diagram .box-teal { fill: var(--teal-tint); stroke: var(--teal); stroke-width: 1.5; }
+.diagram .box-green { fill: var(--green-tint); stroke: var(--green); stroke-width: 1.5; }
+.diagram .box-dashed { fill: none; stroke: var(--line-strong); stroke-width: 1.25; stroke-dasharray: 5 4; }
+.diagram .label { font-size: 14.5px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
+.diagram .sublabel { font-size: 12px; fill: var(--ink-soft); text-anchor: middle; }
+.diagram .zone-label { font-size: 13px; font-weight: 600; fill: var(--ink-soft); }
+.diagram .zone-note { font-size: 12px; fill: var(--ink-quiet); text-anchor: end; }
+.diagram .edge { fill: none; stroke: var(--ink-quiet); stroke-width: 1.5; }
+.diagram .edge-dashed { stroke-dasharray: 5 4; }
+.diagram .edge-label { font-size: 11.5px; fill: var(--ink-quiet); }
+.diagram .arrow-head { fill: var(--ink-quiet); }
+.diagram [data-part] { cursor: pointer; }
+.diagram [data-part]:hover > .box, .diagram [data-part]:hover > .zone-solid { stroke: var(--orange); stroke-width: 2.25; }
+.diagram [data-part].is-selected > .box, .diagram [data-part].is-selected > .zone-solid { stroke: var(--orange); stroke-width: 3; }
+.diagram [data-part]:focus-visible { outline: none; }
+.diagram [data-part]:focus-visible > .box, .diagram [data-part]:focus-visible > .zone-solid { stroke: var(--orange); stroke-width: 3; }
+.diagram .is-off { opacity: 0.28; }
+.diagram .crossed { stroke: var(--crimson); stroke-width: 2; }
+
+.detail-panel { padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); font-size: 15.5px; min-height: 120px; }
+.detail-panel-kicker { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--orange-text); }
+.detail-panel-title { margin: 0 0 8px; font-family: var(--serif); font-size: 23px; font-weight: 500; line-height: 1.15; }
+.detail-panel p { margin: 0 0 10px; }
+.detail-panel p:last-child { margin-bottom: 0; }
+
+/* Machine capacity */
+
+.capacity-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-bottom: 16px; }
+.capacity-result { margin: 0 0 12px; font-family: var(--serif); font-size: 22px; }
+.capacity-result strong { color: var(--orange-text); }
+.capacity-machines { display: flex; flex-wrap: wrap; gap: 10px; }
+.capacity-machine { display: flex; gap: 4px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--ground); }
+.capacity-core { width: 16px; height: 22px; border-radius: 3px; background: var(--line); }
+.capacity-core.is-agent { background: var(--orange); }
+.capacity-core.is-loop { background: var(--ink); }
+.capacity-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 13px; color: var(--ink-quiet); }
+.capacity-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--line); }
+.capacity-legend .legend-agent::before { background: var(--orange); }
+.capacity-legend .legend-loop::before { background: var(--ink); }
+
+/* Pipeline flows */
+
+.flow-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 12px; }
+.flow-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-quiet); }
+.flow-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--line-strong); }
+.flow-legend .legend-person::before { background: var(--ticket); }
+.flow-legend .legend-agent::before { background: var(--teal); }
+.flow-legend .legend-loop::before { background: var(--green); }
+.flow-legend .legend-gate::before { border-radius: 2px; background: var(--ink-quiet); }
+.flow-summary { margin: 0 0 20px; font-size: 16px; color: var(--ink-soft); max-width: 880px; }
+.flow-summary strong { color: var(--ink); }
+
+.flow { display: flex; align-items: stretch; padding-top: 12px; }
+.flow-node {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--ground);
+  transition: flex-grow 0.25s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.flow-node.actor-person { border-top-color: var(--ticket); }
+.flow-node.actor-agent { border-top-color: var(--teal); }
+.flow-node.actor-loop, .flow-node.actor-done { border-top-color: var(--green); }
+.flow-node.is-active { flex-grow: 1.9; background: var(--card); box-shadow: 0 0 0 2px var(--orange), var(--shadow); }
+.flow-node.is-waiting { background: var(--orange-tint); }
+.flow-node.actor-done.is-done { background: var(--green-tint); }
+.flow-actor { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-quiet); }
+.flow-name { font-size: 15.5px; font-weight: 600; line-height: 1.2; }
+.flow-card-text { font-size: 12.5px; line-height: 1.35; color: var(--ink-quiet); }
+.flow-state { display: flex; align-items: center; min-height: 40px; margin-top: auto; padding-top: 8px; }
+.flow-state .button { width: 100%; justify-content: center; text-align: center; white-space: normal; line-height: 1.2; animation: attention-pulse 1.6s ease-in-out infinite; }
+@keyframes attention-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(250, 95, 1, 0.5); } 50% { box-shadow: 0 0 0 8px rgba(250, 95, 1, 0); } }
+.flow-check { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; font-size: 13px; font-weight: 700; }
+.flow-working { font-size: 12.5px; font-weight: 600; color: var(--orange-text); }
+.flow-working::after { content: '…'; }
+.flow-ticket { position: absolute; top: -14px; right: 12px; width: 18px; height: 18px; display: none; background: var(--orange); transform: rotate(45deg); border: 2px solid var(--card); border-radius: 3px; }
+.flow-node.is-active .flow-ticket { display: block; }
+
+.flow-link { position: relative; flex: 0 0 34px; display: flex; align-items: center; justify-content: center; }
+.flow-link::before { content: ''; position: absolute; left: 3px; right: 9px; top: 50%; height: 2px; margin-top: -1px; background: var(--line-strong); }
+.flow-link::after { content: ''; position: absolute; right: 3px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left-color: var(--line-strong); border-right-width: 0; }
+.flow-gate { position: relative; z-index: 1; padding: 2px 4px; border: 1.5px solid var(--ink-quiet); border-radius: 4px; background: var(--card); font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-quiet); transform: rotate(-90deg); }
+.flow-link.is-checking .flow-gate { border-color: var(--orange); color: var(--orange-text); background: var(--orange-tint); }
+.flow-link.is-passed .flow-gate { border-color: var(--green); color: var(--green-text); background: var(--green-tint); }
+
+.flow-narration { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: 84px; margin-top: 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.flow-narration-text { flex: 1 1 320px; font-family: var(--serif); font-size: 22px; line-height: 1.3; }
+.flow-narration-text p { margin: 0; }
+.flow-narration-text strong { color: var(--orange-text); font-weight: 600; }
+
+@media (max-width: 1000px) {
+  .flow { flex-direction: column; }
+  .flow-node.is-active { flex-grow: 1; }
+  .flow-link { flex-basis: 30px; }
+  .flow-link::before { left: 50%; right: auto; top: 3px; bottom: 9px; width: 2px; height: auto; margin: 0 0 0 -1px; }
+  .flow-link::after { right: auto; left: 50%; top: auto; bottom: 3px; margin: 0 0 0 -5px; border: 5px solid transparent; border-top-color: var(--line-strong); border-bottom-width: 0; }
+  .flow-gate { transform: none; }
+  .flow-state { min-height: 0; }
+}
+
+/* Gate bench */
+
+.gate-bench { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+@media (min-width: 760px) { .gate-bench { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } }
+.gate-bench-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.gate-ladder { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gate-ladder li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); font-size: 14.5px; margin: 0; }
+.gate-ladder li.is-current { border-color: var(--orange-border); background: var(--orange-tint); font-weight: 600; }
+.gate-ladder li.is-reached { color: var(--ink-quiet); }
+.gate-ladder-mark { width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); flex: none; }
+.gate-ladder li.is-current .gate-ladder-mark { background: var(--orange); }
+.gate-outcome { padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--ground); font-size: 15.5px; }
+.gate-outcome.tone-green { border-color: var(--green); background: var(--green-tint); }
+.gate-outcome.tone-crimson { border-color: var(--crimson); background: var(--crimson-tint); }
+.gate-outcome.tone-orange { border-color: var(--orange-border); background: var(--orange-tint); }
+.gate-outcome-title { margin: 0 0 4px; font-weight: 600; }
+.gate-outcome p { margin: 0; }
+
+/* Boundary explorer */
+
+.boundary-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (min-width: 980px) { .boundary-layout { grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); } }
+.boundary-switches { display: flex; flex-direction: column; gap: 8px; }
+.boundary-switch { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); text-align: left; cursor: pointer; }
+.boundary-switch[aria-pressed='true'] { border-color: var(--teal); background: var(--teal-tint); }
+.switch-track { grid-row: span 2; align-self: center; width: 34px; height: 20px; border-radius: 999px; background: var(--line-strong); position: relative; }
+.switch-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--card); transition: transform 0.15s ease; }
+[aria-pressed='true'] > .switch-track { background: var(--orange); }
+[aria-pressed='true'] > .switch-track::after { transform: translateX(14px); }
+.boundary-switch-name { font-size: 14.5px; font-weight: 600; }
+.boundary-switch-text { font-size: 13.5px; line-height: 1.45; color: var(--ink-soft); }
+.boundary-verdict { margin: 12px 0 0; font-size: 14px; color: var(--green-text); font-weight: 600; }
+
+/* Status table */
+
+.status-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.status-count { font-size: 13px; color: var(--ink-quiet); }
+.status-rows { display: flex; flex-direction: column; }
+.status-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 20px; padding: 12px 4px; border-top: 1px solid var(--line); }
+@media (min-width: 860px) { .status-row { grid-template-columns: 92px minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 1.6fr); align-items: baseline; } }
+.status-row-vision { font-weight: 600; font-size: 15.5px; }
+.status-row-foundry { font-size: 15px; color: var(--orange-text); font-weight: 500; }
+.status-row-text { font-size: 14.5px; color: var(--ink-soft); line-height: 1.5; }
+.status-row-text p { margin: 0; }
+.status-head { display: none; }
+@media (min-width: 860px) {
+  .status-head { display: grid; grid-template-columns: 92px minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 1.6fr); gap: 20px; padding: 0 4px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-quiet); }
+}
+
+/* Roadmap */
+
+.roadmap-track { display: grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); gap: 0; overflow-x: auto; padding: 22px 0 6px; }
+.roadmap-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 6px; border: 0; background: none; cursor: pointer; text-align: center; }
+.roadmap-stage::before { content: ''; position: absolute; top: 17px; left: 0; right: 0; height: 2px; background: var(--line-strong); }
+.roadmap-stage:first-child::before { left: 50%; }
+.roadmap-stage:last-child::before { right: 50%; }
+.roadmap-stage.is-built::before { background: var(--orange); }
+.roadmap-marker { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--card); font-size: 14px; font-weight: 600; }
+.roadmap-stage.is-built .roadmap-marker { border-color: var(--orange); background: var(--orange); color: #fff; }
+.roadmap-stage.has-decision .roadmap-marker { border-radius: 6px; transform: rotate(45deg); }
+.roadmap-stage.has-decision .roadmap-marker span { transform: rotate(-45deg); }
+.roadmap-stage[aria-pressed='true'] .roadmap-marker { box-shadow: 0 0 0 4px var(--orange-tint), 0 0 0 5px var(--orange-border); }
+.roadmap-stage-name { font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.roadmap-stage-note { font-size: 12px; color: var(--ink-quiet); line-height: 1.3; }
+.roadmap-detail { margin-top: 16px; }
+.roadmap-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.roadmap-decision { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--orange-border); background: var(--orange-tint); font-size: 15px; }
+.roadmap-decision strong { color: var(--orange-text); }
+
+/* History */
+
+.history-chart { display: block; width: 100%; height: auto; font-family: var(--sans); }
+.history-chart .axis-line { stroke: var(--line); stroke-width: 1; }
+.history-chart .axis-label { font-size: 11.5px; fill: var(--ink-quiet); text-anchor: middle; }
+.history-chart .lane-name { font-size: 14px; font-weight: 600; fill: var(--ink); }
+.history-chart .lane-bar { opacity: 0.22; }
+.history-chart .lane-join { fill: none; stroke: var(--ink-quiet); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.history-chart .bracket { fill: none; stroke: var(--ink-quiet); stroke-width: 1.5; }
+.history-chart .bracket-label { font-size: 13px; font-weight: 600; fill: var(--ink); }
+.history-chart .event-dot { stroke: var(--card); stroke-width: 2.5; cursor: pointer; }
+.history-chart .event-dot:hover, .history-chart .event-dot.is-selected { stroke: var(--ink); }
+.history-chart .event-dot:focus-visible { outline: none; stroke: var(--ink); }
+.history-detail { margin-top: 12px; }
+.history-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--ink-quiet); }
+.history-steps { display: flex; gap: 8px; margin-top: 12px; }
+
+/* Screenshots */
+
+.screenshot-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin: 28px 0 32px; }
+.screenshot { margin: 0; }
+.screenshot-image { display: block; width: 100%; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.screenshot-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  aspect-ratio: 16 / 10;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  background: repeating-linear-gradient(135deg, var(--card) 0 14px, var(--zone) 14px 28px);
+  color: var(--ink-quiet);
+}
+.screenshot-placeholder-label { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+
+.screenshot-image { cursor: zoom-in; }
+.screenshot-image:hover, .screenshot-image:focus-visible { border-color: var(--orange-border); }
+.lightbox { width: min(1480px, 96vw); max-width: 96vw; max-height: 96vh; padding: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); color: var(--ink); overflow: hidden; }
+.lightbox::backdrop { background: rgba(0, 0, 0, 0.74); }
+.lightbox-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.lightbox-caption { flex: 1 1 320px; margin: 0; font-size: 14.5px; line-height: 1.4; }
+.lightbox-caption p { margin: 0; }
+.lightbox-counter { font-size: 13px; color: var(--ink-quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lightbox-image { display: block; width: 100%; height: auto; max-height: calc(96vh - 64px); object-fit: contain; background: var(--ground); cursor: zoom-out; }
+
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .hero { padding-top: 44px; }
+  .part-links { display: none; }
+  .widget-body { padding: 14px; }
+  td:first-child { white-space: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .flow-state .button { animation: none; }
+  .flow-node { transition: none; }
+  .switch-track::after { transition: none; }
+}
+
+@media print {
+  .top-bar, .reading-progress { display: none; }
+  .widget-body { box-shadow: none; }
+}
+
+/* Added for the second post: the part diagrams with modes and the stage road. */
+
+@media (min-width: 1000px) {
+  .widget-foundry-target .diagram-layout { grid-template-columns: minmax(0, 2.5fr) minmax(260px, 1fr); }
+}
+.diagram .hit-area { fill: transparent; stroke: none; }
+.diagram [data-part]:hover > .box-dashed, .diagram [data-part].is-selected > .box-dashed, .diagram [data-part]:focus-visible > .box-dashed { stroke: var(--orange); stroke-width: 2.5; }
+.diagram .sublabel-warning { fill: var(--orange-text); font-weight: 600; }
+
+.mode-controls { display: flex; flex-wrap: wrap; gap: 14px 28px; margin-bottom: 16px; }
+.diagram-layout[data-engine='running'] [data-only-engine='stopped'],
+.diagram-layout[data-engine='stopped'] [data-only-engine='running'] { display: none; }
+.diagram .engine-parts, .diagram .engine-link { transition: opacity 0.2s ease; }
+.diagram-layout[data-engine='stopped'] .engine-parts { opacity: 0.32; }
+.diagram-layout[data-engine='stopped'] .engine-link { opacity: 0.2; }
+.diagram-layout[data-engine='stopped'] [data-part='gaia'] > .box { stroke: var(--orange-border); stroke-dasharray: 6 4; }
+
+.roadmap-stage.stage-built::before, .roadmap-stage.stage-largely-built::before { background: var(--orange); }
+.roadmap-stage.stage-partly-built .roadmap-marker { border-color: var(--orange); border-style: dashed; background: var(--orange-tint); color: var(--orange-text); }
+.roadmap-stage.stage-built .roadmap-marker { border-color: var(--orange); background: var(--orange); color: #fff; }
+.roadmap-stage.stage-largely-built .roadmap-marker { border-color: var(--orange); background: var(--orange-tint); color: var(--orange-text); }
+.roadmap-stage.stage-designed .roadmap-marker, .roadmap-stage.stage-researched .roadmap-marker { border-color: var(--teal); border-style: dashed; background: var(--teal-tint); color: var(--teal-text); }
+
+/* Long questions in the first column would squeeze the answers to a narrow strip. */
+td:first-child { white-space: normal; min-width: 11em; }
+
+/* Timeline: a proportional axis of dated events. */
+.timeline-axis { position: relative; height: calc(44px + var(--lane-count) * 26px); margin: 8px 10px 14px; }
+.timeline-axis::before { content: ''; position: absolute; left: 0; right: 0; bottom: 24px; height: 2px; background: var(--line-strong); }
+.timeline-month { position: absolute; bottom: 0; transform: translateX(-50%); font-size: 12px; color: var(--ink-quiet); }
+.timeline-month::before { content: ''; position: absolute; left: 50%; bottom: 18px; width: 1px; height: 12px; background: var(--line-strong); }
+.timeline-event { position: absolute; bottom: calc(34px + var(--lane) * 26px); height: 14px; min-width: 14px; margin-left: -7px; padding: 0; border: 2px solid var(--kind-color); border-radius: 7px; background: var(--kind-tint); cursor: pointer; }
+.timeline-event:hover, .timeline-event[aria-pressed='true'] { background: var(--kind-color); box-shadow: 0 0 0 3px var(--kind-tint); }
+.kind-milestone { --kind-color: var(--orange); --kind-tint: var(--orange-tint); }
+.kind-build { --kind-color: var(--ink-soft); --kind-tint: var(--zone); }
+.kind-research { --kind-color: var(--teal); --kind-tint: var(--teal-tint); }
+.timeline-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.timeline-step { padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.timeline-step:disabled { opacity: 0.4; cursor: default; }
+.timeline-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 12.5px; color: var(--ink-soft); }
+.timeline-legend-item::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid var(--kind-color); border-radius: 50%; background: var(--kind-tint); vertical-align: -1px; }
+
+</style>
+</head>
+<body data-source-file="agentic-software-factory-3.md">
+<div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" data-role="reading-progress"></div></div>
+
+<header class="top-bar">
+  <a class="brand" href="#top" aria-label="Back to the top">
+    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="brand-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="brand-tile-from"/><stop offset="1" class="brand-tile-to"/></linearGradient>
+        <mask id="brand-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><circle cx="48.02" cy="22.75" r="10.35" fill="#000"/></mask>
+      </defs>
+      <rect x="1" y="1" width="62" height="62" rx="13" fill="url(#brand-tile)"/>
+      <g transform="translate(32 32) scale(1.1) translate(-32 -32)">
+        <g mask="url(#brand-gap)"><path class="brand-line" d="M30.75 14.22 A2.5 2.5 0 0 1 33.25 14.22 L46.77 22.03 A2.5 2.5 0 0 1 48.02 24.19 L48.02 39.81 A2.5 2.5 0 0 1 46.77 41.97 L33.25 49.78 A2.5 2.5 0 0 1 30.75 49.78 L17.23 41.97 A2.5 2.5 0 0 1 15.98 39.81 L15.98 24.19 A2.5 2.5 0 0 1 17.23 22.03 Z" fill="none" stroke-width="3"/></g>
+        <path class="brand-core" d="M31.5 26.29 A1 1 0 0 1 32.5 26.29 L36.7 28.71 A1 1 0 0 1 37.2 29.58 L37.2 34.42 A1 1 0 0 1 36.7 35.29 L32.5 37.71 A1 1 0 0 1 31.5 37.71 L27.3 35.29 A1 1 0 0 1 26.8 34.42 L26.8 29.58 A1 1 0 0 1 27.3 28.71 Z"/>
+        <circle cx="48.02" cy="22.75" r="7.4" fill="none" stroke="#ee5600" stroke-width="1.5"/>
+        <circle cx="48.02" cy="22.75" r="3.6" fill="#ff8d42"/>
+      </g>
+      <rect class="brand-rim" x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none"/>
+    </svg>
+    <span class="brand-name">foundry</span>
+  </a>
+  <nav class="top-navigation" aria-label="Parts and chapters">
+    <span class="part-links" data-role="part-links"></span>
+    <details class="chapter-menu" data-role="chapter-menu">
+      <summary><span class="chapter-menu-label" data-role="current-chapter">Chapters</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <div class="chapter-menu-list" data-role="chapter-list"></div>
+    </details>
+  </nav>
+  <button class="icon-button" type="button" data-action="toggle-theme" aria-label="Switch between light and dark">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 3.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg>
+  </button>
+</header>
+
+<main id="top">
+  <header class="hero full" data-line="2">
+    <div class="hero-text">
+      <p class="eyebrow">Part 2: the software</p>
+      <h1>Foundry: the first stages of an agentic software factory</h1>
+      <p class="deck">The software that runs the first stages of the factory: where it stands, where it goes next, and how it got here.</p>
+      <p class="byline">Alex de Mulder <span aria-hidden="true">·</span> 12 December 2026</p>
+    </div>
+    <svg class="hero-strip" viewBox="0 0 1000 170" role="img" aria-label="A ticket in foundry: intake, approval, build, review, the owner's approval of the code and the Airlock. Gates run after the build, after the review and in the Airlock.">
+      <path class="hero-rail" d="M40 80H960"/>
+      <g class="hero-gates">
+        <path d="M500 62v36"/><path d="M660 62v36"/><path d="M830 62v36"/>
+        <text x="500" y="52">gates</text><text x="660" y="52">gates</text><text x="830" y="52">gates</text>
+      </g>
+      <g class="hero-station tone-ticket"><circle cx="100" cy="80" r="17"/><text class="hero-station-name" x="100" y="124">Intake</text><text class="hero-station-actor" x="100" y="142">owner and agent</text></g>
+      <g class="hero-station tone-ticket"><circle cx="260" cy="80" r="17"/><text class="hero-station-name" x="260" y="124">Approve</text><text class="hero-station-actor" x="260" y="142">the owner</text></g>
+      <g class="hero-station tone-build"><circle cx="420" cy="80" r="17"/><text class="hero-station-name" x="420" y="124">Build</text><text class="hero-station-actor" x="420" y="142">Hephaestus</text></g>
+      <g class="hero-station tone-review"><circle cx="580" cy="80" r="17"/><text class="hero-station-name" x="580" y="124">Review</text><text class="hero-station-actor" x="580" y="142">Hephaestus</text></g>
+      <g class="hero-station tone-review"><circle cx="740" cy="80" r="17"/><text class="hero-station-name" x="740" y="124">Approve the code</text><text class="hero-station-actor" x="740" y="142">the owner, if on</text></g>
+      <g class="hero-station tone-merge"><circle cx="900" cy="80" r="17"/><text class="hero-station-name" x="900" y="124">The Airlock</text><text class="hero-station-actor" x="900" y="142">Hephaestus</text></g>
+      <path class="hero-ticket" d="M0 -10 10 0 0 10 -10 0Z">
+        <animateMotion dur="16s" repeatCount="indefinite" path="M40 80H960" calcMode="linear"
+          keyPoints="0;0.065;0.065;0.239;0.239;0.413;0.587;0.761;0.761;0.935;1"
+          keyTimes="0;0.05;0.15;0.25;0.35;0.47;0.62;0.74;0.86;0.96;1"/>
+      </path>
+    </svg>
+  </header>
+
+<p data-line="9">The previous post described my ideal of an agentic software factory: a deterministic Workflow Loop runs the process, agents do the work inside it, and gates the agents cannot skip decide what moves on. That ideal keeps moving. <sup class="citation"><a href="#source-1">[1]</a></sup></p>
+<p data-line="11">Foundry is the software that runs the first stages of it: one factory, for one owner, on one machine. This post is about foundry itself: what it is today, the road ahead, and how it got here, from a progress tracker in September to the factory of December.</p>
+<aside class="callout callout-note" data-line="13"><p data-line="14"><strong>How to read this.</strong> Chapters 1 to 3 are foundry as it stands, chapter 4 is the road ahead and chapter 5 is its history. Chapter numbers of the concept post are named as such.</p></aside>
+<h2 class="chapter-heading" id="1-meet-foundry" data-line="17" data-table-of-contents="Meet foundry"><span class="chapter-number">1</span>Meet foundry</h2>
+<p data-line="19"><a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">foundry</a> is the repository where the first stages of this concept run. It holds two apps. <strong>forge</strong> runs agents through the tickets of one repository and lands their work on main once code has checked it. <strong>Gaia</strong> shows every forge on the machine in one window: what waits on the owner, every agent at work, every forge's controls. <sup class="citation"><a href="#source-9">[9]</a></sup></p>
+<p data-line="21">The two are cleanly apart. A forge is headless: a loop of code runs the pipeline, a process supervisor commands every agent and gate process, and it serves no page. Gaia is the one interface, reached through a versioned API. This post says &quot;foundry&quot; for the whole and &quot;a forge&quot; for the factory of one repository; the code says forge. <sup class="citation"><a href="#source-7">[7]</a></sup></p>
+<p data-line="23">Most teams work in one repository, or a monorepo, so a team usually has one forge. A team with five repositories has five forges, each with its own pipeline, stack and constitution, and one Gaia over all of them.</p>
+<p data-line="25">The parts carry names, and the rest of this post uses them.</p>
+<figure class="widget widget-selector wide" id="widget-names" data-widget="names" data-widget-kind="selector" data-layout="" data-line="27">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"Hephaestus","titleHtml":"Hephaestus","line":30,"metadata":{"tag":"Built"},"html":"<p data-line=\"32\">The Workflow Loop. It runs a forge's pipeline as a state machine over the forge's data. Its pass launches every job and decides, one pass at a time, what happens next.<\/p>"},{"title":"The Playbook","titleHtml":"The Playbook","line":34,"metadata":{"tag":"Built"},"html":"<p data-line=\"36\">A pure function inside Hephaestus. It derives what runs next from the forge's state and what was observed: facts in, next steps out.<\/p>"},{"title":"Talos","titleHtml":"Talos","line":38,"metadata":{"tag":"Built"},"html":"<p data-line=\"40\">The process supervisor, one per forge. It runs every agent session, gate line and prepare line, and it outlives a restart of Hephaestus.<\/p>"},{"title":"The Hatch and the Bouncer","titleHtml":"The Hatch and the Bouncer","line":42,"metadata":{"tag":"Built"},"html":"<p data-line=\"44\">The Hatch is a job's request folder: how an agent asks the loop for something. The Bouncer is the table that says which request each job role may make.<\/p>"},{"title":"Customs","titleHtml":"Customs","line":46,"metadata":{"tag":"Built"},"html":"<p data-line=\"48\">The check on what a session left behind, against git and the ticket. An agent's report is only its word until Customs has passed it.<\/p>"},{"title":"The Airlock","titleHtml":"The Airlock","line":50,"metadata":{"tag":"Built"},"html":"<p data-line=\"52\">The merge slot. It lets one merge at a time into a target and lands it.<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":54,"metadata":{"tag":"Built"},"html":"<p data-line=\"56\">The interface: one window over every forge on the machine.<\/p>"},{"title":"Hestia","titleHtml":"Hestia","line":58,"metadata":{"tag":"Built"},"html":"<p data-line=\"60\">The forge's data service: it owns a forge's data, answers queries on it, streams its changes and relays between Gaia and engines.<\/p>"},{"title":"An engine","titleHtml":"An engine","line":62,"metadata":{"tag":"Built"},"html":"<p data-line=\"64\">Hephaestus with its Talos: a state machine over the forge's data in Hestia. It holds the whole domain and claims one stage at a time.<\/p>"},{"title":"agent-bridge","titleHtml":"agent-bridge","line":66,"metadata":{"tag":"Built"},"html":"<p data-line=\"68\">The tool Hephaestus hands to the sessions it launches, for their requests and their reads of the forge's state.<\/p>"}]</script>
+<figcaption><p data-line="28">The names in foundry. Select a name.</p></figcaption>
+</figure>
+<div class="screenshot-row wide" data-count="3"><figure class="screenshot" data-screenshot="gaia-attention-december" data-line="71"><div class="screenshot-placeholder" role="img" aria-label="Screenshot placeholder: gaia-attention-december"><span class="screenshot-placeholder-label">Screenshot placeholder</span><code>screenshots/gaia-attention-december.png</code></div><figcaption><p data-line="72"><strong>Gaia, the attention list.</strong> What waits on the owner across every forge on the machine.</p></figcaption></figure>
+<figure class="screenshot" data-screenshot="board-pipeline-december" data-line="75"><div class="screenshot-placeholder" role="img" aria-label="Screenshot placeholder: board-pipeline-december"><span class="screenshot-placeholder-label">Screenshot placeholder</span><code>screenshots/board-pipeline-december.png</code></div><figcaption><p data-line="76"><strong>A forge's Pipeline view.</strong> The four phases with their steps, gate steps and hook points.</p></figcaption></figure>
+<figure class="screenshot" data-screenshot="ticket-documents-december" data-line="79"><div class="screenshot-placeholder" role="img" aria-label="Screenshot placeholder: ticket-documents-december"><span class="screenshot-placeholder-label">Screenshot placeholder</span><code>screenshots/ticket-documents-december.png</code></div><figcaption><p data-line="80"><strong>A ticket's documents.</strong> The delivered files of a ticket, each with its versions and sign-offs.</p></figcaption></figure></div>
+<h3 id="one-ticket-from-intake-to-merged" data-line="83">One ticket, from intake to merged</h3>
+<p data-line="85">In foundry an agent's report is only its word, and code decides. The phases are fixed in code, in this order: Ticket, Build, Review, Merge. A forge configures the steps inside them, in a versioned pipeline that a pipeline setup agent in Gaia proposes as a draft, which I apply and can roll back: per step the agent and what it reads and delivers, the gates and how often a red returns the work, the approvals, the prepare steps and the hooks at seven points. <sup class="citation"><a href="#source-4">[4]</a></sup> <sup class="citation"><a href="#source-5">[5]</a></sup></p>
+<p data-line="87">Fixed phases fit a software factory: what a team configures is the pipeline inside them. The preconfigured parts can be switched off, except Ticket and Build, without which nothing gets done.</p>
+<figure class="widget widget-selector wide" id="widget-foundry-ticket-path" data-widget="foundry-ticket-path" data-widget-kind="selector" data-layout="rail" data-line="89">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"Intake","titleHtml":"Intake","line":92,"metadata":{"tag":"The owner and an agent"},"html":"<p data-line=\"94\">The owner describes the work in Gaia, and an agent questions them and writes it down as a delivered file with numbered acceptance items. A forge chooses one of two routes. On &quot;Single ticket&quot;, the default, a product owner agent delivers <code>ticket.md<\/code>. On &quot;Spec, then plan&quot; a Spec agent delivers <code>spec.md<\/code> and a Plan agent delivers <code>plan.md<\/code>, each followed by an approval.<\/p>"},{"title":"Approve","titleHtml":"Approve","line":96,"metadata":{"tag":"The owner"},"html":"<p data-line=\"98\">By default the owner approves each ticket before an agent picks it up, and on the longer route also the spec and the plan. A sign-off is stored per file and per version.<\/p>"},{"title":"Build","titleHtml":"Build","line":100,"metadata":{"tag":"Hephaestus"},"html":"<p data-line=\"102\">Hephaestus starts a builder in a worktree of its own, after the forge's prepare steps. The builder commits, then reports. Customs checks the report against git, and the build gates run on the final commit. A red gate returns the work to the agent a set number of times, two by default, and then the ticket is parked for the owner. A gate step can instead halt for the owner at the first red.<\/p>"},{"title":"Review","titleHtml":"Review","line":104,"metadata":{"tag":"Hephaestus"},"html":"<p data-line=\"106\">If the forge has review on, Hephaestus first brings the branch up to main and runs the build gates on the merged tree. A conflict or a red gate there goes back to the builder. Then a separate reviewer judges each acceptance item and commits its fixes, and the review gates run on its result. A re-review runs when the fixes change more lines than a threshold, 750 by default.<\/p>"},{"title":"Approve the code","titleHtml":"Approve the code","line":108,"metadata":{"tag":"The owner, if switched on"},"html":"<p data-line=\"110\">An optional step, off by default: the owner reads the code change in Gaia and signs it off. There are no pull requests.<\/p>"},{"title":"The Airlock","titleHtml":"The Airlock","line":112,"metadata":{"tag":"Hephaestus"},"html":"<p data-line=\"114\">One ticket at a time. Hephaestus merges the target into the ticket's branch, runs the merge gates on the merged tree, and fast-forwards the target only if it has not moved since.<\/p>"},{"title":"Done on main","titleHtml":"Done on main","line":116,"metadata":{"tag":"Done"},"html":"<p data-line=\"118\">Done means merged.<\/p>"}]</script>
+<figcaption><p data-line="90">A ticket's path in foundry today. Select a step to see who moves it.</p></figcaption>
+</figure>
+<h2 class="chapter-heading" id="2-the-architecture" data-line="121" data-table-of-contents="The architecture"><span class="chapter-number">2</span>The architecture</h2>
+<p data-line="123">Foundry's state lives in a data service of its own, apart from the loop that changes it. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
+<p data-line="125">Four parts, each in charge of one thing:</p>
+<ul data-line="127"><li><strong>Hestia serves the forge's state and owns its data,</strong> one per forge. It is a data service and holds no behaviour.</li><li><strong>Hephaestus runs the pipeline,</strong> as a state machine over that data. The whole domain is here.</li><li><strong>Talos runs the agents.</strong> The agents reach Hephaestus through <code>agent-bridge</code>, never the data directly.</li><li><strong>Gaia is the portal:</strong> how a person sees the forge and acts on it. It writes nothing.</li></ul>
+<p data-line="132"><code>forge</code> is only a launcher. Hephaestus with its Talos is an engine, and with no engine running there are no commands. On one machine the same programs run as in the cloud: Hestia on the loopback address, writing files on disk, and one engine. Local is a preset of settings, not another system. Two rules hold through it: an agent's output is only its word, and only the engine turns it into state; and Hestia owns the forge's data, while only an engine decides what changes in it.</p>
+<figure class="widget widget-foundry-target full" id="widget-architecture" data-widget="architecture" data-widget-kind="foundry-target" data-layout="" data-line="134">
+<div class="widget-body"><div class="mode-controls">
+  <div>
+    <span class="field-label">The engine</span>
+    <div class="segmented" data-mode-group="engine">
+      <button class="segmented-option" type="button" data-mode-value="running" data-mode-item="mode-engine-running">Running</button>
+      <button class="segmented-option" type="button" data-mode-value="stopped" data-mode-item="mode-engine-stopped">Stopped</button>
+    </div>
+  </div>
+</div>
+<div class="diagram-layout" data-engine="running">
+  <svg class="diagram" viewBox="0 0 1000 574" role="img" aria-label="The architecture after the Hestia rework, on one machine. Gaia queries the forge's data from Hestia, the data service that owns it, one per forge, and reaches the engine through Hestia's relay. Hestia stores everything through one storage adapter, on files on disk. The engine is Hephaestus, a state machine over the data, with its Talos and its agent sessions, which use agent-bridge. The engine dials out to Hestia and keeps code in the repository's git. In Claude's proposal the forge launcher starts Hestia, then the engine.">
+    <defs>
+      <marker id="target-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-head" d="M0 0L10 5L0 10z"/></marker>
+    </defs>
+
+    <rect class="zone" x="24" y="14" width="952" height="546" rx="10"/>
+    <text class="zone-note" x="958" y="550">one machine: loopback and files on disk</text>
+
+    <g class="engine-link">
+      <path class="edge" d="M270 380V226H380" marker-end="url(#target-arrow)"/>
+      <text class="edge-label" x="280" y="300">dials out:</text>
+      <text class="edge-label" x="280" y="315">writes and events</text>
+    </g>
+    <g>
+      <path class="edge" d="M210 100V186H380" marker-start="url(#target-arrow)" marker-end="url(#target-arrow)"/>
+      <text class="edge-label" x="220" y="118">queries and events;</text>
+      <text class="edge-label" x="220" y="133">commands and sessions are relayed</text>
+      <path class="edge" d="M530 260V292" marker-end="url(#target-arrow)"/>
+      <path class="edge edge-dashed" d="M790 70H530V150" marker-end="url(#target-arrow)"/>
+      <text class="edge-label" x="600" y="46">starts Hestia, then the engine</text>
+      <text class="edge-label" x="600" y="61">(Claude's proposal)</text>
+    </g>
+    <g class="engine-link">
+      <path class="edge" d="M490 470H770" marker-start="url(#target-arrow)" marker-end="url(#target-arrow)"/>
+      <text class="edge-label" x="630" y="462" text-anchor="middle">commits</text>
+    </g>
+
+    <g data-part="gaia">
+      <rect class="box" x="60" y="30" width="300" height="70" rx="8"/>
+      <text class="label" x="210" y="54">Gaia</text>
+      <text class="sublabel" x="210" y="76" data-only-engine="running">stores per domain · writes nothing</text>
+      <text class="sublabel sublabel-warning" x="210" y="74" data-only-engine="stopped">state as of the last engine · actions off</text>
+      <text class="sublabel sublabel-warning" x="210" y="90" data-only-engine="stopped">no engine · offers to start one</text>
+    </g>
+    <g data-part="launcher">
+      <rect class="box" x="790" y="30" width="170" height="70" rx="8"/>
+      <text class="label" x="875" y="54">forge, the launcher</text>
+      <text class="sublabel" x="875" y="74">start · stop · init · update</text>
+      <text class="sublabel" x="875" y="90">others: open</text>
+    </g>
+    <g data-part="hestia">
+      <rect class="box box-green" x="380" y="150" width="300" height="110" rx="8"/>
+      <text class="label" x="530" y="184">Hestia</text>
+      <text class="sublabel" x="530" y="204">one per forge · owns the data</text>
+      <text class="sublabel" x="530" y="222">queries · history · statistics · relay</text>
+      <text class="sublabel" x="530" y="240">no behaviour, no git</text>
+    </g>
+    <g data-part="adapters">
+      <rect class="box" x="380" y="292" width="300" height="54" rx="8"/>
+      <text class="label" x="530" y="315">One storage adapter</text>
+      <text class="sublabel" x="530" y="332">records and files, on disk</text>
+    </g>
+    <g class="engine-parts">
+      <g data-part="engine">
+        <rect class="zone-solid" x="60" y="380" width="430" height="152" rx="8"/>
+        <text class="zone-label" x="76" y="402">The engine</text>
+        <g data-part="hephaestus">
+          <rect class="box box-orange" x="76" y="412" width="196" height="106" rx="8"/>
+          <text class="label" x="174" y="440">Hephaestus</text>
+          <text class="sublabel" x="174" y="459">a state machine over the data:</text>
+          <text class="sublabel" x="174" y="475">commands, Playbook, Bouncer,</text>
+          <text class="sublabel" x="174" y="491">Customs, gates, Airlock, git</text>
+        </g>
+        <g data-part="talos">
+          <rect class="box box-teal" x="284" y="412" width="190" height="48" rx="8"/>
+          <text class="label" x="379" y="433">Talos</text>
+          <text class="sublabel" x="379" y="449">runs the child processes</text>
+        </g>
+        <g data-part="agent-bridge">
+          <rect class="box" x="284" y="470" width="190" height="48" rx="8"/>
+          <text class="label" x="379" y="491">Agent sessions</text>
+          <text class="sublabel" x="379" y="507">agent-bridge: asks and reads</text>
+        </g>
+      </g>
+    </g>
+    <g data-part="git">
+      <rect class="box" x="770" y="434" width="190" height="84" rx="8"/>
+      <text class="label" x="865" y="466">The repository</text>
+      <text class="sublabel" x="865" y="485">code, constitution, briefs</text>
+      <text class="sublabel" x="865" y="501">versioned by git</text>
+    </g>
+  </svg>
+  <div class="detail-panel" data-role="detail-panel" aria-live="polite"></div>
+</div>
+</div>
+<script type="application/json" class="widget-items">[{"title":"Hestia","titleHtml":"Hestia","line":137,"metadata":{"id":"hestia"},"html":"<p data-line=\"139\"><strong>The forge's data service, one per forge.<\/strong> Hestia owns the forge's data: its tickets, epics and pipeline, and the specs and plans with their versions and resources. It knows the data's models and answers queries close to the data, so search, sorting and paging happen there, and no client pulls every ticket ever. Clients use its service contract, human readable, named after the data models and versioned per endpoint. Its storage adapter meets a data contract of its own, and Hestia translates between the two, so no client sees how or where anything is stored. Every change passes through it, so it keeps the change history: who changed what, and when. It keeps the measurements engines report, and a statistic is a query over them, so a new statistic also covers the past. It owns the protocol, live flows included, relays between Gaia and engines, and knows which engines are connected. It enforces who may write what: engines write the forge's state, and Gaia writes nothing. It holds no behaviour and no git.<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":141,"metadata":{"id":"gaia"},"html":"<p data-line=\"143\"><strong>Data driven, and it writes nothing.<\/strong> Gaia keeps one store per domain, such as the tickets, the epics and the pipeline, filled from Hestia and updated by its events, and each view takes from them what it needs. Its models are its own: Hestia's responses and events pass a mapping layer into them, so a renamed field in Hestia changes only the mapper. There is no assembled document. Every change a person makes in Gaia, from readying a ticket to editing the constitution, is tunnelled through Hestia to an engine. Each change shows a loading state until the engine answers, and a modal explains what is happening when that takes longer than two seconds. So are the interactive sessions: the Assistant, intake, a document's edit session and the pipeline setup agent. Ticket and pipeline work runs as jobs started in Gaia, never from a plain Claude Code session.<\/p>"},{"title":"The engine","titleHtml":"The engine","line":145,"metadata":{"id":"engine"},"html":"<p data-line=\"147\"><strong>Hephaestus with its Talos, and transient.<\/strong> It holds the whole domain and a clone of the repository. An engine is started and stopped as the work needs, so whatever must outlive it goes to Hestia, or to git, when it happens. Its word is taken, because it is foundry's own code and not an agent. It only ever dials out.<\/p>"},{"title":"Hephaestus","titleHtml":"Hephaestus","line":149,"metadata":{"id":"hephaestus"},"html":"<p data-line=\"151\"><strong>A state machine over the data in Hestia.<\/strong> The whole domain stays here: every command and its refusals, the Playbook, the Bouncer, Customs, the gates, the Airlock and git. It writes by updating Hestia's data models with what changed, such as ticket 12 approved, by whom and when. It writes the activity record, the events with a meaning only the state machine knows, such as a red gate that sent the work back to the builder. And it reports plain measurements as they happen: a gate run with its start, end and result, a job with its tokens and cost.<\/p>"},{"title":"Talos","titleHtml":"Talos","line":153,"metadata":{"id":"talos"},"html":"<p data-line=\"155\"><strong>Unchanged, and free of domain.<\/strong> It runs and watches the engine's child processes. It names no job or ticket.<\/p>"},{"title":"Agent sessions and agent-bridge","titleHtml":"Agent sessions and agent-bridge","line":157,"metadata":{"id":"agent-bridge"},"html":"<p data-line=\"159\"><strong>Hephaestus's own tool for the sessions it launches.<\/strong> It carries a session's requests and its reads of the forge's state to Hephaestus, never to Hestia's data directly: it writes a request into the job's Hatch folder, waits for the reply and prints the outcome. Hephaestus judges the request and writes the result to Hestia. The tool offers only the requests the job's role may make. An agent cannot reach a launcher verb: its tool has no start or stop to refuse.<\/p>"},{"title":"One storage adapter","titleHtml":"One storage adapter","line":161,"metadata":{"id":"adapters"},"html":"<p data-line=\"163\"><strong>All stored data goes through one adapter,<\/strong> records and files alike, on one machine as files on disk. Only Hestia calls the adapter. Resources, the designs, screenshots and documents of chapter 3, are data here: a new or changed one makes a new version of its ticket or spec and cancels the sign-off. A picture sent in a chat becomes a resource when a person marks it as one; otherwise it is gone when the chat ends.<\/p>"},{"title":"forge, the launcher","titleHtml":"forge, the launcher","line":165,"metadata":{"id":"launcher"},"html":"<p data-line=\"167\"><strong>start, stop, init, update.<\/strong> The <code>forge<\/code> program keeps what no running engine can do for itself, with <code>version<\/code> and <code>help<\/code> beside them. The CLI is for starting things only: nobody runs a verb by hand, and Gaia is the one way a person acts on a forge. Creating a forge's data is the engine's work, and the engine has an entry program of its own. <code>forge start<\/code> starts Hestia, then the engine. <code>forge stop<\/code> stops the engine, and Hestia stays up until nothing uses it.<\/p>"},{"title":"The repository","titleHtml":"The repository","line":169,"metadata":{"id":"git"},"html":"<p data-line=\"171\"><strong>Code changes are stored in git.<\/strong> A code stage ends in at least one commit: one when the builder says it is done, and one more after each fix a failing gate sends back, so that another factory can pick up afterwards. The constitution and the agent briefs live in the repository too, or are taken from foundry's defaults, and git versions them.<\/p>"},{"title":"The engine runs","titleHtml":"The engine runs","line":173,"metadata":{"id":"mode-engine-running"},"html":"<p data-line=\"175\">Gaia shows the forge's state and sends commands. Each command goes through Hestia to the engine, and a refusal reads as the engine's own sentence. An engine is expected to run whenever someone is working.<\/p>"},{"title":"The engine is stopped","titleHtml":"The engine is stopped","line":177,"metadata":{"id":"mode-engine-stopped"},"html":"<p data-line=\"179\">Gaia shows that no engine is working and shows the state as of the last engine, with the work that was running marked accordingly. Every action is switched off, with the reason beside it, and Gaia offers to start an engine, ideally on the person's own machine. An engine started for one action comes up with launches held, applies that one command and stays held until the person resumes. Nothing is queued: a command is never accepted to be applied later.<\/p>"}]</script>
+<figcaption><p data-line="135">The architecture on one machine. Select a part, and stop the engine to see what Gaia still does.</p></figcaption>
+</figure>
+<h3 id="what-lives-where" data-line="182">What lives where</h3>
+<div class="table-frame" data-line="184"><table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>The forge's state: tickets, epics and the pipeline, specs and plans with their versions and resources, the change history and the measurements</td><td>Hestia</td></tr><tr><td>What only runs a stage: an artifact's scratch files, the Hatch, the job folders</td><td>Hephaestus, and it goes when the engine goes</td></tr><tr><td>Code, and the repository's own documents: the constitution and the agent briefs</td><td>Git</td></tr><tr><td>Transcripts and crash logs</td><td>Not kept. An agent's output is a live flow while it runs; a crash log comes from a file on disk. The conversation of an interactive session is kept, in Hestia: what the person wrote and what the agent answered</td></tr></tbody></table></div>
+<h3 id="the-conventions-applied-to-the-factory" data-line="191">The conventions, applied to the factory</h3>
+<p data-line="193">This architecture is my conventions applied to foundry itself, and the constitution of chapter 3 holds the rules it rests on. Its section on state says that a store belongs to a domain and never to a view, is filled from its endpoint and updated by events, and that no code assembles one state for all views: that is Gaia's stores, and the end of the assembled document. Its rules on a service the application calls say that the service's contract is mapped in by one mapper, even when the mapping is one to one, because the contract is not ours: that is Gaia's mapping layer in front of Hestia, and Hestia keeps its storage apart from its clients by the same idea. <sup class="citation"><a href="#source-8">[8]</a></sup></p>
+<h2 class="chapter-heading" id="3-the-conventions-making-agents-build-my-way" data-line="195" data-table-of-contents="The conventions: making agents build my way"><span class="chapter-number">3</span>The conventions: making agents build my way</h2>
+<p data-line="197">Agents that build a codebase need the same thing a new colleague needs: the rules of the house. In foundry those are my coding conventions, one file of 16 numbered sections that opens with &quot;These are rules, not preferences.&quot; The repository's instructions name that file as the rules of all code, and each area has a rule file that holds only its own rules and its deviations from the conventions, each with its reason. <sup class="citation"><a href="#source-8">[8]</a></sup></p>
+<p data-line="199">A few of the rules, to show their kind:</p>
+<ul data-line="201"><li>Code explains itself. Names are full and descriptive, and comments are for a <em>why</em> that would otherwise be lost.</li><li>A feature never imports another feature. Code starts beside its only consumer and is hoisted only when a second consumer needs it.</li><li>A function that decides for its caller returns a verdict, not a throw. When the machine cannot answer, it takes the safe verdict.</li><li>&quot;A clock gives no fact.&quot; Identity is a content hash, order is a sequence number.</li><li>Each outside system sits behind one boundary. Only that boundary's specs touch the real system, and they record its answers.</li></ul>
+<p data-line="207">Rules that a machine can read from the source are held by architecture tests, such as import direction, no cycles and file naming. Those run as a gate. On 26 November the code was reviewed against the conventions, and the findings were ranked into work packages that landed in the days after.</p>
+<h3 id="from-conventions-to-a-constitution-and-briefs" data-line="209">From conventions to a constitution and briefs</h3>
+<p data-line="211">In the first days of December the conventions became material for agents, in a repository of their own. It is not part of foundry yet.</p>
+<ul data-line="213"><li><strong>A constitution.</strong> The conventions rewritten for an agent: flat sections, each opening with one line of reason, so that an agent can decide a case no rule names.</li><li><strong>Briefs per role.</strong> Five recipes, for the spec agent, the plan agent, the ticket writer, the builder and the reviewer, are assembled from 18 shared fragments by a small compiler into one standalone brief each. The compiler warns when a sentence repeats the constitution.</li><li><strong>Document checks.</strong> Tools that check a spec, a plan or a ticket for its form.</li><li><strong>Architecture tests</strong> that another repository can adopt by editing one settings file.</li><li><strong>A before and an after.</strong> One task written as a spec and a plan under the old briefs and the new ones. The four documents exist. No score or verdict on them is recorded.</li></ul>
+<p data-line="219">How this feeds the factory is written as a plan of seven parts: the constitution becomes a forge's <code>forge/constitution.md</code>, each brief becomes the instructions of its step, the document checks become a gate on a delivered document, and the architecture tests go into a repository's test gate. One part gives a spec and a ticket their resources: the designs, screenshots and documents that show what I mean, each with a description, so that a later agent reads the descriptions and opens a file only when it needs it. Chapter 2 makes them data in Hestia. Nothing of the plan is in foundry's code yet, and five points in it are open; it is taken up with compounding. It is chapter 7 of the concept post by hand: the constitution, the agent briefs and the gates are exactly the levers compounding is meant to propose changes to.</p>
+<h2 class="chapter-heading" id="4-the-road-ahead" data-line="221" data-table-of-contents="The road ahead"><span class="chapter-number">4</span>The road ahead</h2>
+<p data-line="223">The road from foundry to the concept has eight stages. The order is a proposal, set by what each stage needs from the ones before it. <sup class="citation"><a href="#source-2">[2]</a></sup></p>
+<figure class="widget widget-stage-road wide" id="widget-roadmap" data-widget="roadmap" data-widget-kind="stage-road" data-layout="" data-line="225">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"One trustworthy factory","titleHtml":"One trustworthy factory","line":228,"metadata":{"stage":"1","state":"built","chapters":"Chapters 3 to 5","today":"this is where it stands"},"html":"<p data-line=\"233\">The core loop in depth, for one owner on one machine: a deterministic loop, supervised agents, intake and a signed-off ticket, a constitution, gates run by the loop, agent review, a guarded merge, recovery, and one window.<\/p>"},{"title":"A configurable workflow","titleHtml":"A configurable workflow","line":235,"metadata":{"stage":"2","state":"largely-built","chapters":"Chapters 3 and 4","today":"fixed phases, configurable steps, a versioned pipeline"},"html":"<p data-line=\"240\">The phases stay fixed and the steps are configurable. Two ticket routes, gate steps, hooks at seven points, agents per step, approvals with sign-offs and a versioned pipeline are built. Rewinding a ticket to a chosen step is parked.<\/p>"},{"title":"Company systems at the boundary","titleHtml":"Company systems at the boundary","line":242,"metadata":{"stage":"3","state":"not-started","chapters":"Chapter 6","today":"a Jira connector and pull requests researched; nothing built"},"html":"<p data-line=\"247\">Here the boundary moves from the git repository to company-owned systems. A connector, such as one for Jira, is a client of Hestia: it feeds intake, keyed by origin, and keeps the Jira board in step with the factory, one way. Pull requests, or a published branch, and remote CI come in, so foundry's git code starts to fetch and push, and a developer reviews the branch any way they like. Landing stays a merge in git, by the Airlock or by the person whose review is required, and not necessarily on GitHub or GitLab. Agents gain MCP servers, so company knowledge enriches tickets, specs and plans; it can also be written into the constitution. Docs go to Confluence and notifications to Slack or Teams. Every adapter stays optional, so the local factory keeps working. <sup class=\"citation\"><a href=\"#source-3\">[3]<\/a><\/sup> <sup class=\"citation\"><a href=\"#source-10\">[10]<\/a><\/sup><\/p>"},{"title":"Shared state, many machines","titleHtml":"Shared state, many machines","line":249,"metadata":{"stage":"4","state":"partly-built","chapters":"Chapter 3","today":"Hestia on one machine is built; beyond it is designed"},"html":"<p data-line=\"254\">Hestia as the forge's data service, Hephaestus as a state machine over its data, a data-driven Gaia that writes nothing, engines that claim stages, and the same programs on one machine as in the cloud. Chapter 2 describes it on one machine, and the milestones below are its steps.<\/p>"},{"title":"Insights","titleHtml":"Insights","line":256,"metadata":{"stage":"5","state":"not-started","chapters":"Chapter 1","today":"tokens and cost are measured per job; no view yet"},"html":"<p data-line=\"261\">Gaia shows what the factory measures: token and credit burn per forge, gate runs and their failures, rework and duration. A statistic is a query over the measurements Hestia keeps, so it also covers past work. Compounding builds on it.<\/p>"},{"title":"Compounding","titleHtml":"Compounding","line":263,"metadata":{"stage":"6","state":"designed","chapters":"Chapter 7","today":"researched, no code"},"html":"<p data-line=\"268\">Measure finished work, propose improvements, optional replay experiments, and a human decides. It builds on insights and needs nothing beyond the machine. Deterministic metrics come first, figures are always available without a run, and in an experiment the user names which phase is compounded. What outlives a session for it, a transcript or a digest, is researched when it starts, and so is the plan of chapter 3 that turns the conventions into a constitution and briefs.<\/p>"},{"title":"Teams and the company","titleHtml":"Teams and the company","line":270,"metadata":{"stage":"7","state":"not-started","chapters":"Chapters 1, 6 and 7","today":"single owner by design"},"html":"<p data-line=\"275\">Identity and team members, and Gaia becomes each person's dashboard: one window over every forge they belong to, wherever its Hestia runs. The company whitelisting what a team controls. Governance above the factory, company-level monitoring, and an agent store where teams share versioned agents. Stage 4 gives it a start: Hestia, engine identity, and the least of a person's sign-in that a remote forge needs.<\/p>"},{"title":"Other workflows","titleHtml":"Other workflows","line":277,"metadata":{"stage":"8","state":"not-started","chapters":"Chapter 1","today":"software only"},"html":"<p data-line=\"282\">Business analysis and design become factories of their own and feed the software factory through the company's systems.<\/p>"}]</script>
+<figcaption><p data-line="226">Eight stages, each with where foundry stands on it. Select a stage.</p></figcaption>
+</figure>
+<h3 id="the-milestones-of-stage-4" data-line="285">The milestones of stage 4</h3>
+<p data-line="287">Eight steps, ordered by what each needs. The first five change nothing outside one machine. Milestones 2 and 5 are done, with the part of milestone 1 they need: milestone 5 is the architecture of chapter 2. Milestones 3 and 4 wait for the work beyond one machine, which the last three are. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
+<div class="table-frame" data-line="289"><table><thead><tr><th>Milestone</th><th>State</th><th>What it adds</th><th>Needs</th></tr></thead><tbody><tr><td>1. Split the pass</td><td>Partly</td><td>No hold of the store spans a git call. A change is a transaction on the store, or an intent, a git step and an outcome. A write names the revisions it read</td><td>Nothing</td></tr><tr><td>2. Split the program</td><td>Done</td><td><code>forge</code> becomes the launcher and keeps start, stop, init, update, version and help. The engine gets an entry program of its own. <code>agent-bridge</code> ships with Hephaestus and carries the reads sessions make today too. The two skills' text moves into the prompts of the intake and pipeline jobs</td><td>Nothing</td></tr><tr><td>3. Name the engine</td><td>Designed</td><td>An engine's identity and its published capacity. A claim names its holder</td><td>Nothing</td></tr><tr><td>4. Continuation record</td><td>Designed</td><td>A question to the owner outlives a session and a machine</td><td>Nothing</td></tr><tr><td>5. Hestia, on one machine</td><td>Done</td><td>Hestia on loopback and files, with its service contract, one storage adapter, the change history and the measurements. Hephaestus writes Hestia's data models and the activity record. Gaia moves to stores per domain fed by Hestia and its events, and the assembled document goes. Commands, sessions and live output are relayed. With the engine stopped Gaia still shows the state as of the last engine</td><td>2, and part of 1</td></tr><tr><td>6. Hestia, remote</td><td>Designed</td><td>A database adapter or files on a volume, a private network, workload identity for cloud engines, enrolment by a person's sign-in for a laptop that builds</td><td>5, and where Hestia may live and who may enrol an engine</td></tr><tr><td>7. Branches travel</td><td>Designed</td><td>Fetch and push. Landing is a fast-forward push that origin refuses if main moved</td><td>Shares its code with stage 3</td></tr><tr><td>8. Several engines</td><td>Designed</td><td>The progress record, one for every ticket of a forge today, split per ticket first. Claims per stage as leases, one stored merge order, draining, a cap on engines</td><td>3, 4, 6 and 7, and the rest of 1</td></tr></tbody></table></div>
+<p data-line="300">Milestone 5 already pays on one machine: the forge's state, and Gaia's view of it, stay up while the engine restarts or updates.</p>
+<h3 id="beyond-one-machine" data-line="302">Beyond one machine</h3>
+<p data-line="304">Stage 4 ends past the machine. The parts of chapter 2 stay as they are: where Hestia runs and which adapter it uses are independent choices. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
+<ul data-line="306"><li><strong>A remote Hestia.</strong> Hestia moves off the machine and its adapter writes to a database or a volume. It sits in a private network that is never trusted by itself, because engines run agents, and agents run code a model wrote. Only Hestia holds the storage credential.</li><li><strong>Engines that come and go.</strong> An engine claims one stage of a ticket: an agentic step and the gates after it. Claims are leases and the first claim wins. There is no load balancer and no fleet manager.</li><li><strong>Code between machines.</strong> A ticket's branch leaves a machine only by a push to origin, and a merge is done when origin has it.</li><li><strong>The continuation record.</strong> A question to a person outlives the session and the machine that asked it.</li><li><strong>Connectors.</strong> A connector, such as one for Jira, is a client of Hestia that writes into its own inbox there, keyed by origin, keeps the Jira board in step one way, and sends no command to an engine.</li></ul>
+<p data-line="312">Open: where Hestia may live, how people reach a remote one, who may add an engine, and what happens when a stage's engine is lost.</p>
+<h3 id="what-foundry-brings-that-the-concept-should-keep" data-line="314">What foundry brings that the concept should keep</h3>
+<p data-line="316">Foundry spends most of its design on making one factory trustworthy, which the concept covers in a sentence or two. These should survive every stage: <sup class="citation"><a href="#source-2">[2]</a></sup></p>
+<ul data-line="318"><li><strong>Customs.</strong> Every agent's report is checked against git before it counts. Commits that touch gate definitions, the agent's configuration or the forge's documents are refused, changes must stay inside the project's folder and its reach, and expected deliveries are checked. <sup class="citation"><a href="#source-6">[6]</a></sup></li><li><strong>Confinement.</strong> On macOS and Linux, sessions and gates run confined.</li><li><strong>Talos.</strong> Process supervision with a lease, event logs and a clean quit.</li><li><strong>Recovery.</strong> A truthful record after a restart, and a checked handover between instances of Hephaestus.</li><li><strong>A versioned pipeline.</strong> One draft, apply and rollback, set up with an agent.</li><li><strong>Waivers.</strong> Only the owner can waive an acceptance item.</li></ul>
+<h2 class="chapter-heading" id="5-how-it-got-here" data-line="325" data-table-of-contents="How it got here"><span class="chapter-number">5</span>How it got here</h2>
+<p data-line="327">Foundry was not designed top-down from the concept. It grew out of a progress tracker, and the written concept came after most of it. <sup class="citation"><a href="#source-8">[8]</a></sup> <sup class="citation"><a href="#source-9">[9]</a></sup></p>
+<figure class="widget widget-timeline wide" id="widget-history" data-widget="history" data-widget-kind="timeline" data-layout="" data-line="329">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"agent-progress","titleHtml":"agent-progress","line":332,"metadata":{"date":"2026-09-19","when":"19 September","kind":"milestone"},"html":"<p data-line=\"336\">A small tracker that shows what an orchestrator session and its agents are working on: tickets and a dashboard.<\/p>"},{"title":"It hands out the work","titleHtml":"It hands out the work","line":338,"metadata":{"date":"2026-09-20","end":"2026-09-23","when":"20 to 23 September","kind":"build"},"html":"<p data-line=\"343\">Within a week the tracker stops only watching. A dispatcher on the board hands out tickets to agents, with a cap on how many run at once.<\/p>"},{"title":"agent-dashboard","titleHtml":"agent-dashboard","line":345,"metadata":{"date":"2026-10-21","end":"2026-10-25","when":"21 to 25 October","kind":"milestone"},"html":"<p data-line=\"350\">Every tracked repository on one page. The idea returns three weeks later as Gaia.<\/p>"},{"title":"Agents report, code decides","titleHtml":"Agents report, code decides","line":352,"metadata":{"date":"2026-10-27","when":"27 October","kind":"milestone"},"html":"<p data-line=\"356\">A second version of agent-progress turns the idea around: an agent's report is only its word, and code decides what it is worth.<\/p>"},{"title":"forge","titleHtml":"forge","line":358,"metadata":{"date":"2026-11-09","when":"9 November","kind":"milestone"},"html":"<p data-line=\"362\">The second version replaces the first and is renamed forge.<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":364,"metadata":{"date":"2026-11-12","when":"12 November","kind":"milestone"},"html":"<p data-line=\"368\">One window over every forge on the machine, in a repository of its own.<\/p>"},{"title":"foundry","titleHtml":"foundry","line":370,"metadata":{"date":"2026-11-15","end":"2026-11-16","when":"15 and 16 November","kind":"milestone"},"html":"<p data-line=\"375\">forge and Gaia move into one repository, which is renamed foundry the next day.<\/p>"},{"title":"Shared state, version 1","titleHtml":"Shared state, version 1","line":377,"metadata":{"date":"2026-11-16","when":"16 November","kind":"research"},"html":"<p data-line=\"381\">The first research into a forge's state beyond one machine. Three more versions follow.<\/p>"},{"title":"Hephaestus and Talos","titleHtml":"Hephaestus and Talos","line":383,"metadata":{"date":"2026-11-17","end":"2026-11-21","when":"17 to 21 November","kind":"build"},"html":"<p data-line=\"388\">An agent-built run that gives every process one supervisor, Talos, and names the loop Hephaestus.<\/p>"},{"title":"The written concept","titleHtml":"The written concept","line":390,"metadata":{"date":"2026-11-21","when":"21 November","kind":"milestone"},"html":"<p data-line=\"394\">The concept of the factory is written down for the first time, after most of foundry, together with the first blog post.<\/p>"},{"title":"Convention review","titleHtml":"Convention review","line":396,"metadata":{"date":"2026-11-26","when":"26 November","kind":"build"},"html":"<p data-line=\"400\">The code is reviewed against my coding conventions, and the findings land as work packages in the days after.<\/p>"},{"title":"The context pipeline","titleHtml":"The context pipeline","line":402,"metadata":{"date":"2026-12-01","end":"2026-12-12","when":"1 to 12 December","kind":"build"},"html":"<p data-line=\"407\">A second agent-built run gives a forge its configurable pipeline: fixed phases with steps, routes, gate steps, approvals and hooks. Five leftovers rounds follow.<\/p>"},{"title":"Hestia","titleHtml":"Hestia","line":409,"metadata":{"date":"2026-12-12","when":"12 December","kind":"research"},"html":"<p data-line=\"413\">Shared state reaches its fourth version, and with it the design of Hestia, the forge's data service.<\/p>"}]</script>
+<figcaption><p data-line="330">From a progress tracker to foundry, 19 September to 12 December 2026. Select an event, or step through them.</p></figcaption>
+</figure>
+<h2 class="chapter-heading" id="sources" data-line="416" data-table-of-contents="Sources">Sources</h2>
+<ol class="source-list" data-line="418"><li id="source-1"><em>Designing an agentic software factory</em>, the concept post, 12 December 2026. It rests on <em>Agentic Software Factory: Structured Whitepaper v2</em>, <a href="https://claude.ai/artifact/W6nLUqAF5UsteDbwB9vWnM" target="_blank" rel="noopener">claude.ai/artifact/W6nLUqAF5UsteDbwB9vWnM</a>.</li><li id="source-2"><em>Foundry on the road to the factory</em>, the second tab of the concept document v2, 12 December 2026.</li><li id="source-3"><em>Shared state and many machines</em>, versions 2, 3 and 4: <code>docs/research/remote-state/</code> in <a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">github.com/AlexDM0/foundry</a>. Version 1: <code>apps/forge/docs/research/remote-state/findings.md</code>, same repository. The Jira connector research: <code>docs/research/connectors/jira-connector.md</code>.</li><li id="source-4"><code>apps/forge/docs/concepts/overview.md</code> and <code>apps/forge/docs/glossary.md</code>, same repository.</li><li id="source-5"><code>apps/forge/src/domain/tracker-model/@types/Pipeline.ts</code> and <code>HookPoint.ts</code>, and <code>constants/PipelineDefaults.ts</code>, same repository.</li><li id="source-6"><code>apps/forge/src/services/lifecycle/Customs.ts</code>, same repository.</li><li id="source-7"><code>docs/monorepo/hephaestus-talos.md</code> and <code>docs/monorepo/hephaestus-talos-implementation/</code>, same repository.</li><li id="source-8">My coding conventions and the repository that compiles them into a constitution and briefs. Not public.</li><li id="source-9">Git history and README of <a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">github.com/AlexDM0/foundry</a>, <a href="https://github.com/AlexDM0/agent-progress" target="_blank" rel="noopener">agent-progress</a> and <a href="https://github.com/AlexDM0/agent-dashboard" target="_blank" rel="noopener">agent-dashboard</a>.</li><li id="source-10"><em>Pull requests</em>, research: <code>docs/research/code-host/pull-requests.md</code>, same repository.</li></ol>
+
+  <footer class="page-footer full">
+    <p>Alex de Mulder <span aria-hidden="true">·</span> 12 December 2026 <span aria-hidden="true">·</span> <a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">github.com/AlexDM0/foundry</a></p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const STEP_INTERVAL_MILLISECONDS = 1100;
+  const SCROLL_OFFSET_PIXELS = 110;
+  const MILLISECONDS_PER_DAY = 86400000;
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+  function createElement(tagName, properties, children) {
+    const element = document.createElement(tagName);
+    const { className, text, html, dataset, attributes, onClick } = properties ?? {};
+    if (className !== undefined) { element.className = className; }
+    if (text !== undefined) { element.textContent = text; }
+    if (html !== undefined) { element.innerHTML = html; }
+    Object.entries(dataset ?? {}).forEach(([key, value]) => { element.dataset[key] = value; });
+    Object.entries(attributes ?? {}).forEach(([key, value]) => { element.setAttribute(key, value); });
+    if (onClick !== undefined) { element.addEventListener('click', onClick); }
+    (children ?? []).forEach((child) => { element.append(child); });
+    return element;
+  }
+
+  function createSvgElement(tagName, attributes, text) {
+    const element = document.createElementNS(SVG_NAMESPACE, tagName);
+    Object.entries(attributes ?? {}).forEach(([key, value]) => { element.setAttribute(key, value); });
+    if (text !== undefined) { element.textContent = text; }
+    return element;
+  }
+
+  function itemsOf(widgetElement) {
+    return JSON.parse(widgetElement.querySelector('.widget-items').textContent);
+  }
+
+  function escapeText(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function activateOnKeyboard(element, activate) {
+    element.addEventListener('keydown', (keyboardEvent) => {
+      if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
+        keyboardEvent.preventDefault();
+        activate();
+      }
+    });
+  }
+
+  /* Selector: a row of options with one detail panel. */
+
+  function initialiseSelector(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const optionRow = createElement('div', { className: 'selector-options', dataset: { layout: widgetElement.dataset.layout } });
+    const detailPanel = createElement('div', { className: 'selector-detail', attributes: { 'aria-live': 'polite' } });
+    const optionButtons = widgetItems.map((widgetItem, itemIndex) => {
+      const optionButton = createElement('button', {
+        className: 'selector-option',
+        attributes: { type: 'button', 'aria-pressed': 'false' },
+        dataset: { line: widgetItem.line },
+        onClick: () => select(itemIndex),
+      }, [
+        createElement('span', { className: 'selector-tag', text: widgetItem.metadata.tag ?? '' }),
+        createElement('span', { className: 'selector-title', html: widgetItem.titleHtml }),
+      ]);
+      optionRow.append(optionButton);
+      return optionButton;
+    });
+    function select(selectedIndex) {
+      optionButtons.forEach((optionButton, buttonIndex) => {
+        optionButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex));
+      });
+      const selectedItem = widgetItems[selectedIndex];
+      detailPanel.dataset.line = selectedItem.line;
+      detailPanel.innerHTML = `<h4 class="selector-detail-title">${selectedItem.titleHtml}</h4>${selectedItem.html}`;
+    }
+    widgetBody.append(optionRow, detailPanel);
+    select(0);
+  }
+
+  /* Diagram details: every [data-part] in the SVG opens the item with the same id. */
+
+  function initialiseDiagramDetails(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const itemsByIdentifier = new Map(widgetItems.map((widgetItem) => [widgetItem.metadata.id, widgetItem]));
+    const detailPanel = widgetElement.querySelector('[data-role="detail-panel"]');
+    const partElements = [...widgetElement.querySelectorAll('[data-part]')];
+    function select(partIdentifier) {
+      const selectedItem = itemsByIdentifier.get(partIdentifier);
+      if (selectedItem === undefined) { return; }
+      partElements.forEach((partElement) => {
+        partElement.classList.toggle('is-selected', partElement.dataset.part === partIdentifier);
+      });
+      detailPanel.dataset.line = selectedItem.line;
+      detailPanel.innerHTML = `<p class="detail-panel-kicker">Selected</p><h4 class="detail-panel-title">${selectedItem.titleHtml}</h4>${selectedItem.html}`;
+    }
+    partElements.forEach((partElement) => {
+      const partItem = itemsByIdentifier.get(partElement.dataset.part);
+      partElement.setAttribute('tabindex', '0');
+      partElement.setAttribute('role', 'button');
+      partElement.setAttribute('aria-label', partItem === undefined ? partElement.dataset.part : partItem.title);
+      const activate = () => select(partElement.dataset.part);
+      partElement.addEventListener('click', (clickEvent) => { clickEvent.stopPropagation(); activate(); });
+      activateOnKeyboard(partElement, activate);
+    });
+    select(widgetElement.dataset.widget === 'concept-architecture' ? 'workflow-loop' : widgetItems[0].metadata.id);
+  }
+
+  /* Machine capacity. */
+
+  function initialiseMachineCapacity(widgetElement) {
+    const agentsNeededInput = widgetElement.querySelector('[data-role="agents-needed"]');
+    const agentsNeededValue = widgetElement.querySelector('[data-role="agents-needed-value"]');
+    const perMachineButtons = [...widgetElement.querySelectorAll('[data-role="agents-per-machine"] .segmented-option')];
+    const resultLine = widgetElement.querySelector('[data-role="capacity-result"]');
+    const machineRow = widgetElement.querySelector('[data-role="capacity-machines"]');
+    let agentsPerMachine = 3;
+    function render() {
+      const agentsNeeded = Number(agentsNeededInput.value);
+      const machineCount = Math.ceil(agentsNeeded / agentsPerMachine);
+      agentsNeededValue.textContent = String(agentsNeeded);
+      perMachineButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.value) === agentsPerMachine)));
+      resultLine.innerHTML = `${agentsNeeded} ${agentsNeeded === 1 ? 'agent' : 'agents'} at ${agentsPerMachine} per machine: <strong>${machineCount} ${machineCount === 1 ? 'machine' : 'machines'}</strong>.`;
+      machineRow.replaceChildren();
+      let agentsLeft = agentsNeeded;
+      for (let i = 0; i < machineCount; i += 1) {
+        const machine = createElement('div', { className: 'capacity-machine', attributes: { title: `Machine ${i + 1}` } });
+        machine.append(createElement('span', { className: 'capacity-core is-loop' }));
+        for (let slotIndex = 0; slotIndex < agentsPerMachine; slotIndex += 1) {
+          machine.append(createElement('span', { className: agentsLeft > 0 ? 'capacity-core is-agent' : 'capacity-core' }));
+          agentsLeft -= 1;
+        }
+        machineRow.append(machine);
+      }
+    }
+    agentsNeededInput.addEventListener('input', render);
+    perMachineButtons.forEach((button) => button.addEventListener('click', () => {
+      agentsPerMachine = Number(button.dataset.value);
+      render();
+    }));
+    render();
+  }
+
+  /* Gate bench. */
+
+  function initialiseGateBench(widgetElement) {
+    const RESUMES_BEFORE_PARKING = 2;
+    const ladderSteps = ['First run of the gates', 'Resume 1 of 2: same agent session, with the failure', 'Resume 2 of 2: same agent session, with the failure', 'Parked: a person gets a decision to make'];
+    const ladder = widgetElement.querySelector('[data-role="gate-ladder"]');
+    const outcomePanel = widgetElement.querySelector('[data-role="gate-outcome"]');
+    const passButton = widgetElement.querySelector('[data-action="gate-pass"]');
+    const failButton = widgetElement.querySelector('[data-action="gate-fail"]');
+    const cannotRunButton = widgetElement.querySelector('[data-action="gate-cannot-run"]');
+    let failureCount = 0;
+    let outcome = { tone: '', title: 'Nothing has run yet', text: 'The Workflow Loop runs the gates. The agent does not.' };
+    let isSettled = false;
+    function render() {
+      ladder.replaceChildren(...ladderSteps.map((stepText, stepIndex) => {
+        const stateClass = stepIndex === failureCount ? 'is-current' : stepIndex < failureCount ? 'is-reached' : '';
+        return createElement('li', { className: stateClass }, [createElement('span', { className: 'gate-ladder-mark' }), stepText]);
+      }));
+      outcomePanel.className = `gate-outcome ${outcome.tone}`;
+      outcomePanel.innerHTML = `<p class="gate-outcome-title">${outcome.title}</p><p>${outcome.text}</p>`;
+      passButton.disabled = isSettled;
+      failButton.disabled = isSettled;
+      cannotRunButton.disabled = isSettled;
+    }
+    passButton.addEventListener('click', () => {
+      outcome = { tone: 'tone-green', title: 'Green', text: 'Only now does the Workflow Loop let the task move to the next phase.' };
+      isSettled = true;
+      render();
+    });
+    failButton.addEventListener('click', () => {
+      failureCount += 1;
+      if (failureCount > RESUMES_BEFORE_PARKING) {
+        outcome = { tone: 'tone-crimson', title: 'Parked', text: 'After a set number of retries, two in this example, the task is parked and a person gets a decision to make.' };
+        isSettled = true;
+      } else {
+        outcome = { tone: 'tone-orange', title: `Red: resume ${failureCount} of ${RESUMES_BEFORE_PARKING}`, text: 'The Workflow Loop resumes the same agent session with the failure.' };
+      }
+      render();
+    });
+    cannotRunButton.addEventListener('click', () => {
+      outcome = { tone: 'tone-crimson', title: 'An incident', text: 'A gate that cannot run at all is treated as an incident, not as a failure of the agent\'s work.' };
+      render();
+    });
+    widgetElement.querySelector('[data-action="gate-reset"]').addEventListener('click', () => {
+      failureCount = 0;
+      isSettled = false;
+      outcome = { tone: '', title: 'Nothing has run yet', text: 'The Workflow Loop runs the gates. The agent does not.' };
+      render();
+    });
+    render();
+  }
+
+  /* Boundary explorer. */
+
+  function initialiseBoundaryExplorer(widgetElement) {
+    const layers = itemsOf(widgetElement).map((layerItem) => ({ ...layerItem, isConnected: true }));
+    const switchColumn = widgetElement.querySelector('[data-role="boundary-switches"]');
+    const verdictLine = widgetElement.querySelector('[data-role="boundary-verdict"]');
+    function render() {
+      switchColumn.replaceChildren(...layers.map((layer) => createElement('button', {
+        className: 'boundary-switch',
+        attributes: { type: 'button', 'aria-pressed': String(layer.isConnected) },
+        dataset: { line: layer.line },
+        onClick: () => { layer.isConnected = !layer.isConnected; render(); },
+      }, [
+        createElement('span', { className: 'switch-track' }),
+        createElement('span', { className: 'boundary-switch-name', text: `${layer.title}: ${layer.isConnected ? 'connected' : 'not there'}` }),
+        createElement('span', { className: 'boundary-switch-text', text: layer.isConnected ? layer.metadata.on : layer.metadata.off }),
+      ])));
+      layers.forEach((layer) => {
+        widgetElement.querySelectorAll(`[data-layer="${layer.metadata.id}"], [data-layer-edge="${layer.metadata.id}"]`).forEach((layerElement) => {
+          layerElement.classList.toggle('is-off', !layer.isConnected);
+        });
+      });
+      const connectedCount = layers.filter((layer) => layer.isConnected).length;
+      verdictLine.textContent = `${connectedCount} of ${layers.length} connected. The factory in the middle did not change.`;
+    }
+    render();
+  }
+
+  /* Status table. */
+
+  function initialiseStatusTable(widgetElement) {
+    const STATUS_LABELS = { built: 'Built', partly: 'Partly', 'not-yet': 'Not yet' };
+    const STATUS_PILL_CLASSES = { built: 'pill pill-green', partly: 'pill', 'not-yet': 'pill pill-neutral' };
+    const widgetItems = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const filterRow = createElement('div', { className: 'status-filter' });
+    const filterButtons = createElement('div', { className: 'segmented' });
+    const countLine = createElement('span', { className: 'status-count' });
+    const headRow = createElement('div', { className: 'status-head', html: '<span>Status</span><span>The vision</span><span>In foundry</span><span>What that means</span>' });
+    const rowList = createElement('div', { className: 'status-rows' });
+    let activeFilter = 'all';
+    function render() {
+      filterButtons.replaceChildren(...['all', 'built', 'partly', 'not-yet'].map((filterKey) => {
+        const matchCount = filterKey === 'all' ? widgetItems.length : widgetItems.filter((widgetItem) => widgetItem.metadata.status === filterKey).length;
+        return createElement('button', {
+          className: 'segmented-option',
+          text: `${filterKey === 'all' ? 'All' : STATUS_LABELS[filterKey]} ${matchCount}`,
+          attributes: { type: 'button', 'aria-pressed': String(filterKey === activeFilter) },
+          onClick: () => { activeFilter = filterKey; render(); },
+        });
+      }));
+      const shownItems = widgetItems.filter((widgetItem) => activeFilter === 'all' || widgetItem.metadata.status === activeFilter);
+      countLine.textContent = `${shownItems.length} of ${widgetItems.length} parts shown`;
+      rowList.replaceChildren(...shownItems.map((widgetItem) => createElement('div', { className: 'status-row', dataset: { line: widgetItem.line } }, [
+        createElement('div', {}, [createElement('span', { className: STATUS_PILL_CLASSES[widgetItem.metadata.status], text: STATUS_LABELS[widgetItem.metadata.status] })]),
+        createElement('div', { className: 'status-row-vision', html: widgetItem.titleHtml }),
+        createElement('div', { className: 'status-row-foundry', html: inlineCode(widgetItem.metadata.foundry ?? '') }),
+        createElement('div', { className: 'status-row-text', html: widgetItem.html }),
+      ])));
+    }
+    filterRow.append(filterButtons, countLine);
+    widgetBody.append(filterRow, headRow, rowList);
+    render();
+  }
+
+  function inlineCode(text) {
+    return escapeText(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+
+  /* Roadmap. */
+
+  function initialiseRoadmap(widgetElement) {
+    const stages = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const track = createElement('div', { className: 'roadmap-track' });
+    const detailPanel = createElement('div', { className: 'detail-panel roadmap-detail', attributes: { 'aria-live': 'polite' } });
+    const stageButtons = stages.map((stage, stageIndex) => {
+      const hasDecision = stage.metadata.decision !== undefined;
+      const stageButton = createElement('button', {
+        className: `roadmap-stage${stageIndex === 0 ? ' is-built' : ''}${hasDecision ? ' has-decision' : ''}`,
+        attributes: { type: 'button', 'aria-pressed': 'false' },
+        dataset: { line: stage.line },
+        onClick: () => select(stageIndex),
+      }, [
+        createElement('span', { className: 'roadmap-marker' }, [createElement('span', { text: stage.metadata.stage })]),
+        createElement('span', { className: 'roadmap-stage-name', html: stage.titleHtml }),
+        createElement('span', { className: 'roadmap-stage-note', text: stageIndex === 0 ? 'foundry today' : hasDecision ? 'holds a decision' : '' }),
+      ]);
+      track.append(stageButton);
+      return stageButton;
+    });
+    function select(selectedIndex) {
+      const stage = stages[selectedIndex];
+      stageButtons.forEach((stageButton, buttonIndex) => stageButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex)));
+      const decisionHtml = stage.metadata.decision === undefined ? '' : `<p class="roadmap-decision"><strong>The decision.</strong> ${inlineCode(stage.metadata.decision)}</p>`;
+      detailPanel.dataset.line = stage.line;
+      detailPanel.innerHTML = [
+        `<p class="detail-panel-kicker">Stage ${escapeText(stage.metadata.stage)} of ${stages.length}</p>`,
+        `<h4 class="detail-panel-title">${stage.titleHtml}</h4>`,
+        `<p class="roadmap-facts"><span class="pill pill-neutral">Concept: ${escapeText(stage.metadata.chapters ?? '')}</span><span class="pill">Foundry today: ${inlineCode(stage.metadata.starts ?? '')}</span></p>`,
+        stage.html,
+        decisionHtml,
+      ].join('');
+    }
+    widgetBody.append(track, detailPanel);
+    select(0);
+  }
+
+  /* History: lanes over time, with milestones. */
+
+  function initialiseHistory(widgetElement) {
+    const CHART_WIDTH = 1000;
+    const LANE_LABEL_WIDTH = 160;
+    const CHART_RIGHT = 880;
+    const AXIS_TOP = 34;
+    const LANE_HEIGHT = 54;
+    const LANE_COLOURS = ['var(--ticket)', 'var(--teal)', 'var(--orange)', 'var(--green)'];
+    const AXIS_DATES = ['2026-09-19', '2026-10-01', '2026-10-15', '2026-11-01', '2026-11-15'];
+    const historyItems = itemsOf(widgetElement);
+    const lanes = historyItems.filter((historyItem) => historyItem.metadata.kind === 'lane');
+    const milestones = historyItems
+      .filter((historyItem) => historyItem.metadata.kind === 'event')
+      .sort((a, b) => a.metadata.date.localeCompare(b.metadata.date));
+    const dayOf = (isoDate) => Date.parse(`${isoDate}T00:00:00Z`) / MILLISECONDS_PER_DAY;
+    const firstDay = dayOf('2026-09-14');
+    const lastDay = dayOf('2026-11-22');
+    const horizontalOf = (isoDate) => LANE_LABEL_WIDTH + ((dayOf(isoDate) - firstDay) / (lastDay - firstDay)) * (CHART_RIGHT - LANE_LABEL_WIDTH);
+    const verticalOf = (laneIndex) => AXIS_TOP + 34 + laneIndex * LANE_HEIGHT;
+    const formatDate = (isoDate) => {
+      const [year, month, day] = isoDate.split('-').map(Number);
+      return `${day} ${MONTH_NAMES[month - 1]} ${year}`;
+    };
+    const chartHeight = verticalOf(lanes.length - 1) + 40;
+    const chart = createSvgElement('svg', { class: 'history-chart', viewBox: `0 0 ${CHART_WIDTH} ${chartHeight}`, role: 'img', 'aria-label': 'A timeline of four lines of work: agent-progress, agent-dashboard, forge and Gaia, with their milestones.' });
+
+    AXIS_DATES.forEach((isoDate) => {
+      const horizontal = horizontalOf(isoDate);
+      chart.append(createSvgElement('path', { class: 'axis-line', d: `M${horizontal} ${AXIS_TOP}V${chartHeight - 10}` }));
+      chart.append(createSvgElement('text', { class: 'axis-label', x: horizontal, y: AXIS_TOP - 10 }, formatDate(isoDate).replace(' 2026', '').replace(/^(\d+) (\w{3})\w*/, '$1 $2')));
+    });
+
+    const laneIndexByName = new Map(lanes.map((lane, laneIndex) => [lane.title, laneIndex]));
+    lanes.forEach((lane, laneIndex) => {
+      const vertical = verticalOf(laneIndex);
+      const startHorizontal = horizontalOf(lane.metadata.start);
+      const endHorizontal = horizontalOf(lane.metadata.end);
+      chart.append(createSvgElement('text', { class: 'lane-name', x: 8, y: vertical + 5 }, lane.title));
+      chart.append(createSvgElement('rect', { class: 'lane-bar', x: startHorizontal - 9, y: vertical - 9, width: endHorizontal - startHorizontal + 18, height: 18, rx: 9, fill: LANE_COLOURS[laneIndex % LANE_COLOURS.length] }));
+    });
+
+    const sharedHistoryEnd = lanes[0];
+    const continuation = lanes[laneIndexByName.get('forge')];
+    if (sharedHistoryEnd !== undefined && continuation !== undefined && sharedHistoryEnd.metadata['shared-until'] !== undefined) {
+      const fromHorizontal = horizontalOf(sharedHistoryEnd.metadata['shared-until']);
+      const toHorizontal = horizontalOf(continuation.metadata.start);
+      chart.append(createSvgElement('path', { class: 'lane-join', d: `M${fromHorizontal} ${verticalOf(0) + 9}L${toHorizontal} ${verticalOf(laneIndexByName.get('forge')) - 9}` }));
+    }
+    const bracketHorizontal = CHART_RIGHT + 14;
+    const bracketTop = verticalOf(laneIndexByName.get('forge')) - 12;
+    const bracketBottom = verticalOf(laneIndexByName.get('Gaia')) + 12;
+    chart.append(createSvgElement('path', { class: 'bracket', d: `M${bracketHorizontal - 6} ${bracketTop}H${bracketHorizontal}V${bracketBottom}H${bracketHorizontal - 6}` }));
+    chart.append(createSvgElement('text', { class: 'bracket-label', x: bracketHorizontal + 10, y: (bracketTop + bracketBottom) / 2 + 5 }, 'foundry'));
+
+    const detailPanel = createElement('div', { className: 'detail-panel history-detail', attributes: { 'aria-live': 'polite' } });
+    const lastHorizontalByLane = new Map();
+    const milestoneDots = milestones.map((milestone, milestoneIndex) => {
+      const laneIndex = laneIndexByName.get(milestone.metadata.lane);
+      const horizontal = horizontalOf(milestone.metadata.date);
+      const previous = lastHorizontalByLane.get(laneIndex);
+      const isCrowded = previous !== undefined && horizontal - previous.horizontal < 17;
+      const verticalShift = isCrowded ? (previous.verticalShift <= 0 ? 8 : -8) : 0;
+      lastHorizontalByLane.set(laneIndex, { horizontal, verticalShift });
+      const dot = createSvgElement('circle', {
+        class: 'event-dot',
+        cx: horizontal,
+        cy: verticalOf(laneIndex) + verticalShift,
+        r: 7.5,
+        fill: LANE_COLOURS[laneIndex % LANE_COLOURS.length],
+        tabindex: '0',
+        role: 'button',
+        'aria-label': `${formatDate(milestone.metadata.date)}: ${milestone.title}`,
+      });
+      dot.addEventListener('click', () => select(milestoneIndex));
+      activateOnKeyboard(dot, () => select(milestoneIndex));
+      chart.append(dot);
+      return dot;
+    });
+
+    function select(selectedIndex) {
+      const milestone = milestones[selectedIndex];
+      const lane = lanes[laneIndexByName.get(milestone.metadata.lane)];
+      milestoneDots.forEach((dot, dotIndex) => dot.classList.toggle('is-selected', dotIndex === selectedIndex));
+      detailPanel.dataset.line = milestone.line;
+      detailPanel.innerHTML = [
+        `<p class="history-detail-meta"><strong>${formatDate(milestone.metadata.date)}</strong><span class="pill pill-neutral">${escapeText(milestone.metadata.lane)}</span><span>commit <code>${escapeText(milestone.metadata.commit ?? '')}</code></span><a href="${lane.metadata.link}" target="_blank" rel="noopener">repository</a></p>`,
+        `<h4 class="detail-panel-title">${milestone.titleHtml}</h4>`,
+        milestone.html,
+      ].join('');
+      const stepRow = createElement('div', { className: 'history-steps' }, [
+        createElement('button', { className: 'button button-small', text: 'Earlier', attributes: { type: 'button' }, onClick: () => select(selectedIndex - 1) }),
+        createElement('button', { className: 'button button-small', text: 'Later', attributes: { type: 'button' }, onClick: () => select(selectedIndex + 1) }),
+      ]);
+      stepRow.firstChild.disabled = selectedIndex === 0;
+      stepRow.lastChild.disabled = selectedIndex === milestones.length - 1;
+      detailPanel.append(stepRow);
+    }
+
+    widgetElement.querySelector('.widget-body').append(chart, detailPanel);
+    select(0);
+  }
+
+  /* Pipeline flows: three mock pipelines, and one ticket walked through the chosen one. */
+
+  function initialisePipelineFlows(widgetElement) {
+    const ACTOR_LABELS = { person: 'you', agent: 'agents', loop: 'the loop', done: 'done' };
+    const widgetItems = itemsOf(widgetElement);
+    const examples = widgetItems.filter((widgetItem) => widgetItem.metadata.kind === 'example');
+    const everyStep = widgetItems.filter((widgetItem) => widgetItem.metadata.kind !== 'example');
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const exampleButtons = createElement('div', { className: 'segmented' });
+    const legend = createElement('div', { className: 'flow-legend', html: '<span class="legend-person">you</span><span class="legend-agent">agents</span><span class="legend-loop">the loop</span><span class="legend-gate">gates, run by the loop</span>' });
+    const exampleSummary = createElement('p', { className: 'flow-summary' });
+    const flow = createElement('div', { className: 'flow' });
+    const narration = createElement('div', { className: 'flow-narration', attributes: { 'aria-live': 'polite' } });
+
+    let activeExample = examples[0];
+    let steps = [];
+    let beats = [];
+    let beatIndex = 0;
+    let timer = null;
+
+    function stepsOf(example) {
+      return everyStep.filter((step) => step.metadata.in.split(',').map((key) => key.trim()).includes(example.metadata.key));
+    }
+
+    /* A beat is one thing the reader sees: a wait for a person, a sentence, a gate run, or the end. */
+    function beatsOf(example, exampleSteps) {
+      const exampleBeats = [];
+      exampleSteps.forEach((step, stepIndex) => {
+        if (step.metadata.actor === 'done') {
+          exampleBeats.push({ kind: 'done', stepIndex, html: escapeText(example.metadata.done) });
+          return;
+        }
+        if (step.metadata.actor === 'person') {
+          exampleBeats.push({ kind: 'wait', stepIndex, html: `<strong>Waiting for you.</strong> ${escapeText(step.metadata.waiting)}` });
+        }
+        exampleBeats.push({ kind: 'say', stepIndex, html: step.html });
+        if (step.metadata.gate !== undefined) {
+          exampleBeats.push({ kind: 'gate', stepIndex, html: escapeText(step.metadata.gate) });
+        }
+      });
+      return exampleBeats;
+    }
+
+    function stopTimer() {
+      if (timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+    }
+
+    function showExample(example) {
+      stopTimer();
+      activeExample = example;
+      steps = stepsOf(example);
+      beats = beatsOf(example, steps);
+      beatIndex = 0;
+      render();
+    }
+
+    function showNextBeat() {
+      stopTimer();
+      beatIndex += 1;
+      render();
+      const beat = beats[beatIndex];
+      if (beat.kind === 'say' || beat.kind === 'gate') {
+        timer = window.setTimeout(showNextBeat, STEP_INTERVAL_MILLISECONDS * 1.5);
+      }
+    }
+
+    function render() {
+      const beat = beats[beatIndex];
+      const isFinished = beat.kind === 'done';
+      const personMoments = steps.filter((step) => step.metadata.actor === 'person').length;
+
+      exampleButtons.replaceChildren(...examples.map((example) => createElement('button', {
+        className: 'segmented-option',
+        html: example.titleHtml,
+        attributes: { type: 'button', 'aria-pressed': String(example === activeExample) },
+        dataset: { line: example.line },
+        onClick: () => showExample(example),
+      })));
+      exampleSummary.dataset.line = activeExample.line;
+      exampleSummary.innerHTML = `${activeExample.html.replace(/^<p[^>]*>|<\/p>$/g, '')} <strong>A person is needed ${personMoments === 1 ? 'once' : `${personMoments} times`}.</strong>`;
+
+      const flowChildren = [];
+      steps.forEach((step, stepIndex) => {
+        if (stepIndex > 0) {
+          const previousStep = steps[stepIndex - 1];
+          const gateBeatIndex = beats.findIndex((candidate) => candidate.kind === 'gate' && candidate.stepIndex === stepIndex - 1);
+          const linkState = gateBeatIndex === -1 ? '' : beatIndex > gateBeatIndex ? ' is-passed' : beatIndex === gateBeatIndex ? ' is-checking' : '';
+          const link = createElement('div', { className: `flow-link${linkState}`, attributes: { 'aria-hidden': 'true' } });
+          if (previousStep.metadata.gate !== undefined) {
+            link.append(createElement('span', { className: 'flow-gate', text: 'gates' }));
+          }
+          flowChildren.push(link);
+        }
+        const isCurrent = beat.stepIndex === stepIndex;
+        const isDone = stepIndex < beat.stepIndex || (isFinished && isCurrent);
+        const isWaiting = isCurrent && beat.kind === 'wait';
+        const stateClasses = [isCurrent && !isFinished ? 'is-active' : '', isDone ? 'is-done' : '', isWaiting ? 'is-waiting' : ''].filter((stateClass) => stateClass !== '').join(' ');
+        const node = createElement('div', { className: `flow-node actor-${step.metadata.actor} ${stateClasses}`, dataset: { line: step.line } }, [
+          createElement('span', { className: 'flow-ticket', attributes: { title: 'The ticket is here' } }),
+          createElement('span', { className: 'flow-actor', text: ACTOR_LABELS[step.metadata.actor] }),
+          createElement('span', { className: 'flow-name', html: step.titleHtml }),
+          createElement('span', { className: 'flow-card-text', text: step.metadata.card ?? '' }),
+        ]);
+        const stateRow = createElement('span', { className: 'flow-state' });
+        if (isWaiting) {
+          stateRow.append(createElement('button', { className: 'button button-primary', text: step.metadata.button, attributes: { type: 'button' }, onClick: showNextBeat }));
+        } else if (isDone) {
+          stateRow.append(createElement('span', { className: 'flow-check', text: '✓', attributes: { 'aria-label': 'done' } }));
+        } else if (isCurrent) {
+          stateRow.append(createElement('span', { className: 'flow-working', text: beat.kind === 'gate' ? 'gates running' : 'working', attributes: {} }));
+        }
+        node.append(stateRow);
+        flowChildren.push(node);
+      });
+      flow.replaceChildren(...flowChildren);
+
+      const currentStep = steps[beat.stepIndex];
+      const narrationParts = [
+        createElement('span', { className: isFinished ? 'pill pill-green' : beat.kind === 'wait' ? 'pill' : 'pill pill-neutral', text: isFinished ? 'Done' : `Step ${beat.stepIndex + 1} of ${steps.length - 1}: ${currentStep.title}` }),
+        createElement('div', { className: 'flow-narration-text', html: beat.html, dataset: { line: currentStep.line } }),
+      ];
+      if (beatIndex > 0) {
+        narrationParts.push(createElement('button', { className: 'button button-small', text: 'Start over', attributes: { type: 'button' }, onClick: () => showExample(activeExample) }));
+      }
+      narration.replaceChildren(...narrationParts);
+      const activeNode = flow.querySelector('.flow-node.is-active');
+      if (activeNode !== null && beatIndex > 0 && window.matchMedia('(max-width: 1000px)').matches) {
+        activeNode.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    widgetBody.append(createElement('div', { className: 'flow-head' }, [exampleButtons, legend]), exampleSummary, flow, narration);
+    showExample(examples[0]);
+  }
+
+  /* Navigation, reading progress and theme. */
+
+  function initialiseNavigation() {
+    const partLinks = document.querySelector('[data-role="part-links"]');
+    const chapterList = document.querySelector('[data-role="chapter-list"]');
+    const chapterMenu = document.querySelector('[data-role="chapter-menu"]');
+    const currentChapterLabel = document.querySelector('[data-role="current-chapter"]');
+    const progressBar = document.querySelector('[data-role="reading-progress"]');
+    const headings = [...document.querySelectorAll('main .part-heading, main .chapter-heading')];
+    const chapterLinks = new Map();
+    const partLinkElements = new Map();
+    headings.forEach((heading) => {
+      if (heading.classList.contains('part-heading')) {
+        const partTitle = heading.querySelector('.part-title').textContent;
+        const partLabel = heading.querySelector('.part-label').textContent;
+        chapterList.append(createElement('p', { className: 'chapter-menu-part', text: `${partLabel}: ${partTitle}` }));
+        const partLink = createElement('a', { className: 'part-link', text: partTitle, attributes: { href: `#${heading.id}` } });
+        partLinks.append(partLink);
+        partLinkElements.set(heading.id, partLink);
+        return;
+      }
+      const chapterNumber = heading.querySelector('.chapter-number');
+      const chapterLink = createElement('a', { className: 'chapter-menu-link', attributes: { href: `#${heading.id}` } }, [
+        createElement('span', { className: 'chapter-menu-number', text: chapterNumber === null ? '' : chapterNumber.textContent }),
+        createElement('span', { text: heading.dataset.tableOfContents }),
+      ]);
+      chapterLink.addEventListener('click', () => { chapterMenu.open = false; });
+      chapterList.append(chapterLink);
+      chapterLinks.set(heading.id, chapterLink);
+    });
+    document.addEventListener('click', (clickEvent) => {
+      if (chapterMenu.open && !chapterMenu.contains(clickEvent.target)) { chapterMenu.open = false; }
+    });
+
+    let updateIsQueued = false;
+    function update() {
+      updateIsQueued = false;
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      progressBar.style.width = `${scrollable <= 0 ? 0 : Math.min(100, (window.scrollY / scrollable) * 100)}%`;
+      let currentChapter = null;
+      let currentPart = null;
+      headings.forEach((heading) => {
+        if (heading.getBoundingClientRect().top <= SCROLL_OFFSET_PIXELS) {
+          if (heading.classList.contains('part-heading')) { currentPart = heading; currentChapter = null; } else { currentChapter = heading; }
+        }
+      });
+      chapterLinks.forEach((chapterLink, headingIdentifier) => chapterLink.setAttribute('aria-current', String(currentChapter !== null && currentChapter.id === headingIdentifier)));
+      partLinkElements.forEach((partLink, headingIdentifier) => partLink.setAttribute('aria-current', String(currentPart !== null && currentPart.id === headingIdentifier)));
+      currentChapterLabel.textContent = currentChapter === null ? 'Chapters' : currentChapter.textContent.replace(/^(\d+)/, '$1. ');
+    }
+    window.addEventListener('scroll', () => {
+      if (!updateIsQueued) {
+        updateIsQueued = true;
+        window.requestAnimationFrame(update);
+      }
+    }, { passive: true });
+    update();
+
+    document.querySelector('[data-action="toggle-theme"]').addEventListener('click', () => {
+      document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    });
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const heroTicket = document.querySelector('.hero-ticket');
+      heroTicket.querySelector('animateMotion').remove();
+      heroTicket.setAttribute('transform', 'translate(420 80)');
+    }
+  }
+
+  /* Screenshots open full size in a dialog, with the arrow keys stepping through them. */
+
+  function initialiseScreenshotLightbox() {
+    const screenshotImages = [...document.querySelectorAll('.screenshot-image')];
+    if (screenshotImages.length === 0 || typeof HTMLDialogElement === 'undefined') { return; }
+    const enlargedImage = createElement('img', { className: 'lightbox-image', attributes: { alt: '' } });
+    const caption = createElement('p', { className: 'lightbox-caption' });
+    const counter = createElement('span', { className: 'lightbox-counter' });
+    const previousButton = createElement('button', { className: 'button button-small', text: 'Previous', attributes: { type: 'button' } });
+    const nextButton = createElement('button', { className: 'button button-small', text: 'Next', attributes: { type: 'button' } });
+    const closeButton = createElement('button', { className: 'button button-small', text: 'Close', attributes: { type: 'button' } });
+    const dialog = createElement('dialog', { className: 'lightbox', attributes: { 'aria-label': 'Screenshot at full size' } }, [
+      createElement('div', { className: 'lightbox-bar' }, [caption, counter, previousButton, nextButton, closeButton]),
+      enlargedImage,
+    ]);
+    document.body.append(dialog);
+    let shownIndex = 0;
+    function show(screenshotIndex) {
+      shownIndex = (screenshotIndex + screenshotImages.length) % screenshotImages.length;
+      const sourceImage = screenshotImages[shownIndex];
+      enlargedImage.src = sourceImage.src;
+      enlargedImage.alt = sourceImage.alt;
+      caption.innerHTML = sourceImage.closest('figure').querySelector('figcaption').innerHTML;
+      counter.textContent = `${shownIndex + 1} of ${screenshotImages.length}`;
+    }
+    screenshotImages.forEach((screenshotImage, screenshotIndex) => {
+      const open = () => {
+        show(screenshotIndex);
+        dialog.showModal();
+      };
+      screenshotImage.setAttribute('tabindex', '0');
+      screenshotImage.setAttribute('role', 'button');
+      screenshotImage.setAttribute('aria-label', `Enlarge the screenshot: ${screenshotImage.alt}`);
+      screenshotImage.addEventListener('click', open);
+      activateOnKeyboard(screenshotImage, open);
+    });
+    previousButton.addEventListener('click', () => show(shownIndex - 1));
+    nextButton.addEventListener('click', () => show(shownIndex + 1));
+    closeButton.addEventListener('click', () => dialog.close());
+    enlargedImage.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (clickEvent) => {
+      if (clickEvent.target === dialog) { dialog.close(); }
+    });
+    dialog.addEventListener('keydown', (keyboardEvent) => {
+      if (keyboardEvent.key === 'ArrowLeft') { show(shownIndex - 1); }
+      if (keyboardEvent.key === 'ArrowRight') { show(shownIndex + 1); }
+    });
+  }
+
+  const WIDGET_INITIALISERS = {
+    selector: initialiseSelector,
+    'concept-architecture': initialiseDiagramDetails,
+    'compounding-loop': initialiseDiagramDetails,
+    'foundry-architecture': initialiseDiagramDetails,
+    'machine-capacity': initialiseMachineCapacity,
+    'gate-bench': initialiseGateBench,
+    'boundary-explorer': initialiseBoundaryExplorer,
+    'status-table': initialiseStatusTable,
+    roadmap: initialiseRoadmap,
+    history: initialiseHistory,
+    'pipeline-flows': initialisePipelineFlows,
+  };
+
+  document.querySelectorAll('figure.widget').forEach((widgetElement) => {
+    const initialise = WIDGET_INITIALISERS[widgetElement.dataset.widgetKind];
+    if (initialise === undefined) { return; }
+    try {
+      initialise(widgetElement);
+    } catch (error) {
+      console.error(`The widget ${widgetElement.dataset.widget} failed to start`, error);
+    }
+  });
+  initialiseNavigation();
+  initialiseScreenshotLightbox();
+}());
+
+(function () {
+  'use strict';
+
+  function createElement(tagName, properties, children) {
+    const element = document.createElement(tagName);
+    const { className, text, html, dataset, attributes, onClick } = properties ?? {};
+    if (className !== undefined) { element.className = className; }
+    if (text !== undefined) { element.textContent = text; }
+    if (html !== undefined) { element.innerHTML = html; }
+    Object.entries(dataset ?? {}).forEach(([key, value]) => { element.dataset[key] = value; });
+    Object.entries(attributes ?? {}).forEach(([key, value]) => { element.setAttribute(key, value); });
+    if (onClick !== undefined) { element.addEventListener('click', onClick); }
+    (children ?? []).forEach((child) => { element.append(child); });
+    return element;
+  }
+
+  function itemsOf(widgetElement) {
+    return JSON.parse(widgetElement.querySelector('.widget-items').textContent);
+  }
+
+  function escapeText(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function inlineCode(text) {
+    return escapeText(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+
+  function activateOnKeyboard(element, activate) {
+    element.addEventListener('keydown', (keyboardEvent) => {
+      if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
+        keyboardEvent.preventDefault();
+        activate();
+      }
+    });
+  }
+
+  /* Part diagram: every [data-part] opens the item with the same id; a mode button switches what the diagram shows. */
+
+  function initialisePartDiagram(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const itemsByIdentifier = new Map(widgetItems.map((widgetItem) => [widgetItem.metadata.id, widgetItem]));
+    const diagramLayout = widgetElement.querySelector('.diagram-layout');
+    const detailPanel = widgetElement.querySelector('[data-role="detail-panel"]');
+    const partElements = [...widgetElement.querySelectorAll('[data-part]')];
+    function show(itemIdentifier, kicker) {
+      const shownItem = itemsByIdentifier.get(itemIdentifier);
+      if (shownItem === undefined) { return; }
+      partElements.forEach((partElement) => {
+        partElement.classList.toggle('is-selected', partElement.dataset.part === itemIdentifier);
+      });
+      detailPanel.dataset.line = shownItem.line;
+      detailPanel.innerHTML = `<p class="detail-panel-kicker">${kicker}</p><h4 class="detail-panel-title">${shownItem.titleHtml}</h4>${shownItem.html}`;
+    }
+    partElements.forEach((partElement) => {
+      const partItem = itemsByIdentifier.get(partElement.dataset.part);
+      partElement.setAttribute('tabindex', '0');
+      partElement.setAttribute('role', 'button');
+      partElement.setAttribute('aria-label', partItem === undefined ? partElement.dataset.part : partItem.title);
+      const activate = () => show(partElement.dataset.part, 'Selected');
+      partElement.addEventListener('click', (clickEvent) => { clickEvent.stopPropagation(); activate(); });
+      activateOnKeyboard(partElement, activate);
+    });
+    widgetElement.querySelectorAll('[data-mode-group]').forEach((modeGroup) => {
+      const groupName = modeGroup.dataset.modeGroup;
+      const modeButtons = [...modeGroup.querySelectorAll('[data-mode-value]')];
+      const markPressed = () => modeButtons.forEach((modeButton) => {
+        modeButton.setAttribute('aria-pressed', String(modeButton.dataset.modeValue === diagramLayout.dataset[groupName]));
+      });
+      modeButtons.forEach((modeButton) => {
+        const modeItem = itemsByIdentifier.get(modeButton.dataset.modeItem);
+        if (modeItem !== undefined) { modeButton.dataset.line = modeItem.line; }
+        modeButton.addEventListener('click', () => {
+          diagramLayout.dataset[groupName] = modeButton.dataset.modeValue;
+          markPressed();
+          show(modeButton.dataset.modeItem, 'Showing');
+        });
+      });
+      markPressed();
+    });
+    show(widgetItems[0].metadata.id, 'Selected');
+  }
+
+  /* Stage road: the stages in order, each with the state it is in today. */
+
+  function initialiseStageRoad(widgetElement) {
+    const STATE_LABELS = { built: 'built', 'largely-built': 'largely built', 'partly-built': 'partly built', designed: 'designed, not built', researched: 'researched, not built', 'not-started': 'not started' };
+    const stages = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const track = createElement('div', { className: 'roadmap-track', attributes: { style: `grid-template-columns: repeat(${stages.length}, minmax(110px, 1fr))` } });
+    const detailPanel = createElement('div', { className: 'detail-panel roadmap-detail', attributes: { 'aria-live': 'polite' } });
+    const stageButtons = stages.map((stage, stageIndex) => {
+      const stageButton = createElement('button', {
+        className: `roadmap-stage stage-${stage.metadata.state}`,
+        attributes: { type: 'button', 'aria-pressed': 'false' },
+        dataset: { line: stage.line },
+        onClick: () => select(stageIndex),
+      }, [
+        createElement('span', { className: 'roadmap-marker' }, [createElement('span', { text: stage.metadata.stage })]),
+        createElement('span', { className: 'roadmap-stage-name', html: stage.titleHtml }),
+        createElement('span', { className: 'roadmap-stage-note', text: STATE_LABELS[stage.metadata.state] ?? '' }),
+      ]);
+      track.append(stageButton);
+      return stageButton;
+    });
+    function select(selectedIndex) {
+      const stage = stages[selectedIndex];
+      stageButtons.forEach((stageButton, buttonIndex) => stageButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex)));
+      detailPanel.dataset.line = stage.line;
+      detailPanel.innerHTML = [
+        `<p class="detail-panel-kicker">Stage ${escapeText(stage.metadata.stage)} of ${stages.length}</p>`,
+        `<h4 class="detail-panel-title">${stage.titleHtml}</h4>`,
+        `<p class="roadmap-facts"><span class="pill pill-neutral">Concept: ${escapeText(stage.metadata.chapters ?? '')}</span><span class="pill">Foundry today: ${inlineCode(stage.metadata.today ?? '')}</span></p>`,
+        stage.html,
+      ].join('');
+    }
+    widgetBody.append(track, detailPanel);
+    select(0);
+  }
+
+  /* Timeline: dated events on a proportional axis, ranges as bars, close events stacked in lanes. */
+
+  function initialiseTimeline(widgetElement) {
+    const KIND_LABELS = { milestone: 'Milestone', build: 'Build', research: 'Research' };
+    const MILLISECONDS_PER_DAY = 86400000;
+    const MINIMUM_LANE_GAP_PERCENT = 9;
+    const events = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const dayOf = (isoDate) => Date.parse(`${isoDate}T00:00:00Z`) / MILLISECONDS_PER_DAY;
+    const firstDay = Math.min(...events.map((event) => dayOf(event.metadata.date)));
+    const lastDay = Math.max(...events.map((event) => dayOf(event.metadata.end ?? event.metadata.date)));
+    const percentOf = (day) => ((day - firstDay) / (lastDay - firstDay)) * 100;
+
+    const laneEnds = [];
+    const placedEvents = events.map((event) => {
+      const startPercent = percentOf(dayOf(event.metadata.date));
+      const endPercent = percentOf(dayOf(event.metadata.end ?? event.metadata.date));
+      let lane = laneEnds.findIndex((laneEnd) => startPercent - laneEnd >= MINIMUM_LANE_GAP_PERCENT);
+      if (lane === -1) { lane = laneEnds.length; laneEnds.push(0); }
+      laneEnds[lane] = endPercent;
+      return { event, startPercent, endPercent, lane };
+    });
+
+    const axis = createElement('div', { className: 'timeline-axis', attributes: { style: `--lane-count: ${laneEnds.length}` } });
+    const monthFormatter = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' });
+    for (let monthStart = new Date(firstDay * MILLISECONDS_PER_DAY); ; ) {
+      monthStart = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1));
+      const monthPercent = percentOf(monthStart.getTime() / MILLISECONDS_PER_DAY);
+      if (monthPercent > 100) { break; }
+      axis.append(createElement('span', { className: 'timeline-month', text: monthFormatter.format(monthStart), attributes: { style: `left: ${monthPercent}%` } }));
+    }
+
+    const detailPanel = createElement('div', { className: 'detail-panel timeline-detail', attributes: { 'aria-live': 'polite' } });
+    const eventButtons = placedEvents.map((placedEvent, eventIndex) => {
+      const { event, startPercent, endPercent, lane } = placedEvent;
+      const eventButton = createElement('button', {
+        className: `timeline-event kind-${event.metadata.kind}`,
+        attributes: {
+          type: 'button',
+          'aria-pressed': 'false',
+          'aria-label': `${event.metadata.when}: ${event.title}`,
+          style: `left: ${startPercent}%; width: max(14px, ${endPercent - startPercent}%); --lane: ${lane}`,
+        },
+        dataset: { line: event.line },
+        onClick: () => select(eventIndex),
+      });
+      axis.append(eventButton);
+      return eventButton;
+    });
+
+    const previousButton = createElement('button', { className: 'timeline-step', text: '← Earlier', attributes: { type: 'button' }, onClick: () => select(selectedIndex - 1) });
+    const nextButton = createElement('button', { className: 'timeline-step', text: 'Later →', attributes: { type: 'button' }, onClick: () => select(selectedIndex + 1) });
+    const legend = createElement('div', { className: 'timeline-legend' }, Object.entries(KIND_LABELS).map(([kind, label]) => (
+      createElement('span', { className: `timeline-legend-item kind-${kind}`, text: label })
+    )));
+    const controls = createElement('div', { className: 'timeline-controls' }, [previousButton, legend, nextButton]);
+
+    let selectedIndex = 0;
+    function select(requestedIndex) {
+      selectedIndex = Math.max(0, Math.min(events.length - 1, requestedIndex));
+      const event = events[selectedIndex];
+      eventButtons.forEach((eventButton, buttonIndex) => eventButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex)));
+      previousButton.disabled = selectedIndex === 0;
+      nextButton.disabled = selectedIndex === events.length - 1;
+      detailPanel.dataset.line = event.line;
+      detailPanel.innerHTML = [
+        `<p class="detail-panel-kicker">${escapeText(event.metadata.when)} · ${escapeText(KIND_LABELS[event.metadata.kind] ?? '')}</p>`,
+        `<h4 class="detail-panel-title">${event.titleHtml}</h4>`,
+        event.html,
+      ].join('');
+    }
+    widgetBody.append(axis, controls, detailPanel);
+    select(0);
+  }
+
+  const ADDED_WIDGET_INITIALISERS = {
+    'factory-parts': initialisePartDiagram,
+    'foundry-target': initialisePartDiagram,
+    'stage-road': initialiseStageRoad,
+    timeline: initialiseTimeline,
+  };
+
+  document.querySelectorAll('figure.widget').forEach((widgetElement) => {
+    const initialise = ADDED_WIDGET_INITIALISERS[widgetElement.dataset.widgetKind];
+    if (initialise === undefined) { return; }
+    try {
+      initialise(widgetElement);
+    } catch (error) {
+      console.error(`The widget ${widgetElement.dataset.widget} failed to start`, error);
+    }
+  });
+}());
+
+</script>
+
+<!-- REVIEW LAYER START: draft only. Delete everything down to "REVIEW LAYER END" (or compile with --final) to remove it. -->
+<style>
+  .review-layer {
+    --review-ink: var(--ink, #181818);
+    --review-quiet: var(--ink-quiet, #707070);
+    --review-card: var(--card, #ffffff);
+    --review-ground: var(--ground, #f6f6f6);
+    --review-line: var(--line-strong, #bdbdbd);
+    --review-accent: var(--orange-button, #f55a00);
+    --review-accent-text: var(--orange-text, #c43300);
+    --review-tint: var(--orange-tint, #ffece2);
+    font-family: var(--sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--review-ink);
+  }
+  .review-bar { position: fixed; left: 16px; bottom: 16px; z-index: 2147483000; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 14px; border: 1px solid var(--review-line); border-radius: 22px; background: var(--review-card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
+  .review-bar-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--review-accent-text); }
+  .review-button { padding: 6px 12px; border: 1px solid var(--review-line); border-radius: 999px; background: var(--review-card); font: inherit; font-weight: 600; color: var(--review-ink); cursor: pointer; }
+  .review-button[aria-pressed='true'] { background: var(--review-accent); border-color: var(--review-accent); color: #fff; }
+  .review-button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .review-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2147483001; width: min(380px, 100vw); display: none; flex-direction: column; gap: 12px; padding: 16px; overflow: auto; background: var(--review-card); border-left: 1px solid var(--review-line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
+  .review-drawer.is-open { display: flex; }
+  .review-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .review-drawer-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  .review-help { margin: 0; color: var(--review-quiet); font-size: 13px; }
+  .review-composer { display: none; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--review-accent); border-radius: 10px; background: var(--review-tint); }
+  .review-composer.is-open { display: flex; }
+  .review-anchor-line { margin: 0; font-size: 12px; font-weight: 600; color: var(--review-accent-text); }
+  .review-anchor-excerpt { margin: 0; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .review-textarea { width: 100%; min-height: 96px; padding: 8px 10px; border: 1px solid var(--review-line); border-radius: 8px; background: var(--review-card); color: var(--review-ink); font: inherit; resize: vertical; box-sizing: border-box; }
+  .review-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .review-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .review-comment { padding: 10px 12px; border: 1px solid var(--review-line); border-radius: 10px; background: var(--review-ground); }
+  .review-comment-meta { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--review-quiet); }
+  .review-comment-quote { margin: 0 0 6px; padding-left: 8px; border-left: 2px solid var(--review-line); font-size: 12.5px; color: var(--review-quiet); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .review-comment-text { margin: 0 0 8px; white-space: pre-wrap; }
+  .review-link { padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--review-accent-text); cursor: pointer; text-decoration: underline; }
+  .review-export { width: 100%; min-height: 120px; padding: 8px 10px; border: 1px solid var(--review-line); border-radius: 8px; background: var(--review-ground); color: var(--review-ink); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; resize: vertical; box-sizing: border-box; }
+  .review-status { margin: 0; font-size: 12.5px; min-height: 18px; }
+  body.is-reviewing [data-line], body.is-reviewing [data-review-anchor] { cursor: crosshair; }
+  body.is-reviewing .review-hover { outline: 2px dashed var(--orange, #fa5f01); outline-offset: 3px; }
+  .has-review-comment { box-shadow: -4px 0 0 0 var(--orange, #fa5f01); }
+  .review-flash { animation: review-flash 1.4s ease-out 1; }
+  @keyframes review-flash { 0% { outline: 3px solid var(--orange, #fa5f01); outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
+  @media print { .review-layer { display: none; } }
+</style>
+
+<div class="review-layer" data-role="review-layer">
+  <div class="review-bar">
+    <span class="review-bar-title">Draft review</span>
+    <button class="review-button" type="button" aria-pressed="false" data-review-action="toggle-mode">Add comments</button>
+    <button class="review-button" type="button" data-review-action="toggle-drawer">Comments (0)</button>
+    <button class="review-button" type="button" data-review-action="copy-json" disabled>Copy JSON</button>
+  </div>
+
+  <aside class="review-drawer" data-role="review-drawer" aria-label="Review comments">
+    <div class="review-drawer-head">
+      <h2>Review comments</h2>
+      <button class="review-button" type="button" data-review-action="toggle-drawer">Close</button>
+    </div>
+    <p class="review-help">Turn on "Add comments", then click any paragraph, heading, figure or part of a widget. Select text first to quote it. Comments live in this tab only: copy the JSON before you reload.</p>
+    <div class="review-row">
+      <button class="review-button" type="button" data-review-action="comment-on-page">Comment on the whole page</button>
+    </div>
+
+    <div class="review-composer" data-role="review-composer">
+      <p class="review-anchor-line" data-role="review-anchor-line"></p>
+      <p class="review-anchor-excerpt" data-role="review-anchor-excerpt"></p>
+      <textarea class="review-textarea" data-role="review-text" placeholder="What should change here?" aria-label="Comment"></textarea>
+      <div class="review-row">
+        <button class="review-button" type="button" aria-pressed="true" data-review-action="save-comment">Save comment</button>
+        <button class="review-button" type="button" data-review-action="cancel-comment">Cancel</button>
+      </div>
+    </div>
+
+    <ol class="review-list" data-role="review-list"></ol>
+
+    <div class="review-row">
+      <button class="review-button" type="button" aria-pressed="true" data-review-action="copy-json" disabled>Copy JSON for the chat</button>
+      <button class="review-button" type="button" data-review-action="load-json">Load JSON</button>
+      <button class="review-button" type="button" data-review-action="clear-comments">Clear all</button>
+    </div>
+    <p class="review-status" data-role="review-status" aria-live="polite"></p>
+    <textarea class="review-export" data-role="review-export" aria-label="Comments as JSON" placeholder="The comments as JSON appear here. To restore earlier comments, paste their JSON here and press Load JSON."></textarea>
+  </aside>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const EXCERPT_LENGTH = 160;
+  const CLICKED_LABEL_LENGTH = 90;
+  const ANCHOR_SELECTOR = '[data-line], [data-review-anchor]';
+  const AUTOMATIC_ANCHOR_SELECTOR = 'h1, h2, h3, h4, p, li, figure, table, blockquote, pre, details, [data-widget]';
+  const CLICKED_PART_SELECTOR = 'button, a, summary, th, td, figcaption, [role="button"], [data-part]';
+  const ELEMENT_KINDS = { P: 'paragraph', H1: 'title', H2: 'heading', H3: 'heading', H4: 'heading', UL: 'list', OL: 'list', LI: 'list item', BLOCKQUOTE: 'quote', FIGURE: 'figure', ASIDE: 'note', PRE: 'code', HEADER: 'heading', TABLE: 'table', DIV: 'block', BUTTON: 'widget item' };
+
+  const layer = document.querySelector('[data-role="review-layer"]');
+  const pageRoot = document.querySelector('main') ?? document.body;
+  const drawer = layer.querySelector('[data-role="review-drawer"]');
+  const composer = layer.querySelector('[data-role="review-composer"]');
+  const anchorLine = layer.querySelector('[data-role="review-anchor-line"]');
+  const anchorExcerpt = layer.querySelector('[data-role="review-anchor-excerpt"]');
+  const commentInput = layer.querySelector('[data-role="review-text"]');
+  const commentList = layer.querySelector('[data-role="review-list"]');
+  const exportArea = layer.querySelector('[data-role="review-export"]');
+  const statusLine = layer.querySelector('[data-role="review-status"]');
+  const modeButton = layer.querySelector('[data-review-action="toggle-mode"]');
+  const drawerButtons = [...layer.querySelectorAll('[data-review-action="toggle-drawer"]')];
+  const copyButtons = [...layer.querySelectorAll('[data-review-action="copy-json"]')];
+
+  let comments = [];
+  let nextCommentNumber = 1;
+  let pendingAnchor = null;
+  let editedCommentNumber = null;
+  let hasUncopiedChanges = false;
+  let hoveredElement = null;
+
+  /* A page that was not compiled from markdown has no line anchors: number its blocks instead. */
+  if (pageRoot.querySelector('[data-line]') === null) {
+    [...pageRoot.querySelectorAll(AUTOMATIC_ANCHOR_SELECTOR)]
+      .filter((element) => !layer.contains(element))
+      .forEach((element, elementIndex) => { element.dataset.reviewAnchor = String(elementIndex + 1); });
+  }
+
+  const shorten = (text, length) => {
+    const flattened = text.replace(/\s+/g, ' ').trim();
+    return flattened.length > length ? `${flattened.slice(0, length - 1)}…` : flattened;
+  };
+
+  function headingBefore(element) {
+    let headingText = '';
+    pageRoot.querySelectorAll('h1, h2').forEach((heading) => {
+      const headingComesFirst = heading === element || heading.contains(element) || (heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      if (headingComesFirst) { headingText = shorten([...heading.childNodes].map((node) => node.textContent.trim()).filter((part) => part !== '').join(' '), 80); }
+    });
+    return headingText;
+  }
+
+  function anchorOf(targetElement, selectionText) {
+    const anchoredElement = targetElement.closest(ANCHOR_SELECTOR);
+    if (anchoredElement === null || layer.contains(anchoredElement)) { return null; }
+    const widgetElement = targetElement.closest('[data-widget]');
+    const clickedPart = targetElement.closest(CLICKED_PART_SELECTOR);
+    const clickedLabel = clickedPart === null || clickedPart === anchoredElement || !anchoredElement.contains(clickedPart)
+      ? null
+      : shorten(clickedPart.getAttribute('aria-label') ?? clickedPart.textContent, CLICKED_LABEL_LENGTH);
+    return {
+      element: anchoredElement,
+      line: anchoredElement.dataset.line === undefined ? null : Number(anchoredElement.dataset.line),
+      anchor: anchoredElement.dataset.reviewAnchor ?? null,
+      widget: widgetElement === null ? null : widgetElement.dataset.widget,
+      chapter: headingBefore(anchoredElement),
+      kind: widgetElement === anchoredElement ? 'widget' : (ELEMENT_KINDS[anchoredElement.tagName] ?? anchoredElement.tagName.toLowerCase()),
+      excerpt: shorten(anchoredElement.textContent, EXCERPT_LENGTH),
+      selection: selectionText === '' ? null : shorten(selectionText, 400),
+      clicked: clickedLabel,
+    };
+  }
+
+  const placeOf = (anchor) => (anchor.line !== null ? `line ${anchor.line}` : anchor.anchor !== null ? `block ${anchor.anchor}` : 'whole page');
+
+  function openComposer(anchor, existingComment) {
+    pendingAnchor = anchor;
+    editedCommentNumber = existingComment === undefined ? null : existingComment.number;
+    drawer.classList.add('is-open');
+    composer.classList.add('is-open');
+    anchorLine.textContent = `${placeOf(anchor)}${anchor.widget === null ? '' : ` · widget ${anchor.widget}`}${anchor.clicked === null ? '' : ` · ${anchor.clicked}`}`;
+    anchorExcerpt.textContent = anchor.selection ?? anchor.excerpt;
+    commentInput.value = existingComment === undefined ? '' : existingComment.comment;
+    commentInput.focus();
+  }
+
+  function closeComposer() {
+    pendingAnchor = null;
+    editedCommentNumber = null;
+    composer.classList.remove('is-open');
+  }
+
+  function exportedJson() {
+    return JSON.stringify({
+      page: document.title,
+      source: document.body.dataset.sourceFile ?? null,
+      exportedAt: new Date().toISOString(),
+      comments: comments.map((comment) => ({
+        number: comment.number,
+        line: comment.line,
+        anchor: comment.anchor,
+        chapter: comment.chapter,
+        widget: comment.widget,
+        element: comment.kind,
+        excerpt: comment.excerpt,
+        selection: comment.selection,
+        clicked: comment.clicked,
+        comment: comment.comment,
+      })),
+      ...(window.pageQuestions === undefined ? {} : { answers: window.pageQuestions.exportAnswers() }),
+    }, null, 2);
+  }
+
+  function render() {
+    drawerButtons[0].textContent = `Comments (${comments.length})`;
+    const answerCount = window.pageQuestions === undefined ? 0 : window.pageQuestions.exportAnswers().length;
+    copyButtons.forEach((copyButton) => { copyButton.disabled = comments.length === 0 && answerCount === 0; });
+    document.querySelectorAll('.has-review-comment').forEach((element) => element.classList.remove('has-review-comment'));
+    commentList.replaceChildren(...comments.map((comment) => {
+      const elementIsOnPage = comment.element !== null && comment.element.isConnected;
+      if (elementIsOnPage && !(comment.element instanceof SVGElement)) {
+        comment.element.classList.add('has-review-comment');
+      }
+      const item = document.createElement('li');
+      item.className = 'review-comment';
+      const meta = document.createElement('p');
+      meta.className = 'review-comment-meta';
+      meta.textContent = `#${comment.number} · ${placeOf(comment)}${comment.widget === null ? '' : ` · ${comment.widget}`}${comment.chapter === '' ? '' : ` · ${comment.chapter}`}`;
+      const quote = document.createElement('p');
+      quote.className = 'review-comment-quote';
+      quote.textContent = comment.selection ?? comment.clicked ?? comment.excerpt;
+      const text = document.createElement('p');
+      text.className = 'review-comment-text';
+      text.textContent = comment.comment;
+      const actions = document.createElement('div');
+      actions.className = 'review-row';
+      const actionButton = (label, onClick) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'review-link';
+        button.textContent = label;
+        button.addEventListener('click', onClick);
+        return button;
+      };
+      if (elementIsOnPage) {
+        actions.append(actionButton('Show', () => {
+          comment.element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          comment.element.classList.remove('review-flash');
+          window.requestAnimationFrame(() => comment.element.classList.add('review-flash'));
+        }));
+      }
+      actions.append(actionButton('Edit', () => openComposer(comment, comment)));
+      actions.append(actionButton('Delete', () => {
+        comments = comments.filter((candidate) => candidate.number !== comment.number);
+        hasUncopiedChanges = comments.length > 0;
+        render();
+      }));
+      item.append(meta, quote, text, actions);
+      return item;
+    }));
+    exportArea.value = comments.length === 0 ? '' : exportedJson();
+  }
+
+  function saveComment() {
+    const commentText = commentInput.value.trim();
+    if (pendingAnchor === null || commentText === '') { return; }
+    if (editedCommentNumber === null) {
+      comments.push({ ...pendingAnchor, number: nextCommentNumber, comment: commentText });
+      nextCommentNumber += 1;
+    } else {
+      comments.find((comment) => comment.number === editedCommentNumber).comment = commentText;
+    }
+    hasUncopiedChanges = true;
+    statusLine.textContent = '';
+    closeComposer();
+    render();
+  }
+
+  function setReviewMode(isOn) {
+    document.body.classList.toggle('is-reviewing', isOn);
+    modeButton.setAttribute('aria-pressed', String(isOn));
+    modeButton.textContent = isOn ? 'Adding comments: on' : 'Add comments';
+    if (!isOn && hoveredElement !== null) { hoveredElement.classList.remove('review-hover'); }
+  }
+
+  function copyThroughSelection() {
+    exportArea.focus();
+    exportArea.select();
+    document.execCommand('copy');
+    return Promise.resolve();
+  }
+
+  function copyJson() {
+    const jsonText = exportedJson();
+    const copied = navigator.clipboard !== undefined && window.isSecureContext
+      ? navigator.clipboard.writeText(jsonText).catch(copyThroughSelection)
+      : copyThroughSelection();
+    copied.then(() => {
+      hasUncopiedChanges = false;
+      const answerCount = window.pageQuestions === undefined ? 0 : window.pageQuestions.exportAnswers().length;
+      const answerPart = answerCount === 0 ? '' : ` and ${answerCount} ${answerCount === 1 ? 'answer' : 'answers'}`;
+      statusLine.textContent = `Copied ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}${answerPart}. Paste it into the chat.`;
+    });
+  }
+
+  function elementOfLoadedComment(loadedComment) {
+    if (loadedComment.line !== null && loadedComment.line !== undefined) {
+      return pageRoot.querySelector(`[data-line="${loadedComment.line}"]`);
+    }
+    if (loadedComment.anchor !== null && loadedComment.anchor !== undefined) {
+      return pageRoot.querySelector(`[data-review-anchor="${loadedComment.anchor}"]`);
+    }
+    return null;
+  }
+
+  function loadJson() {
+    try {
+      const loaded = JSON.parse(exportArea.value);
+      const loadedComments = Array.isArray(loaded) ? loaded : loaded.comments ?? [];
+      if (window.pageQuestions !== undefined && Array.isArray(loaded.answers)) {
+        window.pageQuestions.restoreAnswers(loaded.answers);
+      }
+      comments = loadedComments.map((loadedComment, commentIndex) => ({
+        number: commentIndex + 1,
+        line: loadedComment.line ?? null,
+        anchor: loadedComment.anchor ?? null,
+        chapter: loadedComment.chapter ?? '',
+        widget: loadedComment.widget ?? null,
+        kind: loadedComment.element ?? 'block',
+        excerpt: loadedComment.excerpt ?? '',
+        selection: loadedComment.selection ?? null,
+        clicked: loadedComment.clicked ?? null,
+        comment: loadedComment.comment ?? '',
+        element: elementOfLoadedComment(loadedComment),
+      }));
+      nextCommentNumber = comments.length + 1;
+      hasUncopiedChanges = false;
+      statusLine.textContent = `Loaded ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}.`;
+      render();
+    } catch (error) {
+      statusLine.textContent = 'That is not the JSON this page exports.';
+    }
+  }
+
+  /* An answer to a question is exported with the comments, so it also enables "Copy JSON". */
+  if (window.pageQuestions !== undefined) { window.pageQuestions.onChange(render); }
+
+  /* Capture phase: in review mode a click comments on the thing, it does not operate it. */
+  document.addEventListener('click', (clickEvent) => {
+    if (!document.body.classList.contains('is-reviewing') || layer.contains(clickEvent.target)) { return; }
+    const selection = window.getSelection();
+    const selectionText = selection === null ? '' : selection.toString().trim();
+    const selectionParent = selectionText === '' || selection.anchorNode === null ? null : selection.anchorNode.parentElement;
+    const anchor = anchorOf(selectionParent ?? clickEvent.target, selectionText);
+    if (anchor === null) { return; }
+    clickEvent.preventDefault();
+    clickEvent.stopPropagation();
+    openComposer(anchor);
+  }, true);
+
+  document.addEventListener('mouseover', (mouseEvent) => {
+    if (!document.body.classList.contains('is-reviewing') || layer.contains(mouseEvent.target)) { return; }
+    const anchoredElement = mouseEvent.target.closest(ANCHOR_SELECTOR);
+    if (anchoredElement === hoveredElement) { return; }
+    if (hoveredElement !== null) { hoveredElement.classList.remove('review-hover'); }
+    hoveredElement = anchoredElement;
+    if (hoveredElement !== null) { hoveredElement.classList.add('review-hover'); }
+  });
+
+  document.addEventListener('keydown', (keyboardEvent) => {
+    if (keyboardEvent.key === 'Escape' && composer.classList.contains('is-open')) { closeComposer(); }
+    if (keyboardEvent.key === 'Enter' && (keyboardEvent.metaKey || keyboardEvent.ctrlKey) && document.activeElement === commentInput) { saveComment(); }
+  });
+
+  layer.addEventListener('click', (clickEvent) => {
+    const actionButton = clickEvent.target.closest('[data-review-action]');
+    if (actionButton === null) { return; }
+    const action = actionButton.dataset.reviewAction;
+    if (action === 'toggle-mode') { setReviewMode(!document.body.classList.contains('is-reviewing')); }
+    if (action === 'toggle-drawer') { drawer.classList.toggle('is-open'); }
+    if (action === 'save-comment') { saveComment(); }
+    if (action === 'cancel-comment') { closeComposer(); }
+    if (action === 'copy-json') { copyJson(); }
+    if (action === 'load-json') { loadJson(); }
+    if (action === 'comment-on-page') { openComposer({ element: null, line: null, anchor: null, widget: null, chapter: '', kind: 'page', excerpt: 'The whole page', selection: null, clicked: null }); }
+    if (action === 'clear-comments') {
+      comments = [];
+      hasUncopiedChanges = false;
+      statusLine.textContent = 'Cleared.';
+      render();
+    }
+  });
+
+  window.addEventListener('beforeunload', (unloadEvent) => {
+    if (hasUncopiedChanges) {
+      unloadEvent.preventDefault();
+      unloadEvent.returnValue = '';
+    }
+  });
+
+  render();
+}());
+</script>
+<!-- REVIEW LAYER END -->
+
+</body>
+</html>
