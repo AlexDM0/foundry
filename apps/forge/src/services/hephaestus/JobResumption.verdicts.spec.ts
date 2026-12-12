@@ -1,7 +1,7 @@
 /**
- * The resume rules as pure verdicts: only an instance past the first is a resume; a resume fails only when the session exited before it
- * started; the newest earlier job of the same work decides a fresh job's inherited worktree; a review that does not hold is carried on by its
- * reviewer; an Airlock agent carries on its ticket's last worker unless one of its merge was replaced; a first message is sent once.
+ * The resume rules as pure verdicts: only an instance past the first is a resume, failed only when the session exited before it started; a
+ * fresh job's inherited worktree, a reviewer carrying on its review, an Airlock agent its ticket's last worker; a first message sent once;
+ * a reopened session's line carrying the labelled data its launch found changed after User's message.
  */
 import { existsSync, mkdirSync } from 'node:fs';
 import { join }                  from 'node:path';
@@ -23,6 +23,7 @@ import { sentActLinesOf }                                 from '../../testing/Se
 import { jobFolderIn }                                    from './HephaestusFiles.ts';
 import { JobResumption }                                  from './JobResumption.ts';
 import { RedHandoff }                                     from './RedHandoff.ts';
+import { SessionLabelledData }                            from './SessionLabelledData.ts';
 import type { SessionPlace }                              from './SessionPlace.ts';
 
 const AT = '2026-09-18T22:11:03+02:00';
@@ -336,5 +337,49 @@ describe('a red handoff\'s resume', () => {
     const records = [launched('J1', 'build', ['001']), interrupted('J1', 'talos-lost'), ended('J1', 'replaced'), launched('J2', 'build', ['001'])];
 
     expect(JobResumption.redHandoffTakenOverOf(trackerDirectory, records, buildJob())).toBeNull();
+  });
+});
+
+describe('the line that resumes a reopened session', () => {
+  let trackerDirectory = '';
+  const messages = {
+    resumeMessage:       'Example resume message',
+    redHandoffMessageOf: () => 'Example red handoff',
+    nextGatesLinesOf:    () => '',
+  };
+  const reopenedJob = buildJob({ id: 'J3', childInstance: 2, interruption: 'talos-lost' });
+  const reopening: LogRecord = {
+    at: AT, kind: 'job-reopened', jobId: 'J3', fields: { childInstance: 2, text: 'Say why totals are kept in cents.', offeredTicketIds: [] }
+  };
+  const board = {
+    logRecordsSoFar:         () => [reopening],
+    appliedPipeline:         () => null,
+    jobs:                    () => [],
+    reviewIsSetFor:          () => false,
+    hookOfRun:               () => null,
+    hookPointOfTicket:       () => null,
+    ticketPipelineViewOfJob: () => null,
+    pipelineOfTicket:        () => null,
+    ticketByReference:       () => undefined,
+  };
+  const placeOf = (): typeof ROOT_PLACE => ROOT_PLACE;
+
+  beforeEach(() => {
+    trackerDirectory = createScratchDirectory('reopened-resume');
+  });
+
+  afterEach(() => {
+    removeScratchDirectory(trackerDirectory);
+  });
+
+  test('carries the labelled data its launch found changed after User\'s reopening message, as a plain resume line does', () => {
+    const changedData = '\n\n## The board document you work beside\n\n- Keep each total in cents.\n';
+    SessionLabelledData.storeResumeNotice(jobFolderIn(trackerDirectory, reopenedJob.id), reopenedJob.childInstance, changedData);
+
+    expect(JobResumption.resumeLineOf(trackerDirectory, board, reopenedJob, messages, placeOf)).toBe(`Say why totals are kept in cents.${changedData}`);
+  });
+
+  test('is User\'s reopening message alone where its launch found nothing changed', () => {
+    expect(JobResumption.resumeLineOf(trackerDirectory, board, reopenedJob, messages, placeOf)).toBe('Say why totals are kept in cents.');
   });
 });

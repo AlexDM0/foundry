@@ -402,14 +402,15 @@ function resumeLineOf(
   trackerDirectory: string, board: Pick<Board, 'logRecordsSoFar'> & NextGateStepBoard, job: Readonly<Job>, messages: Omit<ResumeMessages, 'workspace'>,
   placeOf: () => SessionPlace,
 ): string | StoredFileUnreadable {
+  const resumeNotice = SessionLabelledData.resumeNoticeOf(jobFolderIn(trackerDirectory, job.id), job.childInstance);
   const reopenText = reopenTextOf(board.logRecordsSoFar(), job);
-  if (reopenText !== null) return reopenText;
+  if (reopenText !== null) return reopenText + resumeNotice;
   const redHandoff = job.interruption === HANDOFF_RED_INTERRUPTION ? RedHandoff.redHandoffFactsOf(trackerDirectory, jobFolderIn(trackerDirectory, job.id)) : null;
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
   const message = redHandoff === null ? messages.resumeMessage : messages.redHandoffMessageOf(redHandoff, job.kind);
   const nextGateStep = JobNextGateSteps.nextGateStepOfJob(board, job);
   const gatesLines = messages.nextGatesLinesOf(job, nextGateStep === null ? null : nextGateStepFromStartOf(nextGateStep, placeOf()));
-  return message + gatesLines + SessionLabelledData.resumeNoticeOf(jobFolderIn(trackerDirectory, job.id), job.childInstance);
+  return message + gatesLines + resumeNotice;
 }
 
 /**
