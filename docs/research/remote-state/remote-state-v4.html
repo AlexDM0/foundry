@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>foundry: shared state and many machines</title>
+<style>
+:root{
+  --bg:#f6f4f1;--card:#ffffff;--ink:#1f2328;--muted:#5d646c;--line:#d5d0c8;--soft:#ece8e2;
+  --accent:#d9600f;--accent-soft:#fbe6d6;--good:#2f7d4f;--good-soft:#dff1e5;--warn:#a86a00;--warn-soft:#fbefd0;
+  --bad:#b3372e;--bad-soft:#f8dedb;--blue:#2c5f9e;--blue-soft:#dde9f7;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#17191c;--card:#22262b;--ink:#e8e6e2;--muted:#a3a9b0;--line:#3a4047;--soft:#2a2f35;
+  --accent:#ff8a3d;--accent-soft:#4a2d18;--good:#6cc48d;--good-soft:#1f3a2a;--warn:#e3b04b;--warn-soft:#40331a;
+  --bad:#ef8279;--bad-soft:#47231f;--blue:#85b3ea;--blue-soft:#1f3147;}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);max-width:1280px;margin:0 auto}
+nav{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:28px 16px;border-right:1px solid var(--line)}
+nav .brand{font-weight:700;font-size:15px;letter-spacing:.02em;margin-bottom:4px}
+nav .sub{color:var(--muted);font-size:12.5px;margin-bottom:18px}
+nav a{display:block;padding:7px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px;border-left:3px solid transparent}
+nav a:hover{background:var(--soft)}
+nav a.active{border-left-color:var(--accent);background:var(--accent-soft);font-weight:600}
+main{padding:32px 36px 80px;min-width:0}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}
+h2{font-size:23px;margin:56px 0 6px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17px;margin:28px 0 8px}
+.lede{color:var(--muted);max-width:70ch;margin:0 0 18px}
+p,li{max-width:74ch}
+ul{padding-left:20px}
+li{margin:4px 0}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+sup a{text-decoration:none;font-size:11px;padding:0 1px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:15px}
+.card p{margin:0;font-size:14.5px;color:var(--muted)}
+.card .q{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--accent);font-weight:700;margin-bottom:6px}
+.figure{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:18px 0;overflow-x:auto}
+.figure svg{display:block;width:100%;min-width:760px;height:auto}
+.figure figcaption,.cap{font-size:13.5px;color:var(--muted);margin-top:8px}
+figure{margin:0}
+svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:var(--ink);font-size:13px}
+svg .ts{fill:var(--muted);font-size:11.5px}
+svg .th{font-weight:700;font-size:13.5px}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.5}
+svg .zl{fill:var(--muted);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+svg .b{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+svg .bd{fill:var(--bg);stroke:var(--line);stroke-width:1.5;stroke-dasharray:6 4}
+svg .ba{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+svg .bg{fill:var(--good-soft);stroke:var(--good);stroke-width:1.5}
+svg .bb{fill:var(--blue-soft);stroke:var(--blue);stroke-width:1.5}
+svg .bw{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.5}
+svg .sand{fill:none;stroke:var(--bad);stroke-width:1.5;stroke-dasharray:6 4}
+svg .sl{fill:var(--bad);font-size:11.5px;font-weight:700}
+svg .ar{stroke:var(--ink);stroke-width:1.5;fill:none}
+svg .ard{stroke:var(--ink);stroke-width:1.5;fill:none;stroke-dasharray:5 4}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--soft);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);cursor:default}
+tr:last-child td{border-bottom:none}
+.tablewrap{overflow-x:auto;margin:14px 0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.durable{background:var(--good-soft);color:var(--good)}
+.tag.coordination{background:var(--warn-soft);color:var(--warn)}
+.tag.machine{background:var(--blue-soft);color:var(--blue)}
+.tag.stream{background:var(--accent-soft);color:var(--accent)}
+.tag.yes{background:var(--good-soft);color:var(--good)}
+.tag.no{background:var(--bad-soft);color:var(--bad)}
+.tag.part{background:var(--warn-soft);color:var(--warn)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 13px;font-size:13.5px;cursor:pointer;font-family:inherit}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=search]{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 11px;font-size:14px;min-width:220px;font-family:inherit}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:10px 0;padding:0 16px}
+summary{cursor:pointer;padding:13px 0;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+details[open]{padding-bottom:12px}
+details p{margin:6px 0}
+details .rank{background:var(--accent);color:#fff;border-radius:99px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.note{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0;max-width:78ch}
+.note.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.note.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding:14px 18px 12px 58px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin:12px 0;max-width:none}
+.steps li::before{content:counter(s);position:absolute;left:16px;top:14px;width:28px;height:28px;border-radius:99px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.steps h4{margin:0 0 2px;font-size:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.steps p{margin:6px 0;max-width:86ch;font-size:14.5px}
+.steps .label{font-weight:700;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-right:6px}
+.sources{font-size:14px;padding-left:22px}
+.sources li{max-width:none;word-break:break-word}
+.muted{color:var(--muted)}
+@media (max-width:860px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:14px 16px}nav a{display:inline-block}main{padding:22px 16px 60px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav id="nav">
+  <div class="brand">foundry</div>
+  <div class="sub">Roadmap item · stage 5 · 12 Dec 2026</div>
+  <a href="#summary">Summary</a>
+  <a href="#asks">What the whitepaper asks</a>
+  <a href="#today">Where foundry starts</a>
+  <a href="#target">The target</a>
+  <a href="#hestia">Hestia</a>
+  <a href="#engines">Engines and their identity</a>
+  <a href="#gaia">Gaia</a>
+  <a href="#programs">The programs</a>
+  <a href="#claims">Claims per stage</a>
+  <a href="#continuation">Asking User, anywhere</a>
+  <a href="#outside">Input from outside</a>
+  <a href="#milestones">Milestones</a>
+  <a href="#decisions">Decisions</a>
+  <a href="#background">Storage and identity</a>
+  <a href="#parked">Parked: cloud sessions</a>
+  <a href="#stages">Among the other stages</a>
+  <a href="#sources">Sources</a>
+</nav>
+<main>
+
+<section id="summary">
+<h1>Shared state and many machines</h1>
+<p class="lede">The design for stage 5 of foundry's road to the agentic software factory: one forge's state, worked by engines on many machines. Hestia, one per forge, owns the forge's data and serves it as a typed data service. Hephaestus is the state machine over that data and does all git work. Gaia is data driven: it works only with Hestia's data and writes nothing. Work is claimed per stage, a question to User outlives its session, and outside systems file intake through a connector. The same three programs run on one machine as in the cloud. Nothing on this page is built.</p>
+<div class="cards">
+  <div class="card"><div class="q">The whitepaper asks</div><h4>One state, many machines</h4><p>A factory state in the cloud, shared by machines that each run the Workflow Loop, anywhere. A fleet manager balances load across them and does nothing more.<sup><a href="#s11">[11]</a></sup></p></div>
+  <div class="card"><div class="q">Foundry starts</div><h4>One forge on one machine</h4><p>Stored state already passes through one port, <code>BoardStore</code>, and the design keeps a team possible through four seams. Nothing remote is built.<sup><a href="#s1">[1]</a><a href="#s3">[3]</a></sup></p></div>
+  <div class="card"><div class="q">The design</div><h4>Hestia owns the data, engines decide</h4><p>Hestia is a typed data service with a contract of its own, and holds no behaviour. Hephaestus is the state machine over the data; an engine's word is taken. With no engine running Gaia shows the state as of the last engine and takes no command. <code>forge</code> only starts things; agents use <code>agent-bridge</code>.<sup><a href="#s41">[41]</a></sup></p></div>
+</div>
+<div class="note"><b>Three rules hold through every milestone.</b> An agent's output is a claim, and only a loop turns a claim into state; Customs and the gates enforce that today. Only one engine holds the claim on a stage of a ticket at a time. Only Hestia writes the forge's storage, and of its clients only an engine changes the forge's state. A connector writes only its inbox and its own bookkeeping; Gaia writes nothing.</div>
+<div class="note"><b>The terms on this page.</b> <b>A forge</b> is one tracked repository with its Hestia and its engines. <b>Hestia</b> serves the forge's state: it owns the data, answers queries on it through a service contract of its own, keeps its history, owns the protocol for live flows and relays between Gaia and engines. It holds no behaviour and no git. <b>An engine</b> is Hephaestus with its Talos and agents. Hephaestus is the state machine over the data in Hestia, with the driver that observes, carries out the steps and records the outcome; the whole domain lives there: the rules, the Playbook, the Bouncer, Customs, the gates, the Airlock and git. <b>Talos</b> runs the agents and is free of domain. <b>Gaia</b> is the portal: it shows the forge to a person and is how a person acts on it. <b><code>agent-bridge</code></b> is Hephaestus's own tool for the sessions it launches.</div>
+</section>
+
+<section id="asks">
+<h2>What the whitepaper asks</h2>
+<p class="lede">Chapter 3 carries most of it; chapters 2 and 6 set the limits. The right-hand column is what foundry has today.</p>
+<div class="tablewrap"><table><thead><tr><th>The whitepaper says</th><th>What it asks of foundry</th><th>Foundry today</th></tr></thead><tbody>
+<tr><td><b>Factory state.</b> "A database in the cloud, shared across machines", holding the Workflow Loop's own state (ch. 3)</td><td>The forge's records live in a store that every machine of the team reaches</td><td>Files in <code>.forge/</code> on one machine, behind the <code>BoardStore</code> port.<sup><a href="#s1">[1]</a></sup> In the target Hestia owns that data and serves it through a typed service; one storage adapter decides where it lies</td></tr>
+<tr><td><b>Every machine runs a loop.</b> A factory machine "runs a factory's workflow loop" and spins up agents to the capacity of its hardware (ch. 3)</td><td>Several Hephaestus instances work one forge, each with its own Talos and agents</td><td>One Hephaestus per forge, kept single by the Hephaestus lock<sup><a href="#s5">[5]</a></sup></td></tr>
+<tr><td><b>Machines anywhere.</b> In the cloud or on a laptop; two to four agents on a machine, one core reserved for the loop; more machines when more developers start features (ch. 3)</td><td>An engine started on a new machine can join a forge, and says how much it can take</td><td>A machine agent limit capped at the core count, shared by the forges of one machine. No machine has a name<sup><a href="#s5">[5]</a><a href="#s8">[8]</a></sup></td></tr>
+<tr><td><b>The state is decentralized.</b> It "lives in the shared factory state, not on any single machine" (ch. 3)</td><td>A machine can be lost without losing a ticket</td><td>Job folders, event logs, worktrees and ticket branches exist on the one machine only.<sup><a href="#s10">[10]</a></sup> In the target whatever must outlive an engine goes to Hestia or to git when it happens, and a code stage ends in at least one commit per handover</td></tr>
+<tr><td><b>Fleet manager.</b> "A load balancer", with no part in governance (ch. 1, 3)</td><td>Something that decides which machine works which ticket</td><td>The name Zeus is reserved for it. Nothing is built<sup><a href="#s3">[3]</a></sup>. Not designed: engines that claim only when they have room spread the load. The piece in the cloud is Hestia, which records claims and assigns nothing</td></tr>
+<tr><td><b>Add or remove at any layer.</b> "A developer can run the factory locally or it can run remotely", and neither breaks the other (ch. 6)</td><td>The forge on local files stays whole. Shared state is another storage adapter, never a requirement</td><td>True by construction: one adapter, and a contract spec that a second one must pass<sup><a href="#s1">[1]</a><a href="#s4">[4]</a></sup>. The local and the cloud factory are the same programs; only the storage adapter and the exposure differ</td></tr>
+<tr><td><b>One factory per team.</b> Factories of different teams do not communicate (ch. 2, 6)</td><td>One shared state per factory. No store spans teams</td><td>One forge per repository, identified by a random tracker id<sup><a href="#s8">[8]</a></sup></td></tr>
+<tr><td><b>Deterministic.</b> Steps and transitions are code, never a model's decision (ch. 3)</td><td>Spreading the loop over machines may not turn a transition into a race</td><td>The Playbook, a pure function, decides every status after ready.<sup><a href="#s12">[12]</a></sup> It stays in Hephaestus, the state machine; Hestia holds no behaviour</td></tr>
+</tbody></table></div>
+<p>The whitepaper leaves three things to this item: how code moves between machines, what a machine does when the factory state cannot be reached, and which state stays in a company system such as Jira. Code moves through origin, and a merge is done only when origin has it (<a href="#target">the target</a>). A company system enters through a connector, a client of Hestia that writes its inbox (<a href="#outside">input from outside</a>); keeping the outside system in sync is still open. What a machine does when the state cannot be reached is a <a href="#decisions">decision</a> below.</p>
+</section>
+
+<section id="today">
+<h2>Where foundry starts</h2>
+<p class="lede">What the code does today: one Hephaestus and one Talos per forge, Gaia as the one interface, and a store port with one adapter.</p>
+<div class="note"><b>How a forge is reached today.</b> Hephaestus serves no page: its API is JSON and event streams on 127.0.0.1, under a content policy that lets an answer load nothing and sit in no frame. Gaia reaches a forge only over HTTP to its Hephaestus, which assembles one document of the whole state for it, the board document. When Hephaestus stops under a forge that Gaia had open in this session, Gaia shows a banner and the last state it received. A forge that was dormant when Gaia started shows nothing at all, only a notice, and Gaia starts it with <code>forge start --json</code>.<sup><a href="#s39">[39]</a></sup> So today no state can be read without its loop running. The one program <code>forge</code> serves three callers: a session under a job, whose verb hands its command to the Hatch; Gaia, which runs <code>start</code>, <code>stop</code>, <code>init</code> and <code>update</code>; and a person or a skill in a plain session, whose verb writes the store in its own process.<sup><a href="#s38">[38]</a></sup></div>
+
+<figure class="figure">
+<svg viewBox="0 0 960 440" role="img" aria-label="Foundry today: one forge on one machine">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+  <rect class="zone" x="12" y="14" width="936" height="414" rx="14"/>
+  <text class="zl" x="28" y="38">One machine</text>
+
+  <rect class="b" x="36" y="60" width="170" height="54" rx="8"/><text class="th" x="52" y="83">Gaia</text><text class="ts" x="52" y="100">one window, 127.0.0.1</text>
+  <rect class="b" x="36" y="150" width="170" height="54" rx="8"/><text class="th" x="52" y="173">forge CLI</text><text class="ts" x="52" y="190">verbs run by User</text>
+  <rect class="bb" x="36" y="330" width="170" height="70" rx="8"/><text class="th" x="52" y="354">~/.forge-monitor/</text><text class="ts" x="52" y="372">registry, slots, limits,</text><text class="ts" x="52" y="387">tokens</text>
+
+  <rect class="ba" x="270" y="96" width="210" height="92" rx="8"/><text class="th" x="286" y="120">Hephaestus</text><text class="ts" x="286" y="138">the pass, the Playbook,</text><text class="ts" x="286" y="153">gates, Customs, the Airlock;</text><text class="ts" x="286" y="172">serves the API on loopback</text>
+  <rect class="bw" x="270" y="222" width="210" height="46" rx="8"/><text class="th" x="286" y="243">BoardStore port</text><text class="ts" x="286" y="259">commands, transaction, reads</text>
+  <rect class="bg" x="270" y="296" width="210" height="104" rx="8"/><text class="th" x="286" y="320">.forge/</text><text class="ts" x="286" y="338">progress, tickets, epics, log,</text><text class="ts" x="286" y="353">pipeline, committed content</text><text class="ts" x="286" y="372">beside the port: job folders,</text><text class="ts" x="286" y="387">locks, Talos's files</text>
+
+  <rect class="b" x="540" y="70" width="150" height="70" rx="8"/><text class="th" x="554" y="93">Talos</text><text class="ts" x="554" y="110">one per forge, reached</text><text class="ts" x="554" y="125">over a local socket</text>
+
+  <rect class="sand" x="722" y="50" width="214" height="160" rx="10"/><text class="sl" x="734" y="68">SANDBOX</text>
+  <rect class="b" x="737" y="80" width="184" height="50" rx="8"/><text class="th" x="751" y="102">Claude Code session</text><text class="ts" x="751" y="118">builder or reviewer</text>
+  <text class="ts" x="737" y="156">writes only: its worktree</text><text class="ts" x="737" y="172">and its own Hatch folder;</text><text class="ts" x="737" y="192">holds no forge credential</text>
+
+  <rect class="bw" x="737" y="250" width="184" height="60" rx="8"/><text class="th" x="751" y="274">Hatch folder</text><text class="ts" x="751" y="292">request and reply files</text>
+  <rect class="b" x="540" y="340" width="381" height="60" rx="8"/><text class="th" x="556" y="364">Git repository and worktrees</text><text class="ts" x="556" y="382">no fetch, pull or push; landing is local</text>
+
+  <path class="ar" marker-end="url(#ah)" d="M206 87 L270 120"/><text class="ts" x="214" y="76">HTTP, bearer token</text>
+  <path class="ar" marker-end="url(#ah)" d="M121 204 L121 245 L270 245"/><text class="ts" x="130" y="237">writes in process</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M375 188 L375 222"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M375 268 L375 296"/>
+  <path class="ar" marker-end="url(#ah)" d="M480 124 L540 106"/>
+  <path class="ar" marker-end="url(#ah)" d="M690 105 L737 105"/>
+  <path class="ar" marker-end="url(#ah)" d="M829 210 L829 250"/><text class="ts" x="839" y="234">request</text>
+  <path class="ar" marker-end="url(#ah)" d="M737 280 L480 160"/><text class="ts" x="596" y="196">applied in the pass</text>
+  <path class="ar" marker-end="url(#ah)" d="M462 188 L560 340"/><text class="ts" x="546" y="300">lands by fast-forward</text>
+</svg>
+<figcaption>Today. Everything sits on one machine and speaks over loopback, a local socket or files. Gaia never touches the store; the CLI and Hephaestus meet in it.</figcaption>
+</figure>
+
+<h3>What is stored, and where it goes</h3>
+<div class="controls">
+  <button class="chip on" data-kind="all">All</button>
+  <button class="chip" data-kind="durable">Durable records</button>
+  <button class="chip" data-kind="stream">Job streams</button>
+  <button class="chip" data-kind="coordination">Local coordination</button>
+  <button class="chip" data-kind="machine">Machine facts</button>
+  <input type="search" id="inventorySearch" placeholder="Filter by name or content" aria-label="Filter inventory">
+</div>
+<div class="tablewrap"><table id="inventory"><thead><tr><th>Path</th><th>Holds</th><th>Kind</th><th>Behind the port</th><th>In the target</th></tr></thead><tbody></tbody></table></div>
+<p class="cap" id="inventoryCount"></p>
+
+<h3>How it works now</h3>
+<ul>
+  <li><b>One port for the stored state, with three faces.</b> Commands, which a CLI verb, the Hatch and the HTTP command endpoint all reach through one service; a transaction for Hephaestus (<code>BoardTransaction</code>); and reads that take no lock. There is one adapter, on local files, and a contract spec that any other adapter must pass.<sup><a href="#s1">[1]</a><a href="#s4">[4]</a></sup></li>
+  <li><b>The pass is not made of commands.</b> Hephaestus changes the stored state inside one hold and runs git inside that hold. The port says so itself: the write is exclusive "an <code>await</code> and a git call inside it included; a remote adapter cannot offer that".<sup><a href="#s1">[1]</a></sup></li>
+  <li><b>A lock that passes only from a dead holder.</b> The write lock is a folder of generation records; another writer takes it only when the holder's process is gone. A hold journal is written first and replayed by the next holder.<sup><a href="#s2">[2]</a></sup></li>
+  <li><b>No write names what it read.</b> The store's revision is a hash for readers. Nothing compares versions on a write, because the lock makes that unnecessary on one machine.<sup><a href="#s1">[1]</a></sup></li>
+  <li><b>Nobody edits a stored record by hand.</b> An edit of a ticket is a command, refused once the ticket is committed.<sup><a href="#s3">[3]</a></sup></li>
+  <li><b>The CLI writes without Hephaestus.</b> Outside a job a verb writes in process and then nudges Hephaestus; under a job it is relayed through the Hatch.<sup><a href="#s5">[5]</a></sup></li>
+  <li><b>Wake-ups come from the filesystem.</b> A 150 ms debounced watch of the data folder and the Hatch folders, a 30 second sweep, and the nudge.<sup><a href="#s5">[5]</a></sup></li>
+  <li><b>Children are local by construction.</b> Hephaestus reaches Talos over a Unix socket or a named pipe and reads its records and event logs from disk. <code>BoardChildren</code> is the one interface to them, with one adapter.<sup><a href="#s5">[5]</a><a href="#s6">[6]</a></sup></li>
+  <li><b>Git never leaves the machine.</b> Forge's git code makes no fetch, pull or push call, and <code>push</code> is a denied command for a worker.<sup><a href="#s3">[3]</a><a href="#s5">[5]</a></sup></li>
+  <li><b>No person and no machine has an identity.</b> A forge binds to 127.0.0.1 and takes one bearer token, made fresh at each start. Roles in the context pipeline design are labels: "Nothing enforces it, and no login is part of this design."<sup><a href="#s5">[5]</a><a href="#s9">[9]</a></sup></li>
+</ul>
+
+<h3>The four seams the design already carries</h3>
+<p>Section 9 of the Hephaestus and Talos design, "Kept possible, not built", describes a team on a shared store and keeps four seams for it.<sup><a href="#s3">[3]</a></sup> They are the starting line of this item.</p>
+<div class="tablewrap"><table><thead><tr><th>Seam</th><th>In the code today</th><th>Milestone that uses it</th></tr></thead><tbody>
+<tr><td>The contract's outside face is commands, documents and a subscription, so a remote adapter is a client of an API</td><td><span class="tag yes">Built</span> The command service, the read API and its streams</td><td>5, 6</td></tr>
+<tr><td>A ticket can carry which forge runs it, defaulting to the one forge</td><td><span class="tag no">Not found</span> No such field in the tracker model or the contracts</td><td>3, 8</td></tr>
+<tr><td>Landing stays one step with a compare-and-swap contract; nothing else assumes a local main line</td><td><span class="tag part">Local</span> The Airlock fast-forwards only if the target has not moved</td><td>1, 7</td></tr>
+<tr><td>A forge's own capacity is a fact it can publish</td><td><span class="tag no">Not found</span> The limits exist as files on the machine; nothing publishes them</td><td>3, 8</td></tr>
+</tbody></table></div>
+<p class="cap">Left out on purpose, in the design's words: "claiming and leases between forges, a merge queue, identity and permissions, schema migration of a shared store, relaying live agent output, offline work, and the redesign of Hephaestus's pass that a remote store needs". That list is this item's scope.</p>
+</section>
+
+<section id="target">
+<h2>The target</h2>
+<p class="lede">One Hestia per forge owns the forge's data and serves it. Engines hold all behaviour: they change the data through Hestia's service and do all git work. Gaia works only with Hestia's data, writes nothing, and reaches an engine through Hestia's relay. Code moves between machines only through origin. The same shape runs on one laptop.</p>
+
+<figure class="figure">
+<svg viewBox="0 0 960 540" role="img" aria-label="Target in the cloud: Hestia in a private network, engines and Gaia as her clients">
+  <rect class="zone" x="300" y="14" width="648" height="430" rx="14"/><text class="zl" x="316" y="36">Private network · the company's cloud</text>
+  <rect class="bg" x="320" y="48" width="400" height="50" rx="8"/><text class="th" x="334" y="69">Storage adapter · one</text><text class="ts" x="334" y="86">records and files: files on a volume, or a database</text>
+  <rect class="ba" x="320" y="124" width="400" height="86" rx="8"/><text class="th" x="336" y="147">Hestia · one per forge</text><text class="ts" x="336" y="165">owns the forge's data: a typed service, its history,</text><text class="ts" x="336" y="180">statistics and live flows; relays Gaia and engines;</text><text class="ts" x="336" y="195">holds no behaviour and no git</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M520 98 L520 124"/>
+  <text class="ts" x="744" y="140">holds the adapter's</text><text class="ts" x="744" y="155">credential; no engine</text><text class="ts" x="744" y="170">or session does</text>
+
+  <rect class="zone" x="320" y="250" width="610" height="178" rx="12"/><text class="zl" x="336" y="272">Engine pool · started by a scaler</text>
+  <rect class="ba" x="340" y="286" width="280" height="62" rx="8"/><text class="th" x="354" y="309">Hephaestus · engine</text><text class="ts" x="354" y="327">state machine and git; workload identity</text>
+  <rect class="ba" x="636" y="286" width="280" height="62" rx="8"/><text class="th" x="650" y="309">Hephaestus · engine</text><text class="ts" x="650" y="327">state machine and git; workload identity</text>
+  <rect class="bw" x="340" y="362" width="280" height="50" rx="8"/><text class="th" x="354" y="383">Talos, agents, worktrees</text><text class="ts" x="354" y="400">agents reach the engine by agent-bridge</text>
+  <rect class="bw" x="636" y="362" width="280" height="50" rx="8"/><text class="th" x="650" y="383">Talos, agents, worktrees</text><text class="ts" x="650" y="400">agents reach the engine by agent-bridge</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M480 348 L480 362"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M776 348 L776 362"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M604 286 L604 210"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M776 286 L680 210"/><text class="ts" x="736" y="240">one connection out, per engine</text>
+
+  <rect class="zone" x="12" y="14" width="270" height="200" rx="14"/><text class="zl" x="28" y="36">A person's machine</text>
+  <rect class="b" x="28" y="50" width="238" height="56" rx="8"/><text class="th" x="42" y="73">Gaia</text><text class="ts" x="42" y="91">the portal</text>
+  <text class="ts" x="28" y="128">reads only Hestia's data, into its</text><text class="ts" x="28" y="144">domain stores, and writes nothing.</text><text class="ts" x="28" y="160">Commands and sessions are relayed</text><text class="ts" x="28" y="176">to an engine.</text><text class="ts" x="28" y="198">No engine: no commands</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M282 150 L320 160"/><text class="ts" x="160" y="232">VPN, tailnet or gateway</text>
+
+  <rect class="zone" x="12" y="260" width="270" height="168" rx="14"/><text class="zl" x="28" y="282">A laptop that builds</text>
+  <rect class="ba" x="28" y="296" width="238" height="56" rx="8"/><text class="th" x="42" y="318">Hephaestus · engine</text><text class="ts" x="42" y="336">enrolled by a person's sign-in</text>
+  <rect class="bw" x="28" y="364" width="238" height="50" rx="8"/><text class="th" x="42" y="385">Talos, agents, worktrees</text><text class="ts" x="42" y="402">on this machine</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M147 352 L147 364"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M266 310 L320 200"/>
+
+  <rect class="b" x="300" y="470" width="360" height="54" rx="10"/><text class="th" x="316" y="492">Origin · the code host</text><text class="ts" x="316" y="509">ticket branches and the main line</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M147 414 L300 488"/><text class="ts" x="96" y="470">fetch and push</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M560 412 L540 470"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M776 412 L660 492"/><text class="ts" x="672" y="520">landing: a push that fails if the main line moved</text>
+</svg>
+<figcaption>Target in the cloud. Hestia sits in a private network; only the engine pool's network group reaches its port. A person and a laptop that builds come in over a VPN, a tailnet or a gateway that checks a person's sign-in. One storage adapter holds the forge's records and files. Only engines touch git.</figcaption>
+</figure>
+
+<figure class="figure">
+<svg viewBox="0 0 960 300" role="img" aria-label="Target on one machine: Hestia, Hephaestus and Talos on loopback">
+  <rect class="zone" x="12" y="14" width="936" height="272" rx="14"/><text class="zl" x="28" y="38">One machine · the local preset</text>
+  <rect class="b" x="36" y="62" width="170" height="54" rx="8"/><text class="th" x="50" y="85">Gaia</text><text class="ts" x="50" y="102">the portal; writes nothing</text>
+  <rect class="b" x="36" y="150" width="170" height="54" rx="8"/><text class="th" x="50" y="173">forge · the launcher</text><text class="ts" x="50" y="190">start, stop, init, update</text>
+  <rect class="ba" x="280" y="62" width="250" height="80" rx="8"/><text class="th" x="296" y="86">Hestia</text><text class="ts" x="296" y="104">on 127.0.0.1, a token file per start;</text><text class="ts" x="296" y="119">owns the data, its one writer</text>
+  <rect class="bg" x="280" y="176" width="250" height="56" rx="8"/><text class="th" x="296" y="198">.forge/ · the storage adapter</text><text class="ts" x="296" y="215">records and files, on disk</text>
+  <rect class="ba" x="660" y="62" width="270" height="62" rx="8"/><text class="th" x="676" y="86">Hephaestus · engine</text><text class="ts" x="676" y="104">the state machine, gates, Customs, git</text>
+  <rect class="bw" x="660" y="150" width="270" height="62" rx="8"/><text class="th" x="676" y="174">Talos, agents in their sandbox</text><text class="ts" x="676" y="192">agent-bridge writes a Hatch request</text>
+  <rect class="b" x="660" y="226" width="270" height="50" rx="8"/><text class="th" x="676" y="246">Git repository and worktrees</text><text class="ts" x="676" y="264">forge/ holds the constitution, briefs</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M206 89 L280 96"/>
+  <path class="ard" marker-end="url(#ah)" d="M206 177 L280 128"/><text class="ts" x="216" y="200">starts</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M405 142 L405 176"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M660 93 L530 100"/><text class="ts" x="546" y="140">model updates,</text><text class="ts" x="546" y="155">activity, measures,</text><text class="ts" x="546" y="170">claims, the relay</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M795 124 L795 150"/>
+</svg>
+<figcaption>The local preset. The same programs as in the cloud, on loopback and on files. The launcher starts Hestia, then the engine. With the engine stopped Gaia still shows the state as of the last engine, with its actions switched off and Start beside them.</figcaption>
+</figure>
+
+<h3>Three settings, two presets</h3>
+<p>Where Hestia runs and what it writes to are independent. A Hestia is three settings; "local" and "cloud" are two common combinations of them.</p>
+<div class="tablewrap"><table><thead><tr><th>Setting</th><th>Local preset</th><th>Cloud preset</th><th>Also possible</th></tr></thead><tbody>
+<tr><td><b>Storage adapter</b>, one, for records and files</td><td>Files on disk</td><td>A database, or files on a persistent volume</td><td>A database on a laptop; files in the cloud on one machine with a disk, which a single writer makes sound</td></tr>
+<tr><td><b>Exposure</b></td><td>127.0.0.1, one token per start</td><td>A private network over TLS, a credential per client</td><td>None: exposure follows from who must reach it</td></tr>
+<tr><td><b>The forge it serves</b></td><td>The tracker id of the repository</td><td>The same</td><td>A Hestia refuses storage that holds another forge's data</td></tr>
+</tbody></table></div>
+
+<h3>Rules of the target</h3>
+<ul>
+  <li><b>Hestia owns the data and holds no behaviour.</b> It serves the forge's state through its service contract, keeps the change history, answers statistics, versions documents and resources, owns the protocol for live flows and relays between Gaia and engines. What a change means, and whether it is allowed, is never Hestia's to say: no state machine, no rules about what may change to what, no git.<sup><a href="#s41">[41]</a></sup></li>
+  <li><b>The domain lives in the engine, and its word is taken.</b> Hephaestus is the state machine over Hestia's data and holds the rules, the Playbook, the Bouncer, Customs, the gates, the Airlock and git. An engine is forge's own code, not an agent, so Hestia stores what it writes without judging it.</li>
+  <li><b>Hestia enforces who may write what, per client.</b> Engines write the forge's state; a connector writes its inbox and its own bookkeeping; Gaia writes nothing. An agent session is no client of Hestia: it reaches its engine through <code>agent-bridge</code>.</li>
+  <li><b>No engine, no commands.</b> A command needs the domain, so it needs a running engine. Nothing is queued. Hestia knows which engines are connected, and Gaia shows when none is. An engine is expected to run whenever someone works.</li>
+  <li><b>What must outlive an engine goes to Hestia or to git when it happens.</b> Engines are transient: in the cloud they are scaled up and down. What is needed to show the state is in Hestia; what is only needed to run a stage, the Hatch, job folders and scratch files, stays with the engine and goes with it.</li>
+  <li><b>One Hestia per storage.</b> Files enforce it by their place: Hestia takes the data folder's lock when it starts. A database does not, so the database adapter takes a lease on the forge's data, renews it, and fences every write with it.</li>
+  <li><b>One claim per stage.</b> An engine claims one stage of a ticket and works it, with its gates, until the stage ends. Hestia lets the first claim win. <a href="#claims">Claims per stage</a> has the detail.</li>
+  <li><b>Code changes are stored in git.</b> A code stage ends in at least one commit: one when the builder says it is done, and one more after each fix when a failing gate sends the work back. Another engine, or another factory, picks up from there.</li>
+  <li><b>A merge is done when origin has it.</b> Pushing to origin on merge is a pipeline option. A forge that takes it can have engines on several machines; a forge without it keeps its one engine on the machine of its repository.</li>
+  <li><b>One road for code.</b> A ticket's branch leaves a machine only by a push to origin, and landing is a compare-and-swap there. No machine reads another machine's disk.</li>
+</ul>
+<div class="note"><b>Why the domain is not behind the API.</b> Validation behind the API, in one place, would make that place a whole forge. It would need git, since the constitution and the agent briefs are commits in the repository and a ticket's code change is read from it,<sup><a href="#s38">[38]</a></sup> and it would change as often as the domain does. So the domain stays where git is, in the engine. Hestia is then a data service that changes when the data models change, and an engine restarts or updates without taking the forge's state, or Gaia's view of it, down.</div>
+<div class="note"><b>One storage adapter, files included.</b> All stored data goes through one storage adapter, which holds files as well as records. The separate artifact storage adapter of <a href="../../monorepo/context-pipeline.md">the pipeline design</a>, decisions 72 to 78, is not part of this design. Only Hestia calls the adapter, so what it needs to connect stays on the machine that runs Hestia, out of reach of every engine and session.<sup><a href="#s41">[41]</a></sup></div>
+</section>
+
+<section id="hestia">
+<h2>Hestia</h2>
+<p class="lede">Named after the goddess of the hearth, who keeps the fire and stays where she is while the others come and go. One per forge, Hestia serves the forge's state while engines join and leave. She is the owner of the data and in charge of data and dataflows; she holds no behaviour.<sup><a href="#s41">[41]</a></sup></p>
+
+<h3>Two contracts</h3>
+<p>Hestia has a service interface with its own contract, distinct from the data contract of her storage adapter. Clients use the service contract; a data source meets the data contract; Hestia translates between the two. So a client never sees how or where anything is stored, and a different data source needs no change in any client.</p>
+<figure class="figure">
+<svg viewBox="0 0 960 200" role="img" aria-label="Clients use Hestia's service contract; the storage adapter meets the data contract">
+  <rect class="b" x="20" y="24" width="160" height="46" rx="8"/><text class="th" x="32" y="44">Gaia</text><text class="ts" x="32" y="61">reads; writes nothing</text>
+  <rect class="b" x="20" y="80" width="160" height="46" rx="8"/><text class="th" x="32" y="100">Hephaestus engines</text><text class="ts" x="32" y="117">update the models</text>
+  <rect class="b" x="20" y="136" width="160" height="46" rx="8"/><text class="th" x="32" y="156">A connector</text><text class="ts" x="32" y="173">writes its inbox</text>
+  <rect class="bw" x="214" y="24" width="170" height="158" rx="8"/><text class="th" x="228" y="50">Service contract</text><text class="ts" x="228" y="72">named after the models;</text><text class="ts" x="228" y="88">versioned per endpoint;</text><text class="ts" x="228" y="104">queries, search, sorting</text><text class="ts" x="228" y="120">and paging; events</text>
+  <rect class="ba" x="404" y="24" width="220" height="158" rx="8"/><text class="th" x="418" y="50">Hestia</text><text class="ts" x="418" y="72">translates between the two;</text><text class="ts" x="418" y="88">keeps the change history,</text><text class="ts" x="418" y="104">versions and measurements;</text><text class="ts" x="418" y="120">enforces who may write what;</text><text class="ts" x="418" y="136">relays live flows</text>
+  <rect class="bw" x="644" y="24" width="150" height="158" rx="8"/><text class="th" x="658" y="50">Data contract</text><text class="ts" x="658" y="72">what the adapter</text><text class="ts" x="658" y="88">must meet: records</text><text class="ts" x="658" y="104">and files</text>
+  <rect class="bg" x="814" y="24" width="130" height="158" rx="8"/><text class="th" x="826" y="50">Adapter · one</text><text class="ts" x="826" y="72">files on disk,</text><text class="ts" x="826" y="88">or a database</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M180 47 L214 47"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M180 103 L214 103"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M180 159 L214 159"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M384 103 L404 103"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M624 103 L644 103"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M794 103 L814 103"/>
+</svg>
+<figcaption>Two contracts. If the database needs metadata, or events need bookkeeping, that is Hestia's, behind the service contract; no client sees it.</figcaption>
+</figure>
+<div class="tablewrap"><table><thead><tr><th>Contract</th><th>Used by</th><th>Says</th></tr></thead><tbody>
+<tr><td><b>Service contract</b></td><td>Gaia, Hephaestus, a connector</td><td>The forge's data models and what may be asked of them. Designed to be human readable, named after the data models, versioned per endpoint. Queries, search, sorting and paging run in Hestia, close to the data</td></tr>
+<tr><td><b>Data contract</b></td><td>The storage adapter</td><td>What a data source behind Hestia must offer: records and files. How a model maps onto it is Hestia's to decide</td></tr>
+</tbody></table></div>
+
+<h3>A typed data service</h3>
+<ul>
+  <li><b>It knows the data's models</b> and answers queries on them: tickets, epics, specs, plans, their resources, the pipeline and the rest. Search in tickets is Hestia's; sorting and paging happen near the data.</li>
+  <li><b>Data is fetched when it is needed.</b> A client that gets everything and then sorts is ruled out, and "all tickets ever" is never pulled.</li>
+  <li><b>A write is an update of a model.</b> Hephaestus sends what changes, for example: update ticket 12 <code>{status: approved, approver: alex, approvedAt: &lt;ISO time&gt;}</code>. That format can be mapped one to one onto storage, but does not have to be.</li>
+  <li><b>Every change is an event</b> to the clients that follow it. One event per transaction, applied by Gaia in one step <span class="tag part">To confirm</span>.</li>
+  <li><b>Its protocol is versioned per endpoint,</b> as forge's API is today: <code>/api/versions</code> with a current and a minimum supported version, and versioned paths.</li>
+</ul>
+
+<h3>What Hestia keeps</h3>
+<p>Everything needed to show the forge's state is in Hestia.</p>
+<div class="tablewrap"><table><thead><tr><th>What</th><th>Written by</th><th>Notes</th></tr></thead><tbody>
+<tr><td><b>The forge's models</b>: tickets, epics, drafts, specs, plans, the pipeline, gate profiles, incidents</td><td>Engines</td><td>Tickets, specs and plans live in the database, not as files of the repository</td></tr>
+<tr><td><b>Versions</b> of tickets, specs, plans and their resources</td><td>Hestia, on each change</td><td>Sign-offs are per version, so versioning them is Hestia's to add</td></tr>
+<tr><td><b>Resources</b>: designs, screenshots and documents a later agent may need, each with a description</td><td>Engines</td><td>A free-form collection per ticket and per spec.<sup><a href="#s42">[42]</a></sup> A pipeline step names "resources" instead of ticket-level file names. A new or changed resource makes a new version and cancels the sign-off. Pictures fold into resources; the separate picture store goes</td></tr>
+<tr><td><b>The change history</b>: who changed what, and when</td><td>Hestia itself</td><td>Every change passes through it</td></tr>
+<tr><td><b>The activity record</b>: events with meaning, such as a gate that went red and sent the work back</td><td>Hephaestus</td><td>Only the state machine knows what a change means</td></tr>
+<tr><td><b>Measurements</b>: a gate run with its start, end and result; a job with its tokens and cost</td><td>Hephaestus, as they happen</td><td>A statistic, such as how long a gate takes, is a query over what Hestia keeps, so a new statistic covers the past too. Adding one must be easy; compounding needs them</td></tr>
+<tr><td><b>Connected engines and claims</b></td><td>Hestia, from the connections; engines claim</td><td>Each engine's capacity, and which holds which claim. A claim is a lease; the first one wins</td></tr>
+<tr><td><b>A connector's inbox and its bookkeeping</b></td><td>The connector</td><td>Requests from outside, waiting for an engine. See <a href="#outside">input from outside</a></td></tr>
+</tbody></table></div>
+
+<h3>What Hestia does not keep</h3>
+<ul>
+  <li><b>Transcripts.</b> Not worth keeping. An agent's output is a live flow while it runs, relayed through Hestia, and nothing of it is stored.</li>
+  <li><b>Crash logs.</b> In the cloud they come from the platform's logging; on one machine from a file on disk.</li>
+  <li><b>What only runs a stage.</b> Scratch files of artifacts, the Hatch and job folders live in Hephaestus and go when the engine goes.</li>
+  <li><b>The constitution and the agent briefs.</b> They live in the repository, or are taken from forge's defaults, and are versioned by git.</li>
+  <li><b>Code.</b> Code changes are stored in git.</li>
+  <li><b>Behaviour.</b> No state machine, no rules about what may change to what, no git, no launching an agent. Recording a claim and refusing a stale write are compare-and-swap on stored data, so they are storage, not domain.</li>
+</ul>
+
+<h3>Who may write what</h3>
+<p>Hestia enforces it per client, by the credential a connection carries.</p>
+<div class="tablewrap"><table><thead><tr><th>Client</th><th>May write</th></tr></thead><tbody>
+<tr><td><b>An engine</b></td><td>The forge's state: updates of the models, the activity record, measurements, claims</td></tr>
+<tr><td><b>A connector</b></td><td>Its inbox and its own bookkeeping</td></tr>
+<tr><td><b>Gaia</b></td><td>Nothing. Every change it asks for is tunnelled to an engine through Hestia</td></tr>
+<tr><td><b>An agent session</b></td><td>No client of Hestia. It reaches its engine through <code>agent-bridge</code>, and the engine judges and writes</td></tr>
+</tbody></table></div>
+
+<h3>Live flows and the relay</h3>
+<p>Hestia owns the protocol, live flows included, and Hephaestus adheres to it: Gaia never sees a vendor's raw transcript format. An engine only dials out and may sit behind a private network, so Gaia cannot reach one. Hestia is the one place both reach, and she keeps the list of connected engines. Each engine holds one connection to her, which carries everything for that engine.</p>
+<ul>
+  <li><b>A command is a request to a live engine,</b> and its answer comes straight back, so a refusal is as immediate as today and reads as the engine's own sentence. A command about a running stage goes to the engine that holds its claim; any other goes to any connected engine <span class="tag part">To confirm</span>.</li>
+  <li><b>A session is a live channel.</b> The Assistant, intake, a document's edit session and the pipeline setup agent are conversations between User and an agent, and they are essential. The engine publishes the agent's output in Hestia's format; Gaia subscribes and sends User's input. Channels are not stored.</li>
+  <li><b>Live output of any agent travels the same way,</b> so Gaia shows a running agent on any machine.</li>
+  <li><b>Observations are flows, not stored</b> <span class="tag part">To confirm</span>: a running agent's last line, the slots in use, a merge forecast read from git. They exist while an engine is connected.</li>
+</ul>
+
+<h3>Explicit state instead of values worked out on read <span class="tag part">To confirm</span></h3>
+<p>Today Hephaestus works out much of what Gaia shows on every read: from the job event logs, the vendor's session transcripts, the pass's memory, git, the machine's files and the clock, and assembles it all again after every pass.<sup><a href="#s39">[39]</a></sup> With no assembled document, that cannot stay. Values that the state machine decides, such as what a ticket waits on, whether it is ready and why it is held, become explicit state that Hephaestus writes when they change, so Hestia's data shows them with no engine running. What is observed rather than decided stays a flow.</p>
+
+<h3>Content whose truth is git <span class="tag part">To confirm</span></h3>
+<p>A ticket's code change, and the text and versions of the constitution and the agent briefs, are in git, and Hestia has no git. So they reach Gaia from an engine through the relay, and Hestia holds only the reference, a commit id. What Gaia shows of them with no engine running is an <a href="#decisions">open decision</a>.</p>
+
+<h3>The storage adapter, chosen where</h3>
+<ul>
+  <li><b>One adapter, for records and files,</b> chosen in Hestia's launch settings or a committed file in <code>forge/</code>. It cannot be part of the forge's state, because Hestia needs it to read that state.</li>
+  <li><b>Its credential</b> lives only where Hestia runs.</li>
+</ul>
+
+<h3>One writer makes files simple</h3>
+<p>Today's lock machinery exists because several processes write the same files: Hephaestus, a verb of the program in its own process, and a job through the Hatch.<sup><a href="#s2">[2]</a><a href="#s5">[5]</a></sup> With Hestia as the one process that writes, the files adapter needs:</p>
+<ul>
+  <li><b>A write queue in the process,</b> so two transactions never interleave.</li>
+  <li><b>Atomic writes,</b> a temporary file and a rename, which forge already has.</li>
+  <li><b>One lock at start,</b> held by the process, so a second Hestia cannot open the same data folder.</li>
+  <li><b>An intent record for a transaction that writes several files,</b> replayed at start after a crash. The hold journal does this today; it keeps one owner.</li>
+</ul>
+<p class="cap">The store's own lock and its hold journal shrink to that. The generation lock is a library with three other users: the repository's landing lock, the repository's tracker list and the monitor registration. Those keep it.<sup><a href="#s39">[39]</a></sup></p>
+
+<h3>One forge version per forge <span class="tag part">To confirm</span></h3>
+<p>Hestia records the forge version its forge runs and refuses an engine on another. Without it two engines could decide the same ticket by two Playbooks. Checking a number is storage, not domain. An update drains the engines and moves the forge's version once.</p>
+<div class="note warn"><b>Hestia is the one point everything waits on.</b> The whitepaper's state "lives in the shared factory state, not on any single machine". Hestia on files is one machine. Only the database adapter, with its lease, lets a second Hestia stand by and take over. Until one does, an engine that cannot reach it finishes its stage and waits.</div>
+<div class="note"><b>Many forges in the cloud.</b> One Hestia per forge is many small processes, or one host process that runs separate instances of the same code. That is the build's choice.</div>
+</section>
+
+<section id="engines">
+<h2>Engines and their identity</h2>
+<p class="lede">An engine is Hephaestus with its Talos. It holds the whole domain, needs Hestia's address and a credential for her, and only ever dials out. Engines are transient: in the cloud they are scaled up and down, so whatever must outlive one goes to Hestia or to git when it happens.</p>
+<h3>What an engine holds</h3>
+<ul>
+  <li><b>The state machine over the data.</b> Hephaestus observes Hestia's data, carries out the steps and records the outcome: every command and its refusals, the Playbook, the Bouncer, Customs, the gates, the Airlock.</li>
+  <li><b>What it writes to Hestia,</b> as it happens: updates of the models, within the claims it holds; the activity record; and plain measurements, such as a gate run with its start, end and result, or a job with its tokens and cost.</li>
+  <li><b>All git work:</b> worktrees, ticket branches, the commits of a code stage, landing, and the commits that change the constitution and the agent briefs under <code>forge/</code>. A code stage ends in at least one commit: one when the builder says it is done, and one more after each fix when a failing gate sends the work back.</li>
+  <li><b>Its children:</b> Talos, the agents, their event logs, and the machine's slots.</li>
+  <li><b>What only runs a stage:</b> scratch files of artifacts, the Hatch, job folders. They go when the engine goes.</li>
+</ul>
+
+<h3>Commands need an engine</h3>
+<ul>
+  <li><b>No commands if no engine runs,</b> and the UI shows it. Nothing is queued.</li>
+  <li><b>An engine is expected to run whenever someone is working.</b> A forge with none is the exception, not a mode to work in.</li>
+  <li><b>With none connected,</b> Gaia shows that no engine is working, shows the state as of the last engine, marks running work accordingly, and offers to start one, ideally on the person's own machine. See <a href="#gaia">Gaia</a>.</li>
+  <li><b>Starting an engine for one action</b> brings it up with launches held, applies that one command, and stays held until the person resumes.</li>
+</ul>
+
+<h3>Finding Hestia</h3>
+<ol>
+  <li><b>Whoever starts the engine says where.</b> Locally <code>forge start</code> starts Hestia, then the engine, and hands it the endpoint and token, as Hephaestus hands Talos its arguments today. A cloud engine gets them from its deployment.</li>
+  <li><b>The committed address of a remote forge.</b> A file in <code>forge/</code> names Hestia's URL and the forge's tracker id, and no secret. Every clone knows where its forge's state lives. Its absence is what makes a forge local.</li>
+  <li><b>The endpoint file of a local forge.</b> A running Hestia writes its port and the place of its token into the data folder and the machine's registry. An engine reads it there, and again after a lost connection, since the port can change at a restart.</li>
+</ol>
+<p>Once connected, an engine asks <code>/api/versions</code> whether it may talk to this Hestia, and compares Hestia's tracker id with its repository's. A mismatch is refused, so a stale endpoint file or a wrong URL cannot point an engine at another forge's work.</p>
+
+<h3>How an engine proves who it is</h3>
+<div class="tablewrap"><table><thead><tr><th>Where it runs</th><th>How</th></tr></thead><tbody>
+<tr><td><b>On Hestia's machine</b></td><td>Nothing new. Hestia binds to loopback, makes a token at each start and writes it to a file only the user can read. Host, origin and rebinding guards stay as they are.</td></tr>
+<tr><td><b>A cloud engine, started dynamically</b></td><td><b>Workload identity, the owner's choice.</b> The engine makes a key pair in memory at boot and presents the platform's signed token for its deployment with its public key. Hestia, who trusts that deployment by configuration, issues an engine token that lasts minutes. No secret is baked into an image, passed at launch or rotated by hand.</td></tr>
+<tr><td><b>A laptop that builds</b></td><td>Enrolled once by a person's sign-in: a GitHub login, the person's permission on the repository checked, and the engine's public key registered under a name.<sup><a href="#s22">[22]</a><a href="#s23">[23]</a><a href="#s26">[26]</a></sup> An open decision below.</td></tr>
+</tbody></table></div>
+<ul>
+  <li><b>Nothing outlives the engine.</b> Its key exists in memory only, and its record on Hestia expires unless it renews it. A crashed engine or a reclaimed spot machine stops renewing; its identity and its leases run out, and its stages are shown as needing a person.</li>
+  <li><b>Scaling in drains first.</b> An engine told to stop claims nothing new, finishes or releases its claim, and disconnects.</li>
+  <li><b>A cap per deployment.</b> Hestia refuses engines past it, so a runaway scaler cannot flood the forge.</li>
+  <li><b>Revoking.</b> Gaia lists the engines by pool. Dropping trust in a deployment cuts off its whole pool; dropping one engine's key cuts off that engine.</li>
+  <li><b>Every write names its engine,</b> and Hestia keeps only public keys.</li>
+</ul>
+
+<h3>The network: private, but not trusted</h3>
+<p>Hestia lives in a private network, and only the engine pool's network group reaches its port. Nothing of it is public. The network is not the identity, though: engines run agents, and agents run code a model wrote. A Hestia that trusted anything in its network would trust every test and install script on an engine. Each connection carries an engine's token, and a session gets none.</p>
+<p>People reach a remote Hestia from outside that network, through a VPN, a tailnet or a gateway that checks a person's sign-in.</p>
+
+<h3>Trust, and the one stale case</h3>
+<ul>
+  <li><b>An engine's word is taken.</b> It is forge's code. Hestia does not check a gate's verdict or a landing against origin.</li>
+  <li><b>Who sent a command is a fact Hestia adds.</b> It marks a relayed command with the person or the engine it came from. Whether that sender may do it is the engine's to judge.</li>
+  <li><b>An honest engine can still be stale.</b> One that froze or lost its network may wake after its lease ran out and push. Three things keep that small: it checks its lease just before a push, landing is a compare-and-swap on origin, and the reconciliation of milestone 1 reads git wherever an intent has no outcome. A git credential that expires with the lease would close it fully; that is hardening for later.</li>
+  <li><b>A compromised machine is another matter:</b> where a machine may not be trusted, the final gates belong on a runner no agent touched, the remote CI of stage 4.</li>
+</ul>
+
+<h3>The sandbox stays the boundary</h3>
+<ul>
+  <li>The engine's key and token stay outside every sandbox, and gate confinement denies them too.<sup><a href="#s5">[5]</a><a href="#s7">[7]</a></sup></li>
+  <li>A session reaches its engine only through its Hatch, by <code>agent-bridge</code>. Confinement should also deny a session the network path to Hestia, as a second wall.</li>
+  <li>Windows has no confinement. A session there can reach what its engine can.</li>
+</ul>
+<div class="note"><b>A scaler is not a fleet manager.</b> <span class="tag part">To confirm</span> Something may start and stop engines on the number of ready stages. It adds capacity and assigns nothing: claims still decide who works what. A scaler that is down stops no work that runs.</div>
+</section>
+
+<section id="gaia">
+<h2>Gaia</h2>
+<p class="lede">Gaia is the portal: it shows the forge to a person and is how a person acts on it. It may know the domain, because it is a portal to this domain and not a generic one. It is data driven: it works only with Hestia's data, and it writes nothing.<sup><a href="#s41">[41]</a></sup></p>
+
+<h3>What Gaia reads</h3>
+<ul>
+  <li><b>Only Hestia's data.</b> There is no assembled document: Gaia computes no state for all pages at once, and the board document that Hephaestus assembles today is removed.</li>
+  <li><b>What a view needs, when it needs it.</b> Search, sorting and paging are asked of Hestia, close to the data. Gaia never pulls every ticket to sort them itself.</li>
+  <li><b>Live flows through the relay:</b> a running agent's output, a session's conversation, observations of a running engine.</li>
+  <li><b>It interprets, never predicts</b> <span class="tag part">To confirm</span>. Gaia may show what the data means in the domain, but never what the state machine will do next.</li>
+</ul>
+
+<h3>The data layer</h3>
+<figure class="figure">
+<svg viewBox="0 0 960 230" role="img" aria-label="Gaia's data layer: Hestia, Gaia's server, the mapping layer, domain stores, chat sessions and views">
+  <rect class="ba" x="20" y="78" width="150" height="90" rx="8"/><text class="th" x="34" y="104">Hestia</text><text class="ts" x="34" y="124">service contract</text><text class="ts" x="34" y="140">and events</text>
+  <rect class="b" x="200" y="78" width="160" height="90" rx="8"/><text class="th" x="214" y="104">Gaia's server</text><text class="ts" x="214" y="124">the one connection;</text><text class="ts" x="214" y="140">holds the tokens</text>
+  <rect class="zone" x="392" y="12" width="556" height="206" rx="12"/><text class="zl" x="408" y="32">Gaia's page</text>
+  <rect class="bw" x="412" y="48" width="150" height="150" rx="8"/><text class="th" x="426" y="74">Mapping layer</text><text class="ts" x="426" y="96">Hestia's models in,</text><text class="ts" x="426" y="112">Gaia's models out;</text><text class="ts" x="426" y="128">a renamed field</text><text class="ts" x="426" y="144">changes only this</text>
+  <rect class="bb" x="584" y="48" width="180" height="86" rx="8"/><text class="th" x="598" y="74">Domain stores</text><text class="ts" x="598" y="94">zustand, one per domain:</text><text class="ts" x="598" y="110">tickets, epics, pipeline</text>
+  <rect class="bb" x="584" y="146" width="180" height="52" rx="8"/><text class="th" x="598" y="168">Chat sessions</text><text class="ts" x="598" y="186">a class with a subscription</text>
+  <rect class="b" x="790" y="48" width="150" height="150" rx="8"/><text class="th" x="804" y="74">Views and pages</text><text class="ts" x="804" y="96">take what they need</text><text class="ts" x="804" y="112">from the stores;</text><text class="ts" x="804" y="128">local React state</text><text class="ts" x="804" y="144">for what one view</text><text class="ts" x="804" y="160">needs for a moment</text>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M170 123 L200 123"/>
+  <path class="ar" marker-end="url(#ah)" marker-start="url(#ah)" d="M360 123 L412 123"/>
+  <path class="ar" marker-end="url(#ah)" d="M562 91 L584 91"/>
+  <path class="ar" marker-end="url(#ah)" d="M562 172 L584 172"/>
+  <path class="ar" marker-end="url(#ah)" d="M764 91 L790 91"/>
+  <path class="ar" marker-end="url(#ah)" d="M764 172 L790 172"/>
+</svg>
+<figcaption>Gaia's data layer. Responses and events enter through the mapping layer and update the stores; views read the stores. A command goes back the other way, through Gaia's server and Hestia to an engine.</figcaption>
+</figure>
+<ul>
+  <li><b>Domain stores, on zustand.</b> One per domain: tickets, epics, the pipeline, and so on. Never one per view or page: views and pages are not domains. The connection to Hestia populates them and events update them; each view takes from them what it needs.</li>
+  <li><b>Zustand holds what several views share.</b> It is for state from domain endpoints that several pages or views use. Transient state that one page needs, and that is not worth keeping, lives in local React state.</li>
+  <li><b>Chat sessions are the high-throughput events.</b> They get an internal class with a subscription and an update hook, outside the stores. Events on the data that lives in stores update the stores, which update the views.</li>
+  <li><b>Gaia has its own data models,</b> not coupled to Hestia's API. They can be a copy of it. Hestia's contract models are used only at the connection boundary, and a mapping layer turns responses and events into Gaia's models, one to one where that fits. If a migration is needed, Gaia owns the previous version as well as the next.</li>
+  <li><b>A view that shows torn state means the domain slice is wrong.</b> The fix is in the slice, not the view.</li>
+</ul>
+<p>Together that is one isolated data layer, instead of twenty views each coupled to the backend.</p>
+
+<h3>Gaia writes nothing</h3>
+<p>Everything Gaia changes is a command, tunnelled through Hestia to an engine: editing the constitution, which changes the repository; readying or building a ticket; an edit of the data. The engine judges it and writes to Hestia or commits to git, and the result reaches Gaia as an event like any other change.</p>
+
+<h3>When no engine runs</h3>
+<ul>
+  <li><b>Gaia says so,</b> shows the state as of the last engine, marks the work that was running accordingly, and switches every action off with the reason beside it.</li>
+  <li><b>It offers to start an engine,</b> ideally on the person's own machine. For a remote forge that needs a clone of the repository and forge installed on that machine, and Gaia says so when either is missing <span class="tag part">To confirm</span>.</li>
+  <li><b>Started for one action,</b> the engine comes up with launches held, applies that one command and stays held until the person resumes.</li>
+</ul>
+
+<h3>Gaia's server and Hestia <span class="tag part">To confirm</span></h3>
+<p>Gaia's server stays the only part of Gaia connected to Hestia and holds the tokens; the page reaches Hestia's data through it. A token never reaches the page.</p>
+
+<h3>What changes in Gaia</h3>
+<ul>
+  <li><b>One adapter per route.</b> Gaia's server has no generic proxy today: each route has its own adapter to Hephaestus, and one route also reads other forges' state.<sup><a href="#s39">[39]</a></sup> Each is retargeted at Hestia's service.</li>
+  <li><b>Events become data.</b> Today's stream carries Hephaestus's internal state and Gaia uses its events only as signals to fetch the whole document again.<sup><a href="#s39">[39]</a></sup> With domain stores an event carries the change and updates its store.</li>
+  <li><b>A dormant forge is shown.</b> A forge that was not running when Gaia started shows nothing today, only a notice.<sup><a href="#s39">[39]</a></sup> With Hestia it shows the state as of the last engine.</li>
+  <li><b>Recordings are retaken.</b> Thirteen recorded forge boundaries pin today's shape, and the tooling that makes them builds state through verbs.<sup><a href="#s39">[39]</a></sup></li>
+  <li><b>Two views go.</b> Hestia keeps no transcript and no crash log, so the views of an ended job's transcript and of a crash log go. A running agent's live output stays, through the relay.</li>
+  <li><b>The names go.</b> Gaia's <code>page/board/</code> and everything named after the board document are renamed.</li>
+</ul>
+</section>
+
+<section id="programs">
+<h2>The programs</h2>
+<p class="lede">Today one program, <code>forge</code>, serves three callers: agents, Gaia, and a person or a skill in a plain session. No person runs a verb by hand, so the program splits by who uses it.</p>
+<div class="tablewrap"><table><thead><tr><th>Program</th><th>Used by</th><th>Does</th></tr></thead><tbody>
+<tr><td><b><code>forge</code></b>, the launcher</td><td>Gaia and setup</td><td><code>start</code>, <code>stop</code>, <code>init</code>, <code>update</code>: what no running engine can do for itself. No domain logic. Gaia and Hephaestus also call <code>version</code> today, and <code>init</code> writes the store, so creating a forge's first data becomes the engine's work and the engine gets an entry program of its own<sup><a href="#s39">[39]</a></sup></td></tr>
+<tr><td><b>Hestia</b></td><td>Engines, Gaia and connectors</td><td>Owns and serves the forge's data, its history, versions and measurements; owns the protocol for live flows and relays; one per forge</td></tr>
+<tr><td><b>Hephaestus</b></td><td>Gaia and agents, through Hestia and the Hatch</td><td>The engine: the state machine over the data, and all git work</td></tr>
+<tr><td><b><code>agent-bridge</code></b></td><td>A session inside a job</td><td>Hephaestus's own tool for its agents. It writes a request into the job's Hatch folder, waits for the reply and prints the outcome. It offers only the requests the job's role may make. A session also reads the forge's state today, from the files beside it; <code>agent-bridge</code> carries those reads too, and the network guard a worker's launch sets<sup><a href="#s39">[39]</a></sup></td></tr>
+<tr><td><b>Talos</b></td><td>Hephaestus</td><td>Runs and watches a forge's child processes. It names no job, ticket or tracker, and stays that way</td></tr>
+</tbody></table></div>
+<h3>How an agent reaches the forge's state</h3>
+<p>Two channels, as today. Talos runs the agent's process and records its output; it carries no request about the forge's state. Such a request goes from the session into its Hatch folder, where Hephaestus reads it, the Bouncer judges it by the job's role, and Hephaestus writes the result to Hestia. Today the session writes that request by running a <code>forge</code> verb, which under a job hands its command to the Hatch.<sup><a href="#s38">[38]</a></sup> <code>agent-bridge</code> takes that over. Agents never reach Hestia's data directly.</p>
+<ul>
+  <li><b>It ships with the engine,</b> so the tool an agent uses always matches the engine that launched it.</li>
+  <li><b>An agent cannot reach a launcher verb.</b> Its tool has no <code>start</code> or <code>stop</code> to refuse.</li>
+  <li><b>Hephaestus owns it, not Talos.</b> A Hatch request is a command, which is domain. Hephaestus builds the launch that puts the tool and the Hatch folder in the session's reach, and Talos starts what it is given.</li>
+</ul>
+<h3>What goes</h3>
+<ul>
+  <li><b>Every verb a person would run.</b> Gaia is the one way a person acts on a forge.</li>
+  <li><b>A verb that writes the store in its own process.</b> With it goes the last writer beside the engine, and the reason the store's lock works across processes.</li>
+  <li><b>PO and pipeline work from a plain Claude Code session.</b> The <code>forge-po</code> and <code>forge-pipeline</code> skills go as skills. Forge runs that work as jobs: intake and the pipeline setup agent, started in Gaia. Those two jobs open with the skills today, so the skills' text moves into the program's own prompts; only what served a plain session is deleted.<sup><a href="#s39">[39]</a></sup></li>
+</ul>
+</section>
+<section id="claims">
+<h2>Claims per stage</h2>
+<p class="lede">A ticket can wait on User for hours or days. Holding the whole ticket on one machine from build to merge keeps that machine's place for nothing, so an engine claims one stage at a time.</p>
+<ul>
+  <li><b>Every agentic step needs a claim.</b> A gate that follows an agentic step is part of the same claim, because a failing gate must be able to call the agent again. The claim ends where no agent can be called again: at a wait for User, or at the handoff to the next agentic stage.</li>
+  <li><b>Waiting holds nothing.</b> A stage waiting on User, for a review, an approval or an answer, is state, not work. It holds no claim and no slot. Once User acts, the next stage is ready for any engine with room.</li>
+  <li><b>A stage gets what it needs from Hestia and git.</b> Whatever engine claims a stage reads the ticket, its spec and plan at their versions and its resources from Hestia, and the ticket's branch from origin. A pipeline step names the resources it needs. Before it releases the claim the engine writes what the stage produced to Hestia and commits its code: at least one commit per handover, pushed to origin at the same moment.</li>
+  <li><b>A claim is a lease.</b> The holder renews it while the agent or its gates run, so a long test run does not lose it. A lease that runs out shows the stage as needing a person. A gate step that runs out of returns parks the ticket, or halts for User where the pipeline says so, and releases the claim with an incident, never silently.</li>
+  <li><b>The first claim wins.</b> Hestia settles a race as a conditional write. An engine claims only when it has a free slot, so the engines with room take the ready work. That spreads the load without a balancer.</li>
+</ul>
+<div class="note warn"><b>The cost.</b> A stage may run on another machine than the stage before it, so it fetches the branch first, and a fix loop can move between machines on every round. Preferring the engine that ran the previous stage would save that; it is an open decision, not a requirement.</div>
+<div class="note"><b>No load balancer.</b> Claims are enough to let several engines work one forge. If one comes later, it writes preferences that claims honour, so a balancer that is down never stops the factory.</div>
+</section>
+
+<section id="continuation">
+<h2>Asking User, anywhere</h2>
+<p class="lede">An agent that stops on a question may be continued by another engine, hours later, after User answers in Gaia. Its Claude session stays on the machine it ran on, and that machine may be gone by then, so the question, and what led to it, has to be state in Hestia. The record's exact shape is still open.</p>
+<ul>
+  <li><b>A continuation record.</b> Data the agent hands its engine when it stops on a question, and the engine writes to Hestia: the question it poses and why it matters, the options it weighed, what it read and what it concluded, and the commit it researched against.</li>
+  <li><b>Answers are woven in, not listed.</b> When User answers, the next session's first step writes the answer into the spec, ticket or plan it belongs to, then clears the question. No list of answered questions is kept; only an open question and its context are.</li>
+  <li><b>The commit saves the research.</b> The resuming session compares the recorded commit with the main line and checks again only what changed, instead of researching everything again.</li>
+  <li><b>Every agentic stage uses it.</b> The product owner at intake, a planner and a builder stop on a question the same way.</li>
+  <li><b>A live session is relayed; a waiting one is recorded.</b> While an agent runs, Gaia follows it and talks to it through Hestia's relay, on any machine. Once it stops on a question, nothing runs and no claim is held; the record is what remains. Its transcript is not kept.</li>
+</ul>
+<p class="cap">Resuming the original session, when the next claim lands on the same machine and the session still exists, would be cheaper. That is an optimisation; the record is what makes a change of machine work.</p>
+</section>
+
+<section id="outside">
+<h2>Input from outside</h2>
+<p class="lede">Jira, Azure DevOps, Trello and other company systems feed forge's intake. A connector is a client of Hestia that writes its inbox.<sup><a href="#s41">[41]</a></sup> Connectors start as separate programs in this monorepo, beside forge; making them official connectors from the start is too large a scope.</p>
+<ul>
+  <li><b>A client of Hestia, with few rights.</b> A connector has a credential of its own, and Hestia lets it write only its inbox and its own bookkeeping, such as its cursor and which forge ticket became which outside item. It sends no command and holds no domain. Its credential for the outside system stays with it; neither Hestia nor an engine holds it.<sup><a href="#s40">[40]</a></sup></li>
+  <li><b>The inbox needs no engine.</b> A request waits in the inbox while no engine runs. It carries its origin, the source and the outside key, with its text and pictures, which become the request's resources. Filing the same origin twice does not start a second intake. This keeps "no commands without an engine": a request in the inbox is input, not a command.</li>
+  <li><b>The outside ticket is the input of intake.</b> An engine with room claims the intake of a waiting request, judges it and runs the product owner, which by default produces one ticket. From then on it is forge's ticket, and User answers its questions in Gaia. Today intake is a product owner job started with text and pictures; its close submits the drafts it filed, or opens their spec and plan on the spec-then-plan route.<sup><a href="#s37">[37]</a></sup></li>
+  <li><b>The write is the event.</b> Hestia's events wake the engines, locally as remotely; they replace the watch of the stored records and the nudge.</li>
+  <li><b>A connector follows what became of its items</b> through Hestia's service: the requests and tickets of its origins and their events. Gaia shows waiting requests with or without an engine.</li>
+</ul>
+<div class="note warn"><b>Work in progress: keeping the outside system in sync.</b> Moving the Jira ticket to building when forge builds it, for example. The proposed way: the connector observes Hestia's events and updates Jira itself, so the outside credential never reaches an engine.<sup><a href="#s40">[40]</a></sup> Still to weigh:
+<ul>
+  <li><b>One outside ticket, several forge tickets.</b> The default of one ticket keeps the mapping simple. When intake does split one, a rule is needed, for example building at the first ticket and done when all are done.</li>
+  <li><b>Edits after intake.</b> An outside ticket that changes after its intake ran is ignored, shown to User, or fed into the ticket. Not decided.</li>
+  <li><b>What may leave forge.</b> Copying a signed-off spec into Jira copies forge's data into another system; the connector's settings would list what may go.</li>
+</ul></div>
+</section>
+
+<section id="milestones">
+<h2>Milestones</h2>
+<p class="lede">Eight steps, ordered by what each needs. The first five change nothing outside one machine and need no decision about hosting. The order, the sizes and what goes in each step are to confirm.</p>
+
+<figure class="figure">
+<svg viewBox="0 0 960 484" role="img" aria-label="Milestones and what each depends on">
+  <rect class="bb" x="24" y="24" width="198" height="60" rx="8"/><text class="th" x="38" y="49">1 · Split the pass</text><text class="ts" x="38" y="67">explicit state; git outside holds</text>
+  <rect class="bb" x="24" y="118" width="198" height="60" rx="8"/><text class="th" x="38" y="143">2 · Split the program</text><text class="ts" x="38" y="161">launcher and agent-bridge</text>
+  <rect class="bb" x="24" y="212" width="198" height="60" rx="8"/><text class="th" x="38" y="237">3 · Name the engine</text><text class="ts" x="38" y="255">id, capacity, claim holder</text>
+  <rect class="bb" x="24" y="306" width="198" height="60" rx="8"/><text class="th" x="38" y="331">4 · Continuation record</text><text class="ts" x="38" y="349">questions outlive a session</text>
+  <rect class="bd" x="24" y="400" width="198" height="60" rx="8"/><text class="th" x="38" y="425">Stage 4</text><text class="ts" x="38" y="443">pull requests, remote CI</text>
+  <rect class="bb" x="262" y="71" width="198" height="60" rx="8"/><text class="th" x="276" y="96">5 · Hestia, local</text><text class="ts" x="276" y="114">typed service; Gaia's stores</text>
+  <rect class="ba" x="500" y="71" width="198" height="60" rx="8"/><text class="th" x="514" y="96">6 · Hestia, remote</text><text class="ts" x="514" y="114">one adapter, TLS, identity</text>
+  <rect class="ba" x="262" y="400" width="198" height="60" rx="8"/><text class="th" x="276" y="425">7 · Branches travel</text><text class="ts" x="276" y="443">push to origin, remote landing</text>
+  <rect class="ba" x="738" y="236" width="198" height="60" rx="8"/><text class="th" x="752" y="261">8 · Several engines</text><text class="ts" x="752" y="279">claims per stage, leases</text>
+
+  <path class="ar" marker-end="url(#ah)" d="M222 54 L262 88"/>
+  <path class="ar" marker-end="url(#ah)" d="M222 148 L262 114"/>
+  <path class="ar" marker-end="url(#ah)" d="M460 101 L500 101"/>
+  <path class="ar" marker-end="url(#ah)" d="M599 131 L790 236"/>
+  <path class="ar" marker-end="url(#ah)" d="M222 242 L738 258"/>
+  <path class="ar" marker-end="url(#ah)" d="M222 336 L738 278"/>
+  <path class="ar" marker-end="url(#ah)" d="M460 430 L790 296"/>
+  <path class="ard" marker-end="url(#ah)" d="M222 430 L262 430"/>
+</svg>
+<figcaption>Blue: on one machine, on local files. Orange: needs something outside the machine. Dashed: stage 4 of the roadmap, which needs the same fetch and push that milestone 7 builds. No fleet manager.</figcaption>
+</figure>
+
+<ol class="steps">
+  <li>
+    <h4>Split the pass <span class="tag no">Large</span></h4>
+    <p><span class="label">Adds</span>Hephaestus becomes the state machine over the data. Its pass no longer holds the store while git runs: every change it makes becomes an update of the models, or a step in two parts where the store records the intent, git settles it, and the store records the outcome. A restart resolves an intent that has no outcome by reading git, as reconciliation at start does today. A write names the revisions it read. What Hephaestus works out on every read today, such as what a ticket waits on, whether it is ready and why it is held, becomes explicit state that it writes when it changes. A code stage ends in at least one commit per handover. The port between the pass and the store takes the shape of Hestia's service from the start: updates of models with revisions, claims as leases, changes as events.</p>
+    <p><span class="label">User sees</span>Nothing, and that is the test: everything passes on local files.</p>
+    <p><span class="label">Why first</span>The design names it as the one thing a remote store cannot do without: "A remote adapter cannot carry a hold that spans a git fast-forward; the remote future needs that pass redesigned, which this plan does not do."<sup><a href="#s3">[3]</a></sup> It touches landing, ending and interrupting a job, incidents and the Hatch inbox. The roadmap calls this the second decision on the road.<sup><a href="#s12">[12]</a></sup> Explicit state belongs here because the state machine is what decides it.</p>
+  </li>
+  <li>
+    <h4>Split the program <span class="tag part">Medium</span></h4>
+    <p><span class="label">Adds</span><code>agent-bridge</code>, shipped with Hephaestus and handed to each session it launches, with only the requests a role may make. <code>forge</code> keeps <code>start</code>, <code>stop</code>, <code>init</code> and <code>update</code>. Every other verb goes, and with it the verb that writes the store in its own process. The <code>forge-po</code> and <code>forge-pipeline</code> skills go as skills: their text moves into the prompts of the intake and pipeline jobs, which open with them today. <code>agent-bridge</code> also carries a session's reads of the forge's state. The engine gets an entry program of its own, since it lives among the verbs today.</p>
+    <p><span class="label">User sees</span>Nothing in Gaia. A plain Claude Code session can no longer file a ticket.</p>
+    <p><span class="label">Why early</span>It needs nothing else, and it leaves the engine as the store's one writer, which milestone 5 builds on.</p>
+  </li>
+  <li>
+    <h4>Name the engine <span class="tag yes">Small</span></h4>
+    <p><span class="label">Adds</span>An engine gets an identity that says which machine it is. It publishes its capacity: its agent limit and what is in use. A stage's claim names the engine that holds it. These are seams 2 and 4 of the design; neither has a field in the tracker model or the contracts today.</p>
+    <p><span class="label">User sees</span>Gaia can say which engine works a stage. With one engine that is always the same answer.</p>
+  </li>
+  <li>
+    <h4>Continuation record <span class="tag part">Medium</span></h4>
+    <p><span class="label">Adds</span>The record an agentic stage writes when it stops on a question, and a resume that starts from it: weave the answer in, compare the recorded commit with the main line, carry on. See <a href="#continuation">asking User, anywhere</a>.</p>
+    <p><span class="label">User sees</span>A question answered after a restart is picked up without the agent researching everything again.</p>
+    <p><span class="label">Why early</span>It pays on one machine already, where a session can be lost to a restart, and milestone 8 cannot move a waiting stage between machines without it.</p>
+  </li>
+  <li>
+    <h4>Hestia, on one machine <span class="tag no">Large</span></h4>
+    <p><span class="label">Adds</span>Hestia as a program of its own: one per forge, on loopback, on files behind the one storage adapter, which holds records and files.</p>
+    <p><span class="label">Hestia</span>The service contract with the forge's typed data models, human readable and versioned per endpoint, with queries, search, sorting and paging in Hestia; the data contract behind it. Every ticket gets a record of its own. The change history Hestia keeps, the activity record Hephaestus writes, and the measurements it reports as they happen, with the first statistics as queries over them. Versions of tickets, specs, plans and their resources, with sign-offs per version; pictures fold into resources. Who may write what, per client. The protocol for live flows and the relay. The list of connected engines.</p>
+    <p><span class="label">Engine</span>Hephaestus writes through Hestia and wakes on its events, which replace the watch of the stored records and the nudge; the watch of the Hatch and of Talos's job folders stays. The stored records move into a folder of their own, so that Hestia owns one folder and the engine the rest. The board document is no longer assembled. The lock machinery shrinks to one writer's. <code>forge start</code> starts Hestia, then the engine.</p>
+    <p><span class="label">Gaia</span>Its data layer: domain stores on zustand fed by Hestia and updated by events, its own models behind one mapping layer, a class with a subscription for chat sessions. Gaia writes nothing; every change is a command relayed to the engine, as are sessions, live output and content whose truth is git. Its state for a forge with no engine. The views of transcripts and crash logs go.</p>
+    <p><span class="label">Names</span>The code's <code>Board</code>, <code>BoardStore</code>, <code>BoardTransaction</code>, the board document and Gaia's <code>page/board/</code> are renamed after the models that replace them. How far this milestone takes that is for its plan to say.</p>
+    <p><span class="label">User sees</span>With the engine stopped, Gaia still shows the state as of the last engine, with its actions switched off and Start beside them. Restarting or updating the engine leaves the forge's state and Gaia's view standing. Durations of gates and the cost of a ticket can be asked of the forge's history.</p>
+    <p><span class="label">Needs</span>Milestone 2, and part of milestone 1: with one engine and a transaction that names what it read, nothing is held across a git call, so the full split of the pass can wait for milestone 8.<sup><a href="#s39">[39]</a></sup> No decision about hosting: it is the local preset.</p>
+    <p><span class="label">Cost</span>A forge from before it is set up again: before 1.0 an older stored format is refused, not migrated. History from before it is not carried over.</p>
+    <p><span class="label">Note</span>It can be built in steps: first Hestia's service as a module inside Hephaestus, then as its own process; Gaia's stores can follow the service one domain at a time.</p>
+  </li>
+  <li>
+    <h4>Hestia, remote <span class="tag no">Large</span></h4>
+    <p><span class="label">Adds</span>A database adapter, or files on a volume, that meets the data contract for records and files; the database adapter's lease on the forge's data. Hestia over TLS in a private network. Identity per client: workload identity for cloud engines, enrolment by a person's sign-in for a laptop that builds, a credential with a connector's rights for a connector. The committed address in <code>forge/</code>. A way in for people, and a person's sign-in so that Hestia can say who sent a command. A stated behaviour when Hestia cannot be reached. Moving a forge's data from a local Hestia to a remote one, and back.</p>
+    <p><span class="label">User sees</span>The forge's state survives the loss of any machine that builds. Gaia on any machine shows it, and acts on it while an engine runs. Still one engine works the forge.</p>
+    <p><span class="label">Needs</span>Milestone 5, and the owner's answers on where Hestia may live and who may enrol an engine.</p>
+  </li>
+  <li>
+    <h4>Branches travel <span class="tag part">Medium</span></h4>
+    <p><span class="label">Adds</span>Forge's git code learns to fetch and to push. A ticket's branch, with the commits of each handover, is pushed when a stage releases its claim. Landing merges and gates the merged tree on the engine, then pushes a fast-forward that origin refuses if the main line moved; a refusal starts the landing again. A merge is done when origin has it. A worker still may not push.</p>
+    <p><span class="label">User sees</span>Ticket branches and merges on origin.</p>
+    <p><span class="label">Note</span>This reverses a deliberate rule, that git never leaves the machine, and it is the pipeline option that several engines require. Stage 4 needs the same code for pull requests, so it can be built there or here, once.</p>
+  </li>
+  <li>
+    <h4>Several engines, one forge <span class="tag no">Large</span></h4>
+    <p><span class="label">Adds</span>An engine works only the stages it claims. An engine with a free slot claims a ready stage, and Hestia lets the first claim win. Claims are leases. With every ticket in a record of its own since milestone 5, a guard per record separates two tickets, which today's one progress record for every ticket cannot.<sup><a href="#s39">[39]</a></sup> The merge order becomes one stored record that every engine honours. The forge's concurrency limit holds across its engines, beside each machine's own. An engine on another forge version than the forge's is refused and told to update. Draining, the cap per deployment, and a recipe for a cloud engine: an image, its workload identity, billing by API key with a budget, and a default capacity of the core count minus one, the whitepaper's core reserved for the loop.</p>
+    <p><span class="label">User sees</span>A second engine started on the same forge claims ready stages. Gaia shows which engine holds what, by pool, and talks to an agent on any of them.</p>
+    <p><span class="label">Needs</span>Milestones 3, 4, 6 and 7, and the rest of milestone 1. This is where the design's "left out on purpose" list is paid: claiming and leases between engines, and a merge queue.</p>
+  </li>
+</ol>
+<div class="note warn"><b>What this item does not build.</b> Roles that are enforced, a personal dashboard per team member and governance above the factory are stage 6. Milestone 6 brings the least of a person's identity that a remote forge needs: a sign-in, with write permission on the repository as the only test.</div>
+</section>
+
+<section id="decisions">
+<h2>Decisions</h2>
+<p class="lede">What is still open about how the system behaves, each with a recommendation, and the points of this design still to confirm. Everything else on this page is decided. Mechanics such as the database product, the cloud platform, the token format and the transport of events are the build's to choose.</p>
+<h3>Open, for the owner</h3>
+<div id="openDecisions"></div>
+
+<h3>To confirm</h3>
+<ul>
+  <li>Content whose truth is git, a ticket's code change and the text and versions of the constitution and the briefs, reaches Gaia from an engine through the relay; Hestia holds only the commit id (<a href="#hestia">Hestia</a>).</li>
+  <li>Values worked out on every read today become explicit state that the state machine writes when they change; observations are flows, not stored (<a href="#hestia">Hestia</a>).</li>
+  <li>Gaia interprets the data but never predicts what the state machine will do next; Gaia's server is the only part of Gaia connected to Hestia and holds the tokens (<a href="#gaia">Gaia</a>).</li>
+  <li>A command about a running stage goes to the engine that holds its claim, any other to any connected engine; one event per transaction, applied to Gaia's stores in one step.</li>
+  <li>One forge version per forge, which Hestia checks; the scaler; the milestone order and what each milestone holds.</li>
+  <li>For a remote forge, starting an engine locally needs a clone and forge installed, and Gaia says so when either is missing.</li>
+  <li>The connector's way of keeping an outside system in sync (<a href="#outside">input from outside</a>).</li>
+</ul>
+
+
+</section>
+
+<section id="background">
+<h2>Storage and identity</h2>
+<p class="lede">What shapes milestone 6, as of 15 November 2026.</p>
+<div class="cards">
+  <div class="card"><h4>The database is a low-stakes choice</h4><p>Behind Hestia the storage needs little: one forge's records and files, appends to its history, a guarded write per record and a feed of changes. MongoDB Atlas does that on its free or Flex tier.<sup><a href="#s13">[13]</a><a href="#s14">[14]</a><a href="#s36">[36]</a></sup> So would Postgres or SQLite beside Hestia, the leaner choice: fewer parts, and nothing of a client's leaves the machine that hosts it. With one writer, files on a persistent volume are enough too.</p></div>
+  <div class="card"><h4>No machine connects to the database</h4><p>Atlas takes identity-provider logins only from M10 up, GitHub issues no ID tokens for users, a roaming laptop meets the IP access list, and access control stops at the collection.<sup><a href="#s15">[15]</a><a href="#s16">[16]</a><a href="#s17">[17]</a><a href="#s18">[18]</a></sup> All four fall away behind Hestia.</p></div>
+  <div class="card"><h4>Alternatives worth knowing</h4><p>Supabase has row-level security and GitHub login built in. Turso keeps a local replica that syncs, the closest to today's files. A Cloudflare Durable Object per forge is single-threaded, which removes the lock.<sup><a href="#s19">[19]</a><a href="#s20">[20]</a><a href="#s21">[21]</a></sup></p></div>
+  <div class="card"><h4>Enrolment through a GitHub login</h4><p>Loopback redirect with PKCE by default, the device flow only for a machine with no browser.<sup><a href="#s22">[22]</a><a href="#s23">[23]</a><a href="#s24">[24]</a></sup> Hestia checks the person's permission on the repository and registers the engine's key. This serves a laptop that builds and a person's own sign-in; a cloud engine uses workload identity instead.<sup><a href="#s26">[26]</a></sup> No connection string is copied to a machine.</p></div>
+  <div class="card"><h4>One process refreshes</h4><p>A GitHub App user token lasts eight hours; each refresh replaces the refresh token.<sup><a href="#s25">[25]</a></sup> Two processes refreshing at once strand one, so one process on a machine owns a person's credential. Bun's secrets API is new and experimental.<sup><a href="#s27">[27]</a></sup></p></div>
+  <div class="card"><h4>The sandbox is still the boundary</h4><p>A session can write its worktree and its Hatch folder, and gets a five-name environment plus the Claude login. The engine's key and token must never join that list, and gate confinement must deny them too.<sup><a href="#s5">[5]</a><a href="#s6">[6]</a><a href="#s7">[7]</a></sup></p></div>
+</div>
+<div class="note warn"><b>A compromised machine can still lie, and now it lies to the team.</b> On one machine a false gate verdict harms its owner. In a shared forge Hestia stores each engine's verdicts as given, since an engine's word is taken. Every write names its engine, so a machine that went wrong can be found and cut off. The landing gate on the merged tree still runs, but on the machine that holds the ticket. If a machine may not be trusted, the final gates belong on a runner no agent touched: the remote CI of stage 4.</div>
+<div class="note bad"><b>Windows has no confinement.</b> Sessions and gates run unconfined there by design.<sup><a href="#s7">[7]</a></sup> On Windows a session can reach whatever the engine can, its key and token included. See the decisions.</div>
+</section>
+
+<section id="parked">
+<h2>Parked: cloud sessions as workers</h2>
+<p class="lede">Running jobs as cloud Claude Code sessions is not part of this item.</p>
+<ul>
+  <li><b>It is not the whitepaper's machine.</b> The whitepaper's machine runs a loop: it gates, verifies and lands on its own. A cloud session is a worker with no loop beside it, so every check would still run on the machine that started it.</li>
+  <li><b>A daemon cannot follow or stop one.</b> There is no event stream and no stop for a session started with <code>claude --cloud</code>; a follow-up is queued and not awaited, and completion needs a Stop hook that calls a public endpoint.<sup><a href="#s28">[28]</a><a href="#s30">[30]</a></sup></li>
+  <li><b>The terms need an answer first.</b> The Consumer Terms forbid automated access except where Anthropic permits it.<sup><a href="#s35">[35]</a></sup> A loop that starts and steers cloud sessions all day goes further than the documented example.</li>
+  <li><b>A machine you run gives the same reach.</b> A cloud machine with forge on it is "in the cloud" in the whitepaper's sense, keeps Talos, the sandbox and the gates, and needs nothing from the vendor beyond what a laptop needs.</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>Option</th><th>Follow events</th><th>Stop</th><th>Main blocker</th></tr></thead><tbody>
+<tr><td><b>claude --cloud</b><sup><a href="#s28">[28]</a></sup></td><td>None documented</td><td>None documented</td><td>Completion needs a Stop hook calling a public endpoint</td></tr>
+<tr><td><b>Managed Agents</b><sup><a href="#s31">[31]</a></sup></td><td>Event stream and webhooks</td><td>Interrupt event</td><td>A separate product with its own session API</td></tr>
+<tr><td><b>Self-hosted environments</b><sup><a href="#s32">[32]</a></sup></td><td>Stop-hook recipe</td><td>None documented</td><td>Team and Enterprise plans only, public beta, and you run the compute</td></tr>
+<tr><td><b>Scheduled task fired by API</b><sup><a href="#s33">[33]</a></sup></td><td>None documented</td><td>None documented</td><td>Research preview, with a prompt fixed per task</td></tr>
+<tr><td><b>Agent SDK on your own machine</b><sup><a href="#s34">[34]</a></sup></td><td>Full control</td><td>Full control</td><td>You build the hosting; an API key only</td></tr>
+</tbody></table></div>
+<p class="cap">What would bring it back: an event stream and a stop for cloud sessions. It would then be a second adapter behind <code>BoardChildren</code>, on the machine that holds the ticket. The facts above are as of 15 November 2026.</p>
+</section>
+
+<section id="stages">
+<h2>Among the other stages</h2>
+<p class="lede">The roadmap places this item fifth of seven.<sup><a href="#s12">[12]</a></sup> Two of its milestones could start earlier, and one belongs to its neighbour.</p>
+<div class="tablewrap"><table><thead><tr><th>Stage</th><th>What it gives this item</th><th>What this item gives it</th></tr></thead><tbody>
+<tr><td>2. Compounding</td><td>Measurements of a ticket's cost and rework, which say whether a second machine pays</td><td>Token and cost figures live in each forge's log today.<sup><a href="#s10">[10]</a></sup> In the target Hephaestus reports measurements as they happen and Hestia answers statistics as queries over them, so a new statistic covers the past too</td></tr>
+<tr><td>3. A configurable workflow</td><td>Approvals declared on artifacts by role, and the state of a ticket at a hook point.<sup><a href="#s9">[9]</a></sup> A halted ticket holds no agent, so it is the natural moment for a ticket to change machines</td><td>The split pass of milestone 1. Stage 3 touches every path that moves a ticket, and so does milestone 1: building them apart means doing that twice</td></tr>
+<tr><td>4. Company systems</td><td>Fetch and push, pull requests, CI on a runner no agent touched, and the connectors to Jira, Azure DevOps and the like</td><td>Milestone 7, if it comes first. Hestia's inbox and a connector's rights as a client, so that connectors file intake by origin with no engine running</td></tr>
+<tr><td>6. Teams and the company</td><td>Nothing it must wait for</td><td>Hestia, engine identity and the least of a person's sign-in. Stage 6 adds roles that are enforced and a dashboard per member</td></tr>
+</tbody></table></div>
+<p><b>The order.</b> Milestones 1 to 5 need nothing outside the machine and no decision about hosting. Milestone 1 is the hardest part of the item, and milestone 5 already pays on one machine, since the forge's state then stays up while the engine restarts, and Gaia gets its data layer. They can run beside stage 3, and milestone 1 is best designed together with stage 3's hook points. Milestone 7 is stage 4's work under another name. That leaves milestones 6 and 8 as the real stage 5.</p>
+</section>
+
+<section id="sources">
+<h2>Sources</h2>
+<p class="cap">The web sources, 13 to 36, as read on 15 November 2026.</p>
+<ol class="sources" id="sourceList"></ol>
+</section>
+
+</main>
+</div>
+
+<script>
+const INVENTORY = [
+  {path:".forge/progress.json", holds:"One record of every ticket's row, jobs, decisions, incidents", kind:"durable", port:"Yes", target:"Hestia, as typed models, every ticket with a record of its own. Values worked out on read become explicit state (to confirm)"},
+  {path:".forge/ticket-states/, tickets/<number>/", holds:"Tickets, their files and their record meta.json. No longer edited by hand", kind:"durable", port:"Yes, partly through the artifact storage port", target:"Hestia: tickets, specs and plans as data, versioned with their resources, through the one storage adapter"},
+  {path:".forge/epics/", holds:"Epics", kind:"durable", port:"Yes", target:"Hestia"},
+  {path:".forge/filing-cabinet/", holds:"Filing drafts", kind:"durable", port:"Yes", target:"Hestia"},
+  {path:".forge/committed-content/", holds:"A committed ticket's content, kept by its hash", kind:"durable", port:"Yes", target:"Hestia, as versions of the ticket"},
+  {path:".forge/pictures/", holds:"Pictures User sent with an intake or a message", kind:"durable", port:"No", target:"Hestia: they fold into resources, and the picture store goes"},
+  {path:".forge/log.jsonl", holds:"Record of every change, with token and cost figures per agent", kind:"durable", port:"Yes", target:"Hestia, split by who writes it: the change history Hestia keeps, the activity record and the measurements Hephaestus writes"},
+  {path:".forge/ pipeline versions, pipeline setup, gate profiles", holds:"How the forge builds, checks and reviews", kind:"durable", port:"Yes", target:"Hestia"},
+  {path:"forge/ constitution and agent briefs", holds:"The repository's rules and the briefs agents work by", kind:"durable", port:"No, committed", target:"The repository, versioned by git; an engine commits a change. Hestia holds no copy"},
+  {path:".forge/jobs/<J>/", holds:"Gate run record, patches, instructions, launch settings", kind:"coordination", port:"No, written directly", target:"The engine's; goes with it. What must outlive it, a gate run's result or a job's cost, is reported to Hestia as a measurement when it happens"},
+  {path:".forge/jobs/<J>/events-<n>.ndjson", holds:"Talos's event log of every child, appended in place", kind:"stream", port:"No", target:"The engine's. A running agent's output is a live flow, relayed through Hestia in Hestia's format. Not kept"},
+  {path:"The agent program's session transcripts, in the session's home folder", holds:"The vendor's own record of each session, which Hephaestus reads today", kind:"stream", port:"No", target:"Not kept in Hestia; transcripts are not worth keeping"},
+  {path:".forge/gate-profile-runs/, hephaestus.log", holds:"Gate run output and Hephaestus's log lines", kind:"stream", port:"No", target:"The engine's. Gate results reach Hestia as measurements"},
+  {path:".forge/.lock/, hold-journal.json", holds:"The write lock and the journal of one hold", kind:"coordination", port:"Inside the local adapter", target:"With one writer it shrinks to a start lock and an intent record inside Hestia"},
+  {path:".forge/hephaestus/", holds:"The Hephaestus lock, presence, heartbeat, crash logs", kind:"coordination", port:"No", target:"The engine's. The lock stays as the one-engine-per-checkout guard; presence is the engine's connection to Hestia. Crash logs are not kept in Hestia: a file on disk, or the platform's logging"},
+  {path:".forge/talos/", holds:"Talos's records and launch files", kind:"coordination", port:"No", target:"The engine's"},
+  {path:".forge-worktrees/hatch/<J>/", holds:"Requests a session hands to Hephaestus, and the replies", kind:"coordination", port:"No", target:"The engine's. agent-bridge writes them; the engine applies them and writes the result to Hestia"},
+  {path:".forge-worktrees/", holds:"Git worktrees of the builds", kind:"machine", port:"No", target:"The engine's. Code travels as commits through the code host"},
+  {path:".forge/version.json", holds:"The install version of this checkout", kind:"machine", port:"No", target:"The machine's. Hestia records the one forge version its forge runs (to confirm)"},
+  {path:"~/.forge-monitor/projects.json", holds:"Registry of every forge on the machine, which Gaia reads", kind:"machine", port:"No", target:"The machine's"},
+  {path:"~/.forge-monitor/machine-limits.json, agent-slots/, gate-slots/", holds:"The machine's agent limit and the slots in use", kind:"machine", port:"No", target:"The machine's. They are what an engine reports as its capacity"},
+  {path:"~/.forge-monitor/usage-windows.json", holds:"Usage of the vendor account on this machine", kind:"machine", port:"No", target:"The machine's"},
+  {path:"~/.forge-monitor/private/<trackerId>/", holds:"The API bearer token and Talos's secret", kind:"machine", port:"No", target:"The machine's. A cloud engine keeps its key in memory; a laptop's rests here or in the keychain"}
+];
+const KIND_LABEL = {durable:"Durable record", stream:"Job stream", coordination:"Local coordination", machine:"Machine fact"};
+
+const OPEN_DECISIONS = [
+  {question:"With no engine running, what does Gaia show of content whose truth is git?",
+   explanation:"A ticket's code change and the text and versions of the constitution and the agent briefs live in git, and Hestia has no git. The design has them reach Gaia from an engine through the relay, with Hestia holding only the commit id. Then, with no engine, Gaia cannot show them. Hestia could instead keep a copy of each version an engine hands it, at the cost of holding content whose truth is elsewhere.",
+   recommendation:"Through the relay only. With no engine, Gaia shows the reference, a commit id and its date, and says that an engine is needed to show the content. An engine is expected to run whenever someone works, so this is the rare case."},
+  {question:"May engines of different forge versions work one forge?",
+   explanation:"The domain is in the engines. Two engines on different versions could decide the same ticket by two Playbooks, which is the several-versions-on-one-state problem that Hestia was meant to end.",
+   recommendation:"No. Hestia records the one forge version its forge runs and refuses an engine on another. An update drains the engines and moves the forge's version once."},
+  {question:"How long does Hestia keep the change history and the measurements?",
+   explanation:"Statistics are queries over what Hestia keeps, so a new statistic covers the past only as far back as the history goes. Compounding needs that past. Kept for ever, the history grows with every change.",
+   recommendation:"Measurements and the activity record for the life of the forge: they are small and compounding needs them. The change history of a ticket for as long as the ticket exists. Events kept for replay to a client that reconnects are a separate, short window."},
+  {question:"Which commands does the launcher keep beside start, stop, init and update?",
+   explanation:"Gaia and Hephaestus both run version today, and Gaia sets the machine's agent limit through the program when no forge is up. Sixteen kinds of command can be given only through a verb.",
+   recommendation:"Version and a one-screen help stay: they say nothing about a forge. The machine limit is set through a running engine. The sixteen kinds go with their verbs, and one that User still needs returns as a control in Gaia, carried to an engine like any other command."},
+  {question:"When does a local Hestia run, and what does stop stop?",
+   explanation:"A local forge is now three programs. Gaia must be able to show the state as of the last engine while none runs, so Hestia cannot simply start and stop with the engine.",
+   recommendation:"Start starts Hestia, then the engine. Stop stops the engine and leaves Hestia. Gaia starts a forge's Hestia when it shows that forge, and Hestia ends by itself once no engine and no client has been connected for a while."},
+  {question:"What happens while Hestia cannot be reached, or is down?",
+   explanation:"Everything waits on Hestia. An engine can stop, keep working on a local copy and sync later, or carry on to the next write and wait there. Only the database adapter, with its lease, allows a second Hestia to stand by.",
+   recommendation:"A running session or gate carries on to the end of its stage and waits there. Nothing lands, no claim is released and no ticket changes status. The engine retries with a growing pause, and no engine writes to a local copy. A standby Hestia waits until a forge needs it."},
+  {question:"What happens to a stage when its engine is lost?",
+   explanation:"The engine's lease on the stage runs out. What is safe to continue from is the last commit pushed to origin, which a code stage makes at every handover, and the stage's continuation record if it stopped on a question.",
+   recommendation:"The stage is shown as needing a person, as an incident. On their word another engine claims it and starts it again from the last pushed commit. No engine takes over a session by itself."},
+  {question:"How does an engine get its git and model credentials?",
+   explanation:"A dynamic engine needs to fetch and push the ticket's branch and to call a model. Baking either into an image is out, and Hestia knows nothing of git.",
+   recommendation:"From the platform's secret manager, by the engine's workload identity. A laptop that builds uses what its person has. Hestia hands out neither."},
+  {question:"Who may add an engine or a connector to a forge?",
+   explanation:"Stage 6 owns roles. Milestone 6 still has to refuse a stranger's engine or connector, and cloud engines use workload identity.",
+   recommendation:"A cloud deployment is trusted by configuration on Hestia, with an engine's or a connector's rights, which only a person with write permission on the repository may change. A laptop that builds is enrolled by that person's GitHub sign-in."},
+  {question:"How do people reach a remote Hestia, and who may send a command?",
+   explanation:"Hestia sits in a private network. It adds who sent a command, and the engine judges whether that sender may do it, so a person needs a way in and an identity of their own.",
+   recommendation:"A tailnet or VPN into the private network, and a GitHub sign-in per person that Hestia checks against write permission on the repository. Gaia's server makes the connection and holds the tokens. Roles stay labels until stage 6."},
+  {question:"What spans the forges of one team?",
+   explanation:"There is one Hestia per forge, so nothing holds a fact across forges: a concurrency limit or a budget for the whole team, an engine pool shared by several forges, or the list of remote forges Gaia shows on a machine with no clone.",
+   recommendation:"Nothing yet. A pool, a limit and a budget are per forge. Gaia adds a remote forge by its address. What spans forges belongs to stage 6, with governance above the factory."},
+  {question:"Should a stage prefer the engine that ran the stage before it?",
+   explanation:"A stage on another machine fetches the branch first, and a fix loop can move between machines on every round. Preferring the previous engine saves that, at the cost of waiting for it.",
+   recommendation:"Not in milestone 8: the first claim wins. Measure the cost with the statistics Hestia answers before adding a preference, and add it then as a short head start for the previous engine, never a reservation."},
+  {question:"In which order do tickets merge when several engines land?",
+   explanation:"Today the order of accepting is the order of merging, on one machine. With several engines the order is either kept for the whole forge, or left to whichever push arrives first.",
+   recommendation:"One merge order for the forge, a stored record every engine honours. The engine that claims the landing of the first ticket lands it; the push that fails when the main line moved is the fence, not the order."},
+  {question:"Whose Claude usage does a cloud engine spend?",
+   explanation:"A session inherits the Claude login of the machine it runs on. A forge can also bill by API key with a budget. The whitepaper places this choice above the factory, with governance.",
+   recommendation:"An engine nobody sits at bills by API key with a budget. A member's laptop may use that member's own login. This also keeps unattended engines clear of the Consumer Terms question."},
+  {question:"Where may Hestia live?",
+   explanation:"Tickets, specs, plans, resources and the history describe a client's repository and can quote its code. The whitepaper's core is that a factory's boundaries are systems the company owns.",
+   recommendation:"Hestia and its storage run in the company's own cloud or network. Foundry offers no hosted Hestia. For the owner's own forges that is the VPS."},
+  {question:"May a Windows machine run an engine on a shared forge?",
+   explanation:"Sessions and gates run unconfined on Windows, so a session there can read the engine's key and token and write to the forge's state as if it were the engine.",
+   recommendation:"A Windows machine may show a shared forge in Gaia, and act on it as a person. It runs an engine only on a local forge until Windows has confinement."}
+];
+
+const SOURCES = [
+  "foundry: <code>apps/forge/src/services/store/</code> (BoardStore, LocalFilesBoardStore, LocalStoreLayout, BoardStore.contract.spec), <code>apps/forge/cli/BoardStoreOf.ts</code>",
+  "foundry: <code>apps/forge/src/services/tracker/</code> (GenerationLock, TrackerLock, HoldJournal, TrackerPipeline), <code>apps/forge/src/adapters/tickets/TicketFileWriter.ts</code>",
+  "foundry: <code>docs/monorepo/hephaestus-talos.md</code>, decisions 16 to 19, section 4 (the store port), section 8 and section 9 (kept possible, not built)",
+  "foundry: <code>docs/monorepo/hephaestus-talos-implementation/stage-5-store-port.md</code> and <code>status.md</code>",
+  "foundry: <code>apps/forge/src/services/hephaestus/</code> (DrivePass, DataFolderWatch, HephaestusServer, HephaestusLock, BoardChildren, TalosChildren, TalosStart, HatchInbox, AgentSlots, MachineAgentLimit, WorkerProfiles, SessionConfinement), <code>apps/forge/cli/ApplyCommandOfVerb.ts</code>",
+  "foundry: <code>apps/forge/src/lib/talos/</code> (ChildLaunch, TalosFrame, SupervisionLease, EventLog, LocalEndpoint), <code>apps/forge/src/lib/agent-launch/</code> (AgentLaunchPlan, AgentAdapter, PosixLaunchEnvironment), <code>apps/forge/src/lib/claude-code/ClaudeCodeAdapter.ts</code>",
+  "foundry: <code>apps/forge/src/lib/gate-confinement/</code> (DarwinSeatbelt, LinuxBubblewrap, WindowsNoConfinement), <code>apps/forge/src/services/lifecycle/Customs.ts</code>",
+  "foundry: <code>apps/forge/src/services/tracker/MonitorRegistration.ts</code>, <code>apps/gaia/CLAUDE.md</code>, <code>apps/gaia/src/lib/forge-client/</code>, <code>packages/forge-contracts/README.md</code>",
+  "foundry: <code>docs/monorepo/context-pipeline.md</code>, decision 8 and the list of what is not built",
+  "foundry: <code>apps/forge/docs/cli.md</code> (stored files and folders), <code>apps/forge/src/lib/tracker-model/</code> (Pipeline, LogRecordSchema, ConcurrencyLimits)",
+  ["Agentic Software Factory: Structured Whitepaper, chapters 1, 2, 3 and 6","https://claude.ai/artifact/AjfAP5hJDYQrZT8dcAcbKc"],
+  ["The same document, tab Foundry roadmap: stage 1 and stage 5","https://claude.ai/artifact/AjfAP5hJDYQrZT8dcAcbKc"],
+  ["Atlas free cluster limits","https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/"],
+  ["Atlas Flex cluster limits","https://www.mongodb.com/docs/atlas/reference/flex-limitations/"],
+  ["Atlas Workforce Identity Federation","https://www.mongodb.com/docs/atlas/workforce-oidc/"],
+  ["GitHub: authentication discovery endpoints (no OpenID Connect for users)","https://docs.github.com/en/apps/github-authentication-discovery-endpoints"],
+  ["Atlas IP access list","https://www.mongodb.com/docs/atlas/security/ip-access-list/"],
+  ["MongoDB collection-level access control","https://www.mongodb.com/docs/manual/core/collection-level-access-control/"],
+  ["Supabase: row-level security and GitHub login","https://supabase.com/docs/guides/database/postgres/row-level-security"],
+  ["Turso embedded replicas","https://docs.turso.tech/features/embedded-replicas/introduction"],
+  ["Cloudflare: what are Durable Objects","https://developers.cloudflare.com/durable-objects/concepts/what-are-durable-objects/"],
+  ["RFC 8252, OAuth 2.0 for Native Apps, sections 6 and 7.3","https://www.rfc-editor.org/rfc/rfc8252#section-7.3"],
+  ["GitHub: authorizing OAuth apps (PKCE, loopback, device flow)","https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps"],
+  ["RFC 8628, Device Authorization Grant, section 5.4","https://www.rfc-editor.org/rfc/rfc8628#section-5.4"],
+  ["GitHub: refreshing user access tokens","https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens"],
+  ["GitHub REST: repository permission of a user","https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user"],
+  ["Bun secrets API","https://bun.com/docs/runtime/secrets"],
+  ["Claude Code on the web (cloud sessions, follow-ups)","https://code.claude.com/docs/en/claude-code-on-the-web"],
+  ["Claude Code cloud environments","https://code.claude.com/docs/en/cloud-environments"],
+  ["Claude Code hooks","https://code.claude.com/docs/en/hooks"],
+  ["Claude Managed Agents: events, streaming and pricing","https://platform.claude.com/docs/en/managed-agents/events-and-streaming"],
+  ["Claude Code self-hosted environments","https://code.claude.com/docs/en/self-hosted-environments"],
+  ["Claude Code scheduled tasks (routines)","https://code.claude.com/docs/en/routines"],
+  ["Claude Agent SDK overview","https://code.claude.com/docs/en/agent-sdk/overview"],
+  ["Anthropic Consumer Terms of Service, section 3","https://www.anthropic.com/legal/consumer-terms"],
+  ["MongoDB Atlas pricing","https://www.mongodb.com/pricing"],
+  "foundry: <code>apps/forge/src/domain/tracker-model/IntakeCloses.ts</code>, <code>JobControls.ts</code> (startIntake, closeIntake, intakeChainOf), <code>apps/forge/src/shared/@types/ControlCommand.ts</code> (intake-start, intake-close)",
+  "foundry: <code>apps/forge/src/services/hephaestus/HephaestusServer.ts</code> (its routes and content policy), <code>apps/gaia/src/lib/forge-client/HephaestusFetch.ts</code>, <code>apps/gaia/page/board/shell/ConnectionBanners.tsx</code>, <code>apps/gaia/src/features/forge-control/ForgeControl.ts</code>, <code>.claude/rules/gaia.md</code> rules 3 to 5, <code>apps/gaia/src/adapters/forge-program/ForgeProgram.ts</code>, <code>apps/forge/cli/HatchUnderJob.ts</code>, <code>apps/forge/src/services/hephaestus/BoardDocumentVersions.ts</code> and <code>CodeApprovalGitReads.ts</code>, <code>apps/forge/src/domain/tracker-model/PlaybookMoves.ts</code>, <code>docs/monorepo/context-pipeline.md</code> decision 76",
+  "foundry: <code>docs/monorepo/hestia/plan-of-attack.md</code>, section 4: findings F1 to F35 from the code, with files and lines",
+  "foundry: <code>docs/research/connectors/jira-connector.md</code>",
+  "The owner's decisions, recorded in <code>.claude/.evidence/factory-direction/direction-brief.md</code>, section The decisions",
+  "The conventions repository: <code>~/Documents/conventions/modules/spec-resources-and-acceptance.md</code> (Resources) and <code>forge-integration.md</code>, part 6"
+];
+
+function escapeText(value){return String(value).replace(/[&<>]/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[character]));}
+
+const inventoryBody = document.querySelector("#inventory tbody");
+const inventorySearch = document.getElementById("inventorySearch");
+let activeKind = "all";
+function renderInventory(){
+  const needle = inventorySearch.value.trim().toLowerCase();
+  const visibleRows = INVENTORY.filter(row => (activeKind==="all"||row.kind===activeKind) && (!needle || (row.path+" "+row.holds+" "+row.port+" "+row.target).toLowerCase().includes(needle)));
+  inventoryBody.innerHTML = visibleRows.map(row => "<tr><td><code>"+escapeText(row.path)+"</code></td><td>"+escapeText(row.holds)+'</td><td><span class="tag '+row.kind+'">'+KIND_LABEL[row.kind]+"</span></td><td>"+escapeText(row.port)+"</td><td>"+escapeText(row.target)+"</td></tr>").join("");
+  document.getElementById("inventoryCount").textContent = visibleRows.length+" of "+INVENTORY.length+" entries shown. Everything needed to show the forge's state goes to Hestia; what only runs a stage stays the engine's and goes with it.";
+}
+const kindChips = Array.from(document.querySelectorAll(".chip"));
+kindChips.forEach(chip => chip.addEventListener("click", () => {
+  activeKind = chip.dataset.kind;
+  kindChips.forEach(otherChip => otherChip.classList.toggle("on", otherChip===chip));
+  renderInventory();
+}));
+inventorySearch.addEventListener("input", renderInventory);
+renderInventory();
+
+document.getElementById("openDecisions").innerHTML = OPEN_DECISIONS.map((decision, index) =>
+  "<details"+(index===0?" open":"")+'><summary><span class="rank">'+(index+1)+"</span>"+escapeText(decision.question)+"</summary><p>"+escapeText(decision.explanation)+"</p><p><b>Recommendation.</b> "+escapeText(decision.recommendation)+"</p></details>").join("");
+
+document.getElementById("sourceList").innerHTML = SOURCES.map((source, index) =>
+  '<li id="s'+(index+1)+'">'+(Array.isArray(source) ? escapeText(source[0])+': <a href="'+source[1]+'" target="_blank" rel="noopener">'+escapeText(source[1])+"</a>" : source)+"</li>").join("");
+
+const navigationLinks = Array.from(document.querySelectorAll("nav a"));
+const navigationSections = navigationLinks.map(link => document.querySelector(link.getAttribute("href")));
+function markActiveSection(){
+  let currentIndex = 0;
+  navigationSections.forEach((section, index) => { if (section.getBoundingClientRect().top < 140) currentIndex = index; });
+  navigationLinks.forEach((link, index) => link.classList.toggle("active", index===currentIndex));
+}
+window.addEventListener("scroll", markActiveSection, {passive:true});
+markActiveSection();
+</script>
+</body>
+</html>
