@@ -46,6 +46,11 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   /** User's own commit on the ticket branch, on the builder's commit, and its tree. */
   PERSON_TIP:           '<person tip>',
   PERSON_TREE:          '<person tree>',
+  /** The main line's tip once it moved again after a new sign-off, and the commit that merges it into the ticket branch, with their trees. */
+  MOVED_AGAIN_TIP:      '<moved again tip>',
+  MOVED_AGAIN_TREE:     '<moved again tree>',
+  REMERGED_TIP:         '<remerged tip>',
+  REMERGED_TREE:        '<remerged tree>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -71,6 +76,10 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TREE]:   'cd'.repeat(20),
   [RECORDED_FLOW_PLACEHOLDERS.PERSON_TIP]:           '0123456789'.repeat(4),
   [RECORDED_FLOW_PLACEHOLDERS.PERSON_TREE]:          '9876543210'.repeat(4),
+  [RECORDED_FLOW_PLACEHOLDERS.MOVED_AGAIN_TIP]:      '13579bdf02'.repeat(4),
+  [RECORDED_FLOW_PLACEHOLDERS.MOVED_AGAIN_TREE]:     '2468ace013'.repeat(4),
+  [RECORDED_FLOW_PLACEHOLDERS.REMERGED_TIP]:         'fedcba9876'.repeat(4),
+  [RECORDED_FLOW_PLACEHOLDERS.REMERGED_TREE]:        '0f1e2d3c4b'.repeat(4),
 };
 
 export const RECORDED_FLOW_PLACES = {
@@ -191,7 +200,15 @@ export type RecordedCodeApprovalCaseStageName =
   | 'person commit landed'
   | 'behind at approve the code'
   | 'main merged in by User'
-  | 'merged by User landed';
+  | 'merged by User landed'
+  | 'person committed after the sign-off'
+  | 'signed person commit conflicting with main'
+  | 'signed person merge conflicted'
+  | 'signed person conflict resolved'
+  | 'signed resolution landed'
+  | 'main moved after the new sign-off'
+  | 'main merged in after the new sign-off'
+  | 'remerged branch landed';
 
 /**
  * The stages of the folder flow: a tracker in `apps/example` with the branch namespace `example`, from its `init` to a landing, a resolved
@@ -1028,6 +1045,58 @@ function onUsersMergeOfTheMainLine(calls: readonly RecordedFlowCall[]): Recorded
 
 const USERS_MERGE_STANDING = [...COMMITTED_STAGE_CALLS, ...MERGED_IN_READS, ...onUsersMergeOfTheMainLine([...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)])];
 
+/** The calls with each argument's placeholders replaced as `replacements` names them, in order, and each next stage as `nextStageOf` names it. */
+function rewrittenCalls(
+  calls: readonly RecordedFlowCall[],
+  replacements: readonly (readonly [string, string])[],
+  nextStageOf: Readonly<Partial<Record<RecordedFlowStageName, RecordedFlowStageName>>> = {},
+): RecordedFlowCall[] {
+  const rewrittenArgumentOf = (argument: string): string => replacements.reduce((rewritten, [from, to]) => rewritten.replaceAll(from, to), argument);
+  return calls.map((call) => {
+    const nextStage = call.nextStage === undefined ? undefined : nextStageOf[call.nextStage];
+    const { nextStage: _replacedNextStage, ...rest } = call;
+    return { ...rest, gitArguments: call.gitArguments.map(rewrittenArgumentOf), ...(nextStage === undefined ? {} : { nextStage }) };
+  });
+}
+
+const {
+  MOVED_AGAIN_TIP, MOVED_AGAIN_TREE, REMERGED_TIP, REMERGED_TREE, MERGED_TREE, MOVED_MAIN_TREE
+} = RECORDED_FLOW_PLACEHOLDERS;
+
+/** The conflict of a branch at User's commit with a main line that changed User's file its own way. */
+const PERSON_CONFLICT = [[RECORDED_FLOW_CONFLICT.path, RECORDED_FLOW_PERSON_COMMIT.path], [TICKET_TIP, PERSON_TIP], [TICKET_TREE, PERSON_TREE]] as const;
+
+const PERSON_CONFLICT_STANDING = [...PERSON_COMMITTED_STANDING, ...MERGED_IN_READS];
+
+/** The Airlock's measure of the agent's change: the resolution against git's own merge of the merge's parents, and nothing after it. */
+const AGENT_CHANGE_OF_THE_RESOLUTION = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
+  ['rev-list', '--parents', '--max-count=1', MERGED_TIP],
+  { gitArguments: ['-c', 'merge.conflictStyle=merge', 'merge-tree', '--write-tree', '--no-messages', '--name-only', PERSON_TIP, MOVED_MAIN_TIP], exitCode: NEGATIVE },
+  ['diff', ...REVIEW_DIFF_OPTIONS, RECORDED_FLOW_PLACEHOLDERS.AUTOMATIC_MERGE_TREE, MERGED_TIP],
+  ['merge-base', '--is-ancestor', MERGED_TIP, 'HEAD'],
+  ['rev-list', '--merges', `${MERGED_TIP}..HEAD`],
+  ['rev-list', '--reverse', `${MERGED_TIP}..HEAD`],
+  ['log', '--patch', '--format=', '--no-show-signature', ...REVIEW_DIFF_OPTIONS, `${MERGED_TIP}..HEAD`],
+]);
+
+/** Once the resolution's merge is the branch's commit: the approval reads it, and it lands as signed while the main line holds still. */
+const SIGNED_RESOLUTION_STANDING = [
+  ...PERSON_CONFLICT_STANDING,
+  ...rewrittenCalls(RESOLUTION_READS, PERSON_CONFLICT),
+  ...AGENT_CHANGE_OF_THE_RESOLUTION,
+  ...onUsersMergeOfTheMainLine([...TICKET_COMMIT_READS, ...codeApprovalReadsOf(TICKET_TIP)]),
+];
+
+/** The main line moved again after User signed the resolution: the calls of the first move asked of the second, on the resolution's merge. */
+const MOVED_AGAIN = [
+  [MOVED_MAIN_TIP, MOVED_AGAIN_TIP],
+  [MOVED_MAIN_TREE, MOVED_AGAIN_TREE],
+  [MERGED_TIP, REMERGED_TIP],
+  [MERGED_TREE, REMERGED_TREE],
+  [TICKET_TIP, MERGED_TIP],
+  [TICKET_TREE, MERGED_TREE],
+] as const;
+
 const CODE_APPROVAL_CASE_STAGES: Readonly<Record<RecordedCodeApprovalCaseStageName, readonly RecordedFlowCall[]>> = {
   'person committed in review': [
     ...PERSON_COMMITTED_STANDING,
@@ -1042,7 +1111,28 @@ const CODE_APPROVAL_CASE_STAGES: Readonly<Record<RecordedCodeApprovalCaseStageNa
     ...onUsersMergeOfTheMainLine(LANDING_READS),
     ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', MERGED_TIP], nextStage: 'merged by User landed' }]),
   ],
-  'merged by User landed': USERS_MERGE_STANDING,
+  'merged by User landed':                      USERS_MERGE_STANDING,
+  'person committed after the sign-off':        [...PERSON_COMMITTED_STANDING, ...onThePersonsCommit(LANDING_READS)],
+  'signed person commit conflicting with main': [
+    ...PERSON_COMMITTED_STANDING,
+    ...CONFLICT_PREDICTION,
+    ...rewrittenCalls(CONFLICTED_MERGE_IN, PERSON_CONFLICT, { 'merge conflicted': 'signed person merge conflicted' }),
+  ],
+  'signed person merge conflicted':  [...withCallsReplaced(PERSON_COMMITTED_STANDING, CONFLICTED_WORKTREE_READS), ...CONFLICT_PREDICTION],
+  'signed person conflict resolved': [
+    ...SIGNED_RESOLUTION_STANDING,
+    ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', MERGED_TIP], nextStage: 'signed resolution landed' }]),
+  ],
+  'signed resolution landed':          SIGNED_RESOLUTION_STANDING,
+  'main moved after the new sign-off': [
+    ...SIGNED_RESOLUTION_STANDING,
+    ...rewrittenCalls([...MOVED_MAIN_PREDICTION, ...MOVED_MAIN_MERGE_IN], MOVED_AGAIN, { 'main merged in': 'main merged in after the new sign-off' }),
+  ],
+  'main merged in after the new sign-off': [
+    ...SIGNED_RESOLUTION_STANDING,
+    ...rewrittenCalls([...MERGED_IN_READS, ...MERGED_FAST_FORWARD], MOVED_AGAIN, { 'merged branch landed': 'remerged branch landed' }),
+  ],
+  'remerged branch landed': [...SIGNED_RESOLUTION_STANDING, ...rewrittenCalls(MERGED_IN_READS, MOVED_AGAIN)],
 };
 
 const FOLDER_FLOW_STAGES: Readonly<Record<RecordedFolderFlowStageName, readonly RecordedFlowCall[]>> = {

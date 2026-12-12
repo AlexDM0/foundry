@@ -188,6 +188,39 @@ function commitInTheTicketWorktree(flow: FlowRepository, stage: RecordedFlowComm
   flow.values.set(RECORDED_FLOW_PLACEHOLDERS.TICKET_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
 }
 
+/**
+ * The ticket branch at User's commit after the sign-off, the main line moved with User's file changed its own way, the merge-in stopped on
+ * it and the Airlock agent's resolution committed, each stage on the way recorded.
+ */
+function signedPersonConflictResolved(): FlowRepository {
+  const flow = flowRepository();
+  // Hephaestus's merge-in names no identity of its own, so the recorded repository holds one.
+  for (const [key, value] of [['user.name', 'Alex Example'], ['user.email', 'alex@example.com']]) gitOutputIn(flow.directory, ['config', key ?? '', value ?? '']);
+  gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'worktree made').gitArguments));
+  commitInTheTicketWorktree(flow, 'tree changed');
+  commitAsUserInTheTicketWorktree(flow);
+  recordFlowStage('person committed after the sign-off', flow);
+  writeFileSync(join(flow.directory, RECORDED_FLOW_PERSON_COMMIT.path), RECORDED_FLOW_CONFLICT.mainLineText);
+  gitOutputIn(flow.directory, ['add', RECORDED_FLOW_PERSON_COMMIT.path]);
+  gitOutputIn(flow.directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', `Change ${RECORDED_FLOW_PERSON_COMMIT.path}`]);
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_MAIN_TIP, gitOutputIn(flow.directory, ['rev-parse', 'HEAD']));
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_MAIN_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+  recordFlowStage('signed person commit conflicting with main', flow);
+  recordFlowCall('signed person commit conflicting with main', flow, requireTransitionTo('signed person commit conflicting with main', 'signed person merge conflicted'));
+  recordFlowStage('signed person merge conflicted', flow);
+  const worktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE);
+  writeFileSync(join(worktree, RECORDED_FLOW_PERSON_COMMIT.path), RECORDED_FLOW_CONFLICT.resolvedText);
+  gitOutputIn(worktree, ['add', RECORDED_FLOW_PERSON_COMMIT.path]);
+  gitOutputIn(worktree, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '--no-edit']);
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MERGED_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
+  const { PERSON_TIP, MOVED_MAIN_TIP } = RECORDED_FLOW_PLACEHOLDERS;
+  const automaticMerge = GitProcess.run(worktree, fillIn(flow, ['merge-tree', '--write-tree', '--no-messages', PERSON_TIP, MOVED_MAIN_TIP]), 'hooks-off');
+  flow.values.set(RECORDED_FLOW_PLACEHOLDERS.AUTOMATIC_MERGE_TREE, automaticMerge?.standardOutput.split('\n')[0] ?? '');
+  recordFlowStage('signed person conflict resolved', flow);
+  return flow;
+}
+
 /** Commits the moved main line's file on the main line past the ticket branch's fork point, its tip and tree the moved ones. */
 function moveTheMainLinePastTheForkPoint(flow: FlowRepository): void {
   writeFileSync(join(flow.directory, RECORDED_FLOW_MOVED_MAIN_FILE.path), RECORDED_FLOW_MOVED_MAIN_FILE.text);
@@ -938,6 +971,29 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('main merged in by User', flow);
     recordFlowCall('main merged in by User', flow, requireTransitionTo('main merged in by User', 'merged by User landed'));
     recordFlowStage('merged by User landed', flow);
+  });
+
+  test('a signed branch User committed on after the sign-off, its conflict with the moved main line resolved, and the resolution landed as signed', () => {
+    const flow = signedPersonConflictResolved();
+    recordFlowCall('signed person conflict resolved', flow, requireTransitionTo('signed person conflict resolved', 'signed resolution landed'));
+    recordFlowStage('signed resolution landed', flow);
+  });
+
+  test('a signed resolution whose main line moved again after the new sign-off: the main line merged in again and the merge landed', () => {
+    const flow = signedPersonConflictResolved();
+    writeFileSync(join(flow.directory, RECORDED_FLOW_MOVED_MAIN_FILE.path), RECORDED_FLOW_MOVED_MAIN_FILE.text);
+    gitOutputIn(flow.directory, ['add', RECORDED_FLOW_MOVED_MAIN_FILE.path]);
+    gitOutputIn(flow.directory, [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit', '-q', '-m', 'Move the main line again']);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_AGAIN_TIP, gitOutputIn(flow.directory, ['rev-parse', 'HEAD']));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.MOVED_AGAIN_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage('main moved after the new sign-off', flow);
+    recordFlowCall('main moved after the new sign-off', flow, requireTransitionTo('main moved after the new sign-off', 'main merged in after the new sign-off'));
+    const worktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REMERGED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REMERGED_TREE, gitOutputIn(worktree, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage('main merged in after the new sign-off', flow);
+    recordFlowCall('main merged in after the new sign-off', flow, requireTransitionTo('main merged in after the new sign-off', 'remerged branch landed'));
+    recordFlowStage('remerged branch landed', flow);
   });
 
   test('a folder tracker\'s flow, stage by stage: its init, the ticket worktree on its namespaced branch, the builder\'s commit, the landing', () => {
