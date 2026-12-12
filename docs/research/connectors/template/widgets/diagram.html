@@ -1,0 +1,92 @@
+<svg class="connector-diagram" viewBox="0 0 980 430" role="img" aria-label="The Jira connector as an independent client of Hestia">
+  <defs>
+    <marker id="arrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+  </defs>
+
+  <rect class="zone" x="446" y="14" width="268" height="402" rx="14"/>
+  <text class="zone-label" x="474" y="38">Hestia · one per board</text>
+
+  <g class="part" data-part="jira" tabindex="0" role="button" aria-label="Jira">
+    <rect class="box outside" x="16" y="176" width="130" height="84" rx="10"/>
+    <text class="part-title" x="30" y="208">Jira</text>
+    <text class="part-text" x="30" y="230">company system</text>
+    <text class="part-text" x="30" y="246">Ready for Forge</text>
+  </g>
+
+  <g class="part" data-part="connector" tabindex="0" role="button" aria-label="Jira connector">
+    <rect class="box plugin" x="204" y="148" width="160" height="140" rx="10"/>
+    <text class="part-title" x="218" y="196">Jira connector</text>
+    <text class="part-text" x="218" y="218">independent program,</text>
+    <text class="part-text" x="218" y="234">a client of Hestia,</text>
+    <text class="part-text" x="218" y="250">keeps no state itself</text>
+  </g>
+
+  <g class="part" data-part="inbox" tabindex="0" role="button" aria-label="Intake inbox">
+    <rect class="box store" x="474" y="54" width="220" height="58" rx="10"/>
+    <text class="part-title" x="490" y="78">Intake inbox</text>
+    <text class="part-text" x="490" y="98">requests by unique origin</text>
+  </g>
+
+  <g class="part" data-part="records" tabindex="0" role="button" aria-label="Read model">
+    <rect class="box store" x="474" y="126" width="220" height="58" rx="10"/>
+    <text class="part-title" x="490" y="150">Read model</text>
+    <text class="part-text" x="490" y="170">what is true now, by origin</text>
+  </g>
+
+  <g class="part" data-part="stream" tabindex="0" role="button" aria-label="Event log">
+    <rect class="box store" x="474" y="198" width="220" height="58" rx="10"/>
+    <text class="part-title" x="490" y="222">Event log</text>
+    <text class="part-text" x="490" y="242">numbered, kept a week</text>
+  </g>
+
+  <g class="part" data-part="artifacts" tabindex="0" role="button" aria-label="Artifact storage">
+    <rect class="box store" x="474" y="270" width="220" height="58" rx="10"/>
+    <text class="part-title" x="490" y="294">Artifact storage</text>
+    <text class="part-text" x="490" y="314">the pipeline's adapter</text>
+  </g>
+
+  <g class="part" data-part="state" tabindex="0" role="button" aria-label="Connector state">
+    <rect class="box store" x="474" y="342" width="220" height="58" rx="10"/>
+    <text class="part-title" x="490" y="366">Connector state</text>
+    <text class="part-text" x="490" y="386">cursor, mapping, hashes</text>
+  </g>
+
+  <g class="part" data-part="engines" tabindex="0" role="button" aria-label="Engines">
+    <rect class="box engine" x="776" y="54" width="188" height="130" rx="10"/>
+    <text class="part-title" x="792" y="84">Engines</text>
+    <text class="part-text" x="792" y="106">Hephaestus, Talos,</text>
+    <text class="part-text" x="792" y="122">agents: the domain</text>
+    <text class="part-text" x="792" y="146">claim, judge, write</text>
+    <text class="part-text" x="792" y="162">events and read model</text>
+  </g>
+
+  <g class="part" data-part="gaia" tabindex="0" role="button" aria-label="Gaia">
+    <rect class="box outside" x="776" y="270" width="188" height="84" rx="10"/>
+    <text class="part-title" x="792" y="302">Gaia</text>
+    <text class="part-text" x="792" y="324">the Forge UI</text>
+  </g>
+
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M146 218 L204 218"/>
+  <text class="arrow-label" x="158" y="208">poll</text>
+  <text class="arrow-label" x="152" y="238">update</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" d="M364 166 L474 83"/>
+  <text class="arrow-label" x="384" y="118">append</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M474 155 L364 190"/>
+  <text class="arrow-label" x="390" y="164">query</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M474 227 L364 218"/>
+  <text class="arrow-label" x="388" y="214">after N</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M474 299 L364 246"/>
+  <text class="arrow-label" x="388" y="290">download</text>
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M364 272 L474 371"/>
+  <text class="arrow-label" x="380" y="340">keep</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M776 83 L694 83"/>
+  <text class="arrow-label" x="718" y="75">claim</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M776 140 L694 155"/>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M800 184 L694 227"/>
+  <text class="arrow-label" x="716" y="202">write</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M694 172 L776 290"/>
+  <text class="arrow-label" x="762" y="254">reads</text>
+</svg>
+<div class="diagram-detail" aria-live="polite"></div>
