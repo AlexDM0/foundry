@@ -28,6 +28,7 @@
     "storybook:brand": "storybook dev --port 6007 --config-dir page/lib/brand/.storybook",
     "record": "bun src/testing/RecordBoundary.ts",
     "versions:raise-minimum": "bun src/testing/RaiseGaiaMinimum.ts",
+    "install-app": "bun src/Main.ts install-app",
     "check": "bun src/testing/CheckRecordingStamps.ts && bun src/testing/CheckSupportedForgeVersion.ts",
     "verify": "bun run typecheck && bun run lint && bun test && bun run test:architecture && bun run test:dom && bun run check"
   },
