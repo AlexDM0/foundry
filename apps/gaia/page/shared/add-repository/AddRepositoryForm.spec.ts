@@ -1,7 +1,7 @@
 /**
- * The form of "Add a repository" (`docs/design/screens.md`, "Add a repository"). What matters: the project name follows the folder's name
- * until User types one, and follows it again once cleared; "Add and start" can be sent only with a folder, a name and a forge program, and
- * not twice at once; the command carries the trimmed folder and name; the forge program is missing only when neither the settings nor Gaia know one.
+ * The form of "Add a repository" (`docs/design/screens.md`, "Add a repository"): the project name that follows the folder's name, when
+ * "Add and start" can be sent, what the form says of a chosen folder's repository, the command it sends, and when the forge program is
+ * missing.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -28,6 +28,32 @@ describe('the add-a-repository form', () => {
     expect(AddRepositoryForm.addAndStartCanBeSent(AddRepositoryForm.formAfterProject(filled, '  '), READY)).toBe(false);
     expect(AddRepositoryForm.addAndStartCanBeSent(filled, { ...READY, forgeProgramIsMissing: true })).toBe(false);
     expect(AddRepositoryForm.addAndStartCanBeSent(filled, { ...READY, addIsOnItsWay: true })).toBe(false);
+  });
+
+  test('says nothing of a typed folder\'s repository, and of a chosen folder that is its own repository', () => {
+    const typed = AddRepositoryForm.formAfterFolder(AddRepositoryForm.EMPTY_FORM, '~/development/example-storefront');
+    expect(AddRepositoryForm.repositoryNoteOf(typed)).toBeNull();
+    const storefront = '/Users/alexexample/development/example-storefront';
+    const ownRepository = AddRepositoryForm.formAfterFolder(AddRepositoryForm.EMPTY_FORM, `${storefront}/`, AddRepositoryForm.folderRepositoryOf(storefront));
+    expect(AddRepositoryForm.repositoryNoteOf(ownRepository)).toBeNull();
+    expect(AddRepositoryForm.addAndStartCanBeSent(ownRepository, READY)).toBe(true);
+  });
+
+  test('names the larger repository a chosen folder lies in, such as a home folder kept in git, and still lets it be added', () => {
+    const insideHome = AddRepositoryForm.formAfterFolder(
+      AddRepositoryForm.EMPTY_FORM, '/Users/alexexample/development/example-storefront', AddRepositoryForm.folderRepositoryOf('/Users/alexexample'),
+    );
+    expect(AddRepositoryForm.repositoryNoteOf(insideHome)).toEqual({ kind: 'inside-repository', repositoryRoot: '/Users/alexexample' });
+    expect(AddRepositoryForm.addAndStartCanBeSent(insideHome, READY)).toBe(true);
+  });
+
+  test('warns of a chosen folder no repository holds and holds "Add and start" until another folder is chosen or typed', () => {
+    const plainFolder = '/Users/alexexample/development/example-plain-folder';
+    const inNone = AddRepositoryForm.formAfterFolder(AddRepositoryForm.EMPTY_FORM, plainFolder, AddRepositoryForm.folderRepositoryOf(null));
+    expect(AddRepositoryForm.repositoryNoteOf(inNone)).toEqual({ kind: 'no-repository' });
+    expect(AddRepositoryForm.addAndStartCanBeSent(inNone, READY)).toBe(false);
+    expect(AddRepositoryForm.addAndStartCanBeSent(AddRepositoryForm.formAfterProject(inNone, 'Example Plain Folder'), READY)).toBe(false);
+    expect(AddRepositoryForm.addAndStartCanBeSent(AddRepositoryForm.formAfterFolder(inNone, '~/development/example-storefront'), READY)).toBe(true);
   });
 
   test('sends forge-add with the folder as the root and the name, both trimmed', () => {

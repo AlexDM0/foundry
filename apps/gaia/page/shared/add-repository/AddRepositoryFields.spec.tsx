@@ -21,32 +21,34 @@ import { AddRepositoryForm } from './AddRepositoryForm.ts';
 
 const tree = ReactElementTree;
 
-const ANSWERED_PATH = (path: string): CommandAnswerDocument => ({
-  answerVersion: 3, outcome: 'done', refusal: null, text: path, forges: []
+const ANSWERED_PATH = (path: string, repositoryRoot: string | null = path): CommandAnswerDocument => ({
+  answerVersion: 3, outcome: 'done', refusal: null, text: path, repositoryRoot, forges: []
 });
 
 const CANCELLED: CommandAnswerDocument = {
-  answerVersion: 3, outcome: 'nothing-to-do', refusal: null, text: null, forges: []
+  answerVersion: 3, outcome: 'nothing-to-do', refusal: null, text: null, repositoryRoot: null, forges: []
 };
 
 const DONE: CommandAnswerDocument = {
-  answerVersion: 3, outcome: 'done', refusal: null, text: null, forges: []
+  answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
 };
 
 const START_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'hephaestus-did-not-answer',
-  text:          'Hephaestus started but its API did not answer.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'hephaestus-did-not-answer',
+  text:           'Hephaestus started but its API did not answer.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 const SETTINGS_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'settings-unwritable',
-  text:          'Gaia could not write its settings.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'settings-unwritable',
+  text:           'Gaia could not write its settings.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 function bodiesOf(sent: readonly SentRequest[]): unknown[] {
@@ -54,15 +56,19 @@ function bodiesOf(sent: readonly SentRequest[]): unknown[] {
 }
 
 describe('the commands behind its buttons', () => {
-  test('a chosen folder is the path Gaia answered, and a cancelled choice is none', async () => {
+  test('a chosen folder is the path Gaia answered with the repository that holds it, or none, and a cancelled choice is none', async () => {
     const sent: SentRequest[] = [];
+    const storefront = '/Users/alexexample/development/example-storefront';
     const sender = senderOver([
-      () => Promise.resolve(answerResponse(ANSWERED_PATH('/Users/alexexample/development/example-storefront'))),
+      () => Promise.resolve(answerResponse(ANSWERED_PATH(storefront))),
+      () => Promise.resolve(answerResponse(ANSWERED_PATH(storefront, null))),
       () => Promise.resolve(answerResponse(CANCELLED)),
     ], sent);
-    expect(await AddRepositoryCommands.chosenFolderOf(sender.send)).toBe('/Users/alexexample/development/example-storefront');
+    expect(await AddRepositoryCommands.chosenFolderOf(sender.send)).toEqual({ folder: storefront, repository: { kind: 'held', repositoryRoot: storefront } });
+    expect(await AddRepositoryCommands.chosenFolderOf(sender.send)).toEqual({ folder: storefront, repository: { kind: 'none' } });
     expect(await AddRepositoryCommands.chosenFolderOf(sender.send)).toBeNull();
     expect(bodiesOf(sent)).toEqual([
+      { kind: 'path-choose', what: 'folder', commandVersion: 5 },
       { kind: 'path-choose', what: 'folder', commandVersion: 5 },
       { kind: 'path-choose', what: 'folder', commandVersion: 5 },
     ]);
@@ -144,11 +150,12 @@ function fieldsOf(commandStates: CommandStates, sentResults: AddRepositorySentRe
 }
 
 const PATH_CHOICE_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'chooser-unavailable',
-  text:          'The system\'s file chooser did not open.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'chooser-unavailable',
+  text:           'The system\'s file chooser did not open.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 describe('the line of a missing forge program', () => {

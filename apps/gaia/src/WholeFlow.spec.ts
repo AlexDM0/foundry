@@ -293,13 +293,15 @@ async function startGaia(): Promise<RunningGaia> {
   const forgeProgramRun = stagedForgeProgramRun('every-verb-done');
   const forgeControl = createForgeControl({
     readRegistry,
-    readings:        watch.readings,
+    readings:         watch.readings,
     forgeClient,
-    forgeProgram:    createForgeProgram({ processRun: forgeProgramRun, knownProgramPath: () => settingsStore.settings().forgeProgramPath }),
+    forgeProgram:     createForgeProgram({ processRun: forgeProgramRun, knownProgramPath: () => settingsStore.settings().forgeProgramPath }),
     settingsStore,
-    pathChooser:     createPathChooser({ processRun: forgeProgramRun, workingDirectory: () => home, cancellation: new AbortController().signal }),
-    lookAgain:       watch.lookAgain,
-    outageEndingsOf: () => 0,
+    pathChooser:      createPathChooser({ processRun: forgeProgramRun, workingDirectory: () => home, cancellation: new AbortController().signal }),
+    repositoryRootOf: (folder) => folder,
+    folderExists:     () => true,
+    lookAgain:        watch.lookAgain,
+    outageEndingsOf:  () => 0,
   });
   const startVerdict = await startPageServer({
     port:               0,
@@ -409,7 +411,7 @@ describe('Gaia from the registry to the page', () => {
 
     const startAnswer = await sendCommand(gaia.pageServer, cookie, { kind: 'forge-start', trackerId: FORGES.exampleStorefront.trackerId });
     expect(startAnswer).toEqual({
-      answerVersion: 3, outcome: 'done', refusal: null, text: null, forges: []
+      answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
     });
     expect(gaia.forgeProgramRun.callShapesAnswered()).toEqual([`run ${JSON.stringify([EXAMPLE_FORGE_PROGRAM_PATH, 'start', '--json'])}`]);
     // The started forge names its Hephaestus in the registry, and answers that it is starting until its API is up.
@@ -428,16 +430,17 @@ describe('Gaia from the registry to the page', () => {
     gaia.forgeProgramRun.enter('every-verb-refused');
     const stopAnswer = await sendCommand(gaia.pageServer, cookie, { kind: 'forge-stop', trackerId: FORGES.invoiceService.trackerId, agents: 'keep' });
     expect(stopAnswer).toEqual({
-      answerVersion: 3,
-      outcome:       'refused',
-      refusal:       'hephaestus-still-live',
-      text:          'Hephaestus at http://127.0.0.1:47213/ (process 48107) is still live after being asked to stop; its Hephaestus lock was left as it is.',
-      forges:        [],
+      answerVersion:  3,
+      outcome:        'refused',
+      refusal:        'hephaestus-still-live',
+      text:           'Hephaestus at http://127.0.0.1:47213/ (process 48107) is still live after being asked to stop; its Hephaestus lock was left as it is.',
+      repositoryRoot: null,
+      forges:         [],
     });
 
     const limitAnswer = await sendCommand(gaia.pageServer, cookie, { kind: 'machine-agent-limit-set', limit: LOWERED_MACHINE_LIMIT });
     expect(limitAnswer).toEqual({
-      answerVersion: 3, outcome: 'done', refusal: null, text: null, forges: []
+      answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
     });
     const commandsToTheStorefront = gaia.storefrontFetch.jsonBodiesSent().flatMap((jsonBody) => (jsonBody === null ? [] : [JSON.parse(jsonBody) as unknown]));
     expect(commandsToTheStorefront).toEqual([expect.objectContaining({ kind: 'machine-agent-limit-set', limit: LOWERED_MACHINE_LIMIT })]);

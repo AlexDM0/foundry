@@ -142,7 +142,7 @@ and run in the default suite.
 | `cli/UnreadableTrackerWording.spec.ts` | The exact bytes printed for an unreadable tracker. | Update the expected bytes in the spec together with the wording. |
 | `cli/OutOfRangeOffsetRefusal.spec.ts` | An offset no stamp can hold is refused at exit 1, files untouched. | Refuse the offset at the reader that accepted it, before it writes. |
 | `cli/NextLine.spec.ts` | The [Next line](../glossary.md#next-line) describes the board after the move, and no `--json` carries it. | Build the line from the board read after the move, and keep it out of `--json` output. |
-| `cli/BinarySmoke.integration.spec.ts` | The real binary: shebang, argument slice, exit status. | Restore the shebang, the argument slice or the exit call in `agent-progress.ts`. |
+| `cli/BinarySmoke.integration.spec.ts` | The real binary: shebang, argument slice, exit status. | Restore the shebang, the argument slice or the exit call in `forge.ts`. |
 | `cli/InitRootOverride.integration.spec.ts` | `init` beside the root override leaves both store files byte for byte. | Restore the refusal in `init`: it must leave `progress.json` and `log.jsonl` alone when the root override names another folder. |
 | `cli/HoldJournalCrash.integration.spec.ts` | A holder killed mid-write is finished from the [hold journal](../glossary.md#hold-journal) by the next holder; a malformed journal stops writes at exit 2. | Run `replayHoldJournal` before the next holder reads. |
 | `cli/RegisterWrittenTracker.integration.spec.ts` | The monitor registry as commands write it, under a scratch home. | Correct `src/services/tracker/MonitorRegistration.ts`. [cli.md](../cli.md) holds the format. |
@@ -188,7 +188,7 @@ into config blocks that bind the same rule ids, so a later block replaces an ear
 | reach | allowed in |
 | --- | --- |
 | `process.env` | `src/shared/Environment.ts`, `src/shared/Environment.integration.spec.ts`, `talos.ts` |
-| `process.exit` | `agent-progress.ts`, `talos.ts`, `setup.ts` |
+| `process.exit` | `forge.ts`, `talos.ts`, `setup.ts` |
 | `process.chdir` | nowhere |
 | `process.cwd` | `cli/CommandContext.ts`, `src/lib/claude-code/WorkflowScriptBundle.spec.ts` (no such file) |
 | `homedir` from `node:os` | `cli/CommandContext.ts` |

@@ -74,7 +74,7 @@ describe('the installed texts', () => {
   });
 
   test('neither skill nor the reference names a Claude-only tool', () => {
-    const filePaths = ['skills/agent-po/SKILL.md', 'resources/templates/Reference.md', 'skills/agent-pipeline/SKILL.md'];
+    const filePaths = ['skills/forge-po/SKILL.md', 'resources/templates/Reference.md', 'skills/forge-pipeline/SKILL.md'];
     for (const filePath of filePaths) {
       const text = readFileSync(join(CHECKOUT_DIRECTORY, filePath), 'utf8');
       for (const claudeOnlyToolName of CLAUDE_ONLY_TOOL_NAMES) expect(text, `${filePath} names ${claudeOnlyToolName}`).not.toContain(claudeOnlyToolName);

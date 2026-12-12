@@ -460,7 +460,7 @@ describe('the scan saw the tree', () => {
       'src/testing/ProgramTraps.ts',
       'cli/testing/CutoverSmoke.ts',
       'resources/prompts/BuildPrompt.md',
-      'skills/agent-po/SKILL.md',
+      'skills/forge-po/SKILL.md',
       '.platform-probes/run-all.js',
       '.readme-graphics/render-diagrams.py',
     ]));

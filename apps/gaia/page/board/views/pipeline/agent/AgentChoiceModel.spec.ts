@@ -79,6 +79,34 @@ describe('this machine\'s program', () => {
   });
 });
 
+describe('the choice the dialog shows', () => {
+  const foundNotKeptAgent = exampleBoardAgent({
+    choice: null, machineProgramPath: null, programPath: null, check: null
+  });
+
+  test('a stored choice is shown as stored, and "Done" sends nothing for it', () => {
+    expect(AgentChoiceModel.shownChoiceOf(foundNotKeptAgent, EXAMPLE_PIPELINE_AGENT)).toEqual(EXAMPLE_PIPELINE_AGENT);
+    expect(AgentChoiceModel.shownChoiceCommandsOf(foundNotKeptAgent, EXAMPLE_PIPELINE_AGENT, SETUP)).toEqual([]);
+  });
+
+  test('with none stored, the machine\'s program forge found is shown chosen, and "Done" keeps it and follows it', () => {
+    expect(AgentChoiceModel.shownChoiceOf(foundNotKeptAgent, null)).toEqual({ vendor: EXAMPLE_AGENT_VENDOR, program: { follows: 'machine' } });
+    expect(AgentChoiceModel.shownChoiceCommandsOf(foundNotKeptAgent, null, SETUP)).toEqual([
+      {
+        ...VERSION, kind: 'machine-agent-program-set', vendor: EXAMPLE_AGENT_VENDOR, programPath: EXAMPLE_AGENT_PROGRAM_PATH
+      },
+      {
+        ...VERSION, kind: 'pipeline-setup-agent', setupId: 'S1', agent: { vendor: EXAMPLE_AGENT_VENDOR, program: { follows: 'machine' } }
+      },
+    ]);
+  });
+
+  test('with none stored and no program found, nothing is shown chosen and "Done" sends nothing', () => {
+    expect(AgentChoiceModel.shownChoiceOf(nothingFoundBoardAgent(), null)).toBeNull();
+    expect(AgentChoiceModel.shownChoiceCommandsOf(nothingFoundBoardAgent(), null, SETUP)).toEqual([]);
+  });
+});
+
 describe('a chosen program', () => {
   test('is kept for every forge, or pinned to this forge', () => {
     expect(AgentChoiceModel.chosenProgramCommandsOf(SETUP, EXAMPLE_AGENT_VENDOR, '/example/agent', false)).toEqual([

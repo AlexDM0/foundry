@@ -100,7 +100,7 @@ describe('reachablePathsFrom', () => {
   });
 
   test('on the real graph, the binary reaches its command surface and the command table', () => {
-    const binaryReach = [...reachablePathsFrom(SCANNER.graph, ['agent-progress.ts'])];
+    const binaryReach = [...reachablePathsFrom(SCANNER.graph, ['forge.ts'])];
 
     expect(binaryReach).toContain('cli/Main.ts');
     expect(binaryReach).toContain('cli/CommandTable.ts');

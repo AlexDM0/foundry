@@ -77,9 +77,11 @@ export interface CommandAnswerForgeDocument {
  * for `fleet-outage-resume`, `done` or, when every forge held nothing, `nothing-to-do`; it is empty for every other command.
  */
 export interface CommandAnswerDocument {
-  answerVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaCommandAnswer;
-  outcome:       CommandOutcome;
-  refusal:       string | null;
-  text:          string | null;
-  forges:        readonly CommandAnswerForgeDocument[];
+  answerVersion:  typeof PAGE_CONTRACT_VERSIONS.gaiaCommandAnswer;
+  outcome:        CommandOutcome;
+  refusal:        string | null;
+  text:           string | null;
+  /** The git repository that holds a chosen folder, `null` when none does and for every other answer: a key it only adds. */
+  repositoryRoot: string | null;
+  forges:         readonly CommandAnswerForgeDocument[];
 }

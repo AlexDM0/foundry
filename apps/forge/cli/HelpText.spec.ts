@@ -15,12 +15,12 @@ import { LINE_GRAMMAR_WORDING } from './LineGrammarWording.ts';
 
 const HELP_TEXT = helpText('posix-shell');
 
-const FILING_SKILL_TEXT = readFileSync(join(import.meta.dir, '..', 'skills', 'agent-po', 'SKILL.md'), 'utf8');
+const FILING_SKILL_TEXT = readFileSync(join(import.meta.dir, '..', 'skills', 'forge-po', 'SKILL.md'), 'utf8');
 const REFERENCE_TEXT    = readFileSync(join(import.meta.dir, '..', 'resources', 'templates', 'Reference.md'), 'utf8');
-const PIPELINE_SETUP_SKILL_TEXT = readFileSync(join(import.meta.dir, '..', 'skills', 'agent-pipeline', 'SKILL.md'), 'utf8');
+const PIPELINE_SETUP_SKILL_TEXT = readFileSync(join(import.meta.dir, '..', 'skills', 'forge-pipeline', 'SKILL.md'), 'utf8');
 
 /**
- * What `skills/agent-po/SKILL.md` may grow to. Its trigger fires in every session asked to file a ticket, and each
+ * What `skills/forge-po/SKILL.md` may grow to. Its trigger fires in every session asked to file a ticket, and each
  * of that session's API calls re-reads it, so orchestrator or agent material creeping into it is paid for by every
  * filing. Raise this only with the same argument.
  */
@@ -123,9 +123,9 @@ function ticketSubcommandsDocumented(): string[] {
  * A copy of the command reference is as wrong in a file added next year as it is in these.
  */
 const BUNDLED_SKILL_FILES = [
-  { path: 'skills/agent-po/SKILL.md',                    text: FILING_SKILL_TEXT },
+  { path: 'skills/forge-po/SKILL.md',                    text: FILING_SKILL_TEXT },
   { path: 'resources/templates/Reference.md',            text: REFERENCE_TEXT },
-  { path: 'skills/agent-pipeline/SKILL.md',              text: PIPELINE_SETUP_SKILL_TEXT }
+  { path: 'skills/forge-pipeline/SKILL.md',              text: PIPELINE_SETUP_SKILL_TEXT }
 ] as const;
 
 describe('the bundled skills leave the command reference to the tool', () => {
@@ -168,7 +168,7 @@ describe('the bundled skills leave the command reference to the tool', () => {
 
 describe('the two skills stay split by audience', () => {
   test('the filing skill stays under what every filing session can afford', () => {
-    expect(FILING_SKILL_TEXT.length, `\`skills/agent-po/SKILL.md\` is loaded by every filing session and may not exceed ${FILING_SKILL_LIMIT_CHARACTERS} characters`)
+    expect(FILING_SKILL_TEXT.length, `\`skills/forge-po/SKILL.md\` is loaded by every filing session and may not exceed ${FILING_SKILL_LIMIT_CHARACTERS} characters`)
       .toBeLessThanOrEqual(FILING_SKILL_LIMIT_CHARACTERS);
   });
 

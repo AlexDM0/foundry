@@ -31,17 +31,21 @@ import { ProgramVerdictUtil }                   from './utils/ProgramVerdictUtil
 
 export interface ForgeControlOptions {
   /** Read at each command, so the program and Hephaestus's token file are the ones the registry names now. */
-  readonly readRegistry:    () => Promise<RegistryReading>;
+  readonly readRegistry:     () => Promise<RegistryReading>;
   /** The forge watch's latest readings: whether a Hephaestus answers and which control contract it speaks. */
-  readonly readings:        () => readonly ForgeReading[];
-  readonly forgeClient:     ForgeClient;
-  readonly forgeProgram:    ForgeProgram;
-  readonly settingsStore:   Pick<SettingsStore, 'settings' | 'fileState' | 'update'>;
-  readonly pathChooser:     PathChooser;
+  readonly readings:         () => readonly ForgeReading[];
+  readonly forgeClient:      ForgeClient;
+  readonly forgeProgram:     ForgeProgram;
+  readonly settingsStore:    Pick<SettingsStore, 'settings' | 'fileState' | 'update'>;
+  readonly pathChooser:      PathChooser;
+  /** The git repository that holds a folder, `null` when none does: forge needs one for every board. */
+  readonly repositoryRootOf: (folder: string) => string | null;
+  /** Whether a folder exists, so an add of a folder that is gone keeps the forge program's own answer. */
+  readonly folderExists:     (folder: string) => boolean;
   /** A registry read and an identity round at once. */
-  readonly lookAgain:       () => Promise<void>;
+  readonly lookAgain:        () => Promise<void>;
   /** The forge's jobs a network outage stopped, as Gaia last read its presence; the count its resume answers. */
-  readonly outageEndingsOf: (trackerId: string) => number;
+  readonly outageEndingsOf:  (trackerId: string) => number;
 }
 
 export interface ForgeControl {
@@ -114,11 +118,11 @@ function verdictOfSettingsUpdate(updateVerdict: SettingsUpdateVerdict): CommandV
   }
 }
 
-/** Nobody chose, whether User cancelled or nobody answered: there is nothing to do with the choice. */
-function verdictOfPathChoice(choiceVerdict: PathChoiceVerdict): CommandVerdict {
+/** Nobody chose, whether User cancelled or nobody answered: there is nothing to do with the choice. A chosen folder names its repository. */
+function verdictOfPathChoice(choiceVerdict: PathChoiceVerdict, repositoryRootOf: (folder: string) => string | null): CommandVerdict {
   switch (choiceVerdict.verdict) {
     case 'chosen':
-      return { verdict: 'path-chosen', path: choiceVerdict.path };
+      return { verdict: 'path-chosen', path: choiceVerdict.path, repositoryRoot: repositoryRootOf(choiceVerdict.path) };
     case 'cancelled':
     case 'timed-out':
       return { verdict: 'nothing-to-do' };
@@ -225,6 +229,7 @@ export function createForgeControl(options: ForgeControlOptions): ForgeControl {
 
   /** `forge init`, then `forge start`, in the repository's root; the first refusal ends the add, and the forge words it. */
   async function add(root: string, project: string): Promise<CommandVerdict> {
+    if (options.folderExists(root) && options.repositoryRootOf(root) === null) return gaiaRefusalOf('no-repository');
     const target: ForgeProgramTarget = { root, program: null };
     const initVerdict = await forgeProgram.init(target, project);
     if (initVerdict.verdict !== 'done') return ProgramVerdictUtil.verdictOfProgramFailure(initVerdict);
@@ -314,7 +319,7 @@ export function createForgeControl(options: ForgeControlOptions): ForgeControl {
       case 'settings-set':
         return verdictOfSettingsUpdate(await settingsStore.update(changing(command.change)));
       case 'path-choose':
-        return verdictOfPathChoice(await options.pathChooser.choose(command.what));
+        return verdictOfPathChoice(await options.pathChooser.choose(command.what), (path) => (command.what === 'folder' ? options.repositoryRootOf(path) : null));
       default:
         return carryForForge(command);
     }

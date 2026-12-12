@@ -16,7 +16,7 @@ export function temporaryDirectory(): string {
 
 /**
  * `GAIA_RECORDING_FORGE_PROGRAM`: the forge program that `bun run record forge-program` runs, such as a forge checkout's
- * `agent-progress.ts`, so the record command names the forge it records from and no spec guesses one on this machine. `null` when unset.
+ * `forge.ts`, so the record command names the forge it records from and no spec guesses one on this machine. `null` when unset.
  */
 export function forgeProgramToRecordFrom(): string | null {
   const forgeProgram = process.env[`${PRODUCT_NAMES.environmentPrefix}RECORDING_FORGE_PROGRAM`];
@@ -25,7 +25,7 @@ export function forgeProgramToRecordFrom(): string | null {
 
 /**
  * `GAIA_RECORDING_UNVERSIONED_FORGE_PROGRAM`: the program of a forge from before system versions, which serves no `/api/versions`, such as
- * a detached worktree's `agent-progress.ts`, so `bun run record hephaestus-fetch-versions` records that situation from a real forge too.
+ * a detached worktree's `forge.ts`, so `bun run record hephaestus-fetch-versions` records that situation from a real forge too.
  * `null` when unset.
  */
 export function unversionedForgeProgramToRecordFrom(): string | null {

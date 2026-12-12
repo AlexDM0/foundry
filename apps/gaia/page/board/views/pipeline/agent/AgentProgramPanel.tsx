@@ -35,6 +35,8 @@ export interface AgentProgramPanelProps {
   readonly programChoice:          ProgramChoiceState;
   /** Where forge looked, folded under this machine's program, for a page with no panel to list it in. */
   readonly foldsWhereForgeLooked?: boolean;
+  /** The choice is shown but not stored yet, so forge has not run its program and no status stands beside it. */
+  readonly choiceIsShownOnly?:     boolean;
 }
 
 /** The program a person chose and has not kept yet, and whether it is kept for every forge. */
@@ -172,7 +174,7 @@ function ChosenProgram({
 }
 
 export function AgentProgramPanel({
-  agent, choice, target, project, programChoice, foldsWhereForgeLooked = false
+  agent, choice, target, project, programChoice, foldsWhereForgeLooked = false, choiceIsShownOnly = false
 }: AgentProgramPanelProps) {
   const groupName = useId();
   const sender = useControlCommandSequence();
@@ -181,7 +183,7 @@ export function AgentProgramPanel({
   const machineProgram = AgentChoiceModel.machineProgramOf(agent);
   const choiceKind = AgentChoiceModel.programChoiceKindOf(choice);
   const pinnedPath = AgentChoiceModel.pinnedPathOf(choice);
-  const status = AgentChoiceModel.programStatusOf(agent, choice);
+  const status = choiceIsShownOnly ? null : AgentChoiceModel.programStatusOf(agent, choice);
   const nothingFound = machineProgram === null && pinnedPath === null;
   const chosenCommands = vendor === null || programChoice.chosenPath === null
     ? []

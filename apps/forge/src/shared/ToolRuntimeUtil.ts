@@ -12,7 +12,7 @@ function isolatingArgumentsFor(toolDirectory: string): string[] {
 }
 
 export const ToolRuntimeUtil = Object.freeze({
-  /** For the checkout at `toolDirectory`, whose root holds `agent-progress.ts` and the tool's own `bunfig.toml`. */
+  /** For the checkout at `toolDirectory`, whose root holds `forge.ts` and the tool's own `bunfig.toml`. */
   isolatingArgumentsFor,
   isolatingArgumentsOfThisCheckout: (): string[] => isolatingArgumentsFor(join(import.meta.dir, '..', '..')),
 });

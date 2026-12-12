@@ -40,6 +40,7 @@ const BUTTON_OF_STATE: Readonly<Record<FleetDocumentGaiaUpdateState, ButtonOfSta
 };
 
 const FAILURE_SENTENCES: Readonly<Record<FleetDocumentGaiaUpdateFailure, string>> = {
+  'git-unusable':        'Gaia could not run git.',
   'origin-unreachable':  'Gaia could not reach its origin.',
   'not-a-clone':         'Gaia runs from no git clone with an origin.',
   'local-changes':       'Gaia\'s clone has local changes, so Gaia left it as it is.',

@@ -34,15 +34,16 @@ const tree = ReactElementTree;
 const TRACKER_IDS = FLEET_FIVE_FORGES_TRACKER_IDS;
 
 const DONE: CommandAnswerDocument = {
-  answerVersion: 3, outcome: 'done', refusal: null, text: null, forges: []
+  answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
 };
 
 const UPDATE_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'update-in-progress',
-  text:          'An update already runs in this repository.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'update-in-progress',
+  text:           'An update already runs in this repository.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 function contentOf(fleetDocument: FleetDocument) {
@@ -174,7 +175,7 @@ describe('a callout\'s command', () => {
 
   test('an update that left a restart pending offers Restart under its callout; Restart sends forge-restart, dismiss takes it away', async () => {
     const restartPending: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, forges: []
+      answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, repositoryRoot: null, forges: []
     };
     const sent: SentRequest[] = [];
     const sender = senderOver([() => Promise.resolve(answerResponse(restartPending)), () => new Promise<Response>(() => undefined)], sent);
@@ -193,10 +194,10 @@ describe('a callout\'s command', () => {
 
   test('a Restart the pending step sent that the forge refuses shows its refusal under the callout that offered it', async () => {
     const restartPending: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, forges: []
+      answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, repositoryRoot: null, forges: []
     };
     const restartRefused: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'refused', refusal: 'hephaestus-busy', text: 'Its Hephaestus is busy with a restart.', forges: []
+      answerVersion: 3, outcome: 'refused', refusal: 'hephaestus-busy', text: 'Its Hephaestus is busy with a restart.', repositoryRoot: null, forges: []
     };
     const sender = senderOver([() => Promise.resolve(answerResponse(restartPending)), () => Promise.resolve(answerResponse(restartRefused))]);
     await sender.send({ kind: 'forge-update', trackerId: TRACKER_IDS.exampleMobileApp });
@@ -336,7 +337,7 @@ describe('forges at a version this Gaia cannot talk to (U1)', () => {
 
   test('once the update leaves a restart pending, the callout says the forge stays older and the step under it offers a secondary Restart', async () => {
     const restartPending: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, forges: []
+      answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, repositoryRoot: null, forges: []
     };
     const sender = senderOver([() => Promise.resolve(answerResponse(restartPending))]);
     await sender.send({ kind: 'forge-update', trackerId: BILLING });
@@ -412,7 +413,7 @@ describe('the outage resume\'s answer', () => {
 
   function outageAnswerOf(forges: CommandAnswerDocument['forges'], outcome: CommandAnswerDocument['outcome'] = 'done'): CommandAnswerDocument {
     return {
-      answerVersion: 3, outcome, refusal: null, text: null, forges
+      answerVersion: 3, outcome, refusal: null, text: null, repositoryRoot: null, forges
     };
   }
 
@@ -453,7 +454,7 @@ describe('the outage resume\'s answer', () => {
   test('shows Gaia\'s refusal when the resume could not be carried, and Try again sends it once more', async () => {
     const sent: SentRequest[] = [];
     const refused: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'refused', refusal: 'registry-unreadable', text: null, forges: []
+      answerVersion: 3, outcome: 'refused', refusal: 'registry-unreadable', text: null, repositoryRoot: null, forges: []
     };
     const sender = senderOver([() => Promise.resolve(answerResponse(refused, 409)), () => new Promise<Response>(() => undefined)], sent);
     await sender.send(OUTAGE_RESUME_COMMAND);

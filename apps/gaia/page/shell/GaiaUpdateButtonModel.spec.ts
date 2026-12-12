@@ -70,6 +70,7 @@ describe('the update button', () => {
     expect(shownOf(notKnown)).toEqual(['Check again', 'again', 'quiet', false, false]);
     expect(noteOf(notKnown)).toEqual(['Gaia could not reach its origin.', true]);
     expect(pressed(notKnown)).toEqual([{ kind: 'gaia-update-check' }]);
+    expect(noteOf({ ...notKnown, failure: 'git-unusable' })).toEqual(['Gaia could not run git.', true]);
     expect(noteOf({
       ...UP_TO_DATE, state: 'available', commitsBehind: 2, failure: 'local-changes'
     })).toEqual(['Gaia\'s clone has local changes, so Gaia left it as it is.', true]);

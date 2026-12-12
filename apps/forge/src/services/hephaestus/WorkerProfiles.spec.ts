@@ -55,7 +55,7 @@ const FACTS: SandboxFacts = {
   cacheFolderStyle:              dataFoldersFor('linux', ''),
   sandboxDenyShape:              'path-rules',
   agentConfigurationFolderNames: ['.claude'],
-  guardCommand:                  ['/example/bin/bun', '--no-env-file', '/example/tool/agent-progress.ts'],
+  guardCommand:                  ['/example/bin/bun', '--no-env-file', '/example/tool/forge.ts'],
 };
 
 /** A home no machine has, so resolving a cache folder under it changes nothing. */
@@ -270,7 +270,7 @@ describe('the network line', () => {
     expect(profileOf(role, ['registry.example.com', '*.docs.example.org']).networkDomainGuard).toEqual({
       allowedDomains: ['registry.example.com', '*.docs.example.org'],
       programPath:    '/example/bin/bun',
-      arguments:      ['--no-env-file', '/example/tool/agent-progress.ts', 'hook', 'bash-domains', '--allow', 'registry.example.com,*.docs.example.org'],
+      arguments:      ['--no-env-file', '/example/tool/forge.ts', 'hook', 'bash-domains', '--allow', 'registry.example.com,*.docs.example.org'],
     });
   });
 

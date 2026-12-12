@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => removeScratchDirectory(scratch));
 
 function profileWithGuard(repository: string): WorkerProfile {
-  const entryScript = join(import.meta.dir, '..', '..', 'agent-progress.ts');
+  const entryScript = join(import.meta.dir, '..', '..', 'forge.ts');
   const verdict = GuardCommand.guardCommandOf([process.execPath, ...ToolRuntimeUtil.isolatingArgumentsOfThisCheckout(), entryScript], repository);
   if (verdict.verdict !== 'found') throw new Error(`the guard command was refused: ${JSON.stringify(verdict)}`);
   return {

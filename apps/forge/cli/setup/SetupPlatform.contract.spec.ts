@@ -123,7 +123,7 @@ runPortContract<SetupPlatformSubject>('SetupPlatform', SUBJECTS, [
       expect(commandsRun()).toEqual([]);
       expect(searchPathEntryOf()).toBe('');
       expect(reported.map(({ kind }) => kind)).toEqual(['notice']);
-      expect(reported[0]?.line).toContain('agent-progress.ts');
+      expect(reported[0]?.line).toContain('forge.ts');
     },
   },
 ]);

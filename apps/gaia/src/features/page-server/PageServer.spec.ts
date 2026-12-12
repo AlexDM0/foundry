@@ -372,7 +372,7 @@ describe('a command', () => {
     const response = await answerOf(pageServer, '/api/v6/commands', commandRequest(cookie, { commandVersion: 5, kind: 'fleet-look-again' }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      answerVersion: 3, outcome: 'done', refusal: null, text: null, forges: []
+      answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
     });
     expect(carriedCommands).toEqual([{ kind: 'fleet-look-again' }]);
   });
@@ -388,11 +388,12 @@ describe('a command', () => {
     const response = await answerOf(pageServer, '/api/v6/commands', commandRequest(await sessionCookieOf(pageServer), stopCommand));
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({
-      answerVersion: 3,
-      outcome:       'refused',
-      refusal:       'hephaestus-held',
-      text:          'Hephaestus is held by an install change.',
-      forges:        [],
+      answerVersion:  3,
+      outcome:        'refused',
+      refusal:        'hephaestus-held',
+      text:           'Hephaestus is held by an install change.',
+      repositoryRoot: null,
+      forges:         [],
     });
     expect(carriedCommands).toEqual([{ kind: 'forge-stop', trackerId: 'example-storefront-7c41', agents: 'keep' }]);
   });
@@ -419,7 +420,7 @@ describe('a command', () => {
     const response = await answerOf(pageServer, '/api/v6/commands', commandRequest(await sessionCookieOf(pageServer), { commandVersion: 1, kind: 'fleet-look-again' }));
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
-      answerVersion: 3, outcome: 'not-supported', refusal: 'other-version', text: null, forges: []
+      answerVersion: 3, outcome: 'not-supported', refusal: 'other-version', text: null, repositoryRoot: null, forges: []
     });
     expect(carriedCommands).toEqual([]);
   });

@@ -39,8 +39,8 @@ function launcherReplaced(partialPath: string, launcherPath: string): boolean {
 
 /**
  * The installed command is a launcher compiled with Bun's autoload of the working directory's bunfig and .env off, and it starts
- * agent-progress.ts with that autoload off too. It replaces what `bun link` made through a rename: compiling onto a link would overwrite
- * agent-progress.ts.
+ * forge.ts with that autoload off too. It replaces what `bun link` made through a rename: compiling onto a link would overwrite
+ * forge.ts.
  */
 function installLauncher({ host, platform, report }: InstallRun): void {
   const programName = PRODUCT_NAMES.PROGRAM;
@@ -112,7 +112,7 @@ export function installAndLink(run: InstallRun): void {
       report.failure(`bun install failed — run it yourself in ${checkout}; ${PRODUCT_NAMES.PROGRAM} cannot run without its dependencies`);
     }
     if (host.run([host.bunProgram, 'link'], checkout).exitCode !== 0) {
-      report.notice(`bun link failed — you can still run: bun "${join(checkout, 'agent-progress.ts')}" <command>`);
+      report.notice(`bun link failed — you can still run: bun "${join(checkout, 'forge.ts')}" <command>`);
     }
     installLauncher(run);
   }

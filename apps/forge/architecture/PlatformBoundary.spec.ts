@@ -199,7 +199,7 @@ describe('the scan saw the tree', () => {
     expect(shippingPaths.length).toBeGreaterThan(400);
     expect(SOURCES.length).toBeGreaterThan(shippingPaths.length);
     expect(shippingPaths).toEqual(expect.arrayContaining([
-      'agent-progress.ts', 'talos.ts', 'cli/CommandContext.ts', 'src/services/lifecycle/GateRun.ts',
+      'forge.ts', 'talos.ts', 'cli/CommandContext.ts', 'src/services/lifecycle/GateRun.ts',
     ]));
     expect(shippingPaths).not.toContain('architecture/PlatformBoundary.spec.ts');
   });

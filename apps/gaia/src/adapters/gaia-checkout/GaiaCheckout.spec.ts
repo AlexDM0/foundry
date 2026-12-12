@@ -24,6 +24,10 @@ describe('the reading of origin\'s main', () => {
     expect(await checkoutIn('origin-unreachable').upstreamReading()).toEqual({ verdict: 'origin-unreachable' });
     expect(await checkoutIn('not-a-clone').upstreamReading()).toEqual({ verdict: 'not-a-clone' });
   });
+
+  test('names a git that does not run apart from a folder with no clone', async () => {
+    expect(await checkoutIn('git-unusable').upstreamReading()).toEqual({ verdict: 'git-unusable' });
+  });
 });
 
 describe('the fast-forward and the setup', () => {

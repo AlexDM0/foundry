@@ -38,8 +38,8 @@ const CONFINED_REACHES = [
     property:  { object: 'Bun', property: 'env', message: 'Read the environment through src/shared/Environment.ts.' },
   },
   {
-    allowedIn: ['agent-progress.ts', 'talos.ts', 'setup.ts'],
-    property:  { object: 'process', property: 'exit', message: 'Only agent-progress.ts, talos.ts and setup.ts exit; return an exit code.' },
+    allowedIn: ['forge.ts', 'talos.ts', 'setup.ts'],
+    property:  { object: 'process', property: 'exit', message: 'Only forge.ts, talos.ts and setup.ts exit; return an exit code.' },
   },
   { allowedIn: [], property: { object: 'process', property: 'chdir', message: 'Never change the working directory; pass a directory instead.' } },
   {
@@ -101,7 +101,7 @@ export default [
     rules: confinedReachRules(site, site.endsWith('.spec.ts') ? CONFINED_REACHES_OF_SPECS : CONFINED_REACHES),
   })),
   {
-    files:   ['src/**/*.ts', 'talos/**/*.ts', 'cli/**/*.ts', 'agent-progress.ts', 'talos.ts'],
+    files:   ['src/**/*.ts', 'talos/**/*.ts', 'cli/**/*.ts', 'forge.ts', 'talos.ts'],
     ignores: [...SPECS_AND_TESTING_FOLDERS, 'cli/CommandContext.ts', 'talos.ts'],
     rules:   {
       'no-restricted-syntax': [

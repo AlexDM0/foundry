@@ -7,7 +7,7 @@
   },
   "answers": [
     {
-      "callShape": "<bun> <checkout>/agent-progress.ts version --json",
+      "callShape": "<bun> <checkout>/forge.ts version --json",
       "answer": {
         "kind": "finished",
         "exitCode": 0,

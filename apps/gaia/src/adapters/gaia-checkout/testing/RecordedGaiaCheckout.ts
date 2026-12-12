@@ -10,11 +10,11 @@ export const GAIA_CHECKOUT_RECORDING_NAME = 'gaia-checkout';
 export const EXAMPLE_BUN_PROGRAM = '/Users/example/.bun/bin/bun';
 
 /**
- * `up-to-date`: the clone is at origin's main. `behind`: it lacks origin's two newest commits, fast-forwards and is set up. `setup-fails`:
- * it fast-forwards, and setup cannot compile the forge command. `local-changes`: a tracked file is changed. `diverged`: it holds a
- * commit origin lacks. `origin-unreachable`: its origin names no repository. `not-a-clone`: it has no origin.
+ * `up-to-date`: at origin's main. `behind`: lacks origin's two newest commits, fast-forwards and is set up. `setup-fails`: fast-forwards,
+ * and setup cannot compile the forge command. `local-changes`: a tracked file is changed. `diverged`: holds a commit origin lacks.
+ * `origin-unreachable`: its origin names no repository. `not-a-clone`: it has no origin. `git-unusable`: no git is on the path.
  */
-export const GAIA_CHECKOUT_SITUATIONS = ['up-to-date', 'behind', 'setup-fails', 'local-changes', 'diverged', 'origin-unreachable', 'not-a-clone'] as const;
+export const GAIA_CHECKOUT_SITUATIONS = ['up-to-date', 'behind', 'setup-fails', 'local-changes', 'diverged', 'origin-unreachable', 'not-a-clone', 'git-unusable'] as const;
 
 export type GaiaCheckoutSituation = typeof GAIA_CHECKOUT_SITUATIONS[number];
 

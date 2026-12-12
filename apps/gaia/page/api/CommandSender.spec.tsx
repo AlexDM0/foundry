@@ -19,20 +19,21 @@ const PAUSE_INVOICE_SERVICE: CommandBody = { kind: 'forge-pause', trackerId: TRA
 
 /** `docs/design/screens.md`: the refusal under Example Mobile App's row. */
 const STOP_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'hephaestus-still-live',
-  text:          'Hephaestus did not stop within its tries.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'hephaestus-still-live',
+  text:           'Hephaestus did not stop within its tries.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 const DONE: CommandAnswerDocument = {
-  answerVersion: 3, outcome: 'done', refusal: null, text: null, forges: []
+  answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
 };
 
 /** An update was done, and the forge's live Hephaestus did not take the restart. */
 const RESTART_PENDING: CommandAnswerDocument = {
-  answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, forges: []
+  answerVersion: 3, outcome: 'restart-pending', refusal: null, text: null, repositoryRoot: null, forges: []
 };
 
 const UPDATE_EXAMPLE_MOBILE_APP: CommandBody = { kind: 'forge-update', trackerId: TRACKER_IDS.exampleMobileApp };
@@ -64,18 +65,18 @@ describe('sending one command', () => {
     const outcomes: CommandAnswerDocument[] = [
       DONE,
       {
-        answerVersion: 3, outcome: 'nothing-to-do', refusal: null, text: null, forges: []
+        answerVersion: 3, outcome: 'nothing-to-do', refusal: null, text: null, repositoryRoot: null, forges: []
       },
       RESTART_PENDING,
       STOP_REFUSED,
       {
-        answerVersion: 3, outcome: 'unreachable', refusal: null, text: null, forges: []
+        answerVersion: 3, outcome: 'unreachable', refusal: null, text: null, repositoryRoot: null, forges: []
       },
       {
-        answerVersion: 3, outcome: 'not-supported', refusal: null, text: null, forges: []
+        answerVersion: 3, outcome: 'not-supported', refusal: null, text: null, repositoryRoot: null, forges: []
       },
       {
-        answerVersion: 3, outcome: 'done', refusal: null, text: '/Users/alexexample/development/example-newsletter', forges: []
+        answerVersion: 3, outcome: 'done', refusal: null, text: '/Users/alexexample/development/example-newsletter', repositoryRoot: null, forges: []
       },
     ];
     const sender = senderOver(outcomes.map((answer) => () => Promise.resolve(answerResponse(answer))));
@@ -274,11 +275,12 @@ describe('an update that left a restart pending', () => {
 describe('the answer of a fleet command', () => {
   const OUTAGE_RESUME: CommandBody = { kind: 'fleet-outage-resume' };
   const RESUMED: CommandAnswerDocument = {
-    answerVersion: 3,
-    outcome:       'done',
-    refusal:       null,
-    text:          null,
-    forges:        [{
+    answerVersion:  3,
+    outcome:        'done',
+    refusal:        null,
+    text:           null,
+    repositoryRoot: null,
+    forges:         [{
       trackerId: TRACKER_IDS.exampleStorefront, outcome: 'resumed', resumedCount: 2, refusalText: null
     }],
   };
@@ -293,7 +295,7 @@ describe('the answer of a fleet command', () => {
 
   test('leaves while the command is sent again, and is the new answer once it comes', async () => {
     const nothing: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'nothing-to-do', refusal: null, text: null, forges: []
+      answerVersion: 3, outcome: 'nothing-to-do', refusal: null, text: null, repositoryRoot: null, forges: []
     };
     let answerTheSecond: (response: Response) => void = () => undefined;
     const sender = senderOver([() => Promise.resolve(answerResponse(RESUMED)), () => new Promise<Response>((resolve) => {
@@ -309,7 +311,7 @@ describe('the answer of a fleet command', () => {
 
   test('is not kept for a refusal, nor for a command about one forge', async () => {
     const refused: CommandAnswerDocument = {
-      answerVersion: 3, outcome: 'refused', refusal: 'registry-unreadable', text: null, forges: []
+      answerVersion: 3, outcome: 'refused', refusal: 'registry-unreadable', text: null, repositoryRoot: null, forges: []
     };
     const sender = senderOver([() => Promise.resolve(answerResponse(refused, HTTP_CONFLICT)), () => Promise.resolve(answerResponse(DONE))]);
     await sender.send(OUTAGE_RESUME);

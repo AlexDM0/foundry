@@ -21,11 +21,12 @@ const tree = ReactElementTree;
 const FILLED_FORM = AddRepositoryForm.formAfterFolder(AddRepositoryForm.EMPTY_FORM, '~/development/example-storefront');
 
 const INIT_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'not-a-git-repository',
-  text:          'The folder is not a git repository.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'not-a-git-repository',
+  text:           'The folder is not a git repository.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 function propsOf(forgeProgramIsMissing: boolean, commandStates: CommandStates, closed: number[]): AddRepositoryDialogLayoutProps {

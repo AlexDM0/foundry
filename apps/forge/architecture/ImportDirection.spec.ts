@@ -58,11 +58,11 @@ interface Finding {
   readonly involvedPaths: readonly string[];
 }
 
-const BINARY_PATH = 'agent-progress.ts';
+const BINARY_PATH = 'forge.ts';
 const TALOS_BINARY_PATH = 'talos.ts';
 /** The second entry program, beside `cli/`: what `talos.ts` runs. */
 const TALOS_PROGRAM_FOLDER = 'talos/';
-/** The installed command `setup.ts` compiles, which starts `agent-progress.ts`; it reaches only `src/shared/` for the runtime arguments. */
+/** The installed command `setup.ts` compiles, which starts `forge.ts`; it reaches only `src/shared/` for the runtime arguments. */
 const LAUNCHER_BINARY_PATH = 'launcher.ts';
 /** Machine setup, which the bootstrap scripts start; it reaches only its own steps under `cli/setup/`. */
 const SETUP_BINARY_PATH = 'setup.ts';
@@ -812,8 +812,8 @@ describe('the test still names each violation, planted in memory', () => {
   });
 
   test('the binary importing anything but cli/', () => {
-    expect(plantedSentencesOf({ 'agent-progress.ts': importing('./src/shared/Environment.ts') })).toEqual([
-      'binary-imports-beyond-cli — agent-progress.ts:1 imports src/shared/Environment.ts: agent-progress.ts imports only cli/',
+    expect(plantedSentencesOf({ 'forge.ts': importing('./src/shared/Environment.ts') })).toEqual([
+      'binary-imports-beyond-cli — forge.ts:1 imports src/shared/Environment.ts: forge.ts imports only cli/',
     ]);
   });
 
@@ -1005,7 +1005,7 @@ describe('the imports of the tree', () => {
     expect(sentencesAbout(FINDINGS, 'workspace-entry-not-exported')).toEqual([]);
   });
 
-  test('agent-progress.ts imports only cli/', () => {
+  test('forge.ts imports only cli/', () => {
     expect(sentencesAbout(FINDINGS, 'binary-imports-beyond-cli')).toEqual([]);
   });
 

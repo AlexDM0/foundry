@@ -18,11 +18,12 @@ const IDLE_STATES: CommandStates = senderOver([]).states();
 const SETTINGS_REFUSAL_SENTENCE = 'Gaia could not write its settings.';
 
 const SETTINGS_REFUSED: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'settings-unwritable',
-  text:          SETTINGS_REFUSAL_SENTENCE,
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'settings-unwritable',
+  text:           SETTINGS_REFUSAL_SENTENCE,
+  repositoryRoot: null,
+  forges:         [],
 };
 
 function panelOf(fleetDocument: FleetDocument, commandStates: CommandStates = IDLE_STATES, sentSettingsChange: SentSettingsChange | null = null) {

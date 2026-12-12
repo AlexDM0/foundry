@@ -90,7 +90,7 @@ export function createScratchDrivePass(request: ScratchDrivePassRequest): DriveP
     boardChildren,
     lineRunner:                   createLineRunner(boardChildren, request.talosConnection),
     codeVersion,
-    programCommand:               [process.execPath, join(import.meta.dir, '..', '..', 'agent-progress.ts')],
+    programCommand:               [process.execPath, join(import.meta.dir, '..', '..', 'forge.ts')],
     inheritedEnvironment:         {},
     // The fake agent's program is the runtime, as a scratch forge names no agent of its own.
     agentProgramWhenNoneIsChosen: process.execPath,

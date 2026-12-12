@@ -87,8 +87,8 @@ describe('the check', () => {
     underTest.gaiaUpdate.stop();
   });
 
-  test('names an unreachable origin and a folder that is no clone, and offers to check again', async () => {
-    for (const situation of ['origin-unreachable', 'not-a-clone'] as const) {
+  test('names an unreachable origin, a folder that is no clone and a git that does not run, and offers to check again', async () => {
+    for (const situation of ['origin-unreachable', 'not-a-clone', 'git-unusable'] as const) {
       const underTest = updateOver(situation);
       await startedAndChecked(underTest);
       expect([underTest.gaiaUpdate.status().state, underTest.gaiaUpdate.status().failure]).toEqual(['not-known', situation]);

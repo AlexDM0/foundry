@@ -456,11 +456,12 @@ export const VERSIONS_SCREENS: readonly VersionsScreen[] = [
 
 /** The forge's refusal of Example Billing's Update forge, as the Versions boards word it. */
 export const VERSIONS_UPDATE_REFUSAL: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'repository-busy',
-  text:          'Another forge command holds the repository.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'repository-busy',
+  text:           'Another forge command holds the repository.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 const EXAMPLE_BILLING_TRACKER_ID = FLEET_VERSIONS_TRACKER_IDS.exampleBilling;
@@ -476,11 +477,12 @@ function exampleBillingUpdateStatesOf(updateStep: Exclude<ForgeUpdateStep, 'idle
 
 /** The Stop refusal: the forge's own code and sentence, as the artboard words them. */
 export const B2_STOP_REFUSAL: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'hephaestus-still-live',
-  text:          'Hephaestus did not stop within its tries.',
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'hephaestus-still-live',
+  text:           'Hephaestus did not stop within its tries.',
+  repositoryRoot: null,
+  forges:         [],
 };
 
 /** Start and stop in use: Example Mobile App's Stop refused and kept until dismissed, Design System's `forge start` on its way. */

@@ -60,7 +60,7 @@ interface LiveJob {
 }
 
 const CHECKOUT_ROOT = join(import.meta.dir, '..', '..');
-const ENTRY_POINT = join(CHECKOUT_ROOT, 'agent-progress.ts');
+const ENTRY_POINT = join(CHECKOUT_ROOT, 'forge.ts');
 const DEFAULT_TIMEOUT_MINUTES = 120;
 const POLL_INTERVAL_MILLISECONDS = 10_000;
 const SETTLE_AFTER_REGROUPING_MILLISECONDS = 30_000;

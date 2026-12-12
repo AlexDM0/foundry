@@ -36,11 +36,12 @@ const tree = ReactElementTree;
 const IDLE_STATES: CommandStates = senderOver([]).states();
 
 const SETTINGS_UNWRITABLE: CommandAnswerDocument = {
-  answerVersion: 3,
-  outcome:       'refused',
-  refusal:       'settings-unwritable',
-  text:          null,
-  forges:        [],
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'settings-unwritable',
+  text:           null,
+  repositoryRoot: null,
+  forges:         [],
 };
 
 interface Handled {

@@ -21,6 +21,7 @@ import { SettingsFile, settingsFilePathIn }                                     
 import { createSettingsWriter }                                                                         from '../../adapters/gaia-files/SettingsWriter.ts';
 import { createPathChooser }                                                                            from '../../adapters/path-chooser/PathChooser.ts';
 import { RECORDED_CHOSEN_FOLDER, recordedPathChooserRun }                                               from '../../adapters/path-chooser/testing/RecordedPathChooser.ts';
+import { RepositoryFolder }                                                                             from '../../adapters/repository-folder/RepositoryFolder.ts';
 import { forgeClientOf }                                                                                from '../../lib/forge-client/ForgeClient.ts';
 import type { HephaestusAnswer, HephaestusFetch }                                                       from '../../lib/forge-client/HephaestusFetch.ts';
 import type { ProcessRun, ProgramRunRequest }                                                           from '../../lib/process-run/ProcessRun.ts';
@@ -141,14 +142,16 @@ function exampleForgeOf(forgeOptions: ForgeOptions = {}): ExampleForge {
 }
 
 interface ControlOptions {
-  readonly forges?:          readonly ExampleForge[];
-  readonly registry?:        RegistryReading;
-  readonly hephaestusFetch?: HephaestusFetch;
-  readonly processRun?:      ProcessRun;
-  readonly pathChooserRun?:  ProcessRun;
-  readonly settingsStore?:   SettingsStore;
-  readonly lookAgain?:       () => Promise<void>;
-  readonly outageEndingsOf?: (trackerId: string) => number;
+  readonly forges?:           readonly ExampleForge[];
+  readonly registry?:         RegistryReading;
+  readonly hephaestusFetch?:  HephaestusFetch;
+  readonly processRun?:       ProcessRun;
+  readonly pathChooserRun?:   ProcessRun;
+  /** The repository that holds each folder; by default every folder is its own repository. */
+  readonly repositoryRootOf?: (folder: string) => string | null;
+  readonly settingsStore?:    SettingsStore;
+  readonly lookAgain?:        () => Promise<void>;
+  readonly outageEndingsOf?:  (trackerId: string) => number;
 }
 
 /** The settings store over the real settings file in the spec's scratch folder, which stands in for the home folder. */
@@ -180,8 +183,10 @@ function controlOver(controlOptions: ControlOptions): ForgeControl {
       workingDirectory: () => scratchFolder,
       cancellation:     new AbortController().signal,
     }),
-    lookAgain:       controlOptions.lookAgain ?? (async () => undefined),
-    outageEndingsOf: controlOptions.outageEndingsOf ?? (() => 0),
+    repositoryRootOf: controlOptions.repositoryRootOf ?? ((folder) => folder),
+    folderExists:     RepositoryFolder.folderExists,
+    lookAgain:        controlOptions.lookAgain ?? (async () => undefined),
+    outageEndingsOf:  controlOptions.outageEndingsOf ?? (() => 0),
   });
 }
 
@@ -761,6 +766,15 @@ describe('forge-add, carried by the forge program: init, then start', () => {
     expect(processRun.callShapesAnswered()).toEqual([runCallShapeOf(EXAMPLE_FORGE_PROGRAM_PATH, INIT_ARGUMENTS), runCallShapeOf(EXAMPLE_FORGE_PROGRAM_PATH, START_ARGUMENTS)]);
   });
 
+  test('refuses with no-repository and runs nothing when no git repository holds the folder', async () => {
+    const processRun = recordedForgeProgramRunOf('every-verb-done');
+    const control = controlOver({
+      forges: [], processRun, repositoryRootOf: () => null, settingsStore: await settingsStoreNamingTheProgram()
+    });
+    expect(await control.carry(addingStorefront())).toEqual({ verdict: 'refused', refusedBy: 'gaia', refusal: 'no-repository' });
+    expect(processRun.callShapesAnswered()).toEqual([]);
+  });
+
   test('refuses with program-not-found and runs nothing when the settings name no forge program', async () => {
     const verdict = await controlOver({ forges: [] }).carry(addingStorefront());
     expect(verdict).toEqual({ verdict: 'refused', refusedBy: 'gaia', refusal: 'program-not-found' });
@@ -839,9 +853,11 @@ describe('settings-set, carried by Gaia\'s settings', () => {
 });
 
 describe('path-choose, carried by the system\'s chooser', () => {
-  test('answers the chosen folder', async () => {
-    const verdict = await controlOver({ pathChooserRun: recordedPathChooserRun() }).carry({ kind: 'path-choose', what: 'folder' });
-    expect(verdict).toEqual({ verdict: 'path-chosen', path: RECORDED_CHOSEN_FOLDER });
+  test('answers the chosen folder with the repository that holds it, or none', async () => {
+    const insideHome = controlOver({ pathChooserRun: recordedPathChooserRun(), repositoryRootOf: () => '/Users/example' });
+    expect(await insideHome.carry({ kind: 'path-choose', what: 'folder' })).toEqual({ verdict: 'path-chosen', path: RECORDED_CHOSEN_FOLDER, repositoryRoot: '/Users/example' });
+    const inNone = controlOver({ pathChooserRun: recordedPathChooserRun(), repositoryRootOf: () => null });
+    expect(await inNone.carry({ kind: 'path-choose', what: 'folder' })).toEqual({ verdict: 'path-chosen', path: RECORDED_CHOSEN_FOLDER, repositoryRoot: null });
   });
 
   test('answers nothing-to-do when the chooser was cancelled', async () => {
@@ -885,6 +901,6 @@ describe('one command per repository being added, per machine limit and per choo
     expect(await control.carry(PAUSE)).toEqual({ verdict: 'done' });
 
     letThrough();
-    expect(await firstChoice).toEqual({ verdict: 'path-chosen', path: RECORDED_CHOSEN_FOLDER });
+    expect(await firstChoice).toEqual({ verdict: 'path-chosen', path: RECORDED_CHOSEN_FOLDER, repositoryRoot: RECORDED_CHOSEN_FOLDER });
   });
 });

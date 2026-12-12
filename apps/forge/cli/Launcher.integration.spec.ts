@@ -20,7 +20,7 @@ import { createScratchDirectory, removeScratchDirectory }                 from '
 import { childEnvironmentOf, runAgentProgress, type AgentProgressResult } from './testing/CliProcess.ts';
 
 const CHECKOUT_ROOT = join(import.meta.dir, '..');
-const ENTRY_POINT = join(CHECKOUT_ROOT, 'agent-progress.ts');
+const ENTRY_POINT = join(CHECKOUT_ROOT, 'forge.ts');
 const PRELOAD_MARKER_FILE_NAME = 'planted-preload-ran';
 
 let scratchDirectory = '';

@@ -4,7 +4,7 @@
   "description": "Per-repository progress tracker for AI orchestrators: tasks on a Gantt chart, stateful markdown tickets, a log, and the API its Hephaestus serves",
   "type": "module",
   "bin": {
-    "forge": "agent-progress.ts"
+    "forge": "forge.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

@@ -1,7 +1,7 @@
 /**
  * Maps the answers of the page's requests out to the page contract: how a command ended (`docs/architecture.md`, "A command, from button to
  * forge"), a verdict of a command Gaia carried or the reason it could not read the command at all. A forge's refusal code and its sentence
- * pass through unchanged, even a sentence that names a command (decision 45), and a chosen path is a command answer's text.
+ * pass through unchanged, even a sentence that names a command (decision 45), and a chosen path is a command answer's text, with its repository.
  */
 import type { CommandAnswerDocument, CommandAnswerForgeDocument } from '../../../page/@types/CommandDocument.ts';
 import type { CommandVerdict, OutageResumeForgeAnswer }           from '../../shared/@types/CommandVerdict.ts';
@@ -12,11 +12,12 @@ export type UnreadableCommandReading = Exclude<GaiaCommandReading, { readonly ve
 
 function answerOf(outcome: CommandAnswerDocument['outcome'], refusal: string | null = null, text: string | null = null): CommandAnswerDocument {
   return {
-    answerVersion: PAGE_CONTRACT_VERSIONS.gaiaCommandAnswer,
+    answerVersion:  PAGE_CONTRACT_VERSIONS.gaiaCommandAnswer,
     outcome,
     refusal,
     text,
-    forges:        [],
+    repositoryRoot: null,
+    forges:         [],
   };
 }
 
@@ -34,7 +35,7 @@ function outageResumeAnswerOf(forges: readonly OutageResumeForgeAnswer[]): Comma
 
 export const PageAnswerMapUtil = {
   commandAnswerOf(verdict: CommandVerdict): CommandAnswerDocument {
-    if (verdict.verdict === 'path-chosen') return answerOf('done', null, verdict.path);
+    if (verdict.verdict === 'path-chosen') return { ...answerOf('done', null, verdict.path), repositoryRoot: verdict.repositoryRoot };
     if (verdict.verdict === 'outage-resume-answered') return outageResumeAnswerOf(verdict.forges);
     if (verdict.verdict !== 'refused') return answerOf(verdict.verdict);
     if (verdict.refusedBy === 'gaia') return answerOf('refused', verdict.refusal);

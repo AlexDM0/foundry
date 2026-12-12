@@ -16,6 +16,7 @@ import { SettingsFile }                                                  from '.
 import { createSettingsWriter }                                          from './adapters/gaia-files/SettingsWriter.ts';
 import { realGaiaServerClient }                                          from './adapters/gaia-server/GaiaServerClient.ts';
 import { createPathChooser }                                             from './adapters/path-chooser/PathChooser.ts';
+import { RepositoryFolder }                                              from './adapters/repository-folder/RepositoryFolder.ts';
 import { appInstallMessageOf, createAppInstall, type AppInstallVerdict } from './features/app-install/AppInstall.ts';
 import { fleetSnapshotOf }                                               from './features/fleet/FleetAssembly.ts';
 import { ForgePresenceUtil }                                             from './features/fleet/utils/ForgePresenceUtil.ts';
@@ -133,7 +134,7 @@ const GAIA_CHECKOUT_FOLDER = join(import.meta.dir, '..', '..', '..');
 
 /** Gaia runs from the monorepo's clone, whose forge program sits beside it; `null` where that clone holds none. */
 async function forgeProgramBesideGaia(): Promise<string | null> {
-  const programPath = join(GAIA_CHECKOUT_FOLDER, 'apps', 'forge', 'agent-progress.ts');
+  const programPath = join(GAIA_CHECKOUT_FOLDER, 'apps', 'forge', 'forge.ts');
   return await Bun.file(programPath).exists() ? programPath : null;
 }
 
@@ -212,13 +213,15 @@ async function serve(remainingArguments: readonly string[], output: ProgramOutpu
   const pathChoiceCancellation = new AbortController();
   const forgeControl = createForgeControl({
     readRegistry,
-    readings:        forgeWatch.readings,
+    readings:         forgeWatch.readings,
     forgeClient,
     forgeProgram,
     settingsStore,
-    pathChooser:     createPathChooser({ processRun, workingDirectory: () => home, cancellation: pathChoiceCancellation.signal }),
-    lookAgain:       forgeWatch.lookAgain,
-    outageEndingsOf: (trackerId) => {
+    pathChooser:      createPathChooser({ processRun, workingDirectory: () => home, cancellation: pathChoiceCancellation.signal }),
+    repositoryRootOf: (folder) => RepositoryFolder.repositoryRootOf(folder),
+    folderExists:     RepositoryFolder.folderExists,
+    lookAgain:        forgeWatch.lookAgain,
+    outageEndingsOf:  (trackerId) => {
       const reading = forgeWatch.readings().find((forgeReading) => forgeReading.trackerId === trackerId);
       return reading === undefined ? 0 : ForgePresenceUtil.fleetForgeOf(reading).outageEndings;
     },

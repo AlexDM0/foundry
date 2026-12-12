@@ -16,14 +16,15 @@ export interface GaiaCheckoutOptions {
 export type UpstreamReading =
   | { readonly verdict: 'read'; readonly commitsBehind: number }
   | { readonly verdict: 'origin-unreachable' }
-  | { readonly verdict: 'not-a-clone' };
+  | { readonly verdict: 'not-a-clone' }
+  | { readonly verdict: 'git-unusable' };
 
 export type FastForwardVerdict = 'fast-forwarded' | 'local-changes' | 'diverged';
 
 export type ForgeSetupVerdict = 'set-up' | 'setup-failed';
 
 export interface GaiaCheckout {
-  /** Fetches origin's main branch and counts the commits on it the checked-out branch lacks. */
+  /** Fetches origin's main branch and counts the commits on it the checked-out branch lacks, once git itself runs at all. */
   readonly upstreamReading: () => Promise<UpstreamReading>;
   /** Moves the checked-out branch to origin's main as last fetched; it refuses changes to tracked files and a branch that went its own way. */
   readonly fastForward:     () => Promise<FastForwardVerdict>;
@@ -57,6 +58,8 @@ export function createGaiaCheckout(options: GaiaCheckoutOptions): GaiaCheckout {
   }
 
   async function upstreamReading(): Promise<UpstreamReading> {
+    // A git that does not start, or refuses every command, would otherwise read as a folder with no clone.
+    if (!finishedCleanly(await runGit(['--version']))) return { verdict: 'git-unusable' };
     if (!finishedCleanly(await runGit(['remote', 'get-url', ORIGIN_REMOTE]))) return { verdict: 'not-a-clone' };
     if (!finishedCleanly(await runGit(['fetch', '--quiet', ORIGIN_REMOTE, MAIN_BRANCH]))) return { verdict: 'origin-unreachable' };
     const countAnswer = await runGit(['rev-list', '--count', `HEAD..${ORIGIN_MAIN}`]);

@@ -63,7 +63,7 @@ describe('no script or source starts forge by name', () => {
 
   test.each([
     ['bun run forge:check', 'a script named after forge'],
-    ['bun apps/forge/agent-progress.ts version', 'the entry script by its path'],
+    ['bun apps/forge/forge.ts version', 'the entry script by its path'],
     ['turbo run check --filter=forge', 'a turbo filter naming the package'],
   ])('%s, %s, is not a run of forge by name', (command) => {
     expect(scriptsRunningForgeIn('package.json', JSON.stringify({ scripts: { example: command } }))).toEqual([]);

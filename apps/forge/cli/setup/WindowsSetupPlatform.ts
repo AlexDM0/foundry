@@ -30,7 +30,7 @@ function offerSearchPathEntry({
     }
     report.failure(`Adding ${binFolder} to your User PATH failed: ${finished.output.trim()}`);
   }
-  report.notice(`Then use: bun "${join(host.checkoutDirectory, 'agent-progress.ts')}" <command>, or add ${binFolder} to your User PATH yourself`);
+  report.notice(`Then use: bun "${join(host.checkoutDirectory, 'forge.ts')}" <command>, or add ${binFolder} to your User PATH yourself`);
 }
 
 /** Windows: the program file is an `.exe`, and the User `Path` in the registry puts Bun's bin folder on the search path. */

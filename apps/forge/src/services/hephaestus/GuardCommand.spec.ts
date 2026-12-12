@@ -27,7 +27,7 @@ beforeEach(() => {
   mkdirSync(join(scratch, 'tool'), { recursive: true });
   mkdirSync(repository);
   runtime = join(scratch, 'tool', 'bun');
-  entryScript = join(scratch, 'tool', 'agent-progress.ts');
+  entryScript = join(scratch, 'tool', 'forge.ts');
   writeFileSync(runtime, '');
   writeFileSync(entryScript, '');
 });
@@ -59,7 +59,7 @@ test('missing: a relative runtime or an entry script with no file there is refus
 });
 
 test('inside the repository: an entry script in it is refused, and so is a link outside it that resolves into it', () => {
-  const insideScript = join(repository, 'agent-progress.ts');
+  const insideScript = join(repository, 'forge.ts');
   writeFileSync(insideScript, '');
   const linkOutside = join(scratch, 'tool', 'linked-agent-progress');
   symlinkSync(insideScript, linkOutside);
