@@ -191,6 +191,7 @@ export type RecordedFlowStageName =
   | 'hook instructions tree changed'
   | 'hook instructions branch merged'
   | RecordedHookCaseStageName
+  | RecordedNothingToMergeStageName
   | 'tree changed with trailer'
   | 'agent config changed'
   | 'branch merged'
@@ -296,6 +297,16 @@ export type RecordedHookCaseStageName =
   | 'track merge reviewed'
   | 'track merged to main'
   | 'track removed';
+
+/**
+ * The stages of a track's Merge to main with nothing to merge, the main line unmoved since the track's branch was made: after the track
+ * stages up to the merge-to-main ticket's worktree, its builder commits nothing, its review's round commit is its only commit, and it lands.
+ */
+export type RecordedNothingToMergeStageName =
+  | 'nothing to merge built'
+  | 'nothing to merge reviewed'
+  | 'nothing to merge landed'
+  | 'nothing to merge track removed';
 
 /** The file the main line gains past the ticket branch's fork point in the stage "main moved". */
 export const RECORDED_FLOW_MOVED_MAIN_FILE = { path: 'moved-main.txt', text: 'so the merged tree is one no build gate judged\n' } as const;
@@ -1606,6 +1617,38 @@ const HOOK_CASE_STAGES: Readonly<Record<RecordedHookCaseStageName, readonly Reco
   'track removed':        [...BRANCH_MERGED_STANDING, ...TRACK_MERGED_MERGE_TICKET_STANDING],
 };
 
+/** The merge-to-main ticket's worktree while it stands at the track's tip it forked off, which holds the main tip: its builder committed nothing. */
+const NOTHING_TO_MERGE_STANDING = [
+  ...COMMITTED_STAGE_CALLS,
+  ...TRACK_TICKET_WORKTREE_READS,
+  ...TRACK_MERGE_WORKTREE_STANDING,
+  ...ofTheTrackMergeTicket([...codeApprovalReadsOf(TICKET_TIP), ...LANDING_READS]),
+];
+
+const NOTHING_TO_MERGE_REVIEW_ROUND_COMMIT = callsIn(RECORDED_FLOW_PLACES.SECOND_TICKET_WORKTREE, [{
+  gitArguments: ['commit', '--allow-empty', '--no-verify', '-q', '-m', 'Review round 1 of #002: no changes'],
+  nextStage:    'nothing to merge reviewed',
+}]);
+
+/** Once the round committed on the track's tip: what the review's end and the landing ask of the reviewed tip. */
+const NOTHING_TO_MERGE_REVIEWED_STANDING = [
+  ...NOTHING_TO_MERGE_STANDING,
+  ...ofTheTrackMergeTicket([...REVIEWED_COMMIT_READS, ...codeApprovalReadsOf(REVIEWED_TIP), ...REVIEWED_LANDING_READS]),
+  ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [['merge-base', '--is-ancestor', TICKET_TIP, REVIEWED_TIP]]),
+];
+
+const NOTHING_TO_MERGE_TRACK_REMOVAL = [
+  ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['worktree', 'remove', TRACK_WORKTREE_FOLDER], removesFolder: TRACK_WORKTREE_FOLDER }]),
+  ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['branch', '-d', RECORDED_FLOW_TRACK_BRANCH], nextStage: 'nothing to merge track removed' }]),
+];
+
+const NOTHING_TO_MERGE_STAGES: Readonly<Record<RecordedNothingToMergeStageName, readonly RecordedFlowCall[]>> = {
+  'nothing to merge built':         [...NOTHING_TO_MERGE_STANDING, ...NOTHING_TO_MERGE_REVIEW_ROUND_COMMIT],
+  'nothing to merge reviewed':      [...NOTHING_TO_MERGE_REVIEWED_STANDING, ...mainLineFastForwardTo(REVIEWED_TIP, 'nothing to merge landed')],
+  'nothing to merge landed':        [...BRANCH_MERGED_STANDING, ...TRACK_MERGED_MERGE_TICKET_STANDING, ...NOTHING_TO_MERGE_TRACK_REMOVAL],
+  'nothing to merge track removed': [...BRANCH_MERGED_STANDING, ...TRACK_MERGED_MERGE_TICKET_STANDING],
+};
+
 export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readonly RecordedFlowCall[]>> = {
   'tracker ready': [
     ...MAIN_CHECKOUT_READS,
@@ -1717,6 +1760,7 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   ...FOLDER_FLOW_STAGES,
   ...CLOSING_WALK_STAGES,
   ...HOOK_CASE_STAGES,
+  ...NOTHING_TO_MERGE_STAGES,
 };
 
 export type RecordedFlowCommitStageName = CommitStageName;
