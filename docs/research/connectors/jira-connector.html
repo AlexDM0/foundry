@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Jira connector as a Hestia plugin</title>
+<meta name="description" content="How work from Jira enters a forge and how its progress goes back, on top of the remote-state design v4.">
+<style>
+:root {
+  --ground: #f6f6f6;
+  --card: #fefefe;
+  --ink: #181818;
+  --ink-quiet: #707070;
+  --line: #e1e1e1;
+  --line-strong: #bdbdbd;
+  --orange: #fa5f01;
+  --orange-button: #f55a00;
+  --orange-text: #c43300;
+  --orange-tint: #ffece2;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.6; }
+main { display: grid; grid-template-columns: minmax(20px, 1fr) minmax(0, 180px) min(720px, calc(100% - 40px)) minmax(0, 180px) minmax(20px, 1fr); padding: 48px 0 96px; }
+main > * { grid-column: 3; min-width: 0; }
+main > .wide { grid-column: 2 / 5; }
+main > .full { grid-column: 1 / -1; padding: 0 20px; }
+h1 { margin: 0; font-size: clamp(36px, 6vw, 60px); line-height: 1.05; }
+.deck { font-size: 21px; color: var(--ink-quiet); }
+.byline, figcaption { font-size: 14px; color: var(--ink-quiet); }
+.part-heading { margin: 56px 0 8px; padding: 40px 20px; background: #1b1b1b; color: #f6f6f6; text-align: center; }
+.part-label { margin: 0; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+.part-title { margin: 0; font-size: 40px; }
+.chapter-heading { margin: 56px 0 16px; padding-top: 16px; border-top: 1px solid var(--line-strong); font-size: 30px; line-height: 1.15; }
+.chapter-number { margin-right: 12px; color: var(--orange-text); }
+a { color: var(--orange-text); }
+.citation { font-size: 0.7em; line-height: 0; }
+.pull-quote { margin: 8px 0 24px; padding-left: 20px; border-left: 3px solid var(--orange); font-size: 23px; line-height: 1.35; }
+.callout { margin: 24px 0; padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--orange); border-radius: 10px; }
+.callout p { margin: 0; }
+.table-frame { margin: 8px 0 24px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.code-block { padding: 14px 16px; overflow: auto; background: #efefef; border-radius: 10px; font-size: 13.5px; }
+.widget { margin: 28px 0 32px; }
+.widget-body { padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.selector-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.selector-option { padding: 14px; text-align: left; font: inherit; font-weight: 600; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); cursor: pointer; }
+.selector-option[aria-pressed='true'] { border-color: var(--orange); background: var(--orange-tint); }
+.selector-detail { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.screenshot-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin: 28px 0 32px; }
+.screenshot { margin: 0; }
+.screenshot-image { display: block; width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+.screenshot-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; aspect-ratio: 16 / 10; border: 1.5px dashed var(--line-strong); border-radius: 10px; color: var(--ink-quiet); }
+.source-list li:target { background: var(--orange-tint); }
+.connector-diagram { display: block; width: 100%; min-width: 760px; height: auto; }
+.widget-diagram .widget-body { overflow-x: auto; }
+.connector-diagram text { font-family: var(--sans); fill: var(--ink); }
+.connector-diagram .zone { fill: none; stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.connector-diagram .zone-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; fill: var(--ink-quiet); }
+.connector-diagram .box { stroke-width: 1.5; }
+.connector-diagram .outside { fill: var(--ground); stroke: var(--line-strong); }
+.connector-diagram .plugin { fill: var(--orange-tint); stroke: var(--orange); }
+.connector-diagram .store { fill: #eef3f8; stroke: #8aa6c1; }
+.connector-diagram .engine { fill: #f3f0e8; stroke: #b39e6b; }
+.connector-diagram .part { cursor: pointer; outline: none; }
+.connector-diagram .part:hover .box, .connector-diagram .part:focus-visible .box { stroke-width: 2.5; }
+.connector-diagram .part.selected .box { stroke: var(--orange-button); stroke-width: 3; }
+.connector-diagram .part-title { font-size: 15px; font-weight: 700; }
+.connector-diagram .part-text { font-size: 12.5px; fill: var(--ink-quiet); }
+.connector-diagram .arrow { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.connector-diagram .arrow-label { font-size: 11.5px; fill: var(--ink-quiet); }
+.diagram-detail { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.diagram-detail p { margin: 0; }
+.steps-rail { display: flex; flex-wrap: wrap; gap: 8px; }
+.steps-rail button { min-width: 44px; padding: 8px 12px; font: inherit; font-weight: 700; border: 1px solid var(--line); border-radius: 99px; background: var(--ground); cursor: pointer; }
+.steps-rail button[aria-pressed='true'] { border-color: var(--orange); background: var(--orange-tint); }
+.steps-detail { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.steps-detail h4 { margin: 0 0 6px; font-size: 17px; }
+.steps-detail p { margin: 0; }
+.steps-navigation { display: flex; justify-content: space-between; margin-top: 12px; }
+.steps-navigation button { padding: 6px 14px; font: inherit; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); cursor: pointer; }
+.steps-navigation button:disabled { opacity: 0.4; cursor: default; }
+
+</style>
+</head>
+<body>
+<main>
+  <header class="page-header">
+    <h1>A Jira connector as a Hestia plugin</h1>
+    <p class="deck">How work from Jira enters a forge and how its progress goes back, on top of the remote-state design v4.</p>
+    <p class="byline">Draft for Alex de Mulder · 12 December 2026</p>
+  </header>
+<p>Remote-state v4 gives every board one storage server, Hestia, which stores the board, streams its changes and relays between Gaia and the engines. It decides nothing about the board; the engines do. <sup class="citation"><a href="#source-1">[1]</a></sup> This page proposes how a connector to Jira, or to Azure DevOps or Trello, fits that design: as a plugin of Hestia that writes work into an intake inbox and reports progress back, with no engine needed for either. Nothing on this page is built or decided.</p>
+<aside class="callout callout-note"><p><strong>How to read this.</strong> Chapter 1 is the whole idea in one picture: click a part to read what it does. Chapters 2 to 6 build it up, chapter 7 checks it against v4's rules, and chapter 8 asks the decisions that are still open.</p></aside>
+<h2 class="chapter-heading" id="1-the-idea-in-one-picture" data-table-of-contents="The idea in one picture"><span class="chapter-number">1</span>The idea in one picture</h2>
+<figure class="widget widget-diagram full" id="widget-connector-map" data-widget="connector-map" data-widget-kind="diagram" data-layout="">
+<div class="widget-body"><svg class="connector-diagram" viewBox="0 0 980 430" role="img" aria-label="The Jira connector as a plugin of Hestia">
+  <defs>
+    <marker id="arrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+  </defs>
+
+  <rect class="zone" x="214" y="14" width="500" height="402" rx="14"/>
+  <text class="zone-label" x="232" y="38">Hestia · one per board</text>
+
+  <g class="part" data-part="jira" tabindex="0" role="button" aria-label="Jira">
+    <rect class="box outside" x="16" y="164" width="146" height="84" rx="10"/>
+    <text class="part-title" x="30" y="196">Jira</text>
+    <text class="part-text" x="30" y="218">company system</text>
+    <text class="part-text" x="30" y="234">Ready for Forge</text>
+  </g>
+
+  <g class="part" data-part="connector" tabindex="0" role="button" aria-label="Jira connector">
+    <rect class="box plugin" x="236" y="140" width="176" height="130" rx="10"/>
+    <text class="part-title" x="252" y="196">Jira connector</text>
+    <text class="part-text" x="252" y="218">plugin, own loop,</text>
+    <text class="part-text" x="252" y="234">supervised by Hestia</text>
+  </g>
+
+  <g class="part" data-part="state" tabindex="0" role="button" aria-label="Connector state">
+    <rect class="box store" x="236" y="310" width="176" height="64" rx="10"/>
+    <text class="part-title" x="252" y="338">Connector state</text>
+    <text class="part-text" x="252" y="358">cursor, last status, hashes</text>
+  </g>
+
+  <g class="part" data-part="inbox" tabindex="0" role="button" aria-label="Intake inbox">
+    <rect class="box store" x="474" y="52" width="220" height="64" rx="10"/>
+    <text class="part-title" x="490" y="80">Intake inbox</text>
+    <text class="part-text" x="490" y="100">requests by unique origin</text>
+  </g>
+
+  <g class="part" data-part="records" tabindex="0" role="button" aria-label="Records and documents">
+    <rect class="box store" x="474" y="134" width="220" height="64" rx="10"/>
+    <text class="part-title" x="490" y="162">Records and documents</text>
+    <text class="part-text" x="490" y="182">tickets carry their origin</text>
+  </g>
+
+  <g class="part" data-part="stream" tabindex="0" role="button" aria-label="Stream">
+    <rect class="box store" x="474" y="216" width="220" height="64" rx="10"/>
+    <text class="part-title" x="490" y="244">Stream</text>
+    <text class="part-text" x="490" y="264">numbered, named events</text>
+  </g>
+
+  <g class="part" data-part="artifacts" tabindex="0" role="button" aria-label="Artifact storage">
+    <rect class="box store" x="474" y="298" width="220" height="64" rx="10"/>
+    <text class="part-title" x="490" y="326">Artifact storage</text>
+    <text class="part-text" x="490" y="346">the pipeline's adapter</text>
+  </g>
+
+  <g class="part" data-part="engines" tabindex="0" role="button" aria-label="Engines">
+    <rect class="box engine" x="776" y="52" width="188" height="120" rx="10"/>
+    <text class="part-title" x="792" y="82">Engines</text>
+    <text class="part-text" x="792" y="104">Hephaestus, Talos,</text>
+    <text class="part-text" x="792" y="120">agents: the domain</text>
+    <text class="part-text" x="792" y="144">claim, judge, write</text>
+  </g>
+
+  <g class="part" data-part="gaia" tabindex="0" role="button" aria-label="Gaia">
+    <rect class="box outside" x="776" y="280" width="188" height="84" rx="10"/>
+    <text class="part-title" x="792" y="312">Gaia</text>
+    <text class="part-text" x="792" y="334">the Forge UI</text>
+  </g>
+
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M162 206 L236 206"/>
+  <text class="arrow-label" x="176" y="196">poll</text>
+  <text class="arrow-label" x="170" y="226">update</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M330 140 L330 84 L474 84"/>
+  <text class="arrow-label" x="342" y="76">append</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M474 166 L412 166"/>
+  <text class="arrow-label" x="420" y="156">read own</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M474 248 L412 248"/>
+  <text class="arrow-label" x="420" y="238">follow</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M474 330 L444 330 L444 262 L412 262"/>
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M324 270 L324 310"/>
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M776 84 L694 84"/>
+  <text class="arrow-label" x="718" y="76">claim</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M776 140 L694 166"/>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M800 172 L694 236"/>
+  <text class="arrow-label" x="752" y="214">events</text>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M694 266 L776 310"/>
+  <text class="arrow-label" x="716" y="306">reads</text>
+</svg>
+<div class="diagram-detail" aria-live="polite"></div>
+</div>
+<script type="application/json" class="widget-items">[{"title":"Jira","titleHtml":"Jira","line":19,"metadata":{"id":"jira"},"html":"<p><strong>The company system the work comes from.<\/strong> A team moves a ticket into a status such as &quot;Ready for Forge&quot;. The connector finds it with a saved search. Later the connector moves the same ticket on as forge works it, and attaches the signed-off spec and plan.<\/p>"},{"title":"Jira connector","titleHtml":"Jira connector","line":23,"metadata":{"id":"connector"},"html":"<p><strong>A plugin of Hestia, with a loop of its own.<\/strong> Hestia's settings name it; Hestia starts it, supervises it, restarts it when it dies and holds its Jira credential. It polls Jira, appends requests to the inbox, and follows the stream for its own tickets. It runs apart from Hestia's write path, so a slow or broken Jira never holds up the board.<\/p>"},{"title":"Intake inbox","titleHtml":"Intake inbox","line":27,"metadata":{"id":"inbox"},"html":"<p><strong>Requests from outside, waiting for an engine.<\/strong> Each request carries its origin (the source and the outside key, for example JIRA-123), its text and its pictures. Hestia checks only what a store checks: shape, size, that the origin is unique, and a quota per source. An engine judges the request when it claims its intake.<\/p>"},{"title":"Records and documents","titleHtml":"Records and documents","line":31,"metadata":{"id":"records"},"html":"<p><strong>The board, as engines wrote it.<\/strong> The tickets an intake produced carry the origin they came from, and the inbox request lists the tickets it produced. That stored link is what lets Hestia show a connector its own tickets and nothing else.<\/p>"},{"title":"Stream","titleHtml":"Stream","line":35,"metadata":{"id":"stream"},"html":"<p><strong>Every stored change, as numbered events.<\/strong> This page proposes that engines also publish named events on it: a hook point reached, a status changed, an artifact delivered or signed off. The connector subscribes from a cursor, so after a restart it catches up instead of missing what happened.<\/p>"},{"title":"Artifact storage","titleHtml":"Artifact storage","line":39,"metadata":{"id":"artifacts"},"html":"<p><strong>The pipeline's artifact adapter, called only by Hestia.<\/strong> The connector reads the artifacts of its own tickets through Hestia, for example a signed-off <code>spec.md<\/code>, and uploads the ones its settings allow.<\/p>"},{"title":"Connector state","titleHtml":"Connector state","line":43,"metadata":{"id":"state"},"html":"<p><strong>A small store per origin, for the connector's bookkeeping.<\/strong> For example the cursor it read up to, the last Jira status it set for JIRA-123, and the hashes of what it already uploaded. Hestia stores it and never reads it.<\/p>"},{"title":"Engines","titleHtml":"Engines","line":47,"metadata":{"id":"engines"},"html":"<p><strong>Hephaestus with its Talos and agents: the whole domain.<\/strong> An engine with room claims the intake of a waiting request, runs the product owner, and writes the outcome back onto the request: the tickets it produced, or a refusal with its reason.<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":51,"metadata":{"id":"gaia"},"html":"<p><strong>The Forge UI.<\/strong> It shows waiting requests even when no engine runs, and User answers the product owner's questions there, as for any intake.<\/p>"}]</script>
+<figcaption><p>Click a part of the picture. The connector never sends a command and never touches the domain: it writes into the inbox and reads what concerns its own tickets.</p></figcaption>
+</figure>
+<h2 class="chapter-heading" id="2-what-v4-already-provides" data-table-of-contents="What v4 already provides"><span class="chapter-number">2</span>What v4 already provides</h2>
+<p>The connector needs little that v4 does not have. <sup class="citation"><a href="#source-1">[1]</a></sup></p>
+<ul><li><strong>Hestia stores, streams and relays, and decides nothing.</strong> What a command means, and whether it is allowed, is the engine's to say.</li><li><strong>Adapters are configured, and their credentials live only where Hestia runs.</strong> No engine or session holds them.</li><li><strong>The artifact storage adapter can be written by the person who sets up a forge,</strong> and the pipeline chooses it. <sup class="citation"><a href="#source-2">[2]</a></sup> So Hestia already calls code a team wrote.</li><li><strong>Engines claim one stage of a ticket at a time,</strong> and Hestia lets the first claim win. Intake is a stage like the others.</li><li><strong>A question to User survives a change of machine</strong> through the continuation record.</li><li><strong>Intake today</strong> is a product owner job started with text and pictures. Its close submits the drafts it filed, or opens their spec and plan on the spec-then-plan route. <sup class="citation"><a href="#source-3">[3]</a></sup></li></ul>
+<p>v4 also leaves one decision open: how an outside system files its intake once the CLI verbs are gone. Its recommendation is that a connector sends an intake command through Hestia, as Gaia does, and tries again while no engine runs. <sup class="citation"><a href="#source-1">[1]</a></sup> This page proposes a different answer.</p>
+<h2 class="chapter-heading" id="3-the-intake-inbox" data-table-of-contents="The intake inbox"><span class="chapter-number">3</span>The intake inbox</h2>
+<p>An intake request is not a command and not board state. It is input from outside that nobody has judged yet, like a letter in a mailbox. Forge already works this way inside a job: a session writes a request into its Hatch folder, and Hephaestus judges it by the job's role when it reads it. <sup class="citation"><a href="#source-1">[1]</a></sup> The inbox is a Hatch for the outside world.</p>
+<div class="table-frame"><table><thead><tr><th>Who</th><th>Does</th></tr></thead><tbody><tr><td>The connector</td><td>Appends a request: origin, text, pictures. Updates it while nobody has claimed it</td></tr><tr><td>Hestia</td><td>Checks shape, size, a unique origin and a quota per source, as a store would. Streams &quot;request waiting&quot;</td></tr><tr><td>An engine</td><td>Claims the intake of a waiting request, judges it, runs intake, and writes the outcome onto the request</td></tr><tr><td>Gaia</td><td>Shows waiting requests, with or without a running engine</td></tr></tbody></table></div>
+<p>This keeps v4's rule that only an engine decides what becomes board state. The rule needs one change of wording: outside writers may append to the inbox, and only an engine turns a request into board state.</p>
+<p>What the inbox gives:</p>
+<ul><li><strong>No engine needed to file.</strong> A request waits in the inbox while forge sleeps. Jira does not have to serve as the queue.</li><li><strong>No duplicate intakes.</strong> The origin is a unique key in storage. A request exists once, so it is claimed once, and two engines cannot each start an intake for JIRA-123.</li><li><strong>A status the connector can read.</strong> The outcome the engine writes onto the request is the connector's view of what became of its ticket.</li><li><strong>A refusal arrives later.</strong> A bad request is refused when an engine claims it, not when the connector sends it. The connector reads the refusal from the request or from the stream.</li></ul>
+<h2 class="chapter-heading" id="4-a-plugin-but-not-inside-hestia-s-write-path" data-table-of-contents="A plugin, but not inside Hestia's write path"><span class="chapter-number">4</span>A plugin, but not inside Hestia's write path</h2>
+<p>Hestia already has plugins of a kind: its storage adapters. A connector belongs in the same model, named in Hestia's settings with its credential held where Hestia runs. It differs in one way that decides how it runs.</p>
+<div class="table-frame"><table><thead><tr><th></th><th>Storage adapter</th><th>Connector</th></tr></thead><tbody><tr><td>Who acts</td><td>Hestia calls it</td><td>It acts on its own: it polls Jira and follows the stream</td></tr><tr><td>On the write path</td><td>Yes, every write waits on it</td><td>No, nothing in forge waits on it</td></tr><tr><td>When it fails</td><td>Hestia cannot store, and should fail loudly</td><td>Jira is slow or down, and the board should not notice</td></tr></tbody></table></div>
+<p>So: one plugin model, two kinds. Adapters are passive: Hestia calls them on its write path. Connectors are active: Hestia starts them under supervision, with an event loop of their own, as a Bun Worker or as a child process. Because the connector's interface is narrow, moving it from one to the other changes nothing in the connector.</p>
+<p>The same program can also run on its own, started by hand and pointed at a Hestia with a credential issued to it. That is the road from a program on the side to an official connector without a rewrite.</p>
+<h2 class="chapter-heading" id="5-the-interface" data-table-of-contents="The interface"><span class="chapter-number">5</span>The interface</h2>
+<p>A connector gets a context when Hestia starts it, and nothing else.</p>
+<div class="table-frame"><table><thead><tr><th>Part</th><th>What the connector may do</th></tr></thead><tbody><tr><td><code>inbox</code></td><td>Append a request; update its own request while nobody has claimed it</td></tr><tr><td><code>records</code></td><td>Read its own requests and the tickets they produced</td></tr><tr><td><code>events</code></td><td>Subscribe to changes for its own origins, from a cursor</td></tr><tr><td><code>artifacts</code></td><td>Read the artifacts of its own tickets, through Hestia's artifact adapter</td></tr><tr><td><code>state</code></td><td>Keep a small record per origin for its own bookkeeping</td></tr></tbody></table></div>
+<p>It gets no board commands and no access to the store beyond these. &quot;Its own&quot; is decided from stored data, the link between a request and its tickets, which is a filter on storage and not a domain decision.</p>
+<h2 class="chapter-heading" id="6-one-jira-ticket-from-start-to-end" data-table-of-contents="One Jira ticket, from start to end"><span class="chapter-number">6</span>One Jira ticket, from start to end</h2>
+<figure class="widget widget-steps wide" id="widget-ticket-journey" data-widget="ticket-journey" data-widget-kind="steps" data-layout="">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"Ready in Jira","titleHtml":"Ready in Jira","line":122,"metadata":{"tag":"1"},"html":"<p>A team member moves JIRA-123 into &quot;Ready for Forge&quot;. That move is the decision to hand the work to forge.<\/p>"},{"title":"The connector files it","titleHtml":"The connector files it","line":126,"metadata":{"tag":"2"},"html":"<p>On its next poll the connector finds JIRA-123 with its saved search, turns the description into markdown and the attachments into pictures, and appends a request with origin <code>jira:JIRA-123<\/code>. Filing it again changes nothing: the origin is unique.<\/p>"},{"title":"Hestia stores it","titleHtml":"Hestia stores it","line":130,"metadata":{"tag":"3"},"html":"<p>Hestia checks the request's shape, size and quota, stores it and streams &quot;request waiting&quot;. No engine has to run.<\/p>"},{"title":"Gaia shows it","titleHtml":"Gaia shows it","line":134,"metadata":{"tag":"4"},"html":"<p>Gaia lists the request as waiting. With no engine running, Gaia says so and offers Start on one machine.<\/p>"},{"title":"An engine claims the intake","titleHtml":"An engine claims the intake","line":138,"metadata":{"tag":"5"},"html":"<p>An engine with a free slot claims the intake of the request; the first claim wins. Now the domain judges it: it starts the product owner, or refuses the request and writes the reason onto it.<\/p>"},{"title":"The product owner asks","titleHtml":"The product owner asks","line":142,"metadata":{"tag":"6"},"html":"<p>If the product owner needs an answer, it stops on a question and writes a continuation record. User answers in Gaia, and any engine with room carries on from the record.<\/p>"},{"title":"The ticket exists","titleHtml":"The ticket exists","line":146,"metadata":{"tag":"7"},"html":"<p>The intake closes with one ticket by default. The engine writes the ticket onto the request, and the ticket carries its origin. From here it is forge's ticket, and it goes through the pipeline like any other.<\/p>"},{"title":"Progress goes back","titleHtml":"Progress goes back","line":150,"metadata":{"tag":"8"},"html":"<p>As the ticket moves, the engine publishes named events. The connector maps them to Jira transitions, for example &quot;In development&quot; when the build starts, and comments with what it may share.<\/p>"},{"title":"Artifacts go back","titleHtml":"Artifacts go back","line":154,"metadata":{"tag":"9"},"html":"<p>When the spec or the plan is signed off, the connector reads it through Hestia and attaches it to JIRA-123, if its settings allow that artifact. It records the upload's hash, so a repeated event uploads nothing twice.<\/p>"},{"title":"Done","titleHtml":"Done","line":158,"metadata":{"tag":"10"},"html":"<p>The ticket merges, which is done when origin has it. The connector moves JIRA-123 to &quot;Done&quot;.<\/p>"}]</script>
+<figcaption><p>Select a step. The connector acts in steps 2, 8 and 9; an engine in steps 5 to 7; Hestia stores and streams throughout.</p></figcaption>
+</figure>
+<h2 class="chapter-heading" id="7-rules" data-table-of-contents="Rules"><span class="chapter-number">7</span>Rules</h2>
+<ul><li><strong>Observers, not gates.</strong> A connector follows the flow; it cannot block it or change it. A team that wants forge to wait for an approval in Jira needs that answer to come back as input, which is a design of its own and not part of this page.</li><li><strong>At least once, so idempotent.</strong> Events are numbered, and the connector resumes from the cursor it keeps in its state. So it may see an event twice: setting a status twice, or skipping an upload whose hash is already recorded, does no harm.</li><li><strong>No echo.</strong> When the connector moves a Jira ticket, its next poll sees that change. It ignores changes made by its own Jira user, so its own updates never look like an edit after intake.</li><li><strong>What leaves forge is configured.</strong> Uploading copies board content into another system. The connector's settings list what may go. By default only the signed-off version of each allowed artifact, and never continuation records or agent notes.</li><li><strong>Only what Hestia stores.</strong> A code diff and a document's history are read from git, which v4 serves only from an engine through the relay. <sup class="citation"><a href="#source-1">[1]</a></sup> A connector uploads stored artifacts. A link to the ticket's branch or its merge can be built from origin once branches travel.</li><li><strong>Its own, and nothing else.</strong> A Jira connector never sees a ticket that came from Gaia or from another connector.</li></ul>
+<h2 class="chapter-heading" id="8-how-it-fits-v4" data-table-of-contents="How it fits v4"><span class="chapter-number">8</span>How it fits v4</h2>
+<div class="table-frame"><table><thead><tr><th>v4's rule</th><th>How the connector keeps it</th></tr></thead><tbody><tr><td>Hestia stores and streams; it decides nothing</td><td>Hestia checks a request's shape, size and unique origin, and filters by a stored link. All storage</td></tr><tr><td>The domain lives in the engine</td><td>Only an engine turns a request into board state, when it claims the intake</td></tr><tr><td>No engine, no commands</td><td>The connector sends no command. Filing waits in the inbox; reporting reads what is stored</td></tr><tr><td>Every adapter's credential lives only where Hestia runs</td><td>The Jira credential lives there too, and never reaches an engine or a session</td></tr><tr><td>One claim per stage</td><td>The intake of a request is claimed once; its unique origin makes it exist once</td></tr></tbody></table></div>
+<p>What it changes in v4:</p>
+<ul><li><strong>The open decision on filing intake</strong> gets this answer in place of a command through Hestia. The &quot;one way in for every command&quot; still holds: a request is not a command.</li><li><strong>The third rule's wording:</strong> outside writers may append to the inbox; only an engine decides what becomes board state.</li><li><strong>Named events on the stream:</strong> engines publish hook points, status changes and artifact sign-offs as events. That also answers v4's open question of whether a sync hook calls the outside system or notifies a subscriber: it notifies, and the Jira token never reaches an engine.</li><li><strong>Two contracts in <code>forge-contracts</code>:</strong> the inbox's format and the connector's interface, versioned as the API is.</li></ul>
+<h2 class="chapter-heading" id="9-decisions-still-open" data-table-of-contents="Decisions still open"><span class="chapter-number">9</span>Decisions still open</h2>
+<figure class="question " id="question-connector-runtime" data-question="connector-runtime" data-question-mode="single" data-own-answer="true">
+<div class="question-prompt"><p>How does Hestia run a connector?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"A Worker, supervised by Hestia","titleHtml":"A Worker, supervised by Hestia","line":194,"metadata":{"recommended":"yes"},"html":"<p>Its own event loop inside Hestia's process, so a hanging Jira call cannot block a write. Simple to build. A crash or a memory blow-up in the connector can still take Hestia with it.<\/p>"},{"title":"A child process, supervised by Hestia","titleHtml":"A child process, supervised by Hestia","line":198,"metadata":{},"html":"<p>Survives anything the connector does, as Talos does for Hephaestus. Costs a process per connector and a local channel to it.<\/p>"},{"title":"In Hestia's process, like a storage adapter","titleHtml":"In Hestia's process, like a storage adapter","line":201,"metadata":{},"html":"<p>The least work. A slow or broken Jira can then hold up the board, which is the one thing everything waits on.<\/p>"}]</script>
+</figure>
+<figure class="question " id="question-connector-configuration" data-question="connector-configuration" data-question-mode="single" data-own-answer="true">
+<div class="question-prompt"><p>Where are a connector's settings kept?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"The mapping committed, the credential in launch settings","titleHtml":"The mapping committed, the credential in launch settings","line":208,"metadata":{"recommended":"yes"},"html":"<p>Which connectors run, the saved search, the status mapping and the artifacts that may leave are committed in <code>forge/<\/code>, with no secret, as v4's committed address of a remote board. The Jira credential is given where Hestia runs. A team changes the mapping with a commit.<\/p>"},{"title":"Everything in Hestia's launch settings","titleHtml":"Everything in Hestia's launch settings","line":212,"metadata":{},"html":"<p>Nothing in the repository. Only whoever runs Hestia can change the mapping.<\/p>"},{"title":"Everything committed","titleHtml":"Everything committed","line":215,"metadata":{},"html":"<p>One place to look, but a credential in a repository is not acceptable.<\/p>"}]</script>
+</figure>
+<figure class="question " id="question-intake-start" data-question="intake-start" data-question-mode="single" data-own-answer="true">
+<div class="question-prompt"><p>What happens when a request arrives?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"Intake starts by itself; the ticket waits for User","titleHtml":"Intake starts by itself; the ticket waits for User","line":222,"metadata":{"recommended":"yes"},"html":"<p>Moving the ticket to &quot;Ready for Forge&quot; in Jira was already a person's decision, so an engine with room runs intake at once. The ticket it produces waits for User's approval, as ticket approval does today.<\/p>"},{"title":"User accepts each request in Gaia first","titleHtml":"User accepts each request in Gaia first","line":226,"metadata":{},"html":"<p>Nothing is spent on a request nobody looked at. Every Jira ticket waits for User twice: once to accept, once to approve the ticket.<\/p>"},{"title":"Fully automatic","titleHtml":"Fully automatic","line":229,"metadata":{},"html":"<p>Intake runs and its ticket is readied without User. The fastest, and the one where a badly written Jira ticket goes furthest.<\/p>"}]</script>
+</figure>
+<figure class="question " id="question-edit-after-claim" data-question="edit-after-claim" data-question-mode="single" data-own-answer="true">
+<div class="question-prompt"><p>What happens when the Jira ticket changes after its intake was claimed?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"Shown to User as a note","titleHtml":"Shown to User as a note","line":236,"metadata":{"recommended":"yes"},"html":"<p>The connector updates the request; the engine shows the change beside the forge ticket, and User decides what to do with it.<\/p>"},{"title":"Ignored","titleHtml":"Ignored","line":240,"metadata":{},"html":"<p>Forge keeps what it took in. Simple, and a change in Jira silently goes nowhere.<\/p>"},{"title":"Fed into the ticket","titleHtml":"Fed into the ticket","line":243,"metadata":{},"html":"<p>The engine writes the change into the ticket. Changes a ticket that may already be built on.<\/p>"}]</script>
+</figure>
+<figure class="question " id="question-artifacts-out" data-question="artifacts-out" data-question-mode="single" data-own-answer="true">
+<div class="question-prompt"><p>Which artifacts go to Jira by default?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"The signed-off spec and plan","titleHtml":"The signed-off spec and plan","line":250,"metadata":{"recommended":"yes"},"html":"<p>What a reader in Jira needs to know what will be built, once a person stood behind it.<\/p>"},{"title":"Nothing until configured","titleHtml":"Nothing until configured","line":254,"metadata":{},"html":"<p>The safest, and a connector that only moves statuses until a team asks for more.<\/p>"},{"title":"Every delivered artifact","titleHtml":"Every delivered artifact","line":257,"metadata":{},"html":"<p>Everything as soon as it exists, including drafts and agent notes.<\/p>"}]</script>
+</figure>
+<figure class="question " id="question-split-tickets" data-question="split-tickets" data-question-mode="single" data-own-answer="true">
+<div class="question-prompt"><p>When intake splits one Jira ticket into several forge tickets, how does the Jira ticket move?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"With the first and the last","titleHtml":"With the first and the last","line":264,"metadata":{"recommended":"yes"},"html":"<p>&quot;In development&quot; when the first forge ticket starts building, &quot;Done&quot; when all are merged.<\/p>"},{"title":"A Jira sub-task per forge ticket","titleHtml":"A Jira sub-task per forge ticket","line":268,"metadata":{},"html":"<p>Each forge ticket moves its own sub-task. More to see in Jira, and the connector writes structure into Jira.<\/p>"}]</script>
+</figure>
+<h2 class="chapter-heading" id="sources" data-table-of-contents="Sources">Sources</h2>
+<ol class="source-list"><li id="source-1"><em>Shared state and many machines</em>, remote-state roadmap v4, 12 December 2026: <code>docs/research/remote-state/remote-state-v4.html</code>, sections &quot;The target&quot; (its rules), &quot;Hestia&quot;, &quot;The programs&quot;, &quot;Claims per stage&quot;, &quot;Asking User, anywhere&quot;, &quot;Input from outside&quot; and &quot;Decisions&quot;.</li><li id="source-2">The context pipeline design, decisions 72 to 78 on artifact storage: <code>docs/monorepo/context-pipeline.md</code>.</li><li id="source-3">Intake in the code on main: <code>apps/forge/src/domain/tracker-model/IntakeCloses.ts</code>, <code>JobControls.ts</code> (startIntake, closeIntake) and <code>apps/forge/src/shared/@types/ControlCommand.ts</code> (intake-start, intake-close).</li></ol>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  /* Every "::: widget" block of the markdown arrives as figure.widget with its items as JSON. */
+  function itemsOf(widgetElement) {
+    return JSON.parse(widgetElement.querySelector('.widget-items').textContent);
+  }
+
+  /* kind=selector: one button per "### item", and a panel that shows the chosen item's text. */
+  function initialiseSelector(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const optionRow = document.createElement('div');
+    optionRow.className = 'selector-options';
+    const detailPanel = document.createElement('div');
+    detailPanel.className = 'selector-detail';
+    detailPanel.setAttribute('aria-live', 'polite');
+    const optionButtons = widgetItems.map((widgetItem, itemIndex) => {
+      const optionButton = document.createElement('button');
+      optionButton.type = 'button';
+      optionButton.className = 'selector-option';
+      optionButton.innerHTML = widgetItem.titleHtml;
+      optionButton.dataset.line = widgetItem.line;
+      optionButton.addEventListener('click', () => select(itemIndex));
+      optionRow.append(optionButton);
+      return optionButton;
+    });
+    function select(selectedIndex) {
+      optionButtons.forEach((optionButton, buttonIndex) => optionButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex)));
+      detailPanel.dataset.line = widgetItems[selectedIndex].line;
+      detailPanel.innerHTML = widgetItems[selectedIndex].html;
+    }
+    widgetBody.append(optionRow, detailPanel);
+    select(0);
+  }
+
+  /* kind=diagram: the parts of the SVG carry data-part; each "### item" names its part with @id. */
+  function initialiseDiagram(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const detailPanel = widgetElement.querySelector('.diagram-detail');
+    const partElements = Array.from(widgetElement.querySelectorAll('[data-part]'));
+    function select(partIdentifier) {
+      const selectedItem = widgetItems.find((widgetItem) => widgetItem.metadata.id === partIdentifier);
+      if (selectedItem === undefined) { return; }
+      partElements.forEach((partElement) => partElement.classList.toggle('selected', partElement.dataset.part === partIdentifier));
+      detailPanel.dataset.line = selectedItem.line;
+      detailPanel.innerHTML = selectedItem.html;
+    }
+    partElements.forEach((partElement) => {
+      const partItem = widgetItems.find((widgetItem) => widgetItem.metadata.id === partElement.dataset.part);
+      if (partItem !== undefined) { partElement.dataset.line = partItem.line; }
+      partElement.addEventListener('click', () => select(partElement.dataset.part));
+      partElement.addEventListener('keydown', (keyEvent) => {
+        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') { keyEvent.preventDefault(); select(partElement.dataset.part); }
+      });
+    });
+    select(widgetItems[1] === undefined ? widgetItems[0].metadata.id : widgetItems[1].metadata.id);
+  }
+
+  /* kind=steps: a numbered rail, the chosen step's title and text, and previous and next. */
+  function initialiseSteps(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const stepRail = document.createElement('div');
+    stepRail.className = 'steps-rail';
+    const detailPanel = document.createElement('div');
+    detailPanel.className = 'steps-detail';
+    detailPanel.setAttribute('aria-live', 'polite');
+    const navigationRow = document.createElement('div');
+    navigationRow.className = 'steps-navigation';
+    const previousButton = document.createElement('button');
+    previousButton.type = 'button';
+    previousButton.textContent = 'Previous';
+    const nextButton = document.createElement('button');
+    nextButton.type = 'button';
+    nextButton.textContent = 'Next';
+    navigationRow.append(previousButton, nextButton);
+    let selectedIndex = 0;
+    const stepButtons = widgetItems.map((widgetItem, itemIndex) => {
+      const stepButton = document.createElement('button');
+      stepButton.type = 'button';
+      stepButton.textContent = widgetItem.metadata.tag || String(itemIndex + 1);
+      stepButton.title = widgetItem.title;
+      stepButton.dataset.line = widgetItem.line;
+      stepButton.addEventListener('click', () => select(itemIndex));
+      stepRail.append(stepButton);
+      return stepButton;
+    });
+    function select(newIndex) {
+      selectedIndex = newIndex;
+      stepButtons.forEach((stepButton, buttonIndex) => stepButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex)));
+      const selectedItem = widgetItems[selectedIndex];
+      detailPanel.dataset.line = selectedItem.line;
+      detailPanel.innerHTML = '<h4>' + selectedItem.titleHtml + '</h4>' + selectedItem.html;
+      previousButton.disabled = selectedIndex === 0;
+      nextButton.disabled = selectedIndex === widgetItems.length - 1;
+    }
+    previousButton.addEventListener('click', () => select(Math.max(0, selectedIndex - 1)));
+    nextButton.addEventListener('click', () => select(Math.min(widgetItems.length - 1, selectedIndex + 1)));
+    widgetBody.append(stepRail, detailPanel, navigationRow);
+    select(0);
+  }
+
+  const WIDGET_INITIALISERS = { selector: initialiseSelector, diagram: initialiseDiagram, steps: initialiseSteps };
+
+  document.querySelectorAll('figure.widget').forEach((widgetElement) => {
+    const initialise = WIDGET_INITIALISERS[widgetElement.dataset.widgetKind];
+    if (initialise === undefined) { return; }
+    try {
+      initialise(widgetElement);
+    } catch (error) {
+      console.error(`The widget ${widgetElement.dataset.widget} failed to start`, error);
+    }
+  });
+}());
+
+</script>
+<!-- QUESTION ELEMENT START: a multiple-choice question with a recommended option and an own answer. The compile script adds this block when the markdown has a "::: question"; in a hand-written page, paste it before </body>. -->
+<style>
+  .question, .question-bar {
+    --question-ink: var(--ink, #181818);
+    --question-quiet: var(--ink-quiet, #5c5c5c);
+    --question-card: var(--card, #ffffff);
+    --question-line: var(--line-strong, #bdbdbd);
+    --question-accent: var(--orange-button, #f55a00);
+    --question-accent-text: var(--orange-text, #c43300);
+    --question-tint: var(--orange-tint, #ffece2);
+    font-family: var(--sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
+    color: var(--question-ink);
+  }
+  .question { margin: 16px 0 40px; }
+  .question-prompt { margin: 0 0 10px; font-weight: 600; }
+  .question-prompt > :first-child { margin-top: 0; }
+  .question-prompt > :last-child { margin-bottom: 0; }
+  .question-options { display: grid; gap: 8px; }
+  .question-option { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--question-line); border-radius: 10px; background: var(--question-card); cursor: pointer; }
+  .question-option[data-chosen='true'] { border-color: var(--question-accent); box-shadow: inset 0 0 0 1px var(--question-accent); background: var(--question-tint); }
+  .question-option input { flex: none; margin: 5px 0 0; accent-color: var(--question-accent); }
+  .question-option-text { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+  .question-option-title { font-weight: 600; line-height: 1.35; }
+  .question-option-body { font-size: 0.92em; line-height: 1.5; }
+  .question-option-body > :first-child { margin-top: 0; }
+  .question-option-body > :last-child { margin-bottom: 0; }
+  .question-tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; vertical-align: 1px; background: #ececec; color: #454545; }
+  .question-tag[data-recommended='true'] { background: var(--question-ink); color: #ffffff; }
+  .question-own-answer, .question-remark textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--question-line); border-radius: 8px; background: #ffffff; font: inherit; font-size: 0.92em; color: var(--question-ink); resize: vertical; }
+  .question-remark { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; font-size: 14px; color: var(--question-quiet); }
+  .question-clear { margin-top: 10px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--question-accent-text); text-decoration: underline; cursor: pointer; }
+  .question[data-answered='false'] .question-clear { display: none; }
+  .question-bar { position: fixed; right: 16px; bottom: 16px; z-index: 2147482000; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 16px; border: 1px solid var(--question-line); border-radius: 999px; background: var(--question-card); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14); font-size: 14px; line-height: 1.45; }
+  .question-bar-count { font-weight: 600; }
+  .question-bar-status { color: var(--question-quiet); }
+  .question-bar-button { padding: 6px 12px; border: 1px solid var(--question-line); border-radius: 999px; background: var(--question-card); font: inherit; font-weight: 600; color: var(--question-ink); cursor: pointer; }
+  .question-bar-button[data-primary='true'] { background: var(--question-accent); border-color: var(--question-accent); color: #ffffff; }
+  .question-bar-export { flex-basis: 100%; height: 120px; border: 1px solid var(--question-line); border-radius: 8px; font: 12px ui-monospace, Menlo, monospace; }
+  .question button:focus-visible, .question input:focus-visible, .question textarea:focus-visible, .question-bar button:focus-visible { outline: 2px solid var(--question-accent-text); outline-offset: 2px; }
+  @media (max-width: 760px) { .question-bar { bottom: 72px; border-radius: 16px; } }
+  @media print { .question-bar { display: none; } }
+</style>
+<script>
+(function () {
+  'use strict';
+
+  const OWN_ANSWER_VALUE = 'own-answer';
+  const pageRoot = document.querySelector('main') ?? document.body;
+  const questionElements = [...document.querySelectorAll('figure.question')];
+  if (questionElements.length === 0) { return; }
+
+  const answersByQuestion = new Map();
+  const questionControllers = [];
+  const changeListeners = [];
+  let barCount = null;
+  let barStatus = null;
+
+  function headingBefore(element) {
+    const headings = [...pageRoot.querySelectorAll('h2, h3')];
+    const precedingHeadings = headings.filter((heading) => heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (precedingHeadings.length === 0) { return ''; }
+    const nearestHeading = precedingHeadings[precedingHeadings.length - 1];
+    /* A heading can hold its number and its title in separate elements: join them with a space. */
+    return [...nearestHeading.childNodes].map((childNode) => childNode.textContent.trim()).filter((part) => part !== '').join(' ').replace(/\s+/g, ' ');
+  }
+
+  function buildQuestion(questionElement) {
+    const questionItems = JSON.parse(questionElement.querySelector('.question-items').textContent);
+    const questionName = questionElement.dataset.question;
+    const allowsSeveral = questionElement.dataset.questionMode === 'multiple';
+    const offersOwnAnswer = questionElement.dataset.ownAnswer !== 'false';
+    const questionBody = questionElement.querySelector('.question-body');
+    const promptElement = questionElement.querySelector('.question-prompt');
+    const promptText = promptElement === null ? '' : promptElement.textContent.replace(/\s+/g, ' ').trim();
+    const optionList = document.createElement('div');
+    optionList.className = 'question-options';
+    optionList.setAttribute('role', allowsSeveral ? 'group' : 'radiogroup');
+    optionList.setAttribute('aria-label', promptText === '' ? headingBefore(questionElement) : promptText);
+
+    function addOption(optionValue, titleHtml, tagText, isRecommended, bodyHtml, sourceLine) {
+      const optionLabel = document.createElement('label');
+      optionLabel.className = 'question-option';
+      if (sourceLine !== undefined) { optionLabel.dataset.line = sourceLine; }
+      const choiceInput = document.createElement('input');
+      choiceInput.type = allowsSeveral ? 'checkbox' : 'radio';
+      choiceInput.name = `question-${questionName}`;
+      choiceInput.value = optionValue;
+      choiceInput.addEventListener('change', record);
+      const optionText = document.createElement('span');
+      optionText.className = 'question-option-text';
+      const optionTitle = document.createElement('span');
+      optionTitle.className = 'question-option-title';
+      optionTitle.innerHTML = titleHtml;
+      if (tagText !== '') {
+        const optionTag = document.createElement('span');
+        optionTag.className = 'question-tag';
+        optionTag.dataset.recommended = String(isRecommended);
+        optionTag.textContent = tagText;
+        optionTitle.append(' ', optionTag);
+      }
+      optionText.append(optionTitle);
+      if (bodyHtml !== '') {
+        const optionBody = document.createElement('span');
+        optionBody.className = 'question-option-body';
+        optionBody.innerHTML = bodyHtml;
+        optionText.append(optionBody);
+      }
+      optionLabel.append(choiceInput, optionText);
+      optionList.append(optionLabel);
+      return { choiceInput, optionText };
+    }
+
+    questionItems.forEach((questionItem, itemIndex) => {
+      const isRecommended = questionItem.metadata.recommended !== undefined && questionItem.metadata.recommended !== 'no';
+      const tagText = questionItem.metadata.tag ?? (isRecommended ? 'Recommended' : '');
+      addOption(String(itemIndex), questionItem.titleHtml, tagText, isRecommended, questionItem.html, questionItem.line);
+    });
+
+    let ownAnswerInput = null;
+    let ownAnswerField = null;
+    if (offersOwnAnswer) {
+      const ownAnswerOption = addOption(OWN_ANSWER_VALUE, 'Something else', '', false, '');
+      ownAnswerInput = ownAnswerOption.choiceInput;
+      ownAnswerField = document.createElement('textarea');
+      ownAnswerField.className = 'question-own-answer';
+      ownAnswerField.rows = 2;
+      ownAnswerField.placeholder = 'Your own answer';
+      ownAnswerField.setAttribute('aria-label', 'Your own answer');
+      const chooseOwnAnswer = () => { ownAnswerInput.checked = true; record(); };
+      ownAnswerField.addEventListener('focus', chooseOwnAnswer);
+      ownAnswerField.addEventListener('input', chooseOwnAnswer);
+      ownAnswerOption.optionText.append(ownAnswerField);
+    }
+
+    const remarkLabel = document.createElement('label');
+    remarkLabel.className = 'question-remark';
+    const remarkCaption = document.createElement('span');
+    remarkCaption.textContent = 'Remark (optional)';
+    const remarkField = document.createElement('textarea');
+    remarkField.rows = 1;
+    remarkField.addEventListener('input', record);
+    remarkLabel.append(remarkCaption, remarkField);
+
+    const clearButton = document.createElement('button');
+    clearButton.type = 'button';
+    clearButton.className = 'question-clear';
+    clearButton.textContent = 'Clear this answer';
+    clearButton.addEventListener('click', () => restore(null));
+
+    function record() {
+      const choiceInputs = [...optionList.querySelectorAll('input')];
+      choiceInputs.forEach((choiceInput) => { choiceInput.closest('.question-option').dataset.chosen = String(choiceInput.checked); });
+      const chosenItems = choiceInputs
+        .filter((choiceInput) => choiceInput.checked && choiceInput.value !== OWN_ANSWER_VALUE)
+        .map((choiceInput) => questionItems[Number(choiceInput.value)]);
+      const ownAnswerText = ownAnswerInput !== null && ownAnswerInput.checked ? ownAnswerField.value.trim() : '';
+      const isAnswered = chosenItems.length > 0 || ownAnswerText !== '';
+      questionElement.dataset.answered = String(isAnswered);
+      if (isAnswered) {
+        answersByQuestion.set(questionName, {
+          question: questionName,
+          line: questionElement.dataset.line === undefined ? null : Number(questionElement.dataset.line),
+          heading: headingBefore(questionElement),
+          prompt: promptText === '' ? null : promptText,
+          chosen: chosenItems.map((chosenItem) => chosenItem.title),
+          choseRecommended: chosenItems.some((chosenItem) => chosenItem.metadata.recommended !== undefined && chosenItem.metadata.recommended !== 'no'),
+          ownAnswer: ownAnswerText === '' ? null : ownAnswerText,
+          remark: remarkField.value.trim() === '' ? null : remarkField.value.trim(),
+        });
+      } else {
+        answersByQuestion.delete(questionName);
+      }
+      refreshBar();
+      changeListeners.forEach((changeListener) => changeListener());
+    }
+
+    function restore(answer) {
+      const chosenTitles = answer === null ? [] : answer.chosen ?? [];
+      [...optionList.querySelectorAll('input')].forEach((choiceInput) => {
+        choiceInput.checked = choiceInput.value === OWN_ANSWER_VALUE
+          ? answer !== null && typeof answer.ownAnswer === 'string' && answer.ownAnswer !== ''
+          : chosenTitles.includes(questionItems[Number(choiceInput.value)].title);
+      });
+      if (ownAnswerField !== null) { ownAnswerField.value = answer === null ? '' : answer.ownAnswer ?? ''; }
+      remarkField.value = answer === null ? '' : answer.remark ?? '';
+      record();
+    }
+
+    questionBody.append(optionList, remarkLabel, clearButton);
+    questionElement.dataset.answered = 'false';
+    questionControllers.push({ questionName, restore });
+  }
+
+  function exportAnswers() {
+    return questionControllers
+      .map((questionController) => answersByQuestion.get(questionController.questionName))
+      .filter((answer) => answer !== undefined);
+  }
+
+  function restoreAnswers(loadedAnswers) {
+    questionControllers.forEach((questionController) => {
+      const loadedAnswer = loadedAnswers.find((candidate) => candidate.question === questionController.questionName);
+      questionController.restore(loadedAnswer ?? null);
+    });
+  }
+
+  function exportedJson() {
+    return JSON.stringify({
+      page: document.title,
+      source: document.body.dataset.sourceFile ?? null,
+      exportedAt: new Date().toISOString(),
+      answered: answersByQuestion.size,
+      questions: questionControllers.length,
+      answers: exportAnswers(),
+    }, null, 2);
+  }
+
+  function refreshBar() {
+    if (barCount === null) { return; }
+    barCount.textContent = `${answersByQuestion.size} of ${questionControllers.length} answered`;
+    barStatus.textContent = '';
+  }
+
+  function buildBar() {
+    const bar = document.createElement('div');
+    bar.className = 'question-bar';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Your answers');
+    barCount = document.createElement('span');
+    barCount.className = 'question-bar-count';
+    barStatus = document.createElement('span');
+    barStatus.className = 'question-bar-status';
+    barStatus.setAttribute('role', 'status');
+    const barButton = (label, onClick) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'question-bar-button';
+      button.textContent = label;
+      button.addEventListener('click', onClick);
+      return button;
+    };
+    const exportArea = document.createElement('textarea');
+    exportArea.className = 'question-bar-export';
+    exportArea.hidden = true;
+    exportArea.setAttribute('aria-label', 'Answers as JSON');
+    const nextButton = barButton('Next open question', () => {
+      const openQuestion = questionElements.find((questionElement) => questionElement.dataset.answered === 'false');
+      if (openQuestion === undefined) { barStatus.textContent = 'Every question has an answer.'; return; }
+      openQuestion.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    const loadButton = barButton('Load answers', () => {
+      if (exportArea.hidden) {
+        exportArea.hidden = false;
+        exportArea.value = '';
+        exportArea.placeholder = 'Paste copied answers here, then press "Load answers" again';
+        exportArea.focus();
+        return;
+      }
+      try {
+        const loaded = JSON.parse(exportArea.value);
+        restoreAnswers(Array.isArray(loaded) ? loaded : loaded.answers);
+        exportArea.hidden = true;
+        barStatus.textContent = 'Answers loaded.';
+      } catch (error) {
+        barStatus.textContent = 'That is not a copy of answers from this page.';
+      }
+    });
+    const copyButton = barButton('Copy answers', () => {
+      const jsonText = exportedJson();
+      const copyThroughSelection = () => {
+        exportArea.hidden = false;
+        exportArea.value = jsonText;
+        exportArea.focus();
+        exportArea.select();
+        document.execCommand('copy');
+        return Promise.resolve();
+      };
+      const copied = navigator.clipboard !== undefined && window.isSecureContext
+        ? navigator.clipboard.writeText(jsonText).catch(copyThroughSelection)
+        : copyThroughSelection();
+      copied.then(() => { barStatus.textContent = 'Copied. Paste it into the chat.'; });
+    });
+    copyButton.dataset.primary = 'true';
+    bar.append(barCount, barStatus, nextButton, loadButton, copyButton, exportArea);
+    document.body.append(bar);
+    refreshBar();
+  }
+
+  questionElements.forEach((questionElement) => {
+    try {
+      buildQuestion(questionElement);
+    } catch (error) {
+      console.error(`The question ${questionElement.dataset.question} failed to start`, error);
+    }
+  });
+  buildBar();
+
+  /* The review layer reads and restores the answers through this, so one "Copy JSON" carries comments and answers. */
+  window.pageQuestions = {
+    exportAnswers,
+    restoreAnswers,
+    onChange: (changeListener) => { changeListeners.push(changeListener); },
+  };
+}());
+</script>
+<!-- QUESTION ELEMENT END -->
+
+
+</body>
+</html>
