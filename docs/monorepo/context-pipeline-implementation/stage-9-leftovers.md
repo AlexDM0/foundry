@@ -249,7 +249,12 @@ and are not built here.
     (`HephaestusDrivePass.trackMergeWithNothingToMerge.spec.ts`, `run-readings.md`, "Leftovers", P-29).
 30. **An abandoned bring-up's `commitsTakenOff` counts the main line's own commits**, found by N-C (`run-readings.md`,
     "Leftovers", N-C): one merged commit shows as 2. Recommended: count only commits the main line does not hold. Owner: a
-    follow-up of forge's code approval. **Open.**
+    follow-up of forge's code approval. **Done by Q-30:** the count is the commits from where the bring-up started to where it
+    left the branch that the ticket's target does not hold (`CodeApprovalReadings.commitsTakenOffOf`, in the hold's abandon and
+    in "Review it as it was before" at a stall), so a merge of the main line counts as its one merge commit. Held end to end by
+    `HephaestusDrivePass.bringUp.spec.ts` (one main commit), `HephaestusDrivePass.bringUpAfterSeveralMainCommits.spec.ts` (three)
+    and `HephaestusDrivePass.bringUpWithAConflictFix.spec.ts` (a merge whose conflict the agent fixed), each counting 1
+    (`run-readings.md`, "Leftovers", Q-30).
 
 ### Argued deviations, no work
 
