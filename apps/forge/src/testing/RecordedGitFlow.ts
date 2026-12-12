@@ -46,6 +46,8 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   /** The commit a reviewer whose review did not hold adds on its empty round commit to fix its own findings, and its tree. */
   REVIEWER_FIX_TIP:     '<reviewer fix tip>',
   REVIEWER_FIX_TREE:    '<reviewer fix tree>',
+  /** The empty commit forge adds for a fresh reviewer's round that changed nothing, on the reviewer's fix; its tree is the fix's. */
+  RE_REVIEWED_TIP:      '<re-reviewed tip>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -71,6 +73,7 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.SECOND_TICKET_TREE]:   'cd'.repeat(20),
   [RECORDED_FLOW_PLACEHOLDERS.REVIEWER_FIX_TIP]:     'ef'.repeat(20),
   [RECORDED_FLOW_PLACEHOLDERS.REVIEWER_FIX_TREE]:    'fe'.repeat(20),
+  [RECORDED_FLOW_PLACEHOLDERS.RE_REVIEWED_TIP]:      'ce'.repeat(20),
 };
 
 export const RECORDED_FLOW_PLACES = {
@@ -189,6 +192,9 @@ export type RecordedFlowStageName =
 export type RecordedClosingWalkStageName =
   | 'constitution reviewer fix committed'
   | 'constitution reviewer fix landed'
+  | 'constitution reviewer fix over the threshold committed'
+  | 'constitution reviewer fix re-reviewed'
+  | 'constitution re-reviewed fix landed'
   | 'constitution main moved during the review'
   | 'constitution main moved after the review'
   | 'constitution main brought up'
@@ -489,13 +495,14 @@ const MERGED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitAr
 
 /** A stage of the session's commit, entered by the spec when the session commits, since the fake session makes no git call. */
 export const RECORDED_FLOW_COMMITS = {
-  'tree changed':                        { path: 'built.txt', message: 'Build the example' },
-  'tree changed with trailer':           { path: 'built.txt', message: 'Build the example\n\nCo-Authored-By: Claude <noreply@example.com>' },
-  'agent config changed':                { path: '.claude/settings.json', message: 'Build the example' },
-  'constitution tree changed':           { path: 'built.txt', message: 'Build the example' },
-  'hook instructions tree changed':      { path: 'built.txt', message: 'Build the example' },
-  'second tree changed':                 { path: 'second-built.txt', message: 'Build the second example' },
-  'constitution reviewer fix committed': { path: 'reviewer-fixed.txt', message: 'Fix the review\'s findings' },
+  'tree changed':                                           { path: 'built.txt', message: 'Build the example' },
+  'tree changed with trailer':                              { path: 'built.txt', message: 'Build the example\n\nCo-Authored-By: Claude <noreply@example.com>' },
+  'agent config changed':                                   { path: '.claude/settings.json', message: 'Build the example' },
+  'constitution tree changed':                              { path: 'built.txt', message: 'Build the example' },
+  'hook instructions tree changed':                         { path: 'built.txt', message: 'Build the example' },
+  'second tree changed':                                    { path: 'second-built.txt', message: 'Build the second example' },
+  'constitution reviewer fix committed':                    { path: 'reviewer-fixed.txt', message: 'Fix the review\'s findings' },
+  'constitution reviewer fix over the threshold committed': { path: 'roles-sheet.ts', message: 'Fix the review\'s findings in the code' },
 } as const;
 
 type CommitStageName = keyof typeof RECORDED_FLOW_COMMITS;
@@ -1032,25 +1039,34 @@ const FOLDER_FLOW_STAGES: Readonly<Record<RecordedFolderFlowStageName, readonly 
 
 const { REVIEWER_FIX_TIP } = RECORDED_FLOW_PLACEHOLDERS;
 
-/** What a review's end and the landing ask of `tip`, a review's commit on `startTip`: the rework since, its tree and its place on the main line. */
-function reviewCommitReadsOf(startTip: string, tip: string): RecordedFlowCall[] {
+/** What a review that starts on `startTip` asks of the work since it: its place below HEAD, its commits and paths, and the builder's change. */
+function reviewStartReadsOf(startTip: string): RecordedFlowCall[] {
   return callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
-    ['log', '-1', '--format=%B', tip],
-    resolved(tip),
-    ['merge-base', '--is-ancestor', MAIN_TIP, tip],
-    ['merge-base', '--is-ancestor', tip, tip],
-    ['merge-base', '--is-ancestor', TICKET_TIP, tip],
-    ['merge-base', '--is-ancestor', startTip, tip],
     ['merge-base', '--is-ancestor', startTip, 'HEAD'],
-    ['rev-parse', '--verify', '--quiet', `${tip}^{tree}`],
-    ['rev-list', '--merges', `${startTip}..${tip}`],
-    ['rev-list', '--reverse', `${startTip}..${tip}`],
     ['rev-list', `${startTip}..HEAD`],
     ['log', '--name-only', '--no-renames', '-z', '--format=', `${startTip}..HEAD`, '--'],
     ['diff', '--name-only', '--no-renames', '-z', startTip, 'HEAD', '--'],
-    ['log', '--patch', '--format=', '--no-show-signature', ...REVIEW_DIFF_OPTIONS, `${startTip}..${tip}`],
     ['diff', '--shortstat', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '--find-renames', `${RECORDED_FLOW_MAIN_LINE}...${startTip}`],
   ]);
+}
+
+/** What a review's end and the landing ask of `tip`, a review's commit on `startTip`: the rework since, its tree and its place on the main line. */
+function reviewCommitReadsOf(startTip: string, tip: string): RecordedFlowCall[] {
+  return [
+    ...reviewStartReadsOf(startTip),
+    ...callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
+      ['log', '-1', '--format=%B', tip],
+      resolved(tip),
+      ['merge-base', '--is-ancestor', MAIN_TIP, tip],
+      ['merge-base', '--is-ancestor', tip, tip],
+      ['merge-base', '--is-ancestor', TICKET_TIP, tip],
+      ['merge-base', '--is-ancestor', startTip, tip],
+      ['rev-parse', '--verify', '--quiet', `${tip}^{tree}`],
+      ['rev-list', '--merges', `${startTip}..${tip}`],
+      ['rev-list', '--reverse', `${startTip}..${tip}`],
+      ['log', '--patch', '--format=', '--no-show-signature', ...REVIEW_DIFF_OPTIONS, `${startTip}..${tip}`],
+    ]),
+  ];
 }
 
 /** The landing of `tip`: the merge the main line would make, the paths a fast-forward changes, and the fast-forward into `nextStage`. */
@@ -1133,11 +1149,37 @@ const BRING_UP_RESET = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
   { gitArguments: ['reset', '--hard', '--quiet', REVIEWED_TIP], nextStage: 'constitution bring-up abandoned' },
 ]);
 
+/** The two code lines of a reviewer's fix over the lowest re-review threshold a board may set. */
+export const RECORDED_FLOW_REVIEWER_FIX_IN_THE_CODE_TEXT = 'export const roles = [\'builder\'];\nexport const everyRoleIsNamed = true;\n';
+
+/** The subject of the commit forge adds for the ticket's second review round when its fresh reviewer changed nothing. */
+const RECORDED_FLOW_SECOND_REVIEW_ROUND_SUBJECT = 'Review round 2 of #001: no changes';
+
+const { RE_REVIEWED_TIP } = RECORDED_FLOW_PLACEHOLDERS;
+
+/** A fix over the re-review threshold gets a fresh reviewer, whose round that changed nothing forge commits on the fix. */
+const SECOND_REVIEW_ROUND_COMMIT = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [{
+  gitArguments: ['commit', '--allow-empty', '--no-verify', '-q', '-m', RECORDED_FLOW_SECOND_REVIEW_ROUND_SUBJECT],
+  nextStage:    'constitution reviewer fix re-reviewed',
+}]);
+
+/** A fresh reviewer's launch asks for the board's copy of its instructions, which the main line lacks. */
+const RE_REVIEWER_COPY_MISSING = landedCopiesMissingOf(['re-reviewer']);
+
+const RE_REVIEWED_STANDING = [...REVIEWER_FIX_STANDING, ...reviewCommitReadsOf(REVIEWER_FIX_TIP, RE_REVIEWED_TIP), ...RE_REVIEWER_COPY_MISSING];
+
 const CLOSING_WALK_STAGES: Readonly<Record<RecordedClosingWalkStageName, readonly RecordedFlowCall[]>> = {
   'constitution reviewer fix committed': landedTicketStageOf([
     ...REVIEWER_FIX_STANDING, ...codeApprovalReadsOf(REVIEWER_FIX_TIP), ...landingOf(REVIEWER_FIX_TIP, 'constitution reviewer fix landed'),
   ]),
-  'constitution reviewer fix landed':          landedTicketStageOf(REVIEWER_FIX_STANDING),
+  'constitution reviewer fix landed':                       landedTicketStageOf(REVIEWER_FIX_STANDING),
+  'constitution reviewer fix over the threshold committed': landedTicketStageOf([
+    ...REVIEWER_FIX_STANDING, ...reviewStartReadsOf(REVIEWER_FIX_TIP), ...RE_REVIEWER_COPY_MISSING, ...SECOND_REVIEW_ROUND_COMMIT,
+  ]),
+  'constitution reviewer fix re-reviewed': landedTicketStageOf([
+    ...RE_REVIEWED_STANDING, ...codeApprovalReadsOf(RE_REVIEWED_TIP), ...landingOf(RE_REVIEWED_TIP, 'constitution re-reviewed fix landed'),
+  ]),
+  'constitution re-reviewed fix landed':       landedTicketStageOf(RE_REVIEWED_STANDING),
   'constitution main moved during the review': onTheMovedLandedConstitution([
     ...COMMITTED_STAGE_CALLS,
     ...codeApprovalReadsOf(TICKET_TIP),

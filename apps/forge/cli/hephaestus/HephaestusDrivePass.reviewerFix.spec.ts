@@ -10,8 +10,9 @@ import {
   test
 } from 'bun:test';
 
-import type { GateFields }         from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
-import type { AgentLaunchRequest } from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
+import type { GateFields }                                       from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { DEFAULT_AGENT_PAIR_OF_STEP, DEFAULT_STEP_NAME_OF_STEP } from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
+import type { AgentLaunchRequest }                               from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
 import {
   FAKE_HEAD_PLACEHOLDER,
   fakeResultLine,
@@ -43,6 +44,9 @@ const REVIEW_GATE: GateFields = {
   name: 'checks', folder: null, command: 'bun run check', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: [],
 };
 
+/** The lowest threshold a board may set, which the fix's two code lines pass. */
+const LOWEST_RE_REVIEW_THRESHOLD_LINES = 1;
+
 const FINDING = {
   class: 'acceptance-gap', severity: 'acceptance-fails', file: 'reviewer-fixed.txt', summary: 'The sheet names no role.', evidence: 'reading',
 } as const;
@@ -64,8 +68,8 @@ function reviewerLaunches(): AgentLaunchRequest[] {
   return buildCase.launchRequests.filter(isReviewerLaunch);
 }
 
-function reviewThatDidNotHoldEnded(): boolean {
-  return drive.loggedEntries('job-ended').some((entry) => entry.fields['outcome'] === 'does-not-hold');
+function reviewEndedAs(outcome: string): boolean {
+  return drive.loggedEntries('job-ended').some((entry) => entry.fields['outcome'] === outcome);
 }
 
 /** The first review finds A1 failing and changes nothing; it waits for its input to close. */
@@ -77,7 +81,7 @@ function reviewerFindingAGap(): FakeAgentStep[] {
 }
 
 /** The same reviewer resumed: it commits its fix in the ticket's worktree and finds A1 holding, its finding fixed on that commit. */
-function reviewerFixingItsFinding(): FakeAgentStep[] {
+function reviewerFixingItsFinding(fixStage: 'constitution reviewer fix committed' | 'constitution reviewer fix over the threshold committed'): FakeAgentStep[] {
   const report = {
     role:       'reviewer',
     headCommit: FAKE_HEAD_PLACEHOLDER,
@@ -86,7 +90,7 @@ function reviewerFixingItsFinding(): FakeAgentStep[] {
   };
   return [
     { kind: 'print', line: fakeStartedLine('fake-review-session') },
-    drive.commitInTicketWorktree('constitution reviewer fix committed'),
+    drive.commitInTicketWorktree(fixStage),
     { kind: 'print', line: fakeResultLine(report) },
     { kind: 'await-line' },
   ];
@@ -102,8 +106,8 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s reviewer 
       'reviewer report': reviewerFindingAGap(),
     };
     buildCase.afterEachLaunchPlan = (request) => {
-      if (isReviewerLaunch(request) && reviewThatDidNotHoldEnded()) {
-        buildCase.sessionStepsOfReportTitle = { ...buildCase.sessionStepsOfReportTitle, 'reviewer report': reviewerFixingItsFinding() };
+      if (isReviewerLaunch(request) && reviewEndedAs('does-not-hold')) {
+        buildCase.sessionStepsOfReportTitle = { ...buildCase.sessionStepsOfReportTitle, 'reviewer report': reviewerFixingItsFinding('constitution reviewer fix committed') };
       }
     };
     await drive.passUntil(pass, () => drive.loggedEntries('code-review-started').length > 0, 'the review of the fix at Approve the code');
@@ -121,6 +125,45 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the closing walk\'s reviewer 
     expect(recordedGit.flowCalls()).toContainEqual(['merge', '--ff-only', '--quiet', RECORDED_FLOW_PLACEHOLDERS.REVIEWER_FIX_TIP]);
     expect(drive.loggedEntries('job-ended').map((entry) => entry.fields['outcome'])).toEqual([
       'committed', 'closed', 'closed', 'closed', 'built', 'does-not-hold', 'reviewed', 'landed',
+    ]);
+  });
+
+  test('a fix over the re-review threshold gets a fresh reviewer, who is then the most recent, and its round lands at User\'s approval', async () => {
+    const pass = await closingWalk.walkToTheBuild([
+      { kind: 'define-gate', gate: REVIEW_GATE, placeInGateStep: 'review-gates' },
+      {
+        kind:           'save-agent-step',
+        stepKey:        're-review',
+        name:           DEFAULT_STEP_NAME_OF_STEP['re-review'],
+        ...DEFAULT_AGENT_PAIR_OF_STEP['re-review'],
+        thresholdLines: LOWEST_RE_REVIEW_THRESHOLD_LINES,
+      },
+    ]);
+    world.scriptLine(REVIEW_GATE.command, {});
+    buildCase.sessionStepsOfReportTitle = {
+      ...buildCase.sessionStepsOfReportTitle,
+      'builder report':  drive.buildingSession('constitution tree changed'),
+      'reviewer report': reviewerFindingAGap(),
+    };
+    buildCase.afterEachLaunchPlan = (request) => {
+      if (!isReviewerLaunch(request)) return;
+      const nextReviewer = reviewEndedAs('round-granted') ? drive.reviewerHoldingEveryClaim()
+        : reviewEndedAs('does-not-hold') ? reviewerFixingItsFinding('constitution reviewer fix over the threshold committed') : null;
+      if (nextReviewer !== null) buildCase.sessionStepsOfReportTitle = { ...buildCase.sessionStepsOfReportTitle, 'reviewer report': nextReviewer };
+    };
+    await drive.passUntil(pass, () => drive.loggedEntries('code-review-started').length > 0, 'the fresh review of the fix at Approve the code');
+
+    const [firstReview, fixingReview, freshReview] = reviewerLaunches();
+    expect(reviewerLaunches()).toHaveLength(3);
+    expect(fixingReview?.sessionId).toBe(firstReview?.sessionId);
+    expect(freshReview?.sessionId).not.toBe(firstReview?.sessionId);
+    expect(loggedFieldsOf('review-recorded').map((fields) => fields['verdict'])).toEqual(['does-not-hold', 'round-requested', 'released']);
+
+    await run(['code', 'approve', CLOSING_TICKET_ID]);
+    await drive.passUntil(pass, () => ticketStatus() === 'delivered', 'the landing of the fresh round');
+    expect(recordedGit.flowCalls()).toContainEqual(['merge', '--ff-only', '--quiet', RECORDED_FLOW_PLACEHOLDERS.RE_REVIEWED_TIP]);
+    expect(drive.loggedEntries('job-ended').map((entry) => entry.fields['outcome'])).toEqual([
+      'committed', 'closed', 'closed', 'closed', 'built', 'does-not-hold', 'round-granted', 'reviewed', 'landed',
     ]);
   });
 });

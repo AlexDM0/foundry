@@ -27,6 +27,7 @@ import {
   RECORDED_FLOW_BUILDER_COPY,
   RECORDED_FLOW_BUILDER_FILE,
   RECORDED_FLOW_CHANGED_CONSTITUTION,
+  RECORDED_FLOW_REVIEWER_FIX_IN_THE_CODE_TEXT,
   RECORDED_FLOW_COMMITS,
   RECORDED_FLOW_CONFLICT,
   RECORDED_FLOW_CONFLICT_RESOLUTION,
@@ -1349,5 +1350,20 @@ describeWhenGitIsPresent('the closing walk\'s later cases on the landed constitu
     const change = { ...RECORDED_FLOW_CHANGED_CONSTITUTION, message: 'Change the constitution' };
     commitAs(flow, flow.directory, change, MOVED_MAIN_TIP, MOVED_MAIN_TREE);
     recordFlowStage('constitution changed after the build', flow);
+  });
+
+  test('a fix over the re-review threshold: the reviewer\'s fix in the code, a fresh reviewer\'s empty round on it, its reads and its landing', () => {
+    const { flow, worktree } = landedConstitutionBuilt();
+    gitOutputIn(worktree, fillIn(flow, requireTransitionTo('constitution tree changed', 'constitution review round committed').gitArguments));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    const fixInTheCode = { ...RECORDED_FLOW_COMMITS['constitution reviewer fix over the threshold committed'], text: RECORDED_FLOW_REVIEWER_FIX_IN_THE_CODE_TEXT };
+    commitAs(flow, worktree, fixInTheCode, REVIEWER_FIX_TIP, REVIEWER_FIX_TREE);
+    recordFlowStage('constitution reviewer fix over the threshold committed', flow);
+    const secondRound = requireTransitionTo('constitution reviewer fix over the threshold committed', 'constitution reviewer fix re-reviewed');
+    recordFlowCall('constitution reviewer fix over the threshold committed', flow, secondRound);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.RE_REVIEWED_TIP, gitOutputIn(worktree, ['rev-parse', 'HEAD']));
+    recordFlowStage('constitution reviewer fix re-reviewed', flow);
+    recordFlowCall('constitution reviewer fix re-reviewed', flow, requireTransitionTo('constitution reviewer fix re-reviewed', 'constitution re-reviewed fix landed'));
+    recordFlowStage('constitution re-reviewed fix landed', flow);
   });
 });
