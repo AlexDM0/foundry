@@ -325,7 +325,8 @@ User's stop of the job. Three steps, in this order, since 5.H's end entry and it
 
 1. The hold ends the job with the new outcome `bring-up-abandoned` and a cause naming why, queues 5.H's end entry with
    the head, and logs `code-bring-up-abandoned` with `resetTo` (the job's `startCommit`), `leftAt` (the head),
-   `commitsTakenOff` (the count of commits from `resetTo` to `leftAt`, all kept under 5.H's ref), and `droppedPaths`.
+   `commitsTakenOff` (the count of commits from `resetTo` to `leftAt` that the target's branch does not hold, so the main line's own
+   commits a merge brought in are not counted; all are kept under 5.H's ref), and `droppedPaths`.
 2. After the write, and after 5.H's ref of the head is made, the effects reset forge's worktree of the ticket to
    `resetTo` with `MergeRun.restoreBranchTip` (`merge --abort`, then the reset), as the Airlock does when it frees a
    slot. Where uncommitted paths remain after `merge --abort` that the record does not name as dropped, or git refuses

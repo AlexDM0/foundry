@@ -4791,3 +4791,15 @@ here: the package, the question, the options, the reading built, and why.
   reads an empty diff and the landing fast-forwards the main line to the round commit. The check reads only the recorded main
   tip, so a Bring main in ticket takes the same path: after a clean line merge, or one that found the tip held, its builder
   commits nothing and it lands on the track, as a no-op fast-forward where no review round commits (`docs/cli.md`, "Bring main in").
+
+### Q-30
+
+- **The commits an abandoned bring-up takes off (Q-30, item 30).** Reproduced first in `HephaestusDrivePass.bringUp.spec.ts`: a
+  merge of one moved main line commit was logged as 2 taken off. No decision words the count; decisions 131 and 166 keep every commit
+  under 5.H's ref whatever is counted, and 5.G reads the notice as what User can take back. Options: the first-parent chain from
+  the start to the head; the range less what the target's branch holds. Built: the latter, `rev-list --count <resetTo>..<leftAt>
+  ^refs/heads/<target>`, read in the hold's abandon and at "Review it as it was before". Why: it names exactly what the reset
+  takes off the ticket's branch that exists nowhere else, User's own commits made during the bring-up included (5.G), and it reads
+  the target's branch rather than the tip User's ask named, since the target only moves on and the agent may have merged a later
+  tip. A merge of three main line commits and a merge that fixed a conflict each count 1, end to end on stages of their own
+  (`several main commits ...`, `conflicting main ...`), and real git's answer is gathered in `CodeApprovalGitReadings.integration.spec.ts`.

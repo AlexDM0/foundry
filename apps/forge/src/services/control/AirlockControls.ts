@@ -133,7 +133,7 @@ function abandonBringUp(command: ControlCommandOf<'code-bring-up-abandon'>, chan
   if (leftAt === null) throw new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: { reason: 'code-branch-unreadable', ticketId } });
   const resetTo = change.board.bringUpStartOf(ticketId) ?? leftAt;
   return change.board.abandonStalledBringUp(ticketId, branchReading, {
-    resetTo, leftAt, commitsTakenOff: CodeApprovalReadings.commitsBetweenOf(worktree, resetTo, leftAt) ?? 0, droppedPaths: paths,
+    resetTo, leftAt, commitsTakenOff: CodeApprovalReadings.commitsTakenOffOf(worktree, resetTo, leftAt, subject.target) ?? 0, droppedPaths: paths,
   }, change.at);
 }
 

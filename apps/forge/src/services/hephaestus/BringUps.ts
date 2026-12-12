@@ -128,7 +128,7 @@ function abandon(hold: HoldContext, job: Readonly<Job>, because: BringUpAbandonC
     because,
     resetTo:         start.startCommit,
     leftAt:          head,
-    commitsTakenOff: CodeApprovalReadings.commitsBetweenOf(worktree, start.startCommit, head) ?? 0,
+    commitsTakenOff: CodeApprovalReadings.commitsTakenOffOf(worktree, start.startCommit, head, job.target ?? hold.context.mainLine) ?? 0,
     droppedPaths:    [],
   }, hold.change.at).logged);
 }
