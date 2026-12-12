@@ -1,5 +1,5 @@
 /**
- * V3 on a track-merge ticket's build: the commit its builder owes is the merge of the main tip its line merge recorded, so a HEAD that holds
+ * `V3` on a track-merge ticket's build: the commit its builder owes is the merge of the main tip its line merge recorded, so a HEAD that holds
  * that tip owes none, whether Hephaestus committed the line merge or found the tip held already. A build whose HEAD lacks it, and every
  * ordinary build, still owes a commit of its own.
  */

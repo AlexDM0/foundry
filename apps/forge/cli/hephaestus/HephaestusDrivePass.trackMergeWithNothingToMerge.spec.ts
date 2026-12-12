@@ -1,8 +1,7 @@
 /**
- * A track's Merge to main with nothing to merge: the main line did not move since the track's branch was made, so the line merge finds the
- * main tip held, and the merge-to-main ticket's builder has nothing to change. It matters because that ticket alone delivers the track's
- * tickets: its build passes Customs with no commit, its review's round commit is its one commit, and it lands. Only the sessions and the
- * lines' ends are fakes.
+ * A track's Merge to main with nothing to merge: the main line is unmoved since the track's branch was made, so the merge-to-main ticket's
+ * builder has nothing to change. That ticket alone delivers the track: its build passes Customs with no commit, its review's round commit
+ * is its one commit, and it lands. Only the sessions and the lines' ends are fakes.
  */
 import {
   afterEach,
