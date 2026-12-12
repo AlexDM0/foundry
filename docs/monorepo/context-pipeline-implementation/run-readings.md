@@ -4673,7 +4673,8 @@ here: the package, the question, the options, the reading built, and why.
   recorded flow call takes a `standardInput` for the walk, so a refused keep is recorded as git refuses one. A build's start, which
   its spawn keeps in the job's `start` file after the launch hold and the next hold records, is recorded from that file by the next
   start's first pass when a crash fell between the two.
-- **Found, not changed: the order of a review's start and the build's end in `meta.json` (N-B).** The hold that ends the build and
-  starts the review of the code writes the review's `person` start before the builder's `end`, at the same moment. Recommendation:
-  a follow-up of the ticket's commit record queues the run's ends before the moves of the Playbook, so the record reads in the
-  order the steps passed; nothing reads the order today.
+- **The order of a review's start and the build's end in `meta.json` (N-B, its review).** The hold that ends the build and starts
+  the review of the code wrote the review's `person` start before the builder's `end`, against `5H-commits-of-a-ticket.md` section
+  4.3 (within a hold, a round's end before the next round's start). Fixed: the hold queues the entries of what its observations
+  logged before the Playbook runs, and after it only what the Playbook and the moves after it logged, so no worktree is read twice
+  (`DrivePass.ts`, held by `HephaestusDrivePass.personCommit.spec.ts`).

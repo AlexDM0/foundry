@@ -258,7 +258,7 @@ function queueStartsOfRunningRounds(change: BoardTransaction, workspace: Workspa
 }
 
 /**
- * After the hold's own moves, for what it logged from `firstLogIndex` on: the start of an Airlock agent or a code-changing hook it launched,
+ * For what the hold logged from `firstLogIndex` on, once those moves are made: the start of an Airlock agent or a code-changing hook it launched,
  * the end of each round a red hand-off ended with the next round's start, and the end of each code-changing job it ended. A replaced job
  * writes no end: the job that replaces it carries its round on. A caller passes an earlier index to cover what a command's hold logged.
  */

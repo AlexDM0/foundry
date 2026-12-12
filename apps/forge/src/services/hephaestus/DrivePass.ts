@@ -672,6 +672,9 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         const waitingDocumentAgentIds = change.board.jobs()
           .filter((job) => DocumentAgentSessions.isDocumentAgentJob(job) && job.state === 'awaiting-answer')
           .map((job) => job.id);
+        // A round the observations ended is queued before the Playbook starts the next one, so the record reads end, then start.
+        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, unreadLogStart.firstUnreadIndexOf(change));
+        const logLengthBeforeThePlaybook = change.board.logRecordsSoFar().length;
         let steps: ReturnType<Board['followPlaybook']>['steps'];
         try {
           ({ steps } = change.board.followPlaybook(
@@ -697,7 +700,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         DocumentAgentSessions.deliverWhenIdle(change.board, observation.documentAgentReadings, request.workspace.trackerDirectory, resumedFromWaitingJobIds, change.at);
         PipelineAgentSessions.closeInputWhenIdle(change.board, observation.pipelineAgentReadings, request.workspace.trackerDirectory, change.at);
         if (usageResetsAt === null) AssistantSession.deliverIncidentsWhenIdle(change.board, assistantReadings, request.workspace.trackerDirectory);
-        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, unreadLogStart.firstUnreadIndexOf(change));
+        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, logLengthBeforeThePlaybook);
         change.board.startPersonRunsAtSignOffHooks(change.at);
         request.afterHoldPhase?.('lifecycle', change.board);
         // Also credits every job this hold ended, since its `job-ended` record is already in the log the scan reads.
