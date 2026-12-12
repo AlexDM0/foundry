@@ -28,15 +28,16 @@ import {
   fakeResultLine,
   fakeStartedLine
 } from '../../src/testing/FakeAgentAdapter.ts';
-import { reviewerReportOf }          from '../../src/testing/FakeReportingSessions.ts';
-import { inheritedEnvironment }      from '../../src/testing/InheritedEnvironment.ts';
-import { detailsLoggerOf }           from '../../src/testing/LoggedDetails.ts';
-import type { RecordedGit }          from '../../src/testing/RecordedGit.ts';
+import { reviewerReportOf }     from '../../src/testing/FakeReportingSessions.ts';
+import { inheritedEnvironment } from '../../src/testing/InheritedEnvironment.ts';
+import { detailsLoggerOf }      from '../../src/testing/LoggedDetails.ts';
+import type { RecordedGit }     from '../../src/testing/RecordedGit.ts';
 import {
   RECORDED_FLOW_COMMITS,
   RECORDED_FLOW_CONFLICT,
   RECORDED_FLOW_MAIN_LINE,
-  type RecordedFlowCommitStageName
+  type RecordedFlowCommitStageName,
+  type RecordedFlowStageName
 } from '../../src/testing/RecordedGitFlow.ts';
 import type { RecordedTalosStages }                                  from '../../src/testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }            from '../../src/testing/ScratchWorkspace.ts';
@@ -375,6 +376,18 @@ export function createBuildJobDrive({
     ];
   }
 
+  /**
+   * Enters `stage` once a hold shows the builder's job gating, past its Customs, so its ticket's branch is read there at Approve the code: a
+   * main line that moves while the builder works is a foreign ref its Customs refuses.
+   */
+  function enterStageOnceGating(stage: RecordedFlowStageName): void {
+    buildCase.afterEachHoldPhase = (board) => {
+      if (!board.jobs().some((job) => job.kind === 'build' && job.state === 'gating')) return;
+      buildCase.afterEachHoldPhase = () => undefined;
+      recordedGit.enterFlowStage(stage, buildCase.repositoryDirectory);
+    };
+  }
+
   async function passUntilLanded(gateVerb: readonly string[]): Promise<void> {
     await run(gateVerb);
     const drivePass = await drivePassPlaying(buildingSession());
@@ -409,6 +422,7 @@ export function createBuildJobDrive({
     resolveConflictInTicketWorktree,
     airlockAgentResolvingTheConflict,
     passUntilLanded,
+    enterStageOnceGating,
   };
 }
 
