@@ -28,26 +28,14 @@ const INIT_REFUSED: CommandAnswerDocument = {
   forges:         [],
 };
 
-const LOOK_AGAIN_REFUSED: CommandAnswerDocument = {
-  answerVersion:  3,
-  outcome:        'refused',
-  refusal:        'registry-unreadable',
-  text:           'The registry could not be read.',
-  repositoryRoot: null,
-  forges:         [],
-};
-
 interface Pressed {
   readonly chooseFolder:       number;
   readonly addAndStart:        number;
   readonly chooseForgeProgram: number;
-  readonly lookAgain:          number;
 }
 
 function layoutOf(forgeProgramIsMissing: boolean, form = FILLED_FORM, commandStates: CommandStates = senderOver([]).states()) {
-  const pressed = {
-    chooseFolder: 0, addAndStart: 0, chooseForgeProgram: 0, lookAgain: 0
-  };
+  const pressed = { chooseFolder: 0, addAndStart: 0, chooseForgeProgram: 0 };
   const unfolded = tree.unfolded(
     <NoForgeYetLayout
       content={{ forgeProgramIsMissing, forgeProgramText: forgeProgramIsMissing ? null : '~/.bun/bin/forge' }}
@@ -67,9 +55,6 @@ function layoutOf(forgeProgramIsMissing: boolean, form = FILLED_FORM, commandSta
           pressed.chooseForgeProgram += 1;
         },
       }}
-      onLookAgain={() => {
-        pressed.lookAgain += 1;
-      }}
       onDismissFailure={() => undefined}
     />,
   );
@@ -81,7 +66,7 @@ function buttonNamed(nodes: ReturnType<typeof tree.unfolded>, label: string): Ho
 }
 
 describe('no forge yet', () => {
-  test('offers Look again, says why nothing waits and offers the form, its fields named and "Add and start" the one primary button', () => {
+  test('says why nothing waits and offers the form, its fields named and "Add and start" the one primary button', () => {
     const { unfolded } = layoutOf(false);
     expect(tree.textOf([tree.onlyWithClass(unfolded, 'gaia-attention-no-forge-title')])).toBe('Nothing waits on you, because no forge is registered.');
     const fields = tree.hostElementsIn(unfolded, tree.withComponent(TextField));
@@ -89,7 +74,6 @@ describe('no forge yet', () => {
     expect(fields.map((field) => field.props['value'])).toEqual(['~/development/example-storefront', 'example-storefront']);
     const buttons = PackageButtons.buttonsIn(unfolded);
     expect(buttons.map((button) => [PackageButtons.labelOf(button), PackageButtons.emphasisOf(button)])).toEqual([
-      ['Look again', 'quiet'],
       ['Choose a folder', 'quiet'],
       ['Add and start', 'primary'],
     ]);
@@ -100,10 +84,7 @@ describe('no forge yet', () => {
     expect(tree.hostElementsIn(unfolded, tree.withClass('gaia-add-repository-program-missing'))).toEqual([]);
     PackageButtons.press(buttonNamed(unfolded, 'Add and start'));
     PackageButtons.press(buttonNamed(unfolded, 'Choose a folder'));
-    PackageButtons.press(buttonNamed(unfolded, 'Look again'));
-    expect(pressed).toEqual({
-      chooseFolder: 1, addAndStart: 1, chooseForgeProgram: 0, lookAgain: 1
-    });
+    expect(pressed).toEqual({ chooseFolder: 1, addAndStart: 1, chooseForgeProgram: 0 });
     expect(buttonNamed(layoutOf(false, AddRepositoryForm.EMPTY_FORM).unfolded, 'Add and start').props['disabled']).toBe(true);
   });
 
@@ -142,25 +123,6 @@ describe('no forge yet', () => {
     const add = tree.onlyWithClass(layoutOf(false, FILLED_FORM, sender.states()).unfolded, 'gaia-attention-add');
     expect(FailedActions.wordsOf(FailedActions.onlyFailedActionIn([add])))
       .toEqual(['The forge refused Add and start: ', 'not-a-git-repository', 'The folder is not a git repository.']);
-  });
-
-  test('a refused Look again shows under its button, and Try again sends it once more', async () => {
-    const sender = senderOver([() => Promise.resolve(answerResponse(LOOK_AGAIN_REFUSED))]);
-    await sender.send({ kind: 'fleet-look-again' });
-    const { unfolded, pressed } = layoutOf(false, FILLED_FORM, sender.states());
-    const refusal = FailedActions.onlyFailedActionIn(unfolded);
-    expect(FailedActions.wordsOf(refusal)).toEqual(['Gaia could not Look again: ', 'registry-unreadable', 'The registry could not be read.']);
-    const [welcome, refusalPlace] = tree.onlyWithClass(unfolded, 'gaia-attention-no-forge-intro').children;
-    expect([typeof welcome === 'object' && tree.hasClass(welcome, 'gaia-attention-no-forge-welcome'), refusalPlace]).toEqual([true, refusal]);
-    expect(refusal.props['retryLabel']).toBe('Try again');
-    tree.dispatch(refusal, 'onRetry');
-    expect(pressed.lookAgain).toBe(1);
-  });
-
-  test('Look again is disabled while it is on its way', () => {
-    const sender: CommandSender = senderOver([() => new Promise<Response>(() => undefined)]);
-    void sender.send({ kind: 'fleet-look-again' });
-    expect(buttonNamed(layoutOf(false, FILLED_FORM, sender.states()).unfolded, 'Look again').props['disabled']).toBe(true);
   });
 
   test('"Choose a folder" is disabled while a path is being chosen', () => {

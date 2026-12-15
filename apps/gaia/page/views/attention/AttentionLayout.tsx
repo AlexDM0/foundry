@@ -71,8 +71,6 @@ const RECENT_HEAD = 'Just happened';
 
 const VERSIONS_LINK_LABEL = 'Versions';
 
-const LOOK_AGAIN: CommandBody = { kind: 'fleet-look-again' };
-
 const OUTAGE_RESUME_SUBJECT: CommandSubject = { fleetCommand: 'fleet-outage-resume' };
 
 const ACTIVITY_HREF = '#activity';
@@ -83,25 +81,6 @@ const HEAD_SEPARATOR = ' · ';
 
 function commandIsOnItsWay(commandStates: CommandStates, command: CommandBody): boolean {
   return CommandSender.stateOf(commandStates, CommandSender.subjectOf(command)).onItsWay !== null;
-}
-
-function LookAgainRefusal({ commandStates, onCommand, onDismissFailure }: CommandHandlers) {
-  const subject = CommandSender.subjectOf(LOOK_AGAIN);
-  const { failure } = CommandSender.stateOf(commandStates, subject);
-  if (failure === null) return null;
-  const { refusedBy, code, sentence } = CommandFailureTextUtil.refusalTextOf(failure);
-  return (
-    <div className="gaia-attention-refusal">
-      <Refusal
-        commandLabel="Look again"
-        refusedBy={refusedBy}
-        code={code}
-        sentence={sentence}
-        onTryAgain={() => onCommand(LOOK_AGAIN)}
-        onDismiss={() => onDismissFailure(subject)}
-      />
-    </div>
-  );
 }
 
 /** The outage resume's answer, one line per forge that resumed, refused or did not answer, or its refusal when Gaia could not carry it. */
@@ -142,7 +121,7 @@ function OutageResumeAnswerBlock({
   );
 }
 
-function UnreachableBannerLine({ banner, commandStates, onCommand }: { readonly banner: UnreachableBanner } & CommandHandlers) {
+function UnreachableBannerLine({ banner }: { readonly banner: UnreachableBanner }) {
   const lead = <span className="gaia-attention-banner-lead">{`Hephaestus unreachable: ${banner.project}.`}</span>;
   const text = banner.lastReportedClock === null
     ? <>{lead}{' Gaia shows nothing of it and tries again.'}</>
@@ -154,13 +133,7 @@ function UnreachableBannerLine({ banner, commandStates, onCommand }: { readonly 
         {' and tries again.'}
       </>
     );
-  return (
-    <Banner
-      tone="error"
-      text={text}
-      action={<Button label="Look again" compact disabled={commandIsOnItsWay(commandStates, LOOK_AGAIN)} onPress={() => onCommand(LOOK_AGAIN)} />}
-    />
-  );
+  return <Banner tone="error" text={text} />;
 }
 
 /** Accept waits only on User's word for work done, so it reads as the package's success tone; every other kind is a decision, in orange. */
@@ -290,7 +263,7 @@ function LookCalloutAtItsStep({ look, ...handlers }: { readonly look: LookCallou
       sentence={look.sentence}
       {...(look.machineLine === null ? {} : { machineLine: look.machineLine })}
       {...(look.versionsLine === null ? {} : { versionsLine: <VersionsLine text={look.versionsLine} /> })}
-      actions={<>{look.actions.map((action) => <LookActionButton key={action.label} action={action} {...handlers} />)}</>}
+      {...(look.actions.length === 0 ? {} : { actions: <>{look.actions.map((action) => <LookActionButton key={action.label} action={action} {...handlers} />)}</> })}
     />
   );
 }
@@ -452,10 +425,9 @@ export function AttentionLayout({
     <div className="gaia-attention">
       {content.banners.length === 0 ? null : (
         <div className="gaia-attention-banners">
-          {content.banners.map((banner) => <UnreachableBannerLine key={banner.trackerId} banner={banner} {...handlers} />)}
+          {content.banners.map((banner) => <UnreachableBannerLine key={banner.trackerId} banner={banner} />)}
         </div>
       )}
-      <LookAgainRefusal {...handlers} />
       <OutageResumeAnswerBlock answer={outageResumeAnswer} onDismissOutageResumeAnswer={onDismissOutageResumeAnswer} {...handlers} />
       <div className="gaia-attention-body">
         <div className="gaia-attention-main">

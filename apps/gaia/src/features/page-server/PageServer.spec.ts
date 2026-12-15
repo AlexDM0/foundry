@@ -369,12 +369,12 @@ describe('a command', () => {
   test('is read, carried through the command port, and answered with its verdict in the page contract', async () => {
     const pageServer = await servingPageServer();
     const cookie = await sessionCookieOf(pageServer);
-    const response = await answerOf(pageServer, '/api/v6/commands', commandRequest(cookie, { commandVersion: 5, kind: 'fleet-look-again' }));
+    const response = await answerOf(pageServer, '/api/v6/commands', commandRequest(cookie, { commandVersion: 6, kind: 'fleet-outage-resume' }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
     });
-    expect(carriedCommands).toEqual([{ kind: 'fleet-look-again' }]);
+    expect(carriedCommands).toEqual([{ kind: 'fleet-outage-resume' }]);
   });
 
   test('answers a forge\'s refusal with its code and its sentence unchanged, under a conflict status', async () => {
@@ -383,7 +383,7 @@ describe('a command', () => {
       verdict: 'refused', refusedBy: 'forge', refusal: 'hephaestus-held', text: 'Hephaestus is held by an install change.'
     };
     const stopCommand = {
-      commandVersion: 5, kind: 'forge-stop', trackerId: 'example-storefront-7c41', agents: 'keep'
+      commandVersion: 6, kind: 'forge-stop', trackerId: 'example-storefront-7c41', agents: 'keep'
     };
     const response = await answerOf(pageServer, '/api/v6/commands', commandRequest(await sessionCookieOf(pageServer), stopCommand));
     expect(response.status).toBe(409);
@@ -410,14 +410,14 @@ describe('a command', () => {
     const statuses: number[] = [];
     for (const verdict of verdicts) {
       nextCommandVerdict = verdict;
-      statuses.push((await answerOf(pageServer, '/api/v6/commands', commandRequest(cookie, { commandVersion: 5, kind: 'fleet-look-again' }))).status);
+      statuses.push((await answerOf(pageServer, '/api/v6/commands', commandRequest(cookie, { commandVersion: 6, kind: 'fleet-outage-resume' }))).status);
     }
     expect(statuses).toEqual([200, 409, 502, 501]);
   });
 
   test('that Gaia cannot read is answered as not supported, and nothing is carried', async () => {
     const pageServer = await servingPageServer();
-    const response = await answerOf(pageServer, '/api/v6/commands', commandRequest(await sessionCookieOf(pageServer), { commandVersion: 1, kind: 'fleet-look-again' }));
+    const response = await answerOf(pageServer, '/api/v6/commands', commandRequest(await sessionCookieOf(pageServer), { commandVersion: 1, kind: 'fleet-outage-resume' }));
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       answerVersion: 3, outcome: 'not-supported', refusal: 'other-version', text: null, repositoryRoot: null, forges: []
@@ -427,7 +427,7 @@ describe('a command', () => {
 
   test('is refused without a session, and nothing is carried', async () => {
     const pageServer = await servingPageServer();
-    const response = await answerOf(pageServer, '/api/v6/commands', { method: 'POST', body: JSON.stringify({ commandVersion: 5, kind: 'fleet-look-again' }) });
+    const response = await answerOf(pageServer, '/api/v6/commands', { method: 'POST', body: JSON.stringify({ commandVersion: 6, kind: 'fleet-outage-resume' }) });
     expect(response.status).toBe(401);
     expect(carriedCommands).toEqual([]);
   });
@@ -566,7 +566,7 @@ describe('the versioned paths', () => {
     const response = await answerOf(pageServer, '/api/versions');
     expect([response.status, response.headers.get('cache-control')]).toEqual([200, 'no-store']);
     expect(await response.json()).toEqual({ current: GAIA_SYSTEM_VERSION, minimumSupported: MINIMUM_SUPPORTED_GAIA_VERSION });
-    expect([GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION]).toEqual([{ major: 4, minor: 22 }, { major: 4, minor: 21 }]);
+    expect([GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION]).toEqual([{ major: 4, minor: 23 }, { major: 4, minor: 23 }]);
   });
 
   test('serve /api/versions at no versioned path', async () => {
@@ -588,8 +588,8 @@ describe('the versioned paths', () => {
     const { events } = await openEvents(pageServer, cookie, '/api/v12/events');
     expect((await events.nextEvent()).eventName).toBe('handshake');
     expect(JSON.parse((await events.nextEvent()).data)).toEqual(fleetEventDocumentOf(FLEET_SNAPSHOT_EMPTY));
-    const command = await answerOf(pageServer, '/api/v6/commands', commandRequest(cookie, { commandVersion: 5, kind: 'fleet-look-again' }));
-    expect([command.status, carriedCommands]).toEqual([200, [{ kind: 'fleet-look-again' }]]);
+    const command = await answerOf(pageServer, '/api/v6/commands', commandRequest(cookie, { commandVersion: 6, kind: 'fleet-outage-resume' }));
+    expect([command.status, carriedCommands]).toEqual([200, [{ kind: 'fleet-outage-resume' }]]);
   });
 
   test('answer each route at no version but its own', async () => {

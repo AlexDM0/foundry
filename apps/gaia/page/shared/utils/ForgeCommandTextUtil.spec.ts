@@ -21,7 +21,7 @@ describe('the name of a refused command', () => {
     const kinds = ['forge-stop', 'forge-update', 'forge-unhide', 'forge-concurrency-set'] as const;
     expect(kinds.map((kind) => ForgeCommandTextUtil.commandLabelOf(kind))).toEqual(['Stop', 'Update forge', 'Show again', 'the agent limit']);
     expect(ForgeCommandTextUtil.commandLabelOf('machine-agent-limit-set')).toBeNull();
-    expect(ForgeCommandTextUtil.commandLabelOf('fleet-look-again')).toBeNull();
+    expect(ForgeCommandTextUtil.commandLabelOf('gaia-update')).toBeNull();
   });
 });
 

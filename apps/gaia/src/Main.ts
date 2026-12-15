@@ -220,7 +220,6 @@ async function serve(remainingArguments: readonly string[], output: ProgramOutpu
     pathChooser:      createPathChooser({ processRun, workingDirectory: () => home, cancellation: pathChoiceCancellation.signal }),
     repositoryRootOf: (folder) => RepositoryFolder.repositoryRootOf(folder),
     folderExists:     RepositoryFolder.folderExists,
-    lookAgain:        forgeWatch.lookAgain,
     outageEndingsOf:  (trackerId) => {
       const reading = forgeWatch.readings().find((forgeReading) => forgeReading.trackerId === trackerId);
       return reading === undefined ? 0 : ForgePresenceUtil.fleetForgeOf(reading).outageEndings;

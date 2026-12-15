@@ -13,7 +13,7 @@ export interface RefusalText {
 }
 
 /** Commands Gaia carries out itself, asking no forge; every other command's refusal is a forge's. */
-const COMMANDS_GAIA_CARRIES_ITSELF: ReadonlySet<CommandKind> = new Set<CommandKind>(['settings-set', 'path-choose', 'fleet-look-again']);
+const COMMANDS_GAIA_CARRIES_ITSELF: ReadonlySet<CommandKind> = new Set<CommandKind>(['settings-set', 'path-choose']);
 
 const OUTCOME_SENTENCES: Readonly<Record<CommandOutcome, string>> = {
   'done':            'The command was carried out.',

@@ -487,7 +487,7 @@ function unreachableCallout(forge: FleetDocumentForge, clock: ClockReading): Cal
   return {
     tone:    'error',
     ...ForgeTextUtil.unreachableCalloutTextOf(forge, StampTextUtil.clockTextAtReadingOf(forge.lastReportedAt, clock)),
-    actions: [commandAction('Look again', 'quiet', { kind: 'fleet-look-again' })],
+    actions: [],
   };
 }
 

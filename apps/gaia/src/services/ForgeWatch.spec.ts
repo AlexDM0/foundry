@@ -43,14 +43,20 @@ import {
 
 /** Distinct delays, so the spec fires exactly the timer it means; none is ever waited out. */
 const INTERVALS: ForgeWatchIntervals = {
-  registryCheckIntervalMilliseconds:   1_000,
-  streamReconnectIntervalMilliseconds: 2_000,
-  summaryPollIntervalMilliseconds:     3_000,
-  unreachableAfterFailedTries:         3,
+  registryCheckIntervalMilliseconds:        1_000,
+  streamReconnectIntervalMilliseconds:      2_000,
+  summaryPollIntervalMilliseconds:          3_000,
+  restingForgeCheckIntervalMilliseconds:    4_000,
+  unreadableForgeCheckIntervalMilliseconds: 5_000,
+  newestVersionsCheckIntervalMilliseconds:  6_000,
+  unreachableAfterFailedTries:              3,
 };
 const REGISTRY_CHECK_MILLISECONDS = INTERVALS.registryCheckIntervalMilliseconds;
 const RECONNECT_MILLISECONDS = INTERVALS.streamReconnectIntervalMilliseconds;
 const SUMMARY_POLL_MILLISECONDS = INTERVALS.summaryPollIntervalMilliseconds;
+const RESTING_CHECK_MILLISECONDS = INTERVALS.restingForgeCheckIntervalMilliseconds;
+const UNREADABLE_CHECK_MILLISECONDS = INTERVALS.unreadableForgeCheckIntervalMilliseconds;
+const NEWEST_VERSIONS_CHECK_MILLISECONDS = INTERVALS.newestVersionsCheckIntervalMilliseconds;
 
 const SHORT_BOUND_MILLISECONDS = 200;
 const EXAMPLE_TOKEN = 'example-token-0123456789abcdef';
@@ -233,7 +239,7 @@ function onlyReadingOf(readings: readonly ForgeReading[]): ForgeReading {
 describe('the installed program\'s versions', () => {
   const NEWEST_VERSIONS = { codeVersion: 'example-installed-code', talosProtocolVersion: 2 } as const;
 
-  test('are read once when the watch follows a forge and at each look again, never at a registry check that finds nothing changed', async () => {
+  test('are read when the watch follows a forge and again on their interval, never at a registry check that finds nothing changed', async () => {
     writeRegistry([{ hasHephaestus: false }]);
     const programReads: string[] = [];
     const readNewestVersions = (entry: RegisteredForge): Promise<ForgeNewestVersions | null> => {
@@ -245,9 +251,28 @@ describe('the installed program\'s versions', () => {
     const reading = onlyReadingOf(await untilReadings((readings) => readings[0]?.newestVersions !== null && readings[0]?.newestVersions !== undefined));
     expect(reading.newestVersions).toEqual(NEWEST_VERSIONS);
 
+    await timers.untilPending(REGISTRY_CHECK_MILLISECONDS);
     timers.fire(REGISTRY_CHECK_MILLISECONDS);
-    await watch.lookAgain();
+    await timers.untilPending(REGISTRY_CHECK_MILLISECONDS);
+    expect(programReads).toEqual([STOREFRONT_TRACKER_ID]);
+
+    timers.fire(NEWEST_VERSIONS_CHECK_MILLISECONDS);
     expect(programReads).toEqual([STOREFRONT_TRACKER_ID, STOREFRONT_TRACKER_ID]);
+    expect(timers.pendingDelays()).toContain(NEWEST_VERSIONS_CHECK_MILLISECONDS);
+  });
+
+  test('read anew show without a restart, as after a pull of the installed forge', async () => {
+    writeRegistry([{ hasHephaestus: false }]);
+    const PULLED_VERSIONS = { codeVersion: 'example-pulled-code', talosProtocolVersion: 2 } as const;
+    let installedVersions: ForgeNewestVersions = NEWEST_VERSIONS;
+    const { watch, timers, untilReadings } = watchOver(stagedHephaestusFetch(STAGE_ANSWERS.dormant), [], new Set(), null, () => Promise.resolve(installedVersions));
+    watch.start();
+    await untilReadings((readings) => readings[0]?.newestVersions?.codeVersion === NEWEST_VERSIONS.codeVersion);
+
+    installedVersions = PULLED_VERSIONS;
+    timers.fire(NEWEST_VERSIONS_CHECK_MILLISECONDS);
+    expect(onlyReadingOf(await untilReadings((readings) => readings[0]?.newestVersions?.codeVersion === PULLED_VERSIONS.codeVersion)).newestVersions)
+      .toEqual(PULLED_VERSIONS);
   });
 
   test('read as nothing leave the reading without a newest version', async () => {
@@ -352,7 +377,7 @@ describe('a forge through every stage of its reading', () => {
       today:            null,
     });
     expect(hephaestusFetch.streamsLeftOpen()).toBe(0);
-    expect(timers.pendingDelays()).toEqual([REGISTRY_CHECK_MILLISECONDS]);
+    expect(timers.pendingDelays()).toEqual([REGISTRY_CHECK_MILLISECONDS, RESTING_CHECK_MILLISECONDS]);
   });
 });
 
@@ -366,6 +391,23 @@ describe('a forge without a live Hephaestus', () => {
     const missing = onlyReadingOf(await untilReadings(onlyReadingIs('repository-missing', 'missing')));
     expect(missing.root).toBe(join(scratchFolder, 'gone'));
     expect(hephaestusFetch.callShapes()).toEqual([]);
+  });
+
+  test('has its folder looked at again on the resting interval, so a repository removed or put back shows by itself', async () => {
+    writeRegistry([{ hasHephaestus: false }]);
+    const { watch, timers, untilReadings } = watchOver(stagedHephaestusFetch([]));
+    watch.start();
+    await untilReadings(onlyReadingIs('dormant', 'dormant'));
+
+    removeScratchPath(repositoryRoot);
+    await timers.untilPending(RESTING_CHECK_MILLISECONDS);
+    timers.fire(RESTING_CHECK_MILLISECONDS);
+    await untilReadings(onlyReadingIs('repository-missing', 'missing'));
+
+    mkdirSync(repositoryRoot);
+    await timers.untilPending(RESTING_CHECK_MILLISECONDS);
+    timers.fire(RESTING_CHECK_MILLISECONDS);
+    await untilReadings(onlyReadingIs('dormant', 'dormant'));
   });
 });
 
@@ -450,7 +492,7 @@ describe('a forge that cannot be read', () => {
     expect(hephaestusFetch.streamsLeftOpen()).toBe(0);
   });
 
-  test('looks again at once on request, without waiting for the reconnect interval', async () => {
+  test('reads live again by itself on the reconnect interval once its Hephaestus answers again', async () => {
     writeRegistry([{}]);
     const hephaestusFetch = stagedHephaestusFetch(answersOf('stopped'));
     const { watch, timers, untilReadings } = watchOver(hephaestusFetch);
@@ -458,9 +500,9 @@ describe('a forge that cannot be read', () => {
     await untilReadings(onlyReadingIs('unreachable', 'unreachable'));
 
     hephaestusFetch.enter(STAGE_ANSWERS.back);
-    await watch.lookAgain();
+    await timers.untilPending(RECONNECT_MILLISECONDS);
+    timers.fire(RECONNECT_MILLISECONDS);
     await untilReadings(onlyReadingIs('full', 'live'));
-    expect(timers.pendingDelays()).toEqual([REGISTRY_CHECK_MILLISECONDS]);
   });
 });
 
@@ -683,6 +725,19 @@ describe('a forge\'s system version', () => {
     const { reading, callShapes } = await onlyReadingOfAnswers(answersOf('serving-every-contract'), ONE_MINOR_AHEAD);
     expect([reading.fidelity, reading.versions?.verdict]).toEqual(['older-contract', 'older']);
     expect(callShapes()).toEqual(['GET /api/versions']);
+  });
+
+  test('of a forge Gaia cannot talk to is asked again on the unreadable interval, and read in full once it serves the supported version', async () => {
+    writeRegistry([{}]);
+    const hephaestusFetch = stagedHephaestusFetch(recordedVersionsAnswersOf('versions-older'));
+    const { watch, timers, untilReadings } = watchOver(hephaestusFetch);
+    watch.start();
+    await untilReadings(onlyReadingIs('older-contract', 'unreadable'));
+
+    hephaestusFetch.enter(answersOf('serving-every-contract'));
+    await timers.untilPending(UNREADABLE_CHECK_MILLISECONDS);
+    timers.fire(UNREADABLE_CHECK_MILLISECONDS);
+    await untilReadings(onlyReadingIs('full', 'live'));
   });
 
   test('of a forge that serves no versions, as every released forge, is older with neither version, and nothing more is asked', async () => {

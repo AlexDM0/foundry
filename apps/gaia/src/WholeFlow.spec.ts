@@ -52,10 +52,13 @@ import { createScratchDirectory, removeScratchPath }                   from './t
 
 /** Distinct delays, so the flow fires exactly the timers it means; none is ever waited out. */
 const INTERVALS: ForgeWatchIntervals = {
-  registryCheckIntervalMilliseconds:   1_000,
-  streamReconnectIntervalMilliseconds: 2_000,
-  summaryPollIntervalMilliseconds:     3_000,
-  unreachableAfterFailedTries:         3,
+  registryCheckIntervalMilliseconds:        1_000,
+  streamReconnectIntervalMilliseconds:      2_000,
+  summaryPollIntervalMilliseconds:          3_000,
+  restingForgeCheckIntervalMilliseconds:    5_000,
+  unreadableForgeCheckIntervalMilliseconds: 6_000,
+  newestVersionsCheckIntervalMilliseconds:  7_000,
+  unreachableAfterFailedTries:              3,
 };
 const HEARTBEAT_MILLISECONDS = 4_000;
 const SHORT_BOUND_MILLISECONDS = 200;
@@ -300,7 +303,6 @@ async function startGaia(): Promise<RunningGaia> {
     pathChooser:      createPathChooser({ processRun: forgeProgramRun, workingDirectory: () => home, cancellation: new AbortController().signal }),
     repositoryRootOf: (folder) => folder,
     folderExists:     () => true,
-    lookAgain:        watch.lookAgain,
     outageEndingsOf:  () => 0,
   });
   const startVerdict = await startPageServer({
@@ -379,7 +381,7 @@ async function followFleet(server: PageServer, cookie: string): Promise<FleetFol
 }
 
 async function sendCommand(server: PageServer, cookie: string, command: Record<string, unknown>): Promise<unknown> {
-  const answer = await fetch(new URL('/api/v6/commands', server.url), { method: 'POST', headers: { cookie }, body: JSON.stringify({ commandVersion: 5, ...command }) });
+  const answer = await fetch(new URL('/api/v6/commands', server.url), { method: 'POST', headers: { cookie }, body: JSON.stringify({ commandVersion: 6, ...command }) });
   return answer.json();
 }
 

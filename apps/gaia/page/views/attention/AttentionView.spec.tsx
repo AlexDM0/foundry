@@ -165,8 +165,7 @@ describe('the page title and the clock', () => {
     expect(degraded).toContain('<div class="gaia-attention-figures" data-form="line">');
     const empty = renderToStaticMarkup(appAt(sourceHolding(FLEET_EMPTY)));
     expect(ShellMarkup.pageTitleAreaIn(empty)).toBeUndefined();
-    const lookAgain = renderToStaticMarkup(<Button label="Look again" compact disabled={false} onPress={() => undefined} />);
-    expect(empty).toContain(`<div class="gaia-attention-no-forge-actions">${lookAgain}</div>`);
+    expect(empty).toContain('<div class="gaia-attention-no-forge-welcome">');
   });
 
   test('a fleet whose every forge is hidden keeps the page title, as the fleet screen it is', () => {

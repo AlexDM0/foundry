@@ -226,7 +226,7 @@ describe('which buttons a row shows (A4 acceptance 1)', () => {
     expect(labelsIn('restarting')).toEqual([]);
     expect(labelsIn('starting')).toEqual(['Starting']);
     expect(labelsIn('dormant')).toEqual(['Start']);
-    expect(labelsIn('unreachable')).toEqual(['Look again', 'Stop']);
+    expect(labelsIn('unreachable')).toEqual(['Stop']);
     expect(labelsIn('unreadable')).toEqual([]);
     const missing = contentOf(fleetWithOneForgeIn('missing'));
     expect(missing.rows).toEqual([]);
@@ -261,17 +261,17 @@ describe('which buttons a row shows (A4 acceptance 1)', () => {
 
   test('an unreachable forge can still be stopped, by the forge program, and a dormant one cannot be started without a forge program', () => {
     const [unreachable] = contentOf(fleetWithOneForgeIn('unreachable')).rows;
-    expect(unreachable?.buttons.map((button) => button.kind === 'waiting' || button.disabled)).toEqual([false, false]);
+    expect(unreachable?.buttons.map((button) => button.kind === 'waiting' || button.disabled)).toEqual([false]);
     const [dormant] = contentOf(withoutGaiasForgeProgram(fleetWithOneForgeIn('dormant', { program: null }))).rows;
     expect(dormant?.buttons).toMatchObject([{ label: 'Start', disabled: true }]);
     expect(dormant?.detailText).toBe('the forge program was not found');
   });
 
-  test('a crashed forge offers Start and Look again; a down one keeps Stop too, as its Hephaestus may be alive but not answering', () => {
+  test('a crashed forge offers Start; a down one keeps Stop too, as its Hephaestus may be alive but not answering', () => {
     const labelsAt = (state: 'crashed' | 'down') => contentOf(fleetWithOneForgeIn('unreachable', { presence: { state, generation: 2, at: FLEET_FIXTURES_READ_AT } }))
       .rows.flatMap((row) => row.buttons.map((button) => [labelOf(button), button.kind === 'waiting' || button.disabled]));
-    expect(labelsAt('crashed')).toEqual([['Start', false], ['Look again', false]]);
-    expect(labelsAt('down')).toEqual([['Start', false], ['Look again', false], ['Stop', false]]);
+    expect(labelsAt('crashed')).toEqual([['Start', false]]);
+    expect(labelsAt('down')).toEqual([['Start', false], ['Stop', false]]);
   });
 
   test('a dormant forge whose registry entry names its program can be started while Gaia\'s settings name none', () => {

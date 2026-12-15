@@ -212,7 +212,6 @@ function pathChooseReadingOf(body: JsonObject): GaiaCommandReading {
 
 function commandReadingOf(body: JsonObject, kind: string): GaiaCommandReading {
   switch (kind) {
-    case 'fleet-look-again':
     case 'fleet-outage-resume':
     case 'gaia-update-check':
     case 'gaia-update':

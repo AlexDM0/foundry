@@ -29,19 +29,19 @@ function commandRequestOf(body: string): Request {
   return new Request('http://127.0.0.1:4790/api/v6/commands', { method: 'POST', body });
 }
 
-const LOOK_AGAIN_BODY = JSON.stringify({ commandVersion: 5, kind: 'fleet-look-again' });
+const OUTAGE_RESUME_BODY = JSON.stringify({ commandVersion: 6, kind: 'fleet-outage-resume' });
 
 const EXAMPLE_BODY_BOUND_BYTES = 256;
 
 describe('a command Gaia can read', () => {
   test('reaches the command port as the internal command, and is answered with its verdict', async () => {
     const carrier = carrierAnswering({ verdict: 'done' });
-    const answer = await commandAnswerFor(commandRequestOf(LOOK_AGAIN_BODY), carrier.carryCommand, EXAMPLE_BODY_BOUND_BYTES);
+    const answer = await commandAnswerFor(commandRequestOf(OUTAGE_RESUME_BODY), carrier.carryCommand, EXAMPLE_BODY_BOUND_BYTES);
     expect(answer.status).toBe(200);
     expect(await answer.json()).toEqual({
       answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
     });
-    expect(carrier.carriedCommands).toEqual([{ kind: 'fleet-look-again' }]);
+    expect(carrier.carriedCommands).toEqual([{ kind: 'fleet-outage-resume' }]);
   });
 
   test('to one forge reaches the command port with its tracker id, and a refusal is answered with the forge\'s code and sentence', async () => {
@@ -49,7 +49,7 @@ describe('a command Gaia can read', () => {
     const carrier = carrierAnswering({
       verdict: 'refused', refusedBy: 'forge', refusal: 'usage-limit-holds', text,
     });
-    const body = JSON.stringify({ commandVersion: 5, kind: 'forge-restart', trackerId: 'example-storefront-7c41' });
+    const body = JSON.stringify({ commandVersion: 6, kind: 'forge-restart', trackerId: 'example-storefront-7c41' });
     const answer = await commandAnswerFor(commandRequestOf(body), carrier.carryCommand, EXAMPLE_BODY_BOUND_BYTES);
     expect([answer.status, await answer.json()]).toEqual([409, {
       answerVersion:  3,
@@ -75,7 +75,7 @@ describe('a command Gaia can read', () => {
       { verdict: 'not-supported' },
     ];
     const statuses = await Promise.all(verdicts.map(async (verdict) => {
-      return (await commandAnswerFor(commandRequestOf(LOOK_AGAIN_BODY), carrierAnswering(verdict).carryCommand, EXAMPLE_BODY_BOUND_BYTES)).status;
+      return (await commandAnswerFor(commandRequestOf(OUTAGE_RESUME_BODY), carrierAnswering(verdict).carryCommand, EXAMPLE_BODY_BOUND_BYTES)).status;
     }));
     expect(statuses).toEqual([200, 200, 200, 409, 409, 502, 501]);
   });
@@ -84,7 +84,7 @@ describe('a command Gaia can read', () => {
 describe('a command Gaia cannot read', () => {
   test('reaches nothing, and is answered as not supported with the reason as its code', async () => {
     const carrier = carrierAnswering({ verdict: 'done' });
-    const bodies = ['look again', JSON.stringify({ commandVersion: 1, kind: 'fleet-look-again' }), JSON.stringify({ commandVersion: 5, kind: 'forge-start' })];
+    const bodies = ['resume the outage', JSON.stringify({ commandVersion: 1, kind: 'fleet-outage-resume' }), JSON.stringify({ commandVersion: 6, kind: 'forge-start' })];
     const answers = await Promise.all(bodies.map(async (body) => {
       const answer = await commandAnswerFor(commandRequestOf(body), carrier.carryCommand, EXAMPLE_BODY_BOUND_BYTES);
       return [answer.status, await answer.json()] as const;
@@ -107,7 +107,7 @@ describe('a command Gaia cannot read', () => {
 describe('a command body over its bound', () => {
   test('reaches nothing and is answered as too large', async () => {
     const carrier = carrierAnswering({ verdict: 'done' });
-    const oversized = JSON.stringify({ commandVersion: 5, kind: 'fleet-look-again', padding: 'x'.repeat(EXAMPLE_BODY_BOUND_BYTES) });
+    const oversized = JSON.stringify({ commandVersion: 6, kind: 'fleet-outage-resume', padding: 'x'.repeat(EXAMPLE_BODY_BOUND_BYTES) });
     expect((await commandAnswerFor(commandRequestOf(oversized), carrier.carryCommand, EXAMPLE_BODY_BOUND_BYTES)).status).toBe(413);
     expect(carrier.carriedCommands).toEqual([]);
   });

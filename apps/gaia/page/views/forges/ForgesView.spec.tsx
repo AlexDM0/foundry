@@ -81,19 +81,14 @@ function forgeNamesIn(markup: string): string[] {
 }
 
 describe('the page title', () => {
-  test('carries the counts, Look again and "Add a repository", the view\'s one primary button, which goes to #forges/add, both at full height', () => {
+  test('carries the counts and "Add a repository", the view\'s one primary button, which goes to #forges/add, at full height', () => {
     const markup = renderToStaticMarkup(appAt(sourceHolding(FLEET_FIVE_FORGES), '#forges'));
     const { parts, figures, markup: pageHead } = ShellMarkup.viewPageHeadAt('#forges', FLEET_FIVE_FORGES);
     expect(parts.title).toBe('Forges');
     expect(figures.map(({ value, label }) => `${value} ${label}`)).toEqual(['6 registered', '4 running']);
     expect(ShellMarkup.pageTitleAreaIn(markup)).toBe(pageHead);
     const actions = renderToStaticMarkup(<CommandSenderContext value={IDLE_SENDER}>{parts.actions}</CommandSenderContext>);
-    expect(actions).toBe(renderToStaticMarkup(
-      <>
-        <Button label="Look again" disabled={false} onPress={doNothing} />
-        <Button label="Add a repository" emphasis="primary" href="#forges/add" />
-      </>,
-    ));
+    expect(actions).toBe(renderToStaticMarkup(<Button label="Add a repository" emphasis="primary" href="#forges/add" />));
     expect(markup).not.toContain(ADD_DIALOG_BODY);
   });
 });

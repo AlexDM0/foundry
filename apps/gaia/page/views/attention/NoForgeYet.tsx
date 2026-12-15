@@ -2,20 +2,9 @@
  * Attention with no forge registered (`docs/design/screens.md`, "No forge yet"): the welcome, the card that adds a repository and starts its forge,
  * and the line on the forge program. `NoForgeYetLayout` takes no hooks; `NoForgeYet` keeps the shared add-a-repository form and sends its commands.
  */
-import {
-  CommandSender,
-  type CommandStates,
-  type CommandSubject,
-  useCommandSender,
-} from '../../api/CommandSender.ts';
-import {
-  Button,
-  Card,
-  MicroCapsLabel,
-  Text
-} from '../../lib/design-system/DesignSystemInterface.ts';
+import { type CommandStates, type CommandSubject, useCommandSender } from '../../api/CommandSender.ts';
+import { Card, MicroCapsLabel, Text }                                from '../../lib/design-system/DesignSystemInterface.ts';
 
-import { CommandFailureRefusal } from '../../shared/CommandFailureRefusal.tsx';
 import {
   AddRepositoryFields,
   type AddRepositorySentResults,
@@ -32,17 +21,13 @@ export interface NoForgeYetLayoutProps {
   readonly sentResults:      AddRepositorySentResults;
   readonly commandStates:    CommandStates;
   readonly handlers:         AddRepositoryHandlers;
-  /** Sends Look again, from its button or once more from its refusal. */
-  readonly onLookAgain:      () => void;
   readonly onDismissFailure: (subject: CommandSubject) => void;
 }
 
 const ADD_HEAD_ID = 'gaia-attention-add-head';
 
-const LOOK_AGAIN: CommandSubject = { fleetCommand: 'fleet-look-again' };
-
 export function NoForgeYetLayout({
-  content, form, sentResults, commandStates, handlers, onLookAgain, onDismissFailure
+  content, form, sentResults, commandStates, handlers, onDismissFailure
 }: NoForgeYetLayoutProps) {
   return (
     <div className="gaia-attention-no-forge">
@@ -50,11 +35,7 @@ export function NoForgeYetLayout({
         <div className="gaia-attention-no-forge-intro">
           <div className="gaia-attention-no-forge-welcome">
             <MicroCapsLabel text="Welcome to Gaia" />
-            <div className="gaia-attention-no-forge-actions">
-              <Button label="Look again" compact disabled={CommandSender.stateOf(commandStates, LOOK_AGAIN).onItsWay !== null} onPress={onLookAgain} />
-            </div>
           </div>
-          <CommandFailureRefusal commandStates={commandStates} subject={LOOK_AGAIN} commandLabel="Look again" onDismissFailure={onDismissFailure} onTryAgain={onLookAgain} />
           <div className="gaia-attention-no-forge-title">
             <Text typeRole="display" element="h2">Nothing waits on you, because no forge is registered.</Text>
           </div>
@@ -104,7 +85,6 @@ export function NoForgeYet({ content }: { readonly content: NoForgeContent }) {
       sentResults={sentResults}
       commandStates={states}
       handlers={handlers}
-      onLookAgain={() => void send({ kind: 'fleet-look-again' })}
       onDismissFailure={dismissFailure}
     />
   );

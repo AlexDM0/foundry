@@ -31,7 +31,7 @@ its keys.
   form), each with the version that introduced it and the last version whose clients still need it. The logic is the `system-versions`
   package's (`system-versions/CompatibilityRegistryUtil`), which names no server. Forge's is `forge-contracts/ForgeCompatibilityRegistry`;
   Gaia's own, toward its page and launcher, is `GAIA_COMPATIBILITY_REGISTRY` (`src/shared/constants/GaiaCompatibilityRegistry.ts`). Since
-  Gaia 2.0 and forge 2.0 neither registry holds a compatibility path: only routes; Gaia's minimum is 4.21 and forge's 7.10. `bun run
+  Gaia 2.0 and forge 2.0 neither registry holds a compatibility path: only routes; Gaia's minimum is 4.23 and forge's 7.10. `bun run
   versions:raise-minimum <major.minor>`, in `apps/gaia` for Gaia's and in `packages/forge-contracts` for forge's, is the dry run of a raise
   of the minimum: it lists what becomes removable and what must stay. The raise is then the one-line change of the minimum, after which the
   registry's spec fails until each listed entry, and what it keeps, is removed or its entry corrected.
@@ -71,8 +71,8 @@ A `/api/versions` answer that is no versions document, as another program on the
 Each route of Gaia's server at its endpoint version, from `GAIA_ENDPOINT_VERSIONS` (`src/shared/constants/GaiaSystemVersions.ts`), with its
 lifetime in `GAIA_COMPATIBILITY_REGISTRY`, served at `/api/v<n>/<endpoint>` alone, behind the Host, Origin, CSP and session guards
 (`src/features/page-server/PageServer.ts`). Gaia answers no route at `/api/<endpoint>` since 2.0: only a page or a launcher of Gaia 1
-called those paths, and no caller in this repository does. Its minimum supported is 4.21: the page of 4.20 was the last to send the retired
-command kinds and to read the old pipeline facts, and the page of 4.15 the last to read a ticket's spec and plan from a route of their
+called those paths, and no caller in this repository does. Its minimum supported is 4.23: the page of 4.22 was the last to send `fleet-look-again`, the page of
+4.20 the last to send the retired command kinds and to read the old pipeline facts, and the page of 4.15 the last to read a ticket's spec and plan from a route of their
 own, which Gaia no longer serves. A version above 1 names the breaking changes the endpoint already
 had.
 
@@ -221,6 +221,10 @@ minimum stays 4.21; the board's conversation events lose a profile stream's `lin
 `forgeTicketFolderOpening`, which opens a ticket's folder in the Finder at the path the ticket's artifacts name, read from the forge at
 each ask, and never at a path the request names; it takes no body and answers no document, so no page contract changes.
 
+Gaia 4.23 drops the command `fleet-look-again` (`gaiaCommand` 6) and raises its minimum supported to 4.23: the forge watch now reads
+again by itself what Look again asked for, a dormant forge's folder, a forge it cannot talk to and the installed program's versions, each
+on an interval of its own (`docs/architecture.md`, "A reading, from forge to screen").
+
 ## Versioned contracts
 
 Each document, program answer and message channel names the version its key carries, a whole number; each stored file its format
@@ -237,7 +241,7 @@ version, major.minor.
 | `forgeMachineLimits` | 1.0 | `version`, `minor` | `~/.forge-monitor/machine-limits.json`, the machine-wide agent limit | never reads: the limit arrives in the monitor snapshot and is set through the control contract | the forge alone | the forge from F6 |
 | `gaiaSettings` | 2.0 | `version`, `minor` | `~/.gaia/settings.json`; at 2.0 the notification kind of the reviews and the approvals of the code is renamed, and a file of 1.0 is refused and set up again | reads and writes | `src/adapters/gaia-files/@types/StoredSettings.ts`, `SettingsFile.ts`, `SettingsWriter.ts` | Gaia |
 | `gaiaFleetDocument` | 13 | `fleetVersion` | `GET /api/v12/fleet` and the `fleet` event of `GET /api/v12/events`, which opens on a `handshake` event and carries Gaia's `systemVersion` in every event; in Gaia 4.21, no attention kind `merge-accept` and no setup `mode` on a forge's `pipeline` (13) | serves; the page reads | `page/@types/FleetDocument.ts`, mapped out by `src/adapters/page-api/FleetDocumentMapUtil.ts` | Gaia; each forge's `program`, the one its registry entry names, from Gaia 1.1; from Gaia 4.5 Gaia's own `update` under `gaia` (a key it only adds) |
-| `gaiaCommand` | 5 | `commandVersion` | the body of `POST /api/v6/commands`; from Gaia 4.5 the kinds `gaia-update-check`, `gaia-update`, `gaia-restart`, `gaia-reboot` and `gaia-quit`, which it only adds | the page sends; the server reads | `page/@types/CommandDocument.ts`, read in by `src/adapters/page-api/GaiaCommandIngestion.ts` | Gaia |
+| `gaiaCommand` | 6 | `commandVersion` | the body of `POST /api/v6/commands`; from Gaia 4.5 the kinds `gaia-update-check`, `gaia-update`, `gaia-restart`, `gaia-reboot` and `gaia-quit`, which it only adds; from Gaia 4.23 no `fleet-look-again`, since the watch reads again by itself what it asked for (6) | the page sends; the server reads | `page/@types/CommandDocument.ts`, read in by `src/adapters/page-api/GaiaCommandIngestion.ts` | Gaia |
 | `gaiaCommandAnswer` | 3 | `answerVersion` | the answer of `POST /api/v6/commands`, with one answer per forge for `fleet-outage-resume` in `forges` and the git repository that holds a chosen folder in `repositoryRoot` (keys it only adds) | serves; the page reads | `page/@types/CommandDocument.ts`, mapped out by `src/adapters/page-api/PageAnswerMapUtil.ts` | Gaia |
 | `gaiaHealth` | 1 | `healthVersion` | the open `GET /api/v1/health` | serves; the launcher and a second `serve` read | `src/adapters/gaia-server/HealthDocument.ts` | Gaia |
 | `gaiaBoard` | 6 | `boardVersion` | one forge's board as the page reads it, with `assistantIsOn` (a key it only adds), from Gaia 4.1 the forge's `agent` (`BoardAgentDocuments.ts`, with `otherForgesFollowingMachine`, which Gaia counts across its forges, `null` while one of them is not read), a job's `notLaunched`, the setup step `agent` and the record's `agent` and `tools` (keys it only adds), the spec and plan roles, approvals and steps and a ticket's `documents` (2), the agent step before billing, the record's `billing` `null` until chosen, each vendor's `billingOptions` and the not-launched cause `billing-not-offered` (3), from Gaia 4.4 a decision's `document`, `anchor` and `placement`, an option's `letter` and each ticket's `draft` (keys it only adds), a ticket's `track`, `trackMerge`, `trackProposal` and `settlesADependencyOnAnotherLine` in place of `group` and `releasesGroup`, an epic's `track` (`BoardTrackDocument`, each offer's refusal the forge's sentence) and `mergedToMainAt`, the forecast steps' `track` and `await-merge-with-main`, the pipeline's `tracks` and `trackLevels` and the record's `openedAtTrack` and `tracks` (4), from Gaia 4.7 no entity, crossing stage, proto-track gate set or setup step `entities` (5), from Gaia 4.8 the pipeline's `record` (`BoardPipelineRecordDocuments.ts`, a key it only adds), each event of its relayed board stream (a change signal) and each relayed conversation event (a job stream's `history` and `message`, a profile stream's `line` until Gaia 4.22); from Gaia 4.21 no old pipeline document, flow, history or choices, no setup `mode`, `constitution`, `edits`, `annotations` or `readByRoles`, no job state `merging-main` or attention kind `merge-accept`, a job's `boundTurns` in place of `callBudget`, the board's `boardSettings`, the Apply's `versionNumber` and the step ending `cannot-run` (6) | serves; the page reads | `page/@types/board/BoardDocument.ts`, `BoardEventDocument.ts`, `ConversationDocument.ts`, mapped out by `src/adapters/page-api/BoardDocumentMapUtil.ts` | Gaia, at `forgeBoard` and in the two relayed streams |

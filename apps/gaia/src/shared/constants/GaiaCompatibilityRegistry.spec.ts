@@ -28,8 +28,8 @@ describe('Gaia\'s compatibility registry', () => {
     }
   });
 
-  test('Gaia 4.22 keeps its minimum supported at 4.21, past 4.20, the last page that sent the retired command kinds', () => {
-    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 22 }, minimumSupported: { major: 4, minor: 21 } });
+  test('Gaia 4.23 keeps its minimum supported at 4.23, past 4.22, the last page that sent fleet-look-again', () => {
+    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 23 }, minimumSupported: { major: 4, minor: 23 } });
   });
 
   test('holds routes only, each still needed, with no compatibility path, so nothing is removable', () => {
@@ -52,6 +52,6 @@ describe('Gaia\'s compatibility registry', () => {
       lastNeededBy: LAST_GAIA_OF_MAJOR_THREE,
     };
     expect(CompatibilityRegistryUtil.inconsistenciesOf([...GAIA_COMPATIBILITY_REGISTRY, keptForMajorThree], GAIA_VERSIONS))
-      .toEqual(['an example path kept for a page of Gaia 3 is last needed by 3.0, below the minimum supported 4.21: remove it and what it keeps']);
+      .toEqual(['an example path kept for a page of Gaia 3 is last needed by 3.0, below the minimum supported 4.23: remove it and what it keeps']);
   });
 });

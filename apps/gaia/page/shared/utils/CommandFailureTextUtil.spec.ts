@@ -32,11 +32,11 @@ describe('who refused', () => {
     const refused = {
       answerVersion: 3, outcome: 'refused', refusal: 'settings-unwritable', text: null, repositoryRoot: null, forges: []
     } as const;
-    const refusedByOf = (kind: 'forge-add' | 'settings-set' | 'path-choose' | 'fleet-look-again') => (
+    const refusedByOf = (kind: 'forge-add' | 'settings-set' | 'path-choose') => (
       CommandFailureTextUtil.refusalTextOf({ kind, result: { verdict: 'answered', answer: refused } }).refusedBy
     );
-    expect(['forge-add', 'settings-set', 'path-choose', 'fleet-look-again'].map((kind) => refusedByOf(kind as Parameters<typeof refusedByOf>[0])))
-      .toEqual(['forge', 'gaia', 'gaia', 'gaia']);
+    expect(['forge-add', 'settings-set', 'path-choose'].map((kind) => refusedByOf(kind as Parameters<typeof refusedByOf>[0])))
+      .toEqual(['forge', 'gaia', 'gaia']);
     const unreachable = {
       answerVersion: 3, outcome: 'unreachable', refusal: null, text: null, repositoryRoot: null, forges: []
     } as const;

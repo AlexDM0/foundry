@@ -227,7 +227,7 @@ describe('a refusal under the bar', () => {
 
   test('is absent with no failure, and for a command that names no forge', () => {
     expect(ForgeModel.barRefusalOf(TRACKER_IDS.exampleStorefront, null)).toBeNull();
-    expect(ForgeModel.barRefusalOf(TRACKER_IDS.exampleStorefront, { kind: 'fleet-look-again', result: { verdict: 'server-unreachable' } })).toBeNull();
+    expect(ForgeModel.barRefusalOf(TRACKER_IDS.exampleStorefront, { kind: 'gaia-update-check', result: { verdict: 'server-unreachable' } })).toBeNull();
   });
 });
 

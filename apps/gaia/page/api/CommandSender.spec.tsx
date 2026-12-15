@@ -54,7 +54,7 @@ describe('sending one command', () => {
     expect([request?.requestOptions.method, request?.requestOptions.credentials]).toEqual(['POST', 'same-origin']);
     expect(request?.requestOptions.headers).toEqual({ 'content-type': 'application/json' });
     expect(JSON.parse(String(request?.requestOptions.body))).toEqual({
-      commandVersion: 5,
+      commandVersion: 6,
       kind:           'forge-stop',
       trackerId:      TRACKER_IDS.exampleMobileApp,
       agents:         'keep',

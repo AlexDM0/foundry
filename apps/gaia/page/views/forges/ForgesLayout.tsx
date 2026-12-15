@@ -82,7 +82,6 @@ const MACHINE_HEAD_ID = 'gaia-forges-machine-head';
 
 const NOT_READ = 'not read';
 
-const LOOK_AGAIN_SUBJECT: CommandSubject = { fleetCommand: 'fleet-look-again' };
 const MACHINE_LIMIT_SUBJECT: CommandSubject = { fleetCommand: 'machine-agent-limit-set' };
 
 /** The element the route's `?forge=` scrolls into view. */
@@ -476,13 +475,6 @@ export function ForgesLayout({
   return (
     <div className="gaia-forges">
       <section className="gaia-forges-main" aria-label="Forges">
-        <CommandFailureRefusal
-          commandStates={commandStates}
-          subject={LOOK_AGAIN_SUBJECT}
-          commandLabel="Look again"
-          onDismissFailure={handlers.onDismissFailure}
-          onTryAgain={() => handlers.onCommand({ kind: 'fleet-look-again' })}
-        />
         {content.emptySentence === null
           ? (
             <DataTable

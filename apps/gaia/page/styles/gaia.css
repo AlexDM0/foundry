@@ -1045,9 +1045,8 @@ a.gaia-activity-text::after { content: ""; position: absolute; inset: 0; }
   margin-top: calc(-2 * var(--space-20));
 }
 .gaia-attention-no-forge-intro { display: flex; flex-direction: column; gap: var(--space-8); }
-/* Look again stands beside the welcome on its line's height, so the head keeps the board's spacing. */
-.gaia-attention-no-forge-welcome { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); height: var(--line-height-micro); }
-.gaia-attention-no-forge-actions { display: flex; justify-content: flex-end; }
+/* The welcome keeps its line's height, so the head keeps the board's spacing. */
+.gaia-attention-no-forge-welcome { display: flex; align-items: center; height: var(--line-height-micro); }
 .gaia-attention-no-forge-title h2 { margin: 0; text-wrap: balance; }
 .gaia-attention-no-forge-intro > p { margin: 0; }
 .gaia-attention-add h3 { margin: 0; }

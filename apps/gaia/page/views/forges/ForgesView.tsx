@@ -12,7 +12,6 @@ import { Button }                                                         from '
 import type { ClockReading }                                              from '../../shared/@types/ClockReading.ts';
 import type { ViewParts }                                                 from '../../shared/@types/ViewParts.ts';
 import { HashRouter }                                                     from '../../shared/HashRouter.ts';
-import { LookAgainButton }                                                from '../../shared/LookAgainButton.tsx';
 import { AddRepositoryForm }                                              from '../../shared/add-repository/AddRepositoryForm.ts';
 import { AddRepositoryDialog }                                            from './AddRepositoryDialog.tsx';
 import { forgeAnchorIdOf, ForgesLayout }                                  from './ForgesLayout.tsx';
@@ -121,12 +120,7 @@ export function forgesViewPartsOf(fleetDocument: FleetDocument | null, route: Fo
     title:   TITLE,
     lead:    LEAD,
     figures: ForgesModel.titleFiguresOf(fleetDocument),
-    actions: (
-      <>
-        <LookAgainButton />
-        <Button label="Add a repository" emphasis="primary" href={ADD_A_REPOSITORY_FRAGMENT} />
-      </>
-    ),
+    actions: <Button label="Add a repository" emphasis="primary" href={ADD_A_REPOSITORY_FRAGMENT} />,
     content: <ForgesView fleetDocument={fleetDocument} route={route} clock={clock} goTo={goTo} />,
   };
 }

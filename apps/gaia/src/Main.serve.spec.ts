@@ -115,9 +115,10 @@ describe('gaia serve', () => {
       },
     });
 
-    const lookAgain = await answerOf(address, '/api/v6/commands', { method: 'POST', headers: { cookie }, body: JSON.stringify({ commandVersion: 5, kind: 'fleet-look-again' }) });
-    expect(await lookAgain.json()).toEqual({
-      answerVersion: 3, outcome: 'done', refusal: null, text: null, repositoryRoot: null, forges: []
+    const outageResumeBody = JSON.stringify({ commandVersion: 6, kind: 'fleet-outage-resume' });
+    const outageResume = await answerOf(address, '/api/v6/commands', { method: 'POST', headers: { cookie }, body: outageResumeBody });
+    expect(await outageResume.json()).toEqual({
+      answerVersion: 3, outcome: 'nothing-to-do', refusal: null, text: null, repositoryRoot: null, forges: []
     });
 
     const page = await answerOf(address, '/');

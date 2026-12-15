@@ -371,7 +371,7 @@ describe('forges Gaia cannot fully read (B3)', () => {
     expect([unreachable.tone, unreachable.condition, unreachable.word, unreachable.machineLine]).toEqual([
       'error', 'unreachable', 'Unreachable', '127.0.0.1:4957 · process 48211 · last answer 13:14',
     ]);
-    expect(actionsOf(unreachable)).toEqual([['Look again', 'quiet', { kind: 'fleet-look-again' }, true]]);
+    expect(actionsOf(unreachable)).toEqual([]);
   });
 
   test('a counts-only forge is a dashed callout with its counts, and a newer one a neutral callout with its contract numbers', () => {

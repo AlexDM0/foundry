@@ -150,7 +150,6 @@ interface ControlOptions {
   /** The repository that holds each folder; by default every folder is its own repository. */
   readonly repositoryRootOf?: (folder: string) => string | null;
   readonly settingsStore?:    SettingsStore;
-  readonly lookAgain?:        () => Promise<void>;
   readonly outageEndingsOf?:  (trackerId: string) => number;
 }
 
@@ -185,7 +184,6 @@ function controlOver(controlOptions: ControlOptions): ForgeControl {
     }),
     repositoryRootOf: controlOptions.repositoryRootOf ?? ((folder) => folder),
     folderExists:     RepositoryFolder.folderExists,
-    lookAgain:        controlOptions.lookAgain ?? (async () => undefined),
     outageEndingsOf:  controlOptions.outageEndingsOf ?? (() => 0),
   });
 }
@@ -550,19 +548,6 @@ describe('forge-update, carried by the forge program', () => {
 
   test('answers not-supported for a forge program that does not answer in versioned JSON yet', async () => {
     expect(await controlOver({ processRun: recordedForgeProgramRunOf('forge-before-versioned-answers') }).carry(UPDATE)).toEqual({ verdict: 'not-supported' });
-  });
-});
-
-describe('fleet-look-again, carried by the forge watch', () => {
-  test('asks the watch to look again and answers done when it has', async () => {
-    let lookAgainRequestCount = 0;
-    const control = controlOver({
-      lookAgain: async () => {
-        lookAgainRequestCount += 1;
-      },
-    });
-    expect(await control.carry({ kind: 'fleet-look-again' })).toEqual({ verdict: 'done' });
-    expect(lookAgainRequestCount).toBe(1);
   });
 });
 

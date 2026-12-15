@@ -33,10 +33,16 @@ import type { ClockTimer, ClockTimers }                          from './Clock.t
 import { WatchReadingUtil }                                      from './utils/WatchReadingUtil.ts';
 
 export interface ForgeWatchIntervals {
-  readonly registryCheckIntervalMilliseconds:   number;
-  readonly streamReconnectIntervalMilliseconds: number;
-  readonly summaryPollIntervalMilliseconds:     number;
-  readonly unreachableAfterFailedTries:         number;
+  readonly registryCheckIntervalMilliseconds:        number;
+  readonly streamReconnectIntervalMilliseconds:      number;
+  readonly summaryPollIntervalMilliseconds:          number;
+  /** A dormant forge, or one whose repository is gone, has its folder looked at again on this interval. */
+  readonly restingForgeCheckIntervalMilliseconds:    number;
+  /** A forge Gaia cannot talk to, or that serves a newer contract, is identified again on this interval. */
+  readonly unreadableForgeCheckIntervalMilliseconds: number;
+  /** The installed program's versions are read again on this interval, so a pull of the installed forge shows without a restart. */
+  readonly newestVersionsCheckIntervalMilliseconds:  number;
+  readonly unreachableAfterFailedTries:              number;
 }
 
 export interface ForgeWatchOptions {
@@ -52,8 +58,8 @@ export interface ForgeWatchOptions {
   /** The one forge version this Gaia supports; `SUPPORTED_FORGE_VERSION` when not given, and planted by a spec. */
   readonly supportedForgeVersion?: SystemVersion;
   /**
-   * The installed program's versions, run once each time a registry check follows the forge afresh and when User looks again, never on a
-   * timer of its own; `null` when the program does not answer them. Absent, no reading names a newest version.
+   * The installed program's versions, run each time a registry check follows the forge afresh and then on their interval; `null` when the
+   * program does not answer them. Absent, no reading names a newest version.
    */
   readonly readNewestVersions?:    (entry: RegisteredForge) => Promise<ForgeNewestVersions | null>;
 }
@@ -65,8 +71,6 @@ export interface ForgeWatch {
   readonly readings:                () => readonly ForgeReading[];
   /** Every forge the registry names and the settings do not hide, a forge still being identified for the first time included. */
   readonly watchedForgeCount:       () => number;
-  /** A registry read and an identity round at once, for every forge not following a live stream; done when the registry is read. */
-  readonly lookAgain:               () => Promise<void>;
   /**
    * The forge's presence read after now, through the one reader the watch reads it with at each change of its monitor snapshot: a call
    * while a read is on its way shares the next one. `null` when the watch follows no monitor of the forge or the presence did not answer.
@@ -79,13 +83,19 @@ export interface ForgeWatch {
 const REGISTRY_CHECK_INTERVAL_MILLISECONDS = 2_000;
 const STREAM_RECONNECT_INTERVAL_MILLISECONDS = 3_000;
 const SUMMARY_POLL_INTERVAL_MILLISECONDS = 5_000;
+const RESTING_FORGE_CHECK_INTERVAL_MILLISECONDS = 5_000;
+const UNREADABLE_FORGE_CHECK_INTERVAL_MILLISECONDS = 30_000;
+const NEWEST_VERSIONS_CHECK_INTERVAL_MILLISECONDS = 60_000;
 const UNREACHABLE_AFTER_FAILED_TRIES = 3;
 
 const DEFAULT_INTERVALS: ForgeWatchIntervals = {
-  registryCheckIntervalMilliseconds:   REGISTRY_CHECK_INTERVAL_MILLISECONDS,
-  streamReconnectIntervalMilliseconds: STREAM_RECONNECT_INTERVAL_MILLISECONDS,
-  summaryPollIntervalMilliseconds:     SUMMARY_POLL_INTERVAL_MILLISECONDS,
-  unreachableAfterFailedTries:         UNREACHABLE_AFTER_FAILED_TRIES,
+  registryCheckIntervalMilliseconds:        REGISTRY_CHECK_INTERVAL_MILLISECONDS,
+  streamReconnectIntervalMilliseconds:      STREAM_RECONNECT_INTERVAL_MILLISECONDS,
+  summaryPollIntervalMilliseconds:          SUMMARY_POLL_INTERVAL_MILLISECONDS,
+  restingForgeCheckIntervalMilliseconds:    RESTING_FORGE_CHECK_INTERVAL_MILLISECONDS,
+  unreadableForgeCheckIntervalMilliseconds: UNREADABLE_FORGE_CHECK_INTERVAL_MILLISECONDS,
+  newestVersionsCheckIntervalMilliseconds:  NEWEST_VERSIONS_CHECK_INTERVAL_MILLISECONDS,
+  unreachableAfterFailedTries:              UNREACHABLE_AFTER_FAILED_TRIES,
 };
 
 async function rootIsAFolder(root: string): Promise<boolean> {
@@ -138,7 +148,6 @@ interface WatchedForge {
   readonly follow:                  (entry: RegisteredForge) => void;
   /** Takes an entry whose followed part is unchanged: its last command reaches the reading without asking the forge again. */
   readonly keepEntry:               (entry: RegisteredForge) => void;
-  readonly lookAgain:               () => void;
   readonly stop:                    () => void;
 }
 
@@ -177,6 +186,7 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
     let presenceReadAfterNow: PresenceReadAfterNow | null = null;
     let newestVersions: ForgeNewestVersions | null = null;
     let newestVersionsReads = 0;
+    let newestVersionsTimer: ClockTimer | null = null;
 
     /**
      * The last command and the registry's presence are always the ones the entry names now, whatever round the reading was taken in; the
@@ -252,6 +262,7 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
       const isAFolder = await rootIsAFolder(entry.root);
       if (!round.isCurrent()) return;
       setReading(isAFolder ? WatchReadingUtil.dormantReadingOf(entry, lastWholeReading) : WatchReadingUtil.repositoryMissingReadingOf(entry));
+      scheduleRound(intervals.restingForgeCheckIntervalMilliseconds);
     }
 
     async function readSummary(round: WatchRound, forgeAddress: ForgeAddress, identity: ForgeIdentity): Promise<void> {
@@ -260,7 +271,7 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
       if (!round.isCurrent()) return;
       if (answer.verdict !== 'answered') return failedTry();
       const summaryReading = new BoardSummaryIngestion(registryFacts, identity).readingOf(answer.document, options.now());
-      if (summaryReading.verdict === 'newer-contract') return setReading({ ...summaryReading.reading, versions });
+      if (summaryReading.verdict === 'newer-contract') return readNewerContract({ ...summaryReading.reading, versions });
       if (summaryReading.verdict !== 'readable') return failedTry();
       keepWholeReading({ ...summaryReading.reading, versions });
       scheduleRound(intervals.summaryPollIntervalMilliseconds);
@@ -285,7 +296,6 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
           keepWholeReading({ ...snapshotReading.reading, versions });
           void readPresence();
         } else if (snapshotReading.verdict === 'newer-contract') {
-          // Gaia reads nothing of a newer contract; the forge is identified again when its registry entry changes.
           setReading({ ...snapshotReading.reading, versions });
           follow.stop();
         } else {
@@ -299,7 +309,8 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
       if (!round.isCurrent()) return;
       monitorFollow = null;
       if (snapshotWasUnreadable) return failedTry();
-      if (end.verdict === 'ended' && end.ending === 'stopped') return;
+      // Only the watch stops a follow, and only for a newer contract, which is identified again on its interval.
+      if (end.verdict === 'ended' && end.ending === 'stopped') return scheduleRound(intervals.unreadableForgeCheckIntervalMilliseconds);
       if (end.verdict !== 'ended' && WatchReadingUtil.failureMeansStarting(end)) return readStarting();
       // A stream that gave a whole snapshot ended as a restart or a lost connection does; one that gave none is a failed try.
       if (wholeSnapshotsRead === 0) return failedTry();
@@ -346,13 +357,19 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
       };
     }
 
-    /** A forge Gaia cannot talk to is read from the registry alone, and asked nothing more until its entry changes or User looks again. */
+    /** A forge Gaia cannot talk to is read from the registry alone, and asked its versions again on its interval. */
     function readCannotTalk(registryFacts: ForgeRegistryFacts, versions: ForgeVersions): void {
-      failedTries = 0;
       const reading = versions.verdict === 'older'
         ? ForgeReadingMapUtil.olderContractReadingOf(registryFacts)
         : ForgeReadingMapUtil.newerContractReadingOf(registryFacts, null, ForgeReadingMapUtil.contractsWith(null, {}));
-      setReading({ ...reading, versions });
+      readNewerContract({ ...reading, versions });
+    }
+
+    /** A forge whose contract Gaia cannot read keeps the reading it gave, and is identified again on its interval. */
+    function readNewerContract(unreadableReading: ForgeReading): void {
+      failedTries = 0;
+      setReading(unreadableReading);
+      scheduleRound(intervals.unreadableForgeCheckIntervalMilliseconds);
     }
 
     async function identifyAndRead(round: WatchRound): Promise<void> {
@@ -371,10 +388,7 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
       if (answer.verdict !== 'answered' && WatchReadingUtil.failureMeansStarting(answer)) return readStarting();
       if (answer.verdict !== 'answered') return failedTry();
       const identityReading = new IdentityIngestion(registryFacts).readingOf(answer.document);
-      if (identityReading.verdict === 'newer-contract') {
-        failedTries = 0;
-        return setReading({ ...identityReading.reading, versions });
-      }
+      if (identityReading.verdict === 'newer-contract') return readNewerContract({ ...identityReading.reading, versions });
       if (identityReading.verdict !== 'readable') return failedTry();
       const { identity } = identityReading;
       // A forge that names no token file cannot be followed; its open summary still gives its counts.
@@ -388,6 +402,11 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
       if (readVersions === undefined) return;
       newestVersionsReads += 1;
       const readNumber = newestVersionsReads;
+      newestVersionsTimer?.cancel();
+      newestVersionsTimer = timers.start(() => {
+        newestVersionsTimer = null;
+        readNewestVersions();
+      }, intervals.newestVersionsCheckIntervalMilliseconds);
       readVersions(entry)
         .then((versions) => {
           if (isStopped || readNumber !== newestVersionsReads) return;
@@ -410,26 +429,22 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
       if (reading !== null) setReading(reading);
     }
 
-    function lookAgain(): void {
-      readNewestVersions();
-      if (monitorFollow === null) launchRound();
-    }
-
     return {
       reading:                 () => reading,
       presenceReadingAfterNow: () => presenceReadAfterNow?.() ?? Promise.resolve(null),
       entry:                   () => entry,
       follow,
       keepEntry,
-      lookAgain,
       stop:                    () => {
+        newestVersionsTimer?.cancel();
+        newestVersionsTimer = null;
         beginRound();
       },
     };
   }
 
-  /** An entry whose followed part changed is followed afresh; any other is kept, and looked at again when User asked. */
-  function applyEntries(entries: readonly RegisteredForge[], isLookAgain: boolean): void {
+  /** An entry whose followed part changed is followed afresh; any other is kept. */
+  function applyEntries(entries: readonly RegisteredForge[]): void {
     const trackerIds = new Set(entries.map((entry) => entry.trackerId));
     let forgesChanged = false;
     for (const [trackerId, watchedForge] of watchedForges) {
@@ -448,7 +463,6 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
         watchedForge.follow(entry);
       } else {
         watchedForge.keepEntry(entry);
-        if (isLookAgain) watchedForge.lookAgain();
       }
     }
     const nextTrackerIds = entries.map((entry) => entry.trackerId);
@@ -467,14 +481,14 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
 
   /** A check that throws, a reading listener's throw included, never ends the server: the next check is scheduled all the same. */
   function launchRegistryCheck(): void {
-    checkRegistry(false).catch(() => undefined);
+    checkRegistry().catch(() => undefined);
   }
 
   /**
    * The content hash of the visible entries decides whether anything changed, never the file's time. A registry that cannot be read, or
    * is newer than Gaia knows, leaves every watch as it is.
    */
-  async function checkRegistry(isLookAgain: boolean): Promise<void> {
+  async function checkRegistry(): Promise<void> {
     try {
       const registryReading = await options.readRegistry();
       if (isStopped) return;
@@ -486,7 +500,7 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
       }
       if (visibleEntries !== null) {
         const registryHash = contentHashOf(visibleEntries);
-        if (isLookAgain || registryHash !== lastRegistryHash) applyEntries(visibleEntries, isLookAgain);
+        if (registryHash !== lastRegistryHash) applyEntries(visibleEntries);
         lastRegistryHash = registryHash;
       }
     } finally {
@@ -507,13 +521,6 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
     });
   }
 
-  async function lookAgain(): Promise<void> {
-    if (isStopped) return;
-    registryTimer?.cancel();
-    registryTimer = null;
-    await checkRegistry(true);
-  }
-
   function stop(): void {
     isStopped = true;
     registryTimer?.cancel();
@@ -529,7 +536,6 @@ export function createForgeWatch(options: ForgeWatchOptions): ForgeWatch {
     start,
     readings,
     watchedForgeCount: () => trackerIdsInRegistryOrder.length,
-    lookAgain,
     presenceReadingAfterNow,
     stop,
   };

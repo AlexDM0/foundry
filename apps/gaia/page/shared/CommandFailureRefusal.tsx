@@ -9,7 +9,7 @@ import { CommandFailureTextUtil }                                 from './utils/
 export interface CommandFailureRefusalProps {
   readonly commandStates:    CommandStates;
   readonly subject:          CommandSubject;
-  /** The button that sent the command, such as "Look again". */
+  /** The button that sent the command, such as "Add and start". */
   readonly commandLabel:     string;
   readonly onDismissFailure: (subject: CommandSubject) => void;
   /** Sends the command once more; without it the refusal offers only its dismissal. */

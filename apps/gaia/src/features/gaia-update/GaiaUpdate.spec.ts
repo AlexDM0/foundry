@@ -255,7 +255,7 @@ describe('the update commands', () => {
       isGaiaUpdateCommand({ kind: 'gaia-restart' }),
       isGaiaUpdateCommand({ kind: 'gaia-reboot' }),
       isGaiaUpdateCommand({ kind: 'gaia-quit' }),
-      isGaiaUpdateCommand({ kind: 'fleet-look-again' }),
+      isGaiaUpdateCommand({ kind: 'fleet-outage-resume' }),
       isGaiaUpdateCommand({ kind: 'forge-update', trackerId: 'example-storefront' }),
     ]).toEqual([true, true, true, true, true, false, false]);
   });

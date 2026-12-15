@@ -42,8 +42,6 @@ export interface ForgeControlOptions {
   readonly repositoryRootOf: (folder: string) => string | null;
   /** Whether a folder exists, so an add of a folder that is gone keeps the forge program's own answer. */
   readonly folderExists:     (folder: string) => boolean;
-  /** A registry read and an identity round at once. */
-  readonly lookAgain:        () => Promise<void>;
   /** The forge's jobs a network outage stopped, as Gaia last read its presence; the count its resume answers. */
   readonly outageEndingsOf:  (trackerId: string) => number;
 }
@@ -159,8 +157,6 @@ function forgeSubjectOf(trackerId: string): string {
 
 function subjectOf(command: ForgeOrFleetCommand): string | null {
   switch (command.kind) {
-    case 'fleet-look-again':
-      return null;
     case 'fleet-outage-resume':
       return OUTAGE_RESUME_SUBJECT;
     case 'settings-set':
@@ -307,9 +303,6 @@ export function createForgeControl(options: ForgeControlOptions): ForgeControl {
 
   async function carryNow(command: ForgeOrFleetCommand): Promise<CommandVerdict> {
     switch (command.kind) {
-      case 'fleet-look-again':
-        await options.lookAgain();
-        return { verdict: 'done' };
       case 'fleet-outage-resume':
         return resumeOutageEndings();
       case 'forge-add':

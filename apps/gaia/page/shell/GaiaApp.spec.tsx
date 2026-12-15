@@ -213,7 +213,7 @@ describe('the route and the theme', () => {
     await Promise.resolve();
     expect(shown).toEqual(['light']);
     expect(sent.map((request) => JSON.parse(String(request.requestOptions.body)))).toEqual([{
-      kind: 'settings-set', key: 'theme', value: 'light', commandVersion: 5
+      kind: 'settings-set', key: 'theme', value: 'light', commandVersion: 6
     }]);
   });
 });
@@ -317,7 +317,7 @@ describe('a lost stream shows the banner and disables every control', () => {
           title:   'Forges',
           lead:    'Every forge on this machine.',
           figures: [],
-          actions: <Button label="Look again" onPress={() => undefined} />,
+          actions: <Button label="Add a repository" onPress={() => undefined} />,
           content: <><Button label="Stop" onPress={() => undefined} /><TextField label="Folder" value="" onChange={() => undefined} /></>,
         }}
         themeChoice="dark"
@@ -358,7 +358,7 @@ describe('a lost stream shows the banner and disables every control', () => {
     const controlsInTheFieldset = tree.hostElementsIn(fieldset.children, PackageControls.isControl);
     expect(controlsInTheFieldset.map((element) => [element.tag, PackageControls.nameOf(element)])).toEqual([
       ['ThemeCycleButton', 'Theme: dark. Switch to auto'],
-      ['Button', 'Look again'],
+      ['Button', 'Add a repository'],
       ['Button', 'Stop'],
       ['TextField', 'Folder'],
     ]);

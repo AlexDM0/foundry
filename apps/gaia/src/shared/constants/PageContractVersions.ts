@@ -5,7 +5,7 @@
  */
 export const PAGE_CONTRACT_VERSIONS = {
   gaiaFleetDocument:       13,
-  gaiaCommand:             5,
+  gaiaCommand:             6,
   gaiaCommandAnswer:       3,
   gaiaHealth:              1,
   gaiaBoard:               6,

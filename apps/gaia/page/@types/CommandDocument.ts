@@ -40,7 +40,6 @@ export type FleetCommandBody =
   | { kind: 'machine-agent-limit-set'; limit: number }
   | ({ kind: 'settings-set' } & SettingsChange)
   | { kind: 'path-choose'; what: PathChoiceTarget }
-  | { kind: 'fleet-look-again' }
   | { kind: 'fleet-outage-resume' }
   | { kind: 'gaia-update-check' }
   | { kind: 'gaia-update' }

@@ -148,7 +148,7 @@ describe('a callout\'s command', () => {
     const sends: Promise<unknown>[] = [];
     PackageButtons.press(buttonNamed(unfoldedLayout(FLEET_FIVE_FORGES, sender, sends), 'Update forge'));
     expect(sent.map((request) => JSON.parse(String(request.requestOptions.body)))).toEqual([
-      { kind: 'forge-update', trackerId: TRACKER_IDS.exampleMobileApp, commandVersion: 5 },
+      { kind: 'forge-update', trackerId: TRACKER_IDS.exampleMobileApp, commandVersion: 6 },
     ]);
     const onItsWay = unfoldedLayout(FLEET_FIVE_FORGES, sender);
     expect(buttonNamed(onItsWay, 'Update forge').props['disabled']).toBe(true);
@@ -185,7 +185,7 @@ describe('a callout\'s command', () => {
     expect([pendingStep.props['word'], pendingStep.props['sentence']]).toEqual(['Updated; restart pending.', 'Its Hephaestus runs the old code until it restarts.']);
     expect(tree.hostElementsIn([calloutNamed(pending, 'Design System')], tree.withComponent(PendingStep))).toEqual([]);
     PackageButtons.press(buttonNamed(tree.unfoldedProp(pendingStep, 'action'), 'Restart'));
-    expect(JSON.parse(String(sent[1]?.requestOptions.body))).toEqual({ kind: 'forge-restart', trackerId: TRACKER_IDS.exampleMobileApp, commandVersion: 5 });
+    expect(JSON.parse(String(sent[1]?.requestOptions.body))).toEqual({ kind: 'forge-restart', trackerId: TRACKER_IDS.exampleMobileApp, commandVersion: 6 });
     const restarting = tree.onlyOfComponent([calloutNamed(unfoldedLayout(FLEET_FIVE_FORGES, sender), 'Example Mobile App')], PendingStep);
     expect(buttonNamed(tree.unfoldedProp(restarting, 'action'), 'Restart').props['disabled']).toBe(true);
     sender.dismissRestartPending({ trackerId: TRACKER_IDS.exampleMobileApp });
@@ -213,7 +213,7 @@ describe('a callout\'s command', () => {
 });
 
 describe('forges Gaia cannot fully read (B3)', () => {
-  test('an unreachable forge has a banner atop the view with its last stamp in mono and Look again', () => {
+  test('an unreachable forge has a banner atop the view with its last stamp in mono, and no button, as Gaia tries again by itself', () => {
     const unfolded = unfoldedLayout(FLEET_DEGRADED);
     const inCallouts = new Set(tree.hostElementsIn(tree.hostElementsIn(unfolded, tree.withClass('gaia-callout'))));
     const banner = tree.onlyHostElementIn(unfolded, (element) => tree.withComponent(Banner)(element) && !inCallouts.has(element));
@@ -223,7 +223,7 @@ describe('forges Gaia cannot fully read (B3)', () => {
       return part.tag === 'Stamp' ? `[stamp ${String(part.props['shortText'])}]` : tree.textOf([part]);
     });
     expect(textParts.join('')).toBe('Hephaestus unreachable: Invoice Service. Gaia shows what it last reported at [stamp 13:14] and tries again.');
-    expect(PackageButtons.buttonsIn(tree.unfoldedProp(banner, 'action')).map(PackageButtons.labelOf)).toEqual(['Look again']);
+    expect(banner.props['action']).toBeUndefined();
   });
 
   test('its rows can be read, at reduced contrast, and not acted on: the button is disabled and goes nowhere', () => {
@@ -461,8 +461,8 @@ describe('the outage resume\'s answer', () => {
     const refusal = FailedActions.onlyFailedActionIn([tree.onlyWithClass(unfoldedLayout(FLEET_FIVE_FORGES, sender), 'gaia-attention-refusal')]);
     tree.dispatch(refusal, 'onRetry');
     expect(sent.map((request) => JSON.parse(String(request.requestOptions.body)) as unknown)).toEqual([
-      { ...OUTAGE_RESUME_COMMAND, commandVersion: 5 },
-      { ...OUTAGE_RESUME_COMMAND, commandVersion: 5 },
+      { ...OUTAGE_RESUME_COMMAND, commandVersion: 6 },
+      { ...OUTAGE_RESUME_COMMAND, commandVersion: 6 },
     ]);
   });
 });

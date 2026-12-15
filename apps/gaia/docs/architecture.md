@@ -48,6 +48,11 @@ Gaia.app ──runs──► gaia launch ──starts──► gaia serve (Bun, 
 
 A forge that is down is an ordinary reading, never a throw. A reading that stops arriving keeps its last value, marked as last reported.
 
+Nothing waits on User to read again: the registry is checked every 2 s; a forge that does not answer is tried again every 3 s, a summary
+polled every 5 s; a dormant forge's folder is looked at every 5 s; a forge Gaia cannot talk to, or whose contract it cannot read, is
+asked again every 30 s; and the installed program's versions (`forge version`) are read every 60 s, so a pull of the installed forge
+shows without a restart.
+
 ## A command, from button to forge
 
 1. The page sends one command per request to `POST /api/commands` (`page/api/CommandSender.ts`).

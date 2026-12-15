@@ -59,7 +59,7 @@ export interface ForgesSurroundings {
 }
 
 /** The buttons a row may show, by its condition. */
-export type RowButtonKind = 'pause' | 'unpause' | 'stop' | 'start' | 'open' | 'look-again' | 'hide';
+export type RowButtonKind = 'pause' | 'unpause' | 'stop' | 'start' | 'open' | 'hide';
 
 export type ForgeButtonKind = RowButtonKind | 'update' | 'restart' | 'show-again';
 
@@ -266,7 +266,7 @@ const BUTTONS_BY_CONDITION: Readonly<Record<FleetDocumentCondition, readonly Row
   'restarting':  [],
   'starting':    [],
   'dormant':     ['start'],
-  'unreachable': ['look-again', 'stop'],
+  'unreachable': ['stop'],
   'unreadable':  [],
   'missing':     ['hide'],
 };
@@ -382,10 +382,6 @@ function buttonOf(button: RowButtonKind, forge: FleetDocumentForge, rowSurroundi
         href:     HashRouter.fragmentOf({ view: 'forge', trackerId, boardRoute: null }),
         disabled: isBusy,
       };
-    case 'look-again': {
-      const lookAgainIsOnItsWay = CommandSender.stateOf(rowSurroundings.surroundings.commandStates, { fleetCommand: 'fleet-look-again' }).onItsWay !== null;
-      return commandButton(button, 'Look again', { kind: 'fleet-look-again' }, lookAgainIsOnItsWay);
-    }
     case 'hide':
       return commandButton(button, 'Hide in Gaia', { kind: 'forge-hide', trackerId }, isBusy);
   }
@@ -426,8 +422,8 @@ function buttonsOfAForgeGaiaCannotTalkTo(forge: FleetDocumentForge & { readonly 
  * since its Hephaestus may be alive but not answering; a crashed one's Hephaestus is gone.
  */
 const BUTTONS_BY_PRESENCE_OFF: Readonly<Partial<Record<FleetDocumentForge['presence']['state'], readonly RowButtonKind[]>>> = {
-  crashed: ['start', 'look-again'],
-  down:    ['start', 'look-again', 'stop'],
+  crashed: ['start'],
+  down:    ['start', 'stop'],
 };
 
 function rowButtonKindsOf(forge: FleetDocumentForge): readonly RowButtonKind[] {
