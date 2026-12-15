@@ -42,6 +42,24 @@ describe('the refusal', () => {
     expect(presses).toEqual(['try again', 'dismiss']);
   });
 
+  test('a remedy that sends another command than the refused one names its button by it', () => {
+    const presses: string[] = [];
+    const refusal = ReactElementTree.onlyOfComponent(ReactElementTree.unfolded(
+      <Refusal
+        commandLabel="Start"
+        refusedBy="forge"
+        code="install-version-mismatch"
+        sentence="The files forge installed are from an older forge. Update the board."
+        onDismiss={() => presses.push('dismiss')}
+        onTryAgain={() => presses.push('update')}
+        tryAgainLabel="Update forge"
+      />,
+    ), FailedAction);
+    expect(refusal.props['retryLabel']).toBe('Update forge');
+    ReactElementTree.dispatch(refusal, 'onRetry');
+    expect(presses).toEqual(['update']);
+  });
+
   test('without a way to try again only the dismissal is handed on', () => {
     const refusal = refusalOf([], false);
     expect([refusal.props['retryLabel'], refusal.props['onRetry'], refusal.props['dismissLabel']]).toEqual([undefined, undefined, 'Dismiss this refusal']);

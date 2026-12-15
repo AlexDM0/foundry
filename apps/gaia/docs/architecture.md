@@ -77,7 +77,8 @@ covered while it is on screen, and the browser would then stop drawing it while 
 cannot restart itself and says to quit and open it again. The brand bar's menu
 offers Reboot Gaia (`gaia-reboot`), the same relaunch at any time but while an update or a restart is on its way, and Quit Gaia
 (`gaia-quit`), which at the same times stops the launcher as a quit does, or, for a Gaia started from a terminal, the server itself. After the restart, a forge
-whose Hephaestus runs older code than the installed program offers Update forge (`forge update`) in its row.
+whose Hephaestus runs older code than the installed program offers Update forge (`forge update`) in its row. A dormant forge whose Start the
+forge refuses with `install-version-mismatch`, its board's files installed by an older forge, offers Update forge in that refusal.
 
 ## One forge in place
 

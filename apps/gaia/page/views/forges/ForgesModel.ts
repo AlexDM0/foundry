@@ -106,7 +106,11 @@ export interface ShownRefusal extends RefusalText {
   readonly commandLabel: string;
   /** `null` when this view cannot tell what was sent, such as a limit another view set. */
   readonly retryCommand: CommandBody | null;
+  /** The label of the button that sends `retryCommand`, `null` for Try again; another when the command offered is not the refused one. */
+  readonly retryLabel:   string | null;
 }
+
+const UPDATE_FORGE_LABEL = 'Update forge';
 
 /** An update was done and the forge runs the old code until it restarts, beside the control that sent the update. */
 export interface PendingRestart {
@@ -404,7 +408,7 @@ function updateButtonOf(forge: FleetDocumentForge, rowSurroundings: RowSurroundi
     return commandButton('update', ForgeVersionsTextUtil.UPDATE_FORGE_TEXT.pendingButton, command, true, emphasisBesideTheRowsButtons);
   }
   const restartIsPending = CommandSender.stateOf(commandStates, { trackerId }).restartPending;
-  return commandButton('update', 'Update forge', command, forgeIsBusy(forge, rowSurroundings), restartIsPending ? 'quiet' : emphasisBesideTheRowsButtons);
+  return commandButton('update', UPDATE_FORGE_LABEL, command, forgeIsBusy(forge, rowSurroundings), restartIsPending ? 'quiet' : emphasisBesideTheRowsButtons);
 }
 
 /** An older forge offers Update forge; a newer one only what it would offer, off. Neither opens in place. */
@@ -566,15 +570,27 @@ function retryCommandOf(kind: CommandKind, trackerId: string, lastSent: ForgeCom
   }
 }
 
+/** A board whose installed files an older forge wrote refuses Start until `forge update` installs them again, which Update forge sends. */
+function startWaitsOnAnUpdate(kind: CommandKind, refusalText: RefusalText): boolean {
+  return kind === 'forge-start' && refusalText.refusedBy === 'forge' && refusalText.code === 'install-version-mismatch';
+}
+
 /** The forge's refusal, shown where `showsHere` says the refused kind belongs, until dismissed or until the next command to it succeeds. */
 function refusalOf(trackerId: string, surroundings: ForgesSurroundings, showsHere: (kind: CommandKind) => boolean): ShownRefusal | null {
   const { failure } = CommandSender.stateOf(surroundings.commandStates, { trackerId });
   const commandLabel = failure === null ? null : ForgeCommandTextUtil.commandLabelOf(failure.kind);
   if (failure === null || commandLabel === null || !showsHere(failure.kind)) return null;
+  const refusalText = CommandFailureTextUtil.refusalTextOf(failure);
+  if (startWaitsOnAnUpdate(failure.kind, refusalText)) {
+    return {
+      commandLabel, ...refusalText, retryCommand: { kind: 'forge-update', trackerId }, retryLabel: UPDATE_FORGE_LABEL
+    };
+  }
   return {
     commandLabel,
-    ...CommandFailureTextUtil.refusalTextOf(failure),
+    ...refusalText,
     retryCommand: retryCommandOf(failure.kind, trackerId, surroundings.lastSent.get(trackerId)),
+    retryLabel:   null,
   };
 }
 
@@ -646,9 +662,10 @@ function rowVersionsOf(forge: FleetDocumentForge, shownCondition: ShownCondition
   };
 }
 
+/** Under the row of any forge but a held one, whose banner says it; a dormant forge's update is sent from its refused Start. */
 function updateStatusOf(forge: FleetDocumentForge, commandStates: CommandStates): string | null {
   const updateIsOnItsWay = onItsWayFor(commandStates, forge.trackerId) === 'forge-update';
-  return updateIsOnItsWay && rowOffersUpdate(forge) ? ForgeVersionsTextUtil.UPDATE_FORGE_TEXT.pending : null;
+  return updateIsOnItsWay && forge.condition !== 'held' ? ForgeVersionsTextUtil.UPDATE_FORGE_TEXT.pending : null;
 }
 
 function rowOf(forge: FleetDocumentForge, rowSurroundings: RowSurroundings): ForgeRow {
@@ -695,7 +712,7 @@ function heldBannerOf(forge: FleetDocumentForge, rowSurroundings: RowSurrounding
     project:        forge.project,
     sentence:       [noticeSentenceOf(forge), keepRunning].filter((part) => part !== null).join(' '),
     // Update forge is secondary, so a pending restart's Restart is the held area's one primary.
-    updateButton:   commandButton('update', 'Update forge', { kind: 'forge-update', trackerId }, forgeIsBusy(forge, rowSurroundings)),
+    updateButton:   commandButton('update', UPDATE_FORGE_LABEL, { kind: 'forge-update', trackerId }, forgeIsBusy(forge, rowSurroundings)),
     refusal:        refusalOf(trackerId, rowSurroundings.surroundings, (kind) => refusalBelongsToTheHeldBanner(forge, kind)),
     pendingRestart: pendingRestartOf(forge, rowSurroundings),
   };

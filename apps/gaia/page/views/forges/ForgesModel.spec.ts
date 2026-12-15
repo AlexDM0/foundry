@@ -59,6 +59,18 @@ const START_REFUSED: CommandAnswerDocument = {
   forges:         [],
 };
 
+const OLDER_INSTALL_SENTENCE = 'The files forge installed in /Users/example/development/design-system are install version 50, from an older forge, '
+  + 'and this one needs install version 59, so nothing was done. Update the board.';
+
+const START_REFUSED_FOR_AN_OLDER_INSTALL: CommandAnswerDocument = {
+  answerVersion:  3,
+  outcome:        'refused',
+  refusal:        'install-version-mismatch',
+  text:           OLDER_INSTALL_SENTENCE,
+  repositoryRoot: null,
+  forges:         [],
+};
+
 const LIMIT_REFUSED: CommandAnswerDocument = {
   answerVersion:  3,
   outcome:        'refused',
@@ -570,7 +582,8 @@ describe('a command on its way and its refusal (B2 acceptance 2, 3 and 4)', () =
       commandLabel: 'Stop',
       code:         'hephaestus-still-live',
       sentence:     'Hephaestus did not stop within its tries.',
-      retryCommand: stop
+      retryCommand: stop,
+      retryLabel:   null,
     });
     expect(rowOf(contentOf(FLEET_FIVE_FORGES, { commandStates: sender.states() }), TRACKER_IDS.invoiceService).refusal).toBeNull();
     sender.dismissFailure({ trackerId: TRACKER_IDS.exampleMobileApp });
@@ -583,6 +596,23 @@ describe('a command on its way and its refusal (B2 acceptance 2, 3 and 4)', () =
     expect(rowOf(contentOf(FLEET_FIVE_FORGES, { commandStates: sender.states() }), TRACKER_IDS.exampleMobileApp).refusal).not.toBeNull();
     await sender.send({ kind: 'forge-stop', trackerId: TRACKER_IDS.exampleMobileApp, agents: 'keep' });
     expect(rowOf(contentOf(FLEET_FIVE_FORGES, { commandStates: sender.states() }), TRACKER_IDS.exampleMobileApp).refusal).toBeNull();
+  });
+
+  test('a Start refused for files an older forge installed offers Update forge in place of Try again', async () => {
+    const sender = senderOver([() => Promise.resolve(answerResponse(START_REFUSED_FOR_AN_OLDER_INSTALL))]);
+    await sender.send({ kind: 'forge-start', trackerId: TRACKER_IDS.designSystem });
+    const { refusal } = rowOf(contentOf(FLEET_FIVE_FORGES, { commandStates: sender.states() }), TRACKER_IDS.designSystem);
+    expect([refusal?.code, refusal?.retryLabel, refusal?.retryCommand]).toEqual([
+      'install-version-mismatch', 'Update forge', { kind: 'forge-update', trackerId: TRACKER_IDS.designSystem },
+    ]);
+  });
+
+  test('the update sent from a refused Start says so under the row while it is on its way', () => {
+    let finishUpdate: (response: Response) => void = () => undefined;
+    const sender = senderOver([() => new Promise<Response>((resolve) => { finishUpdate = resolve; })]);
+    void sender.send({ kind: 'forge-update', trackerId: TRACKER_IDS.designSystem });
+    expect(rowOf(contentOf(FLEET_FIVE_FORGES, { commandStates: sender.states() }), TRACKER_IDS.designSystem).updateStatus).toBe('Updating the forge…');
+    finishUpdate(answerResponse(DONE));
   });
 
   test('Try again sends the command again: a forge-only command from its kind, a limit only as this view sent it', async () => {

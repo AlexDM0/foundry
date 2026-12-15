@@ -133,7 +133,7 @@ function buttonKeyOf(button: ForgeButton): string {
 
 function ShownRefusalLine({ refusal, trackerId, handlers }: { readonly refusal: ShownRefusal | null; readonly trackerId: string; readonly handlers: ForgesHandlers }) {
   if (refusal === null) return null;
-  const { retryCommand } = refusal;
+  const { retryCommand, retryLabel } = refusal;
   return (
     <Refusal
       commandLabel={refusal.commandLabel}
@@ -142,6 +142,7 @@ function ShownRefusalLine({ refusal, trackerId, handlers }: { readonly refusal: 
       sentence={refusal.sentence}
       onDismiss={() => handlers.onDismissFailure({ trackerId })}
       {...(retryCommand === null ? {} : { onTryAgain: () => handlers.onCommand(retryCommand) })}
+      {...(retryLabel === null ? {} : { tryAgainLabel: retryLabel })}
     />
   );
 }
