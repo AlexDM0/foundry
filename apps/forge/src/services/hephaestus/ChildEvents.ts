@@ -29,6 +29,9 @@ const INTERRUPTION_CAUSE_OF_TALOS_END: Readonly<Partial<Record<ChildEnd['reason'
   'lease-ended': 'lease-ended',
 };
 
+/** Why a job whose child ended before its session started ended failed, as its job's end stores it. */
+const SESSION_NEVER_STARTED_CAUSE = 'session-never-started';
+
 /** Multi-turn sessions: finished only when Hephaestus closed their input, never by a turn's `result`. */
 const SESSION_JOB_KINDS: readonly JobKind[] = ['assistant', 'product-owner', 'pipeline-agent', 'document-agent'];
 
@@ -168,6 +171,9 @@ function applyChildEvents(
     } else if (childIsGone && state === 'stopping' && job !== undefined && SESSION_JOB_KINDS.includes(job.kind) && !IntakeSessions.isIntakeJob(job)) {
       // An Assistant or pipeline agent ends `closed`, so User's next message opens a pipeline agent again with its conversation.
       board.endJob(childObservation.jobId, { outcome: 'closed' }, at);
+    } else if (childObservation.liveness.verdict === 'ended' && state === 'launching' && job !== undefined) {
+      // Its child ended before its session started, such as a spawn the system refused: no session exists to resume, and none relaunches.
+      board.endJob(job.id, { outcome: 'failed', cause: SESSION_NEVER_STARTED_CAUSE }, at);
     } else if (childIsGone && !closedWithResult && state === 'running' && job !== undefined && AnswerDelivery.stoppedForAnswerDelivery(children, job)) {
       board.interruptJob(childObservation.jobId, 'answer-delivery', at);
     } else if (sessionEndedCleanly && !closedWithResult && state === 'running' && job !== undefined && REPORTING_JOB_KINDS.includes(job.kind)) {
