@@ -122,6 +122,21 @@ describe('the first message of a fresh instance', () => {
     expect(existsSync(join(jobFolder, 'first-message-1.sent'))).toBe(true);
   });
 
+  test('a live fresh instance owes its first message until Talos took it, and a resumed one owes none', async () => {
+    const fresh   = buildJob();
+    const resumed = buildJob({ id: 'J3', childInstance: 2 });
+    for (const job of [fresh, resumed]) {
+      plantLiveSession(job);
+      JobResumption.storeFirstMessage(jobFolderIn(trackerDirectory, job.id), job.childInstance, 'Example task');
+    }
+    expect(JobResumption.someFirstMessageAwaitsDelivery(talos.boardChildren, { jobs: () => [resumed] })).toBe(false);
+    expect(JobResumption.someFirstMessageAwaitsDelivery(talos.boardChildren, { jobs: () => [fresh, resumed] })).toBe(true);
+
+    talos.answers(true);
+    await JobResumption.deliverFirstMessages(talos.boardChildren, trackerDirectory, { jobs: () => [fresh] }, { chatLineOf: (message) => message });
+    expect(JobResumption.someFirstMessageAwaitsDelivery(talos.boardChildren, { jobs: () => [fresh, resumed] })).toBe(false);
+  });
+
   test('a resumed instance is never sent a stored first message', async () => {
     const job = buildJob({ childInstance: 2 });
     plantLiveSession(job);

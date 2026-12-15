@@ -458,15 +458,25 @@ async function deliverFirstMessages(
   children: BoardChildren, trackerDirectory: string, board: Pick<Board, 'jobs'>, adapter: Pick<AgentAdapter, 'chatLineOf'>
 ): Promise<void> {
   for (const job of board.jobs()) {
-    if (isResumedInstance(job)) continue;
-    const jobFolder   = children.jobFolderOf(job.id);
-    const messagePath = firstMessagePathOf(jobFolder, job.childInstance);
-    const marker      = firstMessageMarkerOf(jobFolder, job.childInstance);
-    if (!existsSync(messagePath) || existsSync(marker) || children.livenessOf(jobFolder, job.childInstance).verdict !== 'live') continue;
-    const pictures = PictureStore.attachmentsOf(trackerDirectory, IntakeSessions.firstMessagePicturesOf(job));
-    const line = adapter.chatLineOf(readFileSync(messagePath, 'utf8'), pictures);
-    if (await children.sendInput(jobFolder, job.childInstance, { act: 'write-line', line })) writeFileSync(marker, '');
+    if (!firstMessageAwaitsDelivery(children, job)) continue;
+    const jobFolder = children.jobFolderOf(job.id);
+    const pictures  = PictureStore.attachmentsOf(trackerDirectory, IntakeSessions.firstMessagePicturesOf(job));
+    const line      = adapter.chatLineOf(readFileSync(firstMessagePathOf(jobFolder, job.childInstance), 'utf8'), pictures);
+    if (await children.sendInput(jobFolder, job.childInstance, { act: 'write-line', line })) writeFileSync(firstMessageMarkerOf(jobFolder, job.childInstance), '');
   }
+}
+
+/** A fresh instance whose child runs and whose stored task text Talos has not taken yet. */
+function firstMessageAwaitsDelivery(children: BoardChildren, job: Readonly<Job>): boolean {
+  if (isResumedInstance(job)) return false;
+  const jobFolder = children.jobFolderOf(job.id);
+  return existsSync(firstMessagePathOf(jobFolder, job.childInstance)) && !existsSync(firstMessageMarkerOf(jobFolder, job.childInstance))
+    && children.livenessOf(jobFolder, job.childInstance).verdict === 'live';
+}
+
+/** No child event shows a first message still owed, so the pass that settles the board asks for it here. */
+function someFirstMessageAwaitsDelivery(children: BoardChildren, board: Pick<Board, 'jobs'>): boolean {
+  return board.jobs().some((job) => firstMessageAwaitsDelivery(children, job));
 }
 
 /**
@@ -528,5 +538,6 @@ export const JobResumption = Object.freeze({
   storeFirstMessage,
   recordAnswerAsResumeLine,
   deliverFirstMessages,
+  someFirstMessageAwaitsDelivery,
   deliverResumeMessages,
 });

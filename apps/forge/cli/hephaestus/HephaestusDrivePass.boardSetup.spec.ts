@@ -1,8 +1,10 @@
 /**
  * Stage 8's end to end behind the Talos boundary: an empty board walks Billing, Research, Constitution and Pipeline to "Apply pipeline",
  * which commits exactly the draft's listed files and stores version 1 with its channel; the first builder gets version 1's Build gates.
+ * The pipeline agent a pass launches gets its first message through unforced wakes alone, as a running Hephaestus's sweep makes them.
  */
 import { existsSync } from 'node:fs';
+import { join }       from 'node:path';
 
 import {
   afterEach,
@@ -11,13 +13,16 @@ import {
   test
 } from 'bun:test';
 
+import { jobFolderIn }                                       from '../../src/services/hephaestus/HephaestusFiles.ts';
 import { localStoreLayoutOf }                                from '../../src/services/tracker/LocalStoreLayout.ts';
 import { readBoardSettings, readPipelineVersions }           from '../../src/services/tracker/PipelineRecordStore.ts';
 import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
+import { type FakeAgentStep, fakeStartedLine }               from '../../src/testing/FakeAgentAdapter.ts';
 import { nativePlatformPorts }                               from '../../src/testing/NativePlatformPorts.ts';
 import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
+import { waitUntil }                                         from '../../src/testing/WaitUntil.ts';
 import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
 import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
 import { createSetupWalk, setupWalkDriveOf }                 from '../testing/SetupWalk.ts';
@@ -74,5 +79,26 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a board set up end to end', (
     expect(builderLaunch?.firstMessage).toContain('Build gates runs next on your commits. Its gates are your definition of done');
     expect(builderLaunch?.firstMessage).toContain('1. `types`: `bun run typecheck` (in `apps`)\n   Network: none.');
     expect(builderLaunch?.firstMessage).toContain('2. `tests`: `bun test`\n   Network: `registry.npmjs.org`.');
+  });
+});
+
+// A session that reads stream input prints nothing before its first message, so no event of its child moves the board's fingerprint.
+const SESSION_SILENT_UNTIL_ITS_FIRST_MESSAGE: readonly FakeAgentStep[] = [{ kind: 'await-line' }, { kind: 'print', line: fakeStartedLine('fake-session') }, { kind: 'await-line' }];
+
+describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the pipeline agent\'s first message', () => {
+  test('reaches a silent session a pass launched through unforced wakes alone, though the launch came after that pass\'s deliveries', async () => {
+    await run(['pipeline', 'setup', '--agent', process.execPath, '--billing', 'subscription']);
+    const agentJobId = String(walk.setupRecord().agentJobId);
+    const marker = join(jobFolderIn(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory, agentJobId), 'first-message-1.sent');
+    const drivePass = await drive.drivePassPlaying(SESSION_SILENT_UNTIL_ITS_FIRST_MESSAGE);
+    try {
+      await waitUntil(async () => {
+        drivePass.wake();
+        await drivePass.idle();
+        return existsSync(marker);
+      }, 'the first message taken by the pipeline agent\'s Talos');
+    } finally {
+      await drivePass.stop();
+    }
   });
 });

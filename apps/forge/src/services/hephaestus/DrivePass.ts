@@ -870,8 +870,9 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     const settledScriptHookLines = ScriptHookRuns.observe(scriptHookRunsContext, request.boardStore.reads.requireProgress().jobs ?? []);
     approveTheCodeBranchesAtTheLastPass = approveTheCodeBranchesOf(written.board);
     // An event Talos logged after this pass read its events is unapplied work, never a settled state an unforced wake may skip; so is a
-    // script hook's line that ended or paused after this pass looked at it, which no event of Talos reports.
+    // first message a live child still waits for, and a script hook's line that ended or paused after this pass looked at it.
     lastFingerprint = settled.childObservations.some((childObservation) => childObservation.events.length > 0)
+      || JobResumption.someFirstMessageAwaitsDelivery(request.boardChildren, written.board)
       || ScriptHookRuns.someLineMovedUnjudged(scriptHookLines, settledScriptHookLines)
       ? null
       : `${settled.fingerprint} ${scriptHookFingerprintOf(settledScriptHookLines)} ${branchTipsFingerprintOf(approveTheCodeBranchesAtTheLastPass)}`;
