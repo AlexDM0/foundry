@@ -23,7 +23,7 @@ const SLOT_CUE_ANSWERS: Readonly<Record<FlintSlotCue, SpriteIntent>> = Object.fr
 
 const JOB_CUES: readonly FlintSlotCue[] = [FLINT_SLOT_CUES.AGENT_WRITES, FLINT_SLOT_CUES.AGENT_REVIEWS, FLINT_SLOT_CUES.AGENT_IS_IDLE];
 
-/** What a ticket document's agent does: it reads the repository, writes its document, waits on User's review, is done, or idles. */
+/** What a document's agent does, a ticket's or the setup's: it reads the repository, writes its document, waits on User, is done, or idles. */
 const DOCUMENT_AGENT_CUES: readonly FlintSlotCue[] = [
   FLINT_SLOT_CUES.AGENT_READS,
   FLINT_SLOT_CUES.AGENT_WRITES,
@@ -98,6 +98,11 @@ export const FLINT_SLOT_HABITATS = Object.freeze({
   editingAgent: slotHabitatOf({
     kind:        'editing-agent-slot',
     description: 'The editing agent\'s strip on a file that is no spec or plan: it reads the repository, writes the file, waits on User\'s review, is done, or idles.',
+    cues:        DOCUMENT_AGENT_CUES,
+  }),
+  pipelineAgent: slotHabitatOf({
+    kind:        'pipeline-agent-slot',
+    description: 'The setup\'s pipeline agent strip: it reads the repository, writes its draft, waits on User\'s answer, has its step ready, or idles.',
     cues:        DOCUMENT_AGENT_CUES,
   }),
   commandWait: slotHabitatOf({

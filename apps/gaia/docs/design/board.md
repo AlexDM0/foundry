@@ -192,7 +192,8 @@ draws Flint at 0.75 pixels for one unit, so all that plays there fits that box w
 strips' habitats, the arrival's wave and its peek, and every board occasion, which Flint plays wherever it is. Flint stands where each
 one's declared extent fits, turned if that is nearer, and rests the sparks' reach from each wall.
 
-Built in: `page/board/flint/FlintStripSlot.ts`, `page/board/views/documents/DocumentAgentStrip.tsx`.
+Built in: `page/board/flint/FlintStripSlot.ts`, `page/board/views/documents/DocumentAgentStrip.tsx`,
+`page/board/views/pipeline/agent-panel/SetupAgentPanel.tsx`.
 Held by: `page/board/flint/FlintStripSlot.spec.ts`.
 
 ### Flint in the agent panel: copy and cues

@@ -1,7 +1,7 @@
 /**
  * The setup agent panel's model. What matters: each head state comes from forge's facts in order (no job, a refused launch or a failed
  * end, open questions, the agent's word, else working or stopped) with its words; the composer is open while the agent works or waits; an
- * answer reads as its letters; a message carries its chip's words first, or travels as a comment on a line.
+ * answer reads as its letters; a message carries its chip's words first, or as a comment on a line; Flint's strip cues the step's work.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -83,6 +83,34 @@ describe('the head', () => {
     const kinds = ['not-started', 'working', 'proposal-ready', 'stopped', 'failed'] as const;
     expect(kinds.map((kind) => SetupAgentPanelModel.composerIsOpen({ kind }))).toEqual([false, true, true, false, false]);
     expect(SetupAgentPanelModel.composerIsOpen({ kind: 'questions', count: 1 })).toBe(true);
+  });
+});
+
+describe('Flint\'s strip', () => {
+  test('says and cues the work of the step: reading at research, writing at the constitution and the pipeline', () => {
+    const working = researchSetup({ questions: [], readyToContinue: [] });
+    const stripAt = (step: 'research' | 'constitution' | 'pipeline') => {
+      const setup = { ...working, record: { ...working.record, currentStep: step } };
+      return SetupAgentPanelModel.stripOf(setup.record, step, SetupAgentPanelModel.headStateOf(setup, step, RUNNING_JOBS));
+    };
+    expect([stripAt('research'), stripAt('constitution'), stripAt('pipeline')]).toEqual([
+      { status: 'Reading the repository', cue: 'agent-reads' },
+      { status: 'Writing the constitution', cue: 'agent-writes' },
+      { status: 'Designing the pipeline', cue: 'agent-writes' },
+    ]);
+  });
+
+  test('waits on User for a question, is done with a ready step, and idles before it starts and once it ended', () => {
+    const stripOf = (setup: BoardPipelineSetupDocument, jobs: SetupAgentJobs = RUNNING_JOBS) => (
+      SetupAgentPanelModel.stripOf(setup.record, 'research', SetupAgentPanelModel.headStateOf(setup, 'research', jobs))
+    );
+    expect(stripOf(researchSetup())).toEqual({ status: 'Waiting on your answer', cue: 'agent-waits-on-user' });
+    expect(stripOf(researchSetup({ questions: [] }))).toEqual({ status: 'The research is ready', cue: 'agent-is-done' });
+    expect(stripOf(researchSetup({ agentJobId: null }))).toEqual({ status: 'It starts when you continue.', cue: 'agent-is-idle' });
+    const stopped = researchSetup({ questions: [], readyToContinue: [] }, { agentJobState: null });
+    expect(stripOf(stopped)).toEqual({ status: 'Start again to go on', cue: 'agent-is-idle' });
+    const failed = researchSetup({}, { agentJobState: null });
+    expect(stripOf(failed, { jobs: [], endedJobs: [{ id: 'J4', outcome: 'failed' }] })).toEqual({ status: 'Start again to go on', cue: 'agent-is-idle' });
   });
 });
 

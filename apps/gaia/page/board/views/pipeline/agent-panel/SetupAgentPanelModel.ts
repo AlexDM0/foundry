@@ -12,6 +12,7 @@ import type {
   BoardSetupQuestionSubjectDocument
 } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardSetupQuestionStep, BoardSetupStep } from '../../../../@types/board/BoardVocabulary.ts';
+import { FLINT_SLOT_CUES, type FlintSlotCue }          from '../../../flint/FlintSlotCues.ts';
 import { DocumentCommentUtil }                         from '../../../utils/DocumentCommentUtil.ts';
 import type { PanelStatus }                            from '../PipelinePanel.tsx';
 import { AgentSessionModel, type SessionJob }          from './AgentSessionModel.ts';
@@ -32,6 +33,12 @@ export interface SetupAgentJobs {
   readonly endedJobs: readonly Pick<BoardEndedJobDocument, 'id' | 'outcome'>[];
 }
 
+/** The strip above the composer: what the agent does now, beside Flint, and the cue Flint answers it with. */
+export interface SetupAgentStrip {
+  readonly status: string;
+  readonly cue:    FlintSlotCue;
+}
+
 /** What the failure says: what happened, and what is kept. */
 export interface SetupAgentFailureWords {
   readonly happened: string;
@@ -44,6 +51,21 @@ const ENDINGS_THAT_ARE_NO_FAILURE: readonly string[] = ['closed', 'stopped'];
 const COMPOSER_PLACEHOLDER = 'Message, or select text to comment';
 
 const NOT_STARTED_LINE = 'It starts when you continue.';
+
+const ENDED_STRIP_LINE = 'Start again to go on';
+
+/** At its research step the agent reads the repository; at the constitution and the pipeline it writes its draft. */
+const WORK_OF_STEP: Readonly<Record<BoardSetupQuestionStep, SetupAgentStrip>> = {
+  research:     { status: 'Reading the repository', cue: FLINT_SLOT_CUES.AGENT_READS },
+  constitution: { status: 'Writing the constitution', cue: FLINT_SLOT_CUES.AGENT_WRITES },
+  pipeline:     { status: 'Designing the pipeline', cue: FLINT_SLOT_CUES.AGENT_WRITES },
+};
+
+const READY_WORDS_OF_STEP: Readonly<Record<BoardSetupQuestionStep, string>> = {
+  research:     'The research is ready',
+  constitution: 'The constitution draft is ready',
+  pipeline:     'The proposal is ready',
+};
 
 const FAILURE_WORDS: Readonly<Record<BoardSetupQuestionStep, SetupAgentFailureWords>> = {
   research:     { happened: 'It ended before it finished the research.', kept: 'What it found so far is kept.' },
@@ -124,6 +146,27 @@ function panelStatusOf(state: SetupAgentHeadState): PanelStatus {
   return { tone: HEAD_TONES[state.kind], text: headWordsOf(state) };
 }
 
+/**
+ * The strip of the step whose work the head reads: the agent's work there while it works, else what waits; an agent that ended idles, as
+ * the failure above says why, and the strip points to its way on. Billing and Apply have no work of their own, so the proposal's stands.
+ */
+function stripOf(record: BoardPipelineSetupDocument['record'], step: BoardSetupStep, state: SetupAgentHeadState): SetupAgentStrip {
+  const workStep = questionStepOf(workStepOf(record, step)) ?? 'pipeline';
+  switch (state.kind) {
+    case 'not-started':
+      return { status: NOT_STARTED_LINE, cue: FLINT_SLOT_CUES.AGENT_IS_IDLE };
+    case 'working':
+      return WORK_OF_STEP[workStep];
+    case 'questions':
+      return { status: 'Waiting on your answer', cue: FLINT_SLOT_CUES.AGENT_WAITS_ON_USER };
+    case 'proposal-ready':
+      return { status: READY_WORDS_OF_STEP[workStep], cue: FLINT_SLOT_CUES.AGENT_IS_DONE };
+    case 'stopped':
+    case 'failed':
+      return { status: ENDED_STRIP_LINE, cue: FLINT_SLOT_CUES.AGENT_IS_IDLE };
+  }
+}
+
 /** An agent that ended or never launched shows the failure with "Start again"; the composer is closed then and before it starts. */
 function agentHasEnded(state: SetupAgentHeadState): boolean {
   return state.kind === 'stopped' || state.kind === 'failed';
@@ -185,12 +228,12 @@ function startAgainCommandOf(setupId: string): BoardCommandDocument {
 
 export const SetupAgentPanelModel = Object.freeze({
   composerPlaceholder: COMPOSER_PLACEHOLDER,
-  notStartedLine:      NOT_STARTED_LINE,
   questionStepOf,
   workStepOf,
   headStateOf,
   headWordsOf,
   panelStatusOf,
+  stripOf,
   agentHasEnded,
   composerIsOpen,
   failureWordsOf,

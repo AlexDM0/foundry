@@ -1,7 +1,7 @@
 /**
  * The pipeline agent's panel beside the setup's steps one to four: its head with the agent's state, the step's questions above the
- * conversation, the activity line while it works, the failure with "Start again" once it ended, and the composer with its chip. Apply has
- * none.
+ * conversation, the activity line while it works, the failure with "Start again" once it ended, Flint's strip and the composer with its
+ * chip. Apply has none.
  */
 import type { BoardPipelineSetupDocument, BoardSetupQuestionSubjectDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardSetupStep }                                                from '../../../../@types/board/BoardVocabulary.ts';
@@ -11,16 +11,25 @@ import {
   TypingIndicator,
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import type { TranscriptFollower }                                             from '../../../@types/BoardServices.ts';
-import { ChatThread }                                                          from '../../../conversation/ChatThread.tsx';
-import { useTranscript }                                                       from '../../../conversation/TranscriptLog.tsx';
-import { CommandButton }                                                       from '../../../shared/commands/CommandButton.tsx';
-import { PipelinePanel, PipelinePanelBody, PipelinePanelFoot }                 from '../PipelinePanel.tsx';
-import { PIPELINE_AGENT_SPEAKER, PipelineAgentPanelModel }                     from './PipelineAgentPanelModel.ts';
-import { SetupAgentComposer }                                                  from './SetupAgentComposer.tsx';
-import { SetupAgentPanelModel, type SetupAgentHeadState, type SetupAgentJobs } from './SetupAgentPanelModel.ts';
-import { SetupAgentQuestion }                                                  from './SetupAgentQuestion.tsx';
-import type { SetupComposerChip }                                              from './SetupComposerChip.ts';
+import type { TranscriptFollower }                             from '../../../@types/BoardServices.ts';
+import { ChatThread }                                          from '../../../conversation/ChatThread.tsx';
+import { useTranscript }                                       from '../../../conversation/TranscriptLog.tsx';
+import { FlintSlotHabitat }                                    from '../../../flint/FlintSlotHabitat.tsx';
+import { FLINT_SLOT_HABITATS }                                 from '../../../flint/FlintSlotHabitats.ts';
+import { STRIP_FLINT_SLOT }                                    from '../../../flint/FlintStripSlot.ts';
+import { useCoveringPanelHoldsTheFlintSlot }                   from '../../../shared/CoveringPanel.ts';
+import { CommandButton }                                       from '../../../shared/commands/CommandButton.tsx';
+import { PipelinePanel, PipelinePanelBody, PipelinePanelFoot } from '../PipelinePanel.tsx';
+import { PIPELINE_AGENT_SPEAKER, PipelineAgentPanelModel }     from './PipelineAgentPanelModel.ts';
+import { SetupAgentComposer }                                  from './SetupAgentComposer.tsx';
+import {
+  type SetupAgentHeadState,
+  type SetupAgentJobs,
+  SetupAgentPanelModel,
+  type SetupAgentStrip
+} from './SetupAgentPanelModel.ts';
+import { SetupAgentQuestion }     from './SetupAgentQuestion.tsx';
+import type { SetupComposerChip } from './SetupComposerChip.ts';
 
 export interface SetupAgentPanelProps {
   readonly setup:              BoardPipelineSetupDocument;
@@ -46,6 +55,26 @@ function AgentFailure({ setupId, step }: { readonly setupId: string; readonly st
       <Text element="p">{words.happened}</Text>
       <Text element="p">{words.kept}</Text>
     </Callout>
+  );
+}
+
+/** Flint's slot, keyed by the step so Flint arrives again at each, beside what the agent does now; a covering panel holds the slot. */
+function AgentStrip({ step, strip }: { readonly step: BoardSetupStep; readonly strip: SetupAgentStrip }) {
+  const flintSlotIsCovered = useCoveringPanelHoldsTheFlintSlot();
+  return (
+    <div className="board-setup-agent-strip" aria-label="Agent status">
+      {flintSlotIsCovered ? null : (
+        <FlintSlotHabitat
+          key={step}
+          habitat={FLINT_SLOT_HABITATS.pipelineAgent}
+          cue={strip.cue}
+          label={`Flint, the ${PIPELINE_AGENT_SPEAKER.toLowerCase()}`}
+          size={STRIP_FLINT_SLOT.SIZE}
+          ground="page"
+        />
+      )}
+      <span className="board-setup-agent-status">{strip.status}</span>
+    </div>
   );
 }
 
@@ -82,7 +111,6 @@ export function SetupAgentPanel({
   return (
     <PipelinePanel label={PIPELINE_AGENT_SPEAKER} title={PIPELINE_AGENT_SPEAKER} status={SetupAgentPanelModel.panelStatusOf(headState)}>
       <PipelinePanelBody followsEnd>
-        {headState.kind === 'not-started' ? <Text muted element="p">{SetupAgentPanelModel.notStartedLine}</Text> : null}
         {questions.map((question) => (
           <SetupAgentQuestion
             key={question.questionId}
@@ -100,6 +128,7 @@ export function SetupAgentPanel({
         {SetupAgentPanelModel.agentHasEnded(headState) ? <AgentFailure setupId={record.setupId} step={SetupAgentPanelModel.workStepOf(record, step)} /> : null}
       </PipelinePanelBody>
       <PipelinePanelFoot>
+        <AgentStrip step={step} strip={SetupAgentPanelModel.stripOf(record, step, headState)} />
         <SetupAgentComposer
           agentJobId={record.agentJobId}
           isOpen={SetupAgentPanelModel.composerIsOpen(headState)}
