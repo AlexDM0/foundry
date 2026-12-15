@@ -1,7 +1,7 @@
 /**
  * Runs the forge program for what no Hephaestus API can do: one verb in the forge's root, through process-run, answered as a verdict. The
  * program is the registry's `program` for the forge, else the one Gaia knows: its settings' choice, or the forge beside it (`docs/architecture.md`,
- * "A command, from button to forge").
+ * "A command, from button to forge"). A registered program that is gone, as after forge renamed its entry file, gives way to the known one.
  */
 import type { ProcessRun } from '../../lib/process-run/ProcessRun.ts';
 import type {
@@ -45,8 +45,20 @@ const FORGE_VERB_TIMEOUT_MILLISECONDS = 60_000;
 const JSON_FLAG = '--json';
 
 export function createForgeProgram(options: ForgeProgramOptions): ForgeProgram {
-  function programFor(forge: ForgeProgramTarget): string | null {
-    return forge.program ?? options.knownProgramPath();
+  async function runProgram<Answer>(
+    program: string,
+    forge: ForgeProgramTarget,
+    programArguments: readonly string[],
+    timeoutMilliseconds: number,
+    doneAnswerOf: DoneAnswerMapper<Answer>,
+  ): Promise<ForgeProgramVerdict<Answer>> {
+    const answer = await options.processRun.run({
+      program,
+      programArguments,
+      workingDirectory: forge.root,
+      timeoutMilliseconds,
+    });
+    return ForgeAnswerMapUtil.verdictOfRun(answer, { program, root: forge.root }, doneAnswerOf);
   }
 
   async function run<Answer>(
@@ -55,15 +67,12 @@ export function createForgeProgram(options: ForgeProgramOptions): ForgeProgram {
     timeoutMilliseconds: number,
     doneAnswerOf: DoneAnswerMapper<Answer>,
   ): Promise<ForgeProgramVerdict<Answer>> {
-    const program = programFor(forge);
+    const knownProgram = options.knownProgramPath();
+    const program = forge.program ?? knownProgram;
     if (program === null) return { verdict: 'program-not-found', program: null };
-    const answer = await options.processRun.run({
-      program,
-      programArguments,
-      workingDirectory: forge.root,
-      timeoutMilliseconds,
-    });
-    return ForgeAnswerMapUtil.verdictOfRun(answer, { program, root: forge.root }, doneAnswerOf);
+    const verdict = await runProgram(program, forge, programArguments, timeoutMilliseconds, doneAnswerOf);
+    const knownProgramMayStandIn = verdict.verdict === 'program-not-found' && knownProgram !== null && knownProgram !== program;
+    return knownProgramMayStandIn ? runProgram(knownProgram, forge, programArguments, timeoutMilliseconds, doneAnswerOf) : verdict;
   }
 
   return {

@@ -74,6 +74,21 @@ function forgeProgramNotingWorkingDirectories(stage: ForgeProgramStage) {
   };
 }
 
+/** The recorded forge program, with the missing program answered as the real run answers a program that is not there. */
+function forgeProgramWithMissingProgramGone(knownProgramPath: string | null) {
+  const recordedRun = recordedForgeProgramRunOf('every-verb-done');
+  const programsRun: string[] = [];
+  const processRun: ProcessRun = {
+    ...recordedRun,
+    run: (request) => {
+      programsRun.push(request.program);
+      if (request.program === MISSING_FORGE_PROGRAM_PATH) return Promise.resolve({ verdict: 'not-found', missing: 'program' });
+      return recordedRun.run(request);
+    },
+  };
+  return { forgeProgram: createForgeProgram({ processRun, knownProgramPath: () => knownProgramPath }), programsRun };
+}
+
 /** The refusal document the refused recording holds for a call shape, read from the recording itself. */
 function recordedRefusalOf(programArguments: readonly string[]): { readonly verdict: 'refused'; readonly refusal: string; readonly text: string } {
   const callShape = runCallShapeOf(EXAMPLE_FORGE_PROGRAM_PATH, programArguments);
@@ -209,6 +224,24 @@ describe('the program a verb runs', () => {
     expect(await forgeProgram.stop(registeredForge(null))).toEqual({ verdict: 'program-not-found', program: null });
     knownProgramPath = EXAMPLE_FORGE_PROGRAM_PATH;
     expect(await forgeProgram.stop(registeredForge(null))).toEqual({ verdict: 'done', answer: { outcome: 'done' } });
+  });
+
+  test('is the one in the settings when the registry\'s program is gone, as after forge renamed its entry file', async () => {
+    const { forgeProgram, programsRun } = forgeProgramWithMissingProgramGone(EXAMPLE_FORGE_PROGRAM_PATH);
+    expect(await forgeProgram.start(registeredForge(MISSING_FORGE_PROGRAM_PATH))).toMatchObject({ verdict: 'done' });
+    expect(programsRun).toEqual([MISSING_FORGE_PROGRAM_PATH, EXAMPLE_FORGE_PROGRAM_PATH]);
+  });
+
+  test('is not found, naming the registry\'s program, when the registry\'s program is gone and the settings name none', async () => {
+    const { forgeProgram, programsRun } = forgeProgramWithMissingProgramGone(null);
+    expect(await forgeProgram.start(registeredForge(MISSING_FORGE_PROGRAM_PATH))).toEqual({ verdict: 'program-not-found', program: MISSING_FORGE_PROGRAM_PATH });
+    expect(programsRun).toEqual([MISSING_FORGE_PROGRAM_PATH]);
+  });
+
+  test('is not tried twice when the registry and the settings name the same program and it is gone', async () => {
+    const { forgeProgram, programsRun } = forgeProgramWithMissingProgramGone(MISSING_FORGE_PROGRAM_PATH);
+    expect(await forgeProgram.start(registeredForge(MISSING_FORGE_PROGRAM_PATH))).toEqual({ verdict: 'program-not-found', program: MISSING_FORGE_PROGRAM_PATH });
+    expect(programsRun).toEqual([MISSING_FORGE_PROGRAM_PATH]);
   });
 
   test('is not found, and nothing runs, when neither the registry nor the settings name one', async () => {
