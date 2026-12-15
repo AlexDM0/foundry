@@ -261,18 +261,20 @@ function StopDialogPanel({ dialog, trackerId, handlers }: { readonly dialog: Sto
     />
   ));
   return (
-    <Card paddingVertical="twelve" paddingHorizontal="sixteen">
-      <ConfirmStrip
-        label={dialog.label}
-        question={dialog.question}
-        {...(choices.length === 0 ? {} : { choices })}
-        {...(dialog.consequence === null ? {} : { consequence: dialog.consequence })}
-        tone="neutral"
-        confirm={<Button label="Stop" emphasis="primary" compact disabled={dialog.isOnItsWay} onPress={() => handlers.onConfirmStop(dialog.command)} />}
-        cancelLabel="Cancel"
-        onCancel={handlers.onCancelStop}
-      />
-    </Card>
+    <div className="gaia-forges-stop-dialog">
+      <Card paddingVertical="twelve" paddingHorizontal="sixteen">
+        <ConfirmStrip
+          label={dialog.label}
+          question={dialog.question}
+          {...(choices.length === 0 ? {} : { choices })}
+          {...(dialog.consequence === null ? {} : { consequence: dialog.consequence })}
+          tone="neutral"
+          confirm={<Button label="Stop" emphasis="primary" compact disabled={dialog.isOnItsWay} onPress={() => handlers.onConfirmStop(dialog.command)} />}
+          cancelLabel="Cancel"
+          onCancel={handlers.onCancelStop}
+        />
+      </Card>
+    </div>
   );
 }
 

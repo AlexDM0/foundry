@@ -142,7 +142,7 @@ describe('the Stop question (B2)', () => {
   test('asks about the forge and its running agents, offers both choices with their consequence, and says what keeps waiting', () => {
     expect(barOf(READINGS.exampleStorefront).stop).toEqual({
       label:    'Stop Example Storefront',
-      question: 'Stop Hephaestus of Example Storefront? 4 agents are running.',
+      question: 'Stop the Example Storefront forge? 4 agents are running.',
       choices:  [
         {
           agents:      'keep',
@@ -163,7 +163,7 @@ describe('the Stop question (B2)', () => {
     const { stop } = barOf({
       ...READINGS.exampleStorefront, concurrency: null, agents: READINGS.exampleStorefront.agents.slice(0, 1), attention: []
     });
-    expect(stop?.question).toBe('Stop Hephaestus of Example Storefront? 1 agent is running.');
+    expect(stop?.question).toBe('Stop the Example Storefront forge? 1 agent is running.');
     expect(stop?.choices.map((choice) => choice.consequence)).toEqual([
       'The agent finishes what it is on under Talos. Nothing new starts until this forge is started again.',
       'The agent winds down first and its tickets return to the board. Then Hephaestus stops.',
@@ -173,7 +173,7 @@ describe('the Stop question (B2)', () => {
 
   test('has no choices when no agent runs', () => {
     const { stop } = barOf({ ...READINGS.exampleStorefront, concurrency: null, agents: [] });
-    expect(stop?.question).toBe('Stop Hephaestus of Example Storefront?');
+    expect(stop?.question).toBe('Stop the Example Storefront forge?');
     expect(stop?.choices).toEqual([]);
   });
 });

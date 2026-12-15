@@ -219,7 +219,7 @@ describe('the Stop dialog (B2 acceptance 1)', () => {
     const { unfolded, handled } = layoutOf(FLEET_FIVE_FORGES, { stopDialog: { trackerId: TRACKER_IDS.exampleStorefront, agents: 'keep' } });
     const dialog = tree.onlyHostElementIn(rowsIn(unfolded), (element) => tree.withComponent(ConfirmStrip)(element) && element.props['label'] === 'Stop Example Storefront');
     expect(['question', 'tone', 'cancelLabel'].map((propName) => dialog.props[propName])).toEqual([
-      'Stop Hephaestus of Example Storefront? 4 agents are running.',
+      'Stop the Example Storefront forge? 4 agents are running.',
       'neutral',
       'Cancel',
     ]);

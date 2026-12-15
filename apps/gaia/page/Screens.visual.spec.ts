@@ -284,7 +284,7 @@ describe('each screen shows the state its artboard draws', () => {
     const markup = screenMarkupOf(screenOf('B2'), 'dark');
     const tree = MarkupTree.parse(markup);
     const stopQuestion = MarkupTree.onlyElementIn(tree, (element) => MarkupTree.withRole('group')(element) && element.attributes['aria-label'] === 'Stop Example Storefront');
-    expect(MarkupTree.textOf(stopQuestion)).toContain('Stop Hephaestus of Example Storefront? 4 agents are running.');
+    expect(MarkupTree.textOf(stopQuestion)).toContain('Stop the Example Storefront forge? 4 agents are running.');
     const refusalCode = B2_STOP_REFUSAL.refusal ?? '';
     expect(MarkupTree.textOf(tree).split(refusalCode)).toHaveLength(2);
     const refusal = MarkupTree.onlyElementIn(tree, (element) => MarkupTree.withRole('alert')(element) && MarkupTree.textOf(element).includes(refusalCode));

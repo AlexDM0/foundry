@@ -474,7 +474,7 @@ describe('the Stop dialog (B2 acceptance 1)', () => {
     const row = rowOf(contentOf(FLEET_FIVE_FORGES, { stopDialog: STOREFRONT_STOP }), TRACKER_IDS.exampleStorefront);
     expect(row.stopDialog).toEqual({
       label:    'Stop Example Storefront',
-      question: 'Stop Hephaestus of Example Storefront? 4 agents are running.',
+      question: 'Stop the Example Storefront forge? 4 agents are running.',
       choices:  [
         {
           agents:      'keep',
@@ -509,7 +509,7 @@ describe('the Stop dialog (B2 acceptance 1)', () => {
     const idle = fleetWithOneForgeIn('live', { agents: [], concurrency: { ...READINGS.exampleStorefront.concurrency, agentsInFlight: 0 } as FleetDocumentForge['concurrency'] });
     const dialog = rowOf(contentOf(idle, { stopDialog: { trackerId: TRACKER_IDS.exampleStorefront, agents: 'stop-first' } }), TRACKER_IDS.exampleStorefront).stopDialog;
     expect([dialog?.question, dialog?.choices, dialog?.command]).toEqual([
-      'Stop Hephaestus of Example Storefront?',
+      'Stop the Example Storefront forge?',
       [],
       { kind: 'forge-stop', trackerId: TRACKER_IDS.exampleStorefront, agents: 'keep' },
     ]);
@@ -518,7 +518,7 @@ describe('the Stop dialog (B2 acceptance 1)', () => {
   test('a Hephaestus that does not answer Gaia is stopped by the forge program, so its agents are not offered a choice', () => {
     const dialog = rowOf(contentOf(FLEET_DEGRADED, { stopDialog: { trackerId: TRACKER_IDS.invoiceService, agents: 'keep' } }), TRACKER_IDS.invoiceService).stopDialog;
     expect([dialog?.question, dialog?.choices, dialog?.command]).toEqual([
-      'Stop Hephaestus of Invoice Service? 3 agents are running.',
+      'Stop the Invoice Service forge? 3 agents are running.',
       [],
       { kind: 'forge-stop', trackerId: TRACKER_IDS.invoiceService, agents: 'keep' },
     ]);

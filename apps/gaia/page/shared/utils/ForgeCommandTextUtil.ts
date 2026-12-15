@@ -75,7 +75,7 @@ function stopQuestionOf(forge: FleetDocumentForge): StopQuestion {
   const running = agentsRunning === 0 ? '' : ` ${CountTextUtil.countedPhrase(agentsRunning, 'agent is', 'agents are')} running.`;
   return {
     label:       `Stop ${forge.project}`,
-    question:    `Stop Hephaestus of ${forge.project}?${running}`,
+    question:    `Stop the ${forge.project} forge?${running}`,
     choices:     stopChoicesOf(agentsRunning),
     consequence: waitingCount === null || waitingCount === 0
       ? null

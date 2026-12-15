@@ -128,7 +128,7 @@ describe('the Stop question as a popover under its button (B2)', () => {
     const strip = tree.onlyOfComponent([popover], ConfirmStrip);
     expect(['label', 'question', 'consequence'].map((propName) => strip.props[propName])).toEqual([
       'Stop Example Storefront',
-      'Stop Hephaestus of Example Storefront? 4 agents are running.',
+      'Stop the Example Storefront forge? 4 agents are running.',
       '2 entries keep waiting on you while it is stopped.',
     ]);
     const choices = choicesIn(popover);

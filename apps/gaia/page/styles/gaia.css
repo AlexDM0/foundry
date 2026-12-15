@@ -685,6 +685,8 @@ a.gaia-activity-text::after { content: ""; position: absolute; inset: 0; }
 .gaia-forges-row-notice,
 .gaia-forges-row-outage { margin: 0 0 0 var(--sp-4); color: var(--link); }
 .gaia-forges-row-indented { display: flex; flex-direction: column; gap: var(--sp-2); margin-left: var(--sp-4); }
+/* The Stop dialog sits at the row's right, under the Stop that opened it. */
+.gaia-forges-stop-dialog { align-self: flex-end; max-width: 100%; }
 /* Under a row: an ahead forge's quiet line, its versions pair with the sentence under it, and Update forge on its way, indented to the name */
 .gaia-forges-quiet-line,
 .gaia-forges-versions-sentence {

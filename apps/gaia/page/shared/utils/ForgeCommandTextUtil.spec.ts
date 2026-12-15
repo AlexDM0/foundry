@@ -29,7 +29,7 @@ describe('the Stop question', () => {
   test('names the forge and its running agents, offers Hephaestus only first, and says what keeps waiting', () => {
     expect(ForgeCommandTextUtil.stopQuestionOf(STOREFRONT)).toEqual({
       label:    'Stop Example Storefront',
-      question: 'Stop Hephaestus of Example Storefront? 4 agents are running.',
+      question: 'Stop the Example Storefront forge? 4 agents are running.',
       choices:  [
         {
           agents:      'keep',
@@ -48,7 +48,7 @@ describe('the Stop question', () => {
 
   test('words one agent in the singular', () => {
     const { question, choices } = ForgeCommandTextUtil.stopQuestionOf(withAgentsInFlight(STOREFRONT, 1));
-    expect(question).toBe('Stop Hephaestus of Example Storefront? 1 agent is running.');
+    expect(question).toBe('Stop the Example Storefront forge? 1 agent is running.');
     expect(choices.map((choice) => choice.consequence)).toEqual([
       'The agent finishes what it is on under Talos. Nothing new starts until this forge is started again.',
       'The agent winds down first and its tickets return to the board. Then Hephaestus stops.',
@@ -58,7 +58,7 @@ describe('the Stop question', () => {
   test('has nothing to choose with no agent running, and no line of what waits when nothing does', () => {
     const idle = { ...withAgentsInFlight(STOREFRONT, 0), attention: [] };
     expect(ForgeCommandTextUtil.stopQuestionOf(idle)).toEqual({
-      label: 'Stop Example Storefront', question: 'Stop Hephaestus of Example Storefront?', choices: [], consequence: null
+      label: 'Stop Example Storefront', question: 'Stop the Example Storefront forge?', choices: [], consequence: null
     });
   });
 
