@@ -16,7 +16,7 @@ import { SnapshotStartIngestion, type SnapshotStart } from '../../adapters/snaps
 import { createSnapshotStartWriter }                  from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
 import { clientEntryOf }                              from '../../domain/talos/TalosFrames.ts';
 
-import type { InterruptionCause, Job } from '../../domain/tracker-model/@types/Job.ts';
+import type { InterruptionCause, Job, JobState } from '../../domain/tracker-model/@types/Job.ts';
 import type {
   DocumentAgentWrites,
   PipelineAgent,
@@ -30,9 +30,11 @@ import { BoardRefusal }                                                         
 import { BoardDocumentChangesUtil }                                                       from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
+import type { GitRunFailure }                                                             from '../../lib/git/@types/GitProblem.ts';
 import { type GitPathStyle }                                                              from '../../lib/git/GitPaths.ts';
 import { GitProcess }                                                                     from '../../lib/git/GitProcess.ts';
 import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
+import { InitialCommit }                                                                  from '../../lib/git/InitialCommit.ts';
 import type { ShellLineGrammar }                                                          from '../../lib/shell-line/ShellLine.ts';
 import type { BranchNames }                                                               from '../../shared/BranchNames.ts';
 import { boardDocumentPathOf }                                                            from '../../shared/constants/BoardDocuments.ts';
@@ -81,6 +83,11 @@ function readerSnapshotFoldersOf(worktreesRoot: string): string[] {
 const SNAPSHOT_START_FILE = 'pipeline-agent-start.json';
 
 const SNAPSHOT_TOUCHED_INCIDENT = 'setup-snapshot-touched';
+
+/** Why an agent whose snapshot git could not make ended failed, as its job's end stores it. */
+const SNAPSHOT_UNMADE_CAUSE = 'snapshot-unmade';
+
+const STATES_OF_AN_UNSPAWNED_INSTANCE: readonly JobState[] = ['launching', 'running'];
 
 export interface SnapshotContext {
   workspace:     Workspace;
@@ -194,24 +201,45 @@ function launchBillingOf(board: Board, job: Readonly<Job>): LaunchBilling {
   return { verdict: 'chosen', billing: setup?.billing ?? board.appliedPipeline()?.boardSettings.billing };
 }
 
+/** Where the main line has no commit, the snapshot needs one; a person writes this subject for a repository's first commit. */
+const FIRST_COMMIT_SUBJECT = 'Initial commit';
+
+/** Main's tip, else the empty first commit made on a main line that has none; `null` when git refuses it. */
+function mainTipOrFirstCommitOf(repositoryRoot: string, mainLine: string, log: HephaestusLog): string | null {
+  const mainTip = GitProcess.resolvedCommitOf(repositoryRoot, mainLine);
+  if (mainTip !== null) return mainTip;
+  const firstCommit = InitialCommit.emptyInitialCommitOn(repositoryRoot, mainLine, FIRST_COMMIT_SUBJECT);
+  if (firstCommit.verdict === 'refused') {
+    log({ kind: 'main-line-first-commit-refused', mainLine, problem: firstCommit.failure });
+    return null;
+  }
+  log({ kind: 'main-line-first-commit-made', mainLine, commit: firstCommit.commit });
+  return firstCommit.commit;
+}
+
 /**
- * In the hold: a record whose agents have no snapshot commit yet takes main's tip, the commit its snapshot is made at. The read runs git
- * only until the record holds one.
+ * In the hold: a record whose live agent has no snapshot commit yet takes main's tip, the commit its snapshot is made at, and on a main
+ * line with no commit the empty first commit made for it. The read runs git only until the record holds one.
  */
-function pinSnapshotCommit(change: BoardTransaction, mainLine: string): void {
+function pinSnapshotCommit(change: BoardTransaction, mainLine: string, log: HephaestusLog): void {
   const setup = change.board.pipelineSetup();
   if (setup === null || setup.agentJobId === null || setup.snapshotCommit !== null || setup.applyRequest !== null) return;
-  const mainTip = GitProcess.resolvedCommitOf(projectLocationOf(change.workspace.rootDirectory).repositoryRoot, mainLine);
+  if (change.board.jobById(setup.agentJobId) === undefined) return;
+  const mainTip = mainTipOrFirstCommitOf(projectLocationOf(change.workspace.rootDirectory).repositoryRoot, mainLine, log);
   if (mainTip !== null) change.board.attachSetupAgent(setup.setupId, setup.agentJobId, mainTip);
 }
+
+/** `unmade`: git made no snapshot to start the session in, with the failure of the step that made none where git reported one. */
+export type PreparedSnapshot = { verdict: 'prepared'; snapshot: string } | { verdict: 'unmade'; problem: GitRunFailure | null };
 
 /**
  * Before each launch of an instance: the snapshot exists at its record's snapshot commit, which a resume after main moved changed, and
  * HEAD and every ref are taken again, so a turn end compares only what this session could have moved.
  */
-function prepareSnapshot(context: SnapshotContext, board: Board, job: Readonly<Job>): string {
+function prepareSnapshot(context: SnapshotContext, board: Board, job: Readonly<Job>): PreparedSnapshot {
   const snapshot = snapshotDirectoryOf(context.worktreesRoot, board, job);
   const snapshotCommit = servedSetupOf(board, job.id)?.snapshotCommit ?? null;
+  let addFailure: GitRunFailure | null = null;
   if (existsSync(snapshot)) {
     const head = GitProcess.resolvedCommitOf(snapshot, 'HEAD', GitWorktrees.ceilingOf(snapshot));
     if (snapshotCommit !== null && head !== snapshotCommit) {
@@ -220,14 +248,27 @@ function prepareSnapshot(context: SnapshotContext, board: Board, job: Readonly<J
   } else {
     mkdirSync(join(context.worktreesRoot, PIPELINE_AGENT_SNAPSHOT_FOLDER), { recursive: true });
     const { repositoryRoot } = projectLocationOf(context.workspace.rootDirectory);
-    GitProcess.run(repositoryRoot, ['worktree', 'add', '--quiet', '--detach', snapshot, snapshotCommit ?? context.mainLine]);
+    const addArguments = ['worktree', 'add', '--quiet', '--detach', snapshot, snapshotCommit ?? context.mainLine];
+    const added = GitProcess.run(repositoryRoot, addArguments);
+    if (!GitProcess.succeeded(added)) addFailure = GitProcess.failureOf(added, addArguments);
   }
+  if (!existsSync(snapshot)) return { verdict: 'unmade', problem: addFailure };
   const startCommit = GitProcess.resolvedCommitOf(snapshot, 'HEAD', GitWorktrees.ceilingOf(snapshot));
+  if (startCommit === null) return { verdict: 'unmade', problem: null };
   const launchSnapshot = launchSnapshotOf(snapshot);
   const jobFolder = jobFolderIn(context.workspace.trackerDirectory, job.id);
   mkdirSync(jobFolder, { recursive: true });
-  if (startCommit !== null && launchSnapshot !== null) createSnapshotStartWriter(join(jobFolder, SNAPSHOT_START_FILE)).write({ startCommit, launchSnapshot });
-  return snapshot;
+  if (launchSnapshot !== null) createSnapshotStartWriter(join(jobFolder, SNAPSHOT_START_FILE)).write({ startCommit, launchSnapshot });
+  return { verdict: 'prepared', snapshot };
+}
+
+/** In the pass's hold: an agent whose snapshot git could not make, its instance still unspawned, ends failed, which a client shows. */
+function endAgentsWithUnmadeSnapshots(change: Pick<BoardTransaction, 'board' | 'at'>, unmade: readonly { jobId: string; childInstance: number }[]): void {
+  for (const { jobId, childInstance } of unmade) {
+    const job = change.board.jobById(jobId);
+    if (job === undefined || !isPipelineAgentJob(job) || job.childInstance !== childInstance || !STATES_OF_AN_UNSPAWNED_INSTANCE.includes(job.state)) continue;
+    change.board.endJob(jobId, { outcome: 'failed', cause: SNAPSHOT_UNMADE_CAUSE }, change.at);
+  }
 }
 
 /**
@@ -456,6 +497,7 @@ export const PipelineAgentSessions = Object.freeze({
   launchAgentOf,
   pinSnapshotCommit,
   prepareSnapshot,
+  endAgentsWithUnmadeSnapshots,
   pipelineAgentProfileOf,
   pipelineAgentFactsOf,
   readerSnapshotFoldersOf,

@@ -1052,6 +1052,52 @@
     "details": "The pipeline agent of job J6 did not launch: its setup has no billing yet, and it launches once one is chosen."
   },
   {
+    "case": "pipeline agent snapshot unmade",
+    "record": {
+      "kind": "pipeline-agent-snapshot-unmade",
+      "jobId": "J6",
+      "problem": {
+        "code": "git-exited",
+        "gitArguments": ["worktree", "add", "--quiet", "--detach", "/worktrees/pipeline-agent/S1", "main"],
+        "exitCode": 128,
+        "gitMessage": "fatal: invalid reference: main"
+      }
+    },
+    "details": "The pipeline agent of job J6 did not launch and failed: its snapshot of the main line could not be made (git worktree add --quiet --detach /worktrees/pipeline-agent/S1 main exited with 128: fatal: invalid reference: main)."
+  },
+  {
+    "case": "pipeline agent snapshot unmade with no git failure",
+    "record": {
+      "kind": "pipeline-agent-snapshot-unmade",
+      "jobId": "J6",
+      "problem": null
+    },
+    "details": "The pipeline agent of job J6 did not launch and failed: its snapshot of the main line could not be made."
+  },
+  {
+    "case": "main line first commit made",
+    "record": {
+      "kind": "main-line-first-commit-made",
+      "mainLine": "main",
+      "commit": "1111111111111111111111111111111111111111"
+    },
+    "details": "The main line main had no commit, so an empty first commit 1111111111111111111111111111111111111111 was made on it for the pipeline agent."
+  },
+  {
+    "case": "main line first commit refused",
+    "record": {
+      "kind": "main-line-first-commit-refused",
+      "mainLine": "main",
+      "problem": {
+        "code": "git-exited",
+        "gitArguments": ["commit-tree", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-m", "Start the forge"],
+        "exitCode": 128,
+        "gitMessage": "fatal: unable to auto-detect email address"
+      }
+    },
+    "details": "The main line main has no commit, and its empty first commit was refused: git commit-tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904 -m Start the forge exited with 128: fatal: unable to auto-detect email address"
+  },
+  {
     "case": "airlock agent root unmade",
     "record": {
       "kind": "airlock-agent-root-unmade",

@@ -498,6 +498,35 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordAnswer(GIT_CALL_SHAPES.CURRENT_UNBORN_BRANCH, recordedHead);
   });
 
+  test('a repository with no commit yet refuses a detached worktree of its branch, then gets an empty root commit, and a branch that exists is not created again', () => {
+    const repositoryDirectory = createScratchDirectory('recorded-git-first-commit');
+    scratchDirectories.push(repositoryDirectory);
+    gitOutputIn(repositoryDirectory, ['init', '-q', '-b', 'example-main']);
+    const snapshot = join(repositoryDirectory, 'example-snapshot');
+    const unbornAdd = GitProcess.run(repositoryDirectory, ['worktree', 'add', '--quiet', '--detach', snapshot, 'example-main']);
+    expect(unbornAdd).toEqual({ exitCode: 128, standardOutput: '', standardError: 'fatal: invalid reference: example-main' });
+    expect(existsSync(snapshot)).toBe(false);
+    const recordedUnbornAdd = { exitCode: 128, standardOutput: '', standardError: `fatal: invalid reference: ${RECORDED_PLACEHOLDERS.BRANCH}` };
+    recordAnswer(GIT_CALL_SHAPES.DETACHED_WORKTREE_OF_AN_UNBORN, recordedUnbornAdd);
+    const tree = GitProcess.run(repositoryDirectory, ['mktree'], 'hooks-off', '');
+    expect(tree?.exitCode).toBe(0);
+    expect(tree?.standardOutput).toMatch(/^[0-9a-f]{40,64}\n$/);
+    recordAnswer(GIT_CALL_SHAPES.EMPTY_TREE_MADE, { exitCode: 0, standardOutput: `${RECORDED_PLACEHOLDERS.TREE}\n`, standardError: '' });
+    const commitArguments = [...SCRATCH_COMMIT_IDENTITY_ARGUMENTS, 'commit-tree', (tree?.standardOutput ?? '').trim(), '-m', 'Start the example'];
+    const commit = GitProcess.run(repositoryDirectory, commitArguments);
+    expect(commit?.exitCode).toBe(0);
+    expect(commit?.standardOutput).toMatch(/^[0-9a-f]{40,64}\n$/);
+    recordAnswer(GIT_CALL_SHAPES.EMPTY_ROOT_COMMIT_MADE, { exitCode: 0, standardOutput: `${RECORDED_PLACEHOLDERS.COMMIT}\n`, standardError: '' });
+    const createArguments = ['update-ref', 'refs/heads/example-main', (commit?.standardOutput ?? '').trim(), ''];
+    expect(recordedRun(GIT_CALL_SHAPES.UNBORN_BRANCH_CREATED, repositoryDirectory, createArguments)).toEqual({ exitCode: 0, standardOutput: '', standardError: '' });
+    const createdAgain = GitProcess.run(repositoryDirectory, createArguments);
+    expect(createdAgain?.exitCode).toBe(128);
+    expect(createdAgain?.standardError).toContain('refs/heads/example-main');
+    const recordedRefusal = createdAgain?.standardError.replaceAll((commit?.standardOutput ?? '').trim(), RECORDED_PLACEHOLDERS.COMMIT) ?? '';
+    const recordedBranchRefusal = recordedRefusal.replaceAll('example-main', RECORDED_PLACEHOLDERS.BRANCH);
+    recordAnswer(GIT_CALL_SHAPES.EXISTING_BRANCH_NOT_CREATED, { exitCode: 128, standardOutput: '', standardError: recordedBranchRefusal });
+  });
+
   test('a worktree on a new branch, added quietly and not, then read clean', () => {
     const repositoryDirectory = realpathSync(scratchRepository());
     const trackWorktree = join(`${repositoryDirectory}-worktrees`, 'track-example');

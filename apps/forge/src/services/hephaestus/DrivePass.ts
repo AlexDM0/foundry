@@ -639,7 +639,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         AgentHookSessions.settleRuns(change, { context: turnEndContext, readings: agentHookReadings, agentHookRunOf });
         const endedScriptHookRuns = ScriptHookRuns.settle(change, scriptHookRunsContext, scriptHookLines);
         PipelineAgentSessions.verifyTurnEnds(change, turnEndContext, pipelineAgentTurnEnds);
-        PipelineAgentSessions.pinSnapshotCommit(change, request.mainLine);
+        PipelineAgentSessions.pinSnapshotCommit(change, request.mainLine, request.log);
         replies.push(...DocumentAgentSessions.verifyTurnEnds(change, turnEndContext, documentAgentTurnEnds, observation.pendingRequests, HatchInbox.RELAYED_COMMAND_CONTEXT));
         DocumentAgentSessions.settleEndedSessions(change.board, request.workspace.trackerDirectory, documentAgentSessionEnds, change.at);
         request.afterHoldPhase?.('child-events', change.board);
@@ -781,6 +781,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     const unreadableJobFiles: UnreadableJobFile[] = [];
     const launchedAirlockAgentJobIds: string[] = [];
     const hookRunsWithUnmadeSnapshots: UnmadeSnapshotInstance[] = [];
+    const pipelineAgentsWithUnmadeSnapshots: UnmadeSnapshotInstance[] = [];
     let apiBillingKeyIsMissing = false;
     const jobsToLaunch = ApiBillingStops.launchesAreHeld(written.board)
       ? []
@@ -794,6 +795,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       else if ('ticketHeldFor' in refusal) continue;
       else if ('setupBillingNotChosenFor' in refusal) continue;
       else if ('hookSnapshotUnmadeFor' in refusal) hookRunsWithUnmadeSnapshots.push({ jobId: refusal.hookSnapshotUnmadeFor, childInstance: job.childInstance });
+      else if ('pipelineSnapshotUnmadeFor' in refusal) pipelineAgentsWithUnmadeSnapshots.push({ jobId: refusal.pipelineSnapshotUnmadeFor, childInstance: job.childInstance });
       else if ('notLaunchedJobId' in refusal) agentProgramRefusals.push(refusal);
       else if ('unreadableJobFile' in refusal) unreadableJobFiles.push(refusal.unreadableJobFile);
       else if ('kind' in refusal) launchRefusals.push(refusal);
@@ -805,7 +807,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       && PassDecisions.openApiKeyDecisionIdsOf(written.board).length > 0;
     const notLaunchedJobIdsToRetry = LaunchAgentPrograms.notLaunchedJobIdsWhoseProgramChanged(request, written.board);
     const holdIsDue = unmadeAirlockAgentRoots.length > 0 || launchedAirlockAgentJobIds.length > 0 || apiKeyDecisionIsDue || apiKeyDecisionIsStale
-      || agentProgramRefusals.length > 0 || notLaunchedJobIdsToRetry.length > 0 || unreadableJobFiles.length > 0 || hookRunsWithUnmadeSnapshots.length > 0;
+      || agentProgramRefusals.length > 0 || notLaunchedJobIdsToRetry.length > 0 || unreadableJobFiles.length > 0 || hookRunsWithUnmadeSnapshots.length > 0
+      || pipelineAgentsWithUnmadeSnapshots.length > 0;
     let refusalResolvedSinceItsLaunch = false;
     if (holdIsDue) await holdTracker((hold) => {
       for (const refused of agentProgramRefusals) {
@@ -821,6 +824,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       for (const unreadableJobFile of unreadableJobFiles) UnreadableJobFileIncident.openOnce(hold.board, unreadableJobFile, hold.at);
       for (const jobId of launchedAirlockAgentJobIds) AirlockSandboxIncident.closeOnLaunch(hold.board, jobId, hold.at);
       AgentHookSessions.endRunsWithUnmadeSnapshots(hold, hookRunsWithUnmadeSnapshots);
+      PipelineAgentSessions.endAgentsWithUnmadeSnapshots(hold, pipelineAgentsWithUnmadeSnapshots);
       if (apiKeyDecisionIsDue) PassDecisions.openApiKeyDecisionOnce(hold.board, request.decisionWordingOf, hold.at);
       if (apiKeyDecisionIsStale) PassDecisions.withdrawApiKeyDecisions(hold.board, hold.at);
     });

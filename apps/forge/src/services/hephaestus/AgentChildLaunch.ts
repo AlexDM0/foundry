@@ -25,6 +25,7 @@ import type {
   AirlockConflictsUnknown,
   ApiBillingKeyMissing,
   HookSnapshotUnmade,
+  PipelineSnapshotUnmade,
   LaunchRefusal,
   SessionConfinementRefused,
   SetupBillingNotChosen,
@@ -47,7 +48,7 @@ import { LaunchAgentPrograms }                                            from '
 import { LaunchFacts }                                                    from './LaunchFacts.ts';
 import { LaunchProfile }                                                  from './LaunchProfile.ts';
 import { LaunchSettings, type SessionLaunchSettings }                     from './LaunchSettings.ts';
-import { PipelineAgentSessions }                                          from './PipelineAgentSessions.ts';
+import { PipelineAgentSessions, type PreparedSnapshot }                   from './PipelineAgentSessions.ts';
 import { RedHandoff }                                                     from './RedHandoff.ts';
 import { RunContextFiles }                                                from './RunContextFiles.ts';
 import { SessionBounds }                                                  from './SessionBounds.ts';
@@ -98,13 +99,20 @@ function sessionConfinementRefusalOf(
   return { sessionConfinementRefusedFor: job.id };
 }
 
+type UnmadeSnapshot = Extract<PreparedSnapshot, { verdict: 'unmade' }>;
+
 /**
  * A pipeline or document agent works in its snapshot of the main line, a reviewer without the code in a folder of its own, any other session
  * in its ticket's worktree or a folder of its own.
  */
-function sessionPlaceOf(snapshotContext: Parameters<typeof PipelineAgentSessions.prepareSnapshot>[0], board: Board, job: Readonly<Job>): SessionPlace {
+function sessionPlaceOf(
+  snapshotContext: Parameters<typeof PipelineAgentSessions.prepareSnapshot>[0], board: Board, job: Readonly<Job>
+): SessionPlace | UnmadeSnapshot {
   const location = projectLocationOf(snapshotContext.workspace.rootDirectory);
-  if (PipelineAgentSessions.isPipelineAgentJob(job)) return SessionPlaces.snapshotSessionPlaceOf(location, PipelineAgentSessions.prepareSnapshot(snapshotContext, board, job));
+  if (PipelineAgentSessions.isPipelineAgentJob(job)) {
+    const prepared = PipelineAgentSessions.prepareSnapshot(snapshotContext, board, job);
+    return prepared.verdict === 'prepared' ? SessionPlaces.snapshotSessionPlaceOf(location, prepared.snapshot) : prepared;
+  }
   if (DocumentAgentSessions.isDocumentAgentJob(job)) return SessionPlaces.snapshotSessionPlaceOf(location, DocumentAgentSessions.prepareSnapshot(snapshotContext, board, job));
   if (JobAgentStepUtil.reviewIsWithoutTheCode(board.ticketPipelineViewOfJob(job), job)) return SessionPlaces.sessionFolderPlaceOf(snapshotContext.workspace, job.id);
   return SessionPlaces.ticketSessionPlaceOf(snapshotContext.workspace, location, job);
@@ -152,7 +160,7 @@ async function launchAgentChild(
   job: Readonly<Job>,
 ): Promise<
   LaunchRefusal | AgentProgramRefused | UnmadeAirlockAgentRoot | ApiBillingKeyMissing | SetupBillingNotChosen | AirlockConflictsUnknown | TalosDidNotLaunch
-  | SessionConfinementRefused | UnreadableJobFileRefusal | TicketHeldAtLaunch | HookSnapshotUnmade | null
+  | SessionConfinementRefused | UnreadableJobFileRefusal | TicketHeldAtLaunch | HookSnapshotUnmade | PipelineSnapshotUnmade | null
   > {
   const { workspace, agentAdapter } = request;
   const billing = PipelineAgentSessions.launchBillingOf(board, job);
@@ -195,6 +203,10 @@ async function launchAgentChild(
   if (hookPlace?.verdict === 'no-code-handed-over') return { talosDidNotLaunch: job.id };
   if (hookPlace?.verdict === 'code-snapshot-unmade') return { hookSnapshotUnmadeFor: job.id };
   const place = hookPlace?.place ?? sessionPlaceOf(snapshotContext, board, job);
+  if ('verdict' in place) {
+    request.log({ kind: 'pipeline-agent-snapshot-unmade', jobId: job.id, problem: place.problem });
+    return { pipelineSnapshotUnmadeFor: job.id };
+  }
   if (WorktreeJobs.isWorktreeJob(job) && JobSandbox.deniedRootRefusalRecorded(jobLaunchContext, job, WORKER_LAUNCH_STEP)) return null;
   if (job.kind === 'merge-agent') {
     const unmadeRoot = AirlockSandboxIncident.unmadeRootOf(

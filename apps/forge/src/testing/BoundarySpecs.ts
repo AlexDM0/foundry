@@ -48,6 +48,7 @@ export const BOUNDARY_SPECS: readonly BoundarySpecs[] = [
       'src/lib/git/GitIgnore.integration.spec.ts',
       'src/lib/git/GitProcess.integration.spec.ts',
       'src/lib/git/GitWorktrees.integration.spec.ts',
+      'src/lib/git/InitialCommit.integration.spec.ts',
       'src/lib/git/KeptCommitRefs.integration.spec.ts',
       'src/lib/git/LineEndingPolicy.integration.spec.ts',
       'src/lib/git/MergeTree.integration.spec.ts',

@@ -656,7 +656,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   origin's blob on the main line is not compared; the copy's own blob guards the pair (`ConstitutionCommits.ts`,
   `baseIsCompared: false`). Forge's default instructions are read only; a rollback changes no document; who
   applied a document is the version whose commit last changed it, else that commit (`BoardDocumentVersions.ts`), with
-  its author and the time it was committed, which git is asked only for such a commit. It is
+  its author and the time it was committed, which git is asked only for such a commit. Beside the empty first commit
+  that a setup's pipeline agent gets on a main line with no commit (`PipelineAgentSessions.pinSnapshotCommit`), it is
   the one tracked write of the product to a tracked
   repository's main line outside a ticket's landing. The commit runs no gates, because it changes only those documents,
   and one that changes another path never lands. Customs V20 (`CustomsBoardDocumentsCheck.ts`) refuses a build's or a

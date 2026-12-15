@@ -2,29 +2,29 @@
  * What Hephaestus logs, as typed records: ids, numbers, codes, paths and stored-file problems, never a sentence. `HephaestusLogWordingUtil`
  * words each kind and gives its stored line in `hephaestus.log`. It lives in `src/adapters/`, as the problems it carries do.
  */
-import type { FrameRefusalReason }                      from '../../domain/talos/@types/TalosFrame.ts';
-import type { TalosState }                              from '../../domain/talos/TalosRecord.ts';
-import type { GatePhase }                               from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { InterruptionCause, JobKind, StartOrigin } from '../../domain/tracker-model/@types/Job.ts';
-import type { GitProblem, WorktreeRemovalProblem }      from '../../lib/git/@types/GitProblem.ts';
-import type { ConfinementRefusal }                      from '../../shared/@types/ConfinementRefusal.ts';
-import type { LineRefusal }                             from '../../shared/@types/LineRefusal.ts';
-import type { OperationRefusalDetail }                  from '../../shared/OperationRefusal.ts';
-import type { AgentSlotProblem }                        from '../agent-slot/@types/AgentSlotProblem.ts';
-import type { CrashedComponent }                        from '../crash-log/@types/CrashLogRecord.ts';
-import type { MergedTreeGate }                          from '../gate-outcome/@types/MergedTreeGate.ts';
-import type { MergedTreeGateOutcomeProblem }            from '../gate-outcome/@types/MergedTreeGateOutcomeProblem.ts';
-import type { GateProfileOutputProblem }                from '../gate-profile-output/@types/GateProfileOutputProblem.ts';
-import type { GateRunSlotProblem }                      from '../gate-run-slot/@types/GateRunSlotProblem.ts';
-import type { GenerationRecordProblem }                 from '../generation-record/@types/GenerationRecordProblem.ts';
-import type { HeartbeatProblem }                        from '../heartbeat/@types/HeartbeatProblem.ts';
-import type { HephaestusLockProblem }                   from '../hephaestus-lock/@types/HephaestusLockProblem.ts';
-import type { PresenceProblem }                         from '../presence/@types/PresenceProblem.ts';
-import type { AbandonedPassReason }                     from '../presence/@types/PresenceRecord.ts';
-import type { SeenHeadProblem }                         from '../seen-head/@types/SeenHeadProblem.ts';
-import type { UsageMarkerProblem }                      from '../usage-marker/@types/UsageMarkerProblem.ts';
-import type { WorktreeCreationFailure }                 from '../worktree-failure/@types/WorktreeCreationFailure.ts';
-import type { UnreadableFileProblem }                   from './UnreadableFileProblem.ts';
+import type { FrameRefusalReason }                                from '../../domain/talos/@types/TalosFrame.ts';
+import type { TalosState }                                        from '../../domain/talos/TalosRecord.ts';
+import type { GatePhase }                                         from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { InterruptionCause, JobKind, StartOrigin }           from '../../domain/tracker-model/@types/Job.ts';
+import type { GitProblem, GitRunFailure, WorktreeRemovalProblem } from '../../lib/git/@types/GitProblem.ts';
+import type { ConfinementRefusal }                                from '../../shared/@types/ConfinementRefusal.ts';
+import type { LineRefusal }                                       from '../../shared/@types/LineRefusal.ts';
+import type { OperationRefusalDetail }                            from '../../shared/OperationRefusal.ts';
+import type { AgentSlotProblem }                                  from '../agent-slot/@types/AgentSlotProblem.ts';
+import type { CrashedComponent }                                  from '../crash-log/@types/CrashLogRecord.ts';
+import type { MergedTreeGate }                                    from '../gate-outcome/@types/MergedTreeGate.ts';
+import type { MergedTreeGateOutcomeProblem }                      from '../gate-outcome/@types/MergedTreeGateOutcomeProblem.ts';
+import type { GateProfileOutputProblem }                          from '../gate-profile-output/@types/GateProfileOutputProblem.ts';
+import type { GateRunSlotProblem }                                from '../gate-run-slot/@types/GateRunSlotProblem.ts';
+import type { GenerationRecordProblem }                           from '../generation-record/@types/GenerationRecordProblem.ts';
+import type { HeartbeatProblem }                                  from '../heartbeat/@types/HeartbeatProblem.ts';
+import type { HephaestusLockProblem }                             from '../hephaestus-lock/@types/HephaestusLockProblem.ts';
+import type { PresenceProblem }                                   from '../presence/@types/PresenceProblem.ts';
+import type { AbandonedPassReason }                               from '../presence/@types/PresenceRecord.ts';
+import type { SeenHeadProblem }                                   from '../seen-head/@types/SeenHeadProblem.ts';
+import type { UsageMarkerProblem }                                from '../usage-marker/@types/UsageMarkerProblem.ts';
+import type { WorktreeCreationFailure }                           from '../worktree-failure/@types/WorktreeCreationFailure.ts';
+import type { UnreadableFileProblem }                             from './UnreadableFileProblem.ts';
 
 /** Why a stale lock or slot was taken over: the process it names is gone, or it could not be read. */
 export type StaleHoldingReason<Problem> =
@@ -155,6 +155,10 @@ export type HephaestusLogRecord =
   | { readonly kind: 'tool-left-off-search-path'; readonly toolName: string; readonly jobId: string; readonly toolPath: string; readonly forbiddenRoot: string }
   | { readonly kind: 'job-file-unreadable-at-launch'; readonly jobId: string; readonly file: string; readonly problem: UnreadableFileProblem }
   | { readonly kind: 'pipeline-agent-awaits-billing'; readonly jobId: string }
+  | { readonly kind: 'pipeline-agent-snapshot-unmade'; readonly jobId: string; readonly problem: GitRunFailure | null }
+  /** The main line had no commit, so its pipeline agent had nothing to snapshot: forge made an empty first commit on it, or was refused. */
+  | { readonly kind: 'main-line-first-commit-made'; readonly mainLine: string; readonly commit: string }
+  | { readonly kind: 'main-line-first-commit-refused'; readonly mainLine: string; readonly problem: GitRunFailure }
   | { readonly kind: 'airlock-agent-root-unmade'; readonly jobId: string; readonly lineRefusal: LineRefusal }
   | { readonly kind: 'airlock-agent-conflicts-unknown'; readonly jobId: string }
   | { readonly kind: 'commits-unsigned-despite-signing'; readonly jobId: string }

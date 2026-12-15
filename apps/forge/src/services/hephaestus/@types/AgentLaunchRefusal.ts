@@ -20,6 +20,11 @@ export interface HookSnapshotUnmade {
   readonly hookSnapshotUnmadeFor: string;
 }
 
+/** A pipeline agent whose snapshot of the main line git could not make: nothing spawns, and the pass's hold ends the agent failed. */
+export interface PipelineSnapshotUnmade {
+  readonly pipelineSnapshotUnmadeFor: string;
+}
+
 /** API billing is set and Hephaestus's environment holds no API key: nothing starts until User sets it. */
 export interface ApiBillingKeyMissing {
   readonly apiBillingKeyMissingFor: string;

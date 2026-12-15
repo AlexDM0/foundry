@@ -185,7 +185,7 @@ testWhenGitIsRecorded('a launch adds the record\'s snapshot, detached at its sna
 
   const prepared = await recordedGit.playStage([added], async () => PipelineAgentSessions.prepareSnapshot(context, board, job));
 
-  expect(prepared).toBe(snapshot);
+  expect(prepared).toEqual({ verdict: 'prepared', snapshot });
   expect(snapshotStartWritten(jobId)).toMatchObject({ verdict: 'readable', snapshotStart: { startCommit: START_COMMIT } });
 });
 
@@ -325,10 +325,129 @@ testWhenGitIsRecorded('a record whose agent has no snapshot commit takes main\'s
     filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: START_COMMIT },
   };
 
-  await recordedGit.playStage([mainResolved], async () => PipelineAgentSessions.pinSnapshotCommit(changeOf(board), 'main'));
-  await recordedGit.playStage([], async () => PipelineAgentSessions.pinSnapshotCommit(changeOf(board), 'main'));
+  const logged: string[] = [];
+
+  await recordedGit.playStage([mainResolved], async () => PipelineAgentSessions.pinSnapshotCommit(changeOf(board), 'main', detailsLoggerOf(logged)));
+  await recordedGit.playStage([], async () => PipelineAgentSessions.pinSnapshotCommit(changeOf(board), 'main', detailsLoggerOf(logged)));
 
   expect(board.pipelineSetup()?.snapshotCommit).toBe(START_COMMIT);
+  expect(logged).toEqual([]);
+});
+
+/** A first setup on subscription billing whose agent was started and has no snapshot commit yet. */
+function boardWithUnpinnedSetupAgent(): { board: Board; jobId: string } {
+  const { board } = boardFixture();
+  board.openSetup({
+    agent:                      EXAMPLE_PIPELINE_AGENT,
+    agentNotFound:              null,
+    billing:                    { mode: 'subscription' },
+    offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
+    replacesUnreadablePipeline: false,
+  }, AT);
+  const { job } = board.startPipelineAgent(AT);
+  board.attachSetupAgent(SETUP_ID, job.id, null);
+  return { board, jobId: job.id };
+}
+
+const MAIN_UNRESOLVED: RecordedGitStep = {
+  gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', 'main^{commit}'],
+  answeredAs:   GIT_CALL_SHAPES.UNBORN_BRANCH_COMMIT_UNRESOLVED,
+  filledIn:     { [RECORDED_PLACEHOLDERS.BRANCH]: 'main' },
+};
+
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
+type GitCallShapeOfACreation = typeof GIT_CALL_SHAPES.UNBORN_BRANCH_CREATED | typeof GIT_CALL_SHAPES.EXISTING_BRANCH_NOT_CREATED;
+
+/** The steps of the empty first commit on main, up to the branch's creation, which `created` answers. */
+function firstCommitSteps(created: GitCallShapeOfACreation): RecordedGitStep[] {
+  return [
+    MAIN_UNRESOLVED,
+    { gitArguments: ['mktree'], answeredAs: GIT_CALL_SHAPES.EMPTY_TREE_MADE, filledIn: { [RECORDED_PLACEHOLDERS.TREE]: EMPTY_TREE } },
+    {
+      gitArguments: ['commit-tree', EMPTY_TREE, '-m', 'Initial commit'],
+      answeredAs:   GIT_CALL_SHAPES.EMPTY_ROOT_COMMIT_MADE,
+      filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: START_COMMIT },
+    },
+    {
+      gitArguments: ['update-ref', 'refs/heads/main', START_COMMIT, ''],
+      answeredAs:   created,
+      filledIn:     { [RECORDED_PLACEHOLDERS.BRANCH]: 'main', [RECORDED_PLACEHOLDERS.COMMIT]: START_COMMIT },
+    },
+  ];
+}
+
+testWhenGitIsRecorded('a record on a main line with no commit gets an empty first commit made on main, logged, and takes it as its snapshot commit', async () => {
+  const { board } = boardWithUnpinnedSetupAgent();
+  const logged: string[] = [];
+
+  await recordedGit.playStage(firstCommitSteps(GIT_CALL_SHAPES.UNBORN_BRANCH_CREATED), async () => {
+    PipelineAgentSessions.pinSnapshotCommit(changeOf(board), 'main', detailsLoggerOf(logged));
+  });
+
+  expect(board.pipelineSetup()?.snapshotCommit).toBe(START_COMMIT);
+  expect(logged).toEqual([`The main line main had no commit, so an empty first commit ${START_COMMIT} was made on it for the pipeline agent.`]);
+});
+
+testWhenGitIsRecorded('a first commit git refuses pins nothing and is logged with git\'s refusal', async () => {
+  const { board } = boardWithUnpinnedSetupAgent();
+  const logged: string[] = [];
+
+  await recordedGit.playStage(firstCommitSteps(GIT_CALL_SHAPES.EXISTING_BRANCH_NOT_CREATED), async () => {
+    PipelineAgentSessions.pinSnapshotCommit(changeOf(board), 'main', detailsLoggerOf(logged));
+  });
+
+  expect(board.pipelineSetup()?.snapshotCommit).toBeNull();
+  expect(logged).toEqual([expect.stringContaining('The main line main has no commit, and its empty first commit was refused: git update-ref refs/heads/main')]);
+});
+
+testWhenGitIsRecorded('a record whose agent has left the board asks git nothing and makes no first commit', async () => {
+  const { board, jobId } = boardWithUnpinnedSetupAgent();
+  board.endJob(jobId, { outcome: 'failed' }, AT);
+  const logged: string[] = [];
+
+  await recordedGit.playStage([], async () => PipelineAgentSessions.pinSnapshotCommit(changeOf(board), 'main', detailsLoggerOf(logged)));
+
+  expect(board.pipelineSetup()?.snapshotCommit).toBeNull();
+  expect(logged).toEqual([]);
+});
+
+testWhenGitIsRecorded('a launch whose snapshot git cannot make is unmade, with git\'s failure, and takes no snapshot start', async () => {
+  const { board, jobId } = boardWithUnpinnedSetupAgent();
+  const job = board.jobById(jobId);
+  if (job === undefined) throw new Error('the agent is on the board');
+  const snapshot = join(repositoryDirectory, PIPELINE_AGENT_SNAPSHOT_FOLDER_NAME);
+  removeScratchDirectory(snapshot);
+  const refusedAdd: RecordedGitStep = {
+    gitArguments: ['worktree', 'add', '--quiet', '--detach', snapshot, 'main'],
+    answeredAs:   GIT_CALL_SHAPES.DETACHED_WORKTREE_OF_AN_UNBORN,
+    filledIn:     { [RECORDED_PLACEHOLDERS.BRANCH]: 'main' },
+  };
+  const context = { workspace: workspace(), worktreesRoot: repositoryDirectory, mainLine: 'main' };
+
+  const prepared = await recordedGit.playStage([refusedAdd], async () => PipelineAgentSessions.prepareSnapshot(context, board, job));
+
+  expect(prepared).toEqual({
+    verdict: 'unmade',
+    problem: {
+      code: 'git-exited', gitArguments: refusedAdd.gitArguments, exitCode: 128, gitMessage: 'fatal: invalid reference: main'
+    },
+  });
+  expect(existsSync(join(jobFolderIn(trackerDirectory, jobId), SNAPSHOT_START_FILE))).toBe(false);
+});
+
+test('an agent whose snapshot was unmade ends failed in the hold, and an agent of another instance or kind is left as it is', () => {
+  const { board, jobId } = boardWithUnpinnedSetupAgent();
+  const job = board.jobById(jobId);
+  if (job === undefined) throw new Error('the agent is on the board');
+
+  PipelineAgentSessions.endAgentsWithUnmadeSnapshots({ board, at: AT }, [{ jobId, childInstance: job.childInstance + 1 }]);
+  expect(board.jobById(jobId)?.state).toBe('launching');
+  PipelineAgentSessions.endAgentsWithUnmadeSnapshots({ board, at: AT }, [{ jobId, childInstance: job.childInstance }]);
+
+  expect(board.jobById(jobId)).toBeUndefined();
+  expect(board.logRecordsSoFar().filter((record) => record.kind === 'job-ended').map((record) => [record.jobId, record.fields.outcome, record.fields.cause]))
+    .toEqual([[jobId, 'failed', 'snapshot-unmade']]);
 });
 
 testWhenGitIsRecorded('a snapshot no open record holds is removed once with no agent running, and one the removal leaves is a leftover', async () => {

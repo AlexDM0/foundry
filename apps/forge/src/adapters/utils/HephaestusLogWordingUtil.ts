@@ -198,6 +198,13 @@ function detailsOf(record: HephaestusLogRecord): string {
       return `Job ${record.jobId} did not launch: its launch reads ${record.file}, which cannot be read (${UnreadableFileProblemWordingUtil.sentenceOf(record.problem)}).`;
     case 'pipeline-agent-awaits-billing':
       return `The pipeline agent of job ${record.jobId} did not launch: its setup has no billing yet, and it launches once one is chosen.`;
+    case 'pipeline-agent-snapshot-unmade':
+      return `The pipeline agent of job ${record.jobId} did not launch and failed: its snapshot of the main line could not be made`
+        + (record.problem === null ? '.' : ` (${GitProblemWording.sentenceOf(record.problem)}).`);
+    case 'main-line-first-commit-made':
+      return `The main line ${record.mainLine} had no commit, so an empty first commit ${record.commit} was made on it for the pipeline agent.`;
+    case 'main-line-first-commit-refused':
+      return `The main line ${record.mainLine} has no commit, and its empty first commit was refused: ${GitProblemWording.sentenceOf(record.problem)}`;
     case 'airlock-agent-root-unmade':       return `The Airlock agent of job ${record.jobId} did not launch: ${LineRefusalWording.sentenceOf(record.lineRefusal)}.`;
     case 'airlock-agent-conflicts-unknown':
       return `The Airlock agent of job ${record.jobId} did not launch: neither its kept facts nor git tell which files conflict.`;

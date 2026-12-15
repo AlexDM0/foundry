@@ -1908,6 +1908,12 @@ names has its own, `<worktrees>/pipeline-agent/<J>/`. Once no open record and no
 Hephaestus removes it, and names one the removal leaves in `hephaestus.log`. A `<worktrees>/onboard/` folder an earlier
 release left is a leftover worktree.
 
+A main line with no commit has nothing to snapshot. Before the agent's first launch, Hephaestus makes an empty first
+commit on it, `Initial commit`, from git's objects alone: what a person staged or left untracked stays as it was, and a
+branch that holds a commit is never moved. It logs `main-line-first-commit-made`, or `main-line-first-commit-refused`
+with git's refusal. A snapshot git cannot make starts no session: the agent ends `failed` with the cause
+`snapshot-unmade`, logged `pipeline-agent-snapshot-unmade`, and a client shows it failed.
+
 At each turn end Customs checks the snapshot: V16 (HEAD unmoved), V4 (clean), V5 (data folder untouched), V13 (agent
 configuration untouched) and V14 (no foreign ref moved). The agent owes no report and files nothing, so V1 and V12 do
 not run. A refusal logs `pipeline-snapshot-touched` once and opens the incident `setup-snapshot-touched`; the record's
@@ -2184,8 +2190,9 @@ them, each change one commit of its own to the main line ([The constitution comm
 
 [Apply](#apply)'s stage 1 leaves a request whose board documents main lacks, and `pipeline update` leaves the
 draft's `updateRequest` whose board documents main lacks. The main line's Airlock commits those texts in a
-`constitution-commit` job, role `null`, no ticket, no agent and no Customs. It is the one write of this
-program to the main line outside a ticket's landing. The job runs no gate of any phase, takes no gate slot and opens no
+`constitution-commit` job, role `null`, no ticket, no agent and no Customs. Beside the empty first commit of a main
+line with no commit, which a setup's pipeline agent needs for its snapshot, it is the one write of this program to the
+main line outside a ticket's landing. The job runs no gate of any phase, takes no gate slot and opens no
 `merge-refused` decision: the commit changes only the listed [board documents](#board-documents), and the path check
 below lets nothing else land. The commit takes any set of changed board documents, one commit for all of them: an Apply
 and an update each give it every document their draft changes. For an update the table below holds with
