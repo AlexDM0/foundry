@@ -362,6 +362,7 @@ forge decisions
 | `forced-stop-refused` | Closes it, lifting the launch block on its tickets | End the processes its context names, then answer. |
 | `api-key-not-set` | Nothing: a Pass withdraws it once the key is set | Set `ANTHROPIC_API_KEY` in Hephaestus's environment and restart it. |
 | `api-authentication-failed` | Closes it, lifting the hold on every launch, resume and Assistant boot | Fix the API key, then answer. |
+| `agent-sign-in-failed` | Closes it, lifting the hold on every launch, resume and Assistant boot | Sign the agent program in again on the machine, then answer. |
 | `budget-reached` | Closes it, lifting the launch block on its tickets, or on the Assistant's boot | Raise the budget, or accept the stop, then answer. |
 
 ## A merge is stuck

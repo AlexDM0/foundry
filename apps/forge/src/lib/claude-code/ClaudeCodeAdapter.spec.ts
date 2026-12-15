@@ -542,6 +542,23 @@ describe('the session endings, for every session kind', () => {
         noneOf: [],
       },
       minimumCountedLines: 1,
+    }, {
+      name:               'authentication-failed',
+      closingLineMatches: {
+        allOf: [
+          { test: 'equals', path: 'type', value: 'result' },
+          { test: 'equals', path: 'is_error', value: true },
+          { test: 'equals', path: 'terminal_reason', value: 'api_error' },
+        ],
+        anyOf:  [],
+        noneOf: [],
+      },
+      countedLineMatches: {
+        allOf:  [{ test: 'equals', path: 'type', value: 'assistant' }, { test: 'equals', path: 'error', value: 'authentication_failed' }],
+        anyOf:  [],
+        noneOf: [],
+      },
+      minimumCountedLines: 1,
     }],
     quitAtTurnEnd: { act: 'close-input' },
   };
@@ -553,7 +570,7 @@ describe('the session endings, for every session kind', () => {
     ['a session billed to an API account', requestOf('builder', { billing: { mode: 'api' } })],
   ];
 
-  test.each(SESSION_KINDS)('%s carries the closing result line, the network outage pattern and a closed stdin as its quit', (_kind, request) => {
+  test.each(SESSION_KINDS)('%s carries the closing result line, the network outage and sign-in patterns and a closed stdin as its quit', (_kind, request) => {
     const plan = CLAUDE_CODE_ADAPTER.planOf(request);
     expect({ closingLine: plan.closingLine, endingPatterns: plan.endingPatterns, quitAtTurnEnd: plan.quitAtTurnEnd }).toEqual(EXPECTED_ENDINGS);
   });

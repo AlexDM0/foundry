@@ -1,7 +1,7 @@
 /**
- * The results under API billing that end a session's work without Customs: a refused key interrupts the job and opens one board decision,
- * which holds every launch until User answers it; a stop at the pipeline's budget cap ends the job `blocked` and opens a decision holding
- * its tickets.
+ * The results that end a session's work without Customs: a refused key or sign-in interrupts the job and opens one board decision, which
+ * holds every launch until User answers it; under API billing a stop at the pipeline's budget cap ends the job `blocked` and opens a
+ * decision holding its tickets.
  */
 import type { PipelineBilling }                from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { DecisionDraft, DecisionWording } from '../../domain/tracker-model/@types/PlaybookStep.ts';
@@ -17,6 +17,8 @@ export interface StoppedSession {
 }
 
 const AUTHENTICATION_DECISION_KIND = 'api-authentication-failed';
+const SIGN_IN_DECISION_KIND        = 'agent-sign-in-failed';
+const HOLDING_DECISION_KINDS: readonly string[] = [AUTHENTICATION_DECISION_KIND, SIGN_IN_DECISION_KIND];
 const BUDGET_DECISION_KIND         = 'budget-reached';
 
 /** The values the decision names, never words: the vendor's status and text, or the budget the pipeline set. */
@@ -32,13 +34,20 @@ function withValues(wording: DecisionWording, values: string): DecisionWording {
   return { questions: wording.questions, context: [values, wording.context].filter((part) => part !== '').join('\n') };
 }
 
-/** One decision while any is open, however many sessions the refused key stopped. */
-function interruptOnRefusedKey(board: Board, jobId: string, failure: AgentResultFailure, decisionWordingOf: (draft: DecisionDraft) => DecisionWording, at: string): void {
+/** One decision while any is open, however many sessions the refusal stopped: a refused key under API billing, else a refused sign-in. */
+function interruptOnRefusedAuthentication(
+  board: Board,
+  jobId: string,
+  billing: ApiBilling | null,
+  values: string,
+  decisionWordingOf: (draft: DecisionDraft) => DecisionWording,
+  at: string,
+): void {
   board.interruptJob(jobId, 'authentication-failed', at);
-  if (board.decisions().some((decision) => decision.kind === AUTHENTICATION_DECISION_KIND)) return;
-  const draft = { kind: AUTHENTICATION_DECISION_KIND, ticketIds: [], jobId: null } as const;
+  if (launchesAreHeld(board)) return;
+  const draft = { kind: billing === null ? SIGN_IN_DECISION_KIND : AUTHENTICATION_DECISION_KIND, ticketIds: [], jobId: null } as const;
   board.openDecision({
-    ...draft, askedBy: 'hephaestus', requestId: null, ...withValues(decisionWordingOf(draft), failureContextOf(failure))
+    ...draft, askedBy: 'hephaestus', requestId: null, ...withValues(decisionWordingOf(draft), values)
   }, at);
 }
 
@@ -71,7 +80,7 @@ function applyResultFailure(
   if (job === undefined || job.state !== 'running') return null;
   const stopped = { jobId, childInstance: job.childInstance };
   if (failure.kind === 'authentication-failed') {
-    interruptOnRefusedKey(board, jobId, failure, decisionWordingOf, at);
+    interruptOnRefusedAuthentication(board, jobId, billing, failureContextOf(failure), decisionWordingOf, at);
     return stopped;
   }
   if (failure.kind === 'budget-reached') {
@@ -82,7 +91,7 @@ function applyResultFailure(
 }
 
 function launchesAreHeld(board: Board): boolean {
-  return board.decisions().some((decision) => decision.kind === AUTHENTICATION_DECISION_KIND);
+  return board.decisions().some((decision) => HOLDING_DECISION_KINDS.includes(decision.kind));
 }
 
-export const ApiBillingStops = Object.freeze({ applyResultFailure, launchesAreHeld });
+export const ApiBillingStops = Object.freeze({ applyResultFailure, interruptOnRefusedAuthentication, launchesAreHeld });

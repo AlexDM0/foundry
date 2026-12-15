@@ -17,6 +17,7 @@ export const DECISION_KINDS = [
   'pipeline-proposal',
   'api-key-not-set',
   'api-authentication-failed',
+  'agent-sign-in-failed',
   'budget-reached',
 ] as const satisfies readonly DecisionKind[];
 

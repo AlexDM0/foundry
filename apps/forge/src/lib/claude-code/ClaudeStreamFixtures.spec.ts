@@ -266,3 +266,28 @@ describe('network-outage-retries-spent (P23, Claude Code 2.1.327)', () => {
     expect(recognisedEndingsOf([oneRetryLine, closingLine, closingLine])).toEqual([{ name: 'network-outage', closingLineSequence: 1, countedLines: 1 }]);
   });
 });
+
+describe('login-expired (a forge session, Claude Code 2.1.327)', () => {
+  const stdout = recordsOf('login-expired.stdout.jsonl');
+  const assistantLines = recordsOfType(stdout, 'assistant');
+
+  test('answers its first message with one synthetic assistant line that names authentication_failed as an API error', () => {
+    expect(assistantLines).toHaveLength(1);
+    expect(assistantLines[0]?.['error']).toBe('authentication_failed');
+    expect(assistantLines[0]?.['is_api_error_message']).toBe(true);
+    expect(objectAt(assistantLines[0], 'message')['model']).toBe('<synthetic>');
+  });
+
+  test('ends in one error result with terminal_reason api_error and no api_error_status, so no HTTP status tells the refusal', () => {
+    const result = onlyResult(stdout);
+    expect(stdout.at(-1)).toBe(result);
+    expect(result['is_error']).toBe(true);
+    expect(result['terminal_reason']).toBe('api_error');
+    expect(result['api_error_status']).toBeNull();
+  });
+
+  test('is recognised as authentication-failed on its closing line, and the network outage is not', () => {
+    expect(recognisedEndingsOf(stdout)).toEqual([{ name: 'authentication-failed', closingLineSequence: stdout.length - 1, countedLines: 1 }]);
+    expect(recognisedEndingsOf(recordsOf('network-outage-retries-spent.stdout.jsonl')).map((ending) => ending.name)).toEqual(['network-outage']);
+  });
+});

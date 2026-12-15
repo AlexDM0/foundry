@@ -403,11 +403,12 @@ its stand-in variables.
 
 ### The committed fixtures
 
-**Eight recorded sessions are portable, each a `.stdout.jsonl` and `.stdin.jsonl` pair** in
+**Nine recorded sessions are portable, each a `.stdout.jsonl` and `.stdin.jsonl` pair** in
 `src/lib/claude-code/testing/fixtures/`. `src/lib/claude-code/ClaudeStreamFixtures.spec.ts` holds what each was recorded
 to show, and `src/lib/claude-code/ClaudeStreamMapper.spec.ts` replays all but
-`flint-brain-turn` and `network-outage-retries-spent`. Their paths and the init record's skill, command and plugin
-lists are synthetic.
+`flint-brain-turn`, `network-outage-retries-spent` and `login-expired`. Their paths and the init record's skill, command
+and plugin lists are synthetic. `login-expired` is a forge session's own output, not a probe: its ids are synthetic, and
+its stdin is a short line in place of the session's long first message.
 
 | Fixture | Probe | Shows |
 | --- | --- | --- |
@@ -419,6 +420,7 @@ lists are synthetic.
 | `rate-limit-window-rejected-under-allowed` | P10 | A rejected window under allowed overage |
 | `flint-brain-turn` | P22 | One digest line answered by a session that knows only `StructuredOutput`, with an intent and an emote |
 | `network-outage-retries-spent` | P23 | Ten `api_retry` lines and an error `result` with `api_error` `connection_failed` |
+| `login-expired` | none | An expired login: a synthetic assistant line with `error` `authentication_failed`, then an error `result` with `terminal_reason` `api_error` and no `api_error_status` |
 
 ### P1: a live answer by `control_response`
 

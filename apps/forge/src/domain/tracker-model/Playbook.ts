@@ -937,8 +937,8 @@ function nextStepsOf(playbookFacts: PlaybookFacts, limits: LifecycleLimits): Pla
   const facts                   = indexedFactsOf(playbookFacts);
   const outageNow               = facts.hephaestusState !== 'paused' && outageIsDueWith(facts.logRecords, facts.launchesByJobId, limits);
   const versionOrUsageHolds     = usageLimitHolds(limits) || facts.observations.installVersionChanged;
-  // A refused API key refuses every session alike, so nothing starts until User answers the decision naming it.
-  const authenticationHolds     = openDecisionOfKind(facts, 'api-authentication-failed');
+  // A refused API key or sign-in refuses every session alike, so nothing starts until User answers the decision naming it.
+  const authenticationHolds     = openDecisionOfKind(facts, 'api-authentication-failed') || openDecisionOfKind(facts, 'agent-sign-in-failed');
   // An Assistant stopped at its budget would only spend the next one: no Assistant boots until User answers.
   const assistantBudgetHolds    = facts.decisions.some((decision) => decision.kind === 'budget-reached' && decision.ticketIds.length === 0);
   const outageHolds             = outageNow || openDecisionOfKind(facts, 'outage') || authenticationHolds;

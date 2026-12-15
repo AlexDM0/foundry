@@ -66,6 +66,7 @@ import { createInitializedRecordedGitRepository }            from '../testing/In
 import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
 import { storedLogTextOf }                                   from '../testing/StoredLogText.ts';
 import { storedProgressOf }                                  from '../testing/StoredProgress.ts';
+import { HephaestusWording }                                 from './HephaestusWording.ts';
 
 const recordedGit = useRecordedGit();
 
@@ -801,6 +802,32 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the ends Talos gives a sessio
       .toContainEqual({ act: 'stop', graceMilliseconds: SESSION_STOP_GRACE_MILLISECONDS });
     await passOnce(drivePass);
     expect(buildJob()).toMatchObject({ state: 'interrupted', interruption: 'network-outage', childInstance: 1 });
+  });
+
+  test('a refused sign-in Talos recognised interrupts the job, opens one decision that holds it, and the answer resumes it', async () => {
+    const drivePass = await drivePassWith(fakeAgentAdapter([
+      { kind: 'print', line: fakeStartedLine('fake-session') },
+      { kind: 'print', line: fakeResultLine({ outcome: 'built' }) },
+      { kind: 'await-line' },
+    ]), undefined, undefined, { decisionWordingOf: (draft) => HephaestusWording.decisionWordingOf(draft, fakeAgentAdapter()) });
+    const signInDecisions = (): readonly { id: string }[] => (storedProgressOf(repositoryDirectory).decisions ?? [])
+      .filter((decision) => decision.kind === 'agent-sign-in-failed');
+    await passUntilBuildSessionSpawned(drivePass);
+    world.recogniseEndingOfTheLastLine(jobFolder(buildJobId()), 1, 'authentication-failed');
+    await passOnce(drivePass);
+
+    expect(buildJob()).toMatchObject({ state: 'interrupted', interruption: 'authentication-failed', childInstance: 1 });
+    expect(storedLogTextOf(repositoryDirectory)).not.toContain('"to":"in-customs"');
+    await passOnce(drivePass);
+    await passOnce(drivePass);
+    expect(buildJob()).toMatchObject({ state: 'interrupted', childInstance: 1 });
+    expect(signInDecisions()).toHaveLength(1);
+
+    await run(['decide', String(signInDecisions()[0]?.id), '--', 'Signed in again']);
+    await waitUntil(async () => {
+      await passOnce(drivePass);
+      return buildJob()?.childInstance === 2;
+    }, () => `the build job resumed after the answer: ${hephaestusLog.join('\n')}`);
   });
 
   test('an end paused interrupts the job talos-paused, which resumes by itself on the next pass under the next Talos', async () => {

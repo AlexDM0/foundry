@@ -92,7 +92,7 @@
   {
     "case": "the decision-kind field kind of decision-opened holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"decision-opened\",\"decisionId\":\"E1\",\"fields\":{\"kind\":{},\"ticketIds\":[\"002\"]}}\n",
-    "sentence": "{file}, line 1: fields.kind is {}, which is not one of agent-question, parked, waiver, landing-refused, merge-refused, checks-not-set, target-moved, branch-touches-agent-config, outage, quiet-job, leftover-worktree, forced-stop-refused, pipeline-proposal, api-key-not-set, api-authentication-failed, budget-reached; if an earlier forge wrote it, run `forge update` with a release that still reads it, then use this one"
+    "sentence": "{file}, line 1: fields.kind is {}, which is not one of agent-question, parked, waiver, landing-refused, merge-refused, checks-not-set, target-moved, branch-touches-agent-config, outage, quiet-job, leftover-worktree, forced-stop-refused, pipeline-proposal, api-key-not-set, api-authentication-failed, agent-sign-in-failed, budget-reached; if an earlier forge wrote it, run `forge update` with a release that still reads it, then use this one"
   },
   {
     "case": "the dispatcher-run-id field runId of dispatcher-set holds an empty object",

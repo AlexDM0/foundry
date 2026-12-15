@@ -225,6 +225,26 @@ const NETWORK_OUTAGE_ENDING: PlanEndingPattern = {
   minimumCountedLines: 1,
 };
 
+/** A session the vendor refused to sign in, such as one whose login expired: its turn's one assistant line names the refusal in `error`. */
+const AUTHENTICATION_FAILED_ENDING: PlanEndingPattern = {
+  name:               'authentication-failed',
+  closingLineMatches: {
+    allOf: [
+      { test: 'equals', path: 'type', value: 'result' },
+      { test: 'equals', path: 'is_error', value: true },
+      { test: 'equals', path: 'terminal_reason', value: 'api_error' },
+    ],
+    anyOf:  [],
+    noneOf: [],
+  },
+  countedLineMatches: {
+    allOf:  [{ test: 'equals', path: 'type', value: 'assistant' }, { test: 'equals', path: 'error', value: 'authentication_failed' }],
+    anyOf:  [],
+    noneOf: [],
+  },
+  minimumCountedLines: 1,
+};
+
 const STANDING_DENIAL_MESSAGE = 'Permission requests are not answered for this session; work within the tools and paths already allowed.';
 
 /** Every permission request but a question is denied while nobody watches; a question waits for the caller. */
@@ -241,6 +261,6 @@ export const CLAUDE_CODE_STANDING_REPLIES: readonly StandingReply[] = Object.fre
 /** How a Claude Code session's turn ends, how it ended, and how it is wound down: a closed stdin ends it once its turn is done. */
 export const CLAUDE_CODE_SESSION_ENDINGS: Pick<AgentLaunchPlan, 'closingLine' | 'endingPatterns' | 'quitAtTurnEnd'> = {
   closingLine:    CLOSING_LINE,
-  endingPatterns: [NETWORK_OUTAGE_ENDING],
+  endingPatterns: [NETWORK_OUTAGE_ENDING, AUTHENTICATION_FAILED_ENDING],
   quitAtTurnEnd:  { act: 'close-input' },
 };

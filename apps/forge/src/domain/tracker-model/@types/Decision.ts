@@ -23,6 +23,7 @@ export type DecisionKind =
   | 'pipeline-proposal'
   | 'api-key-not-set'
   | 'api-authentication-failed'
+  | 'agent-sign-in-failed'
   | 'budget-reached';
 
 /** The consequences only once the asking agent noted them with `question options`. */

@@ -51,6 +51,14 @@ test('api-authentication-failed names the agent adapter\'s billing key variable 
     + 'sessions resume.');
 });
 
+test('agent-sign-in-failed asks User to sign the agent program in again, and names no command and no key', () => {
+  const wording = decisionWordingOf({ kind: 'agent-sign-in-failed', ticketIds: [], jobId: null });
+
+  expect(wording.questions[0]?.header).toBe('agent-sign-in-failed');
+  expect(wording.context).toBe('Sign the agent program in again on this machine. Then answer: the stopped sessions resume.');
+  expect(`${wording.questions[0]?.question} ${wording.context}`).not.toContain('EXAMPLE_AGENT_KEY');
+});
+
 test('a kind with no wording of its own is named in the generic sentence', () => {
   const wording = decisionWordingOf({ kind: 'target-moved', ticketIds: ['004'], jobId: null });
 

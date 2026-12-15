@@ -13,7 +13,7 @@ import type { SubagentFacts, SubagentUsageAnswer, SubagentUsageRequest } from '.
 import type { SandboxDenyShape }                                         from './WorkerProfile.ts';
 
 /** The names an adapter may give an ending in its plan's `endingPatterns`, each of which the caller maps to a cause. */
-export const AGENT_ENDING_NAMES = ['network-outage'] as const;
+export const AGENT_ENDING_NAMES = ['network-outage', 'authentication-failed'] as const;
 
 export type AgentEndingName = typeof AGENT_ENDING_NAMES[number];
 

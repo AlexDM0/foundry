@@ -21,7 +21,10 @@ import { BUILD_JOB_CAUSES }                                      from './constan
 import { HOOK_RUN_CAUSES }                                       from './constants/HookRunCauses.ts';
 
 /** The cause a job is interrupted with when Talos recognised its agent's ending, by the ending's name. */
-const INTERRUPTION_CAUSE_OF_AGENT_ENDING: Readonly<Record<AgentEndingName, InterruptionCause>> = { 'network-outage': 'network-outage', };
+const INTERRUPTION_CAUSE_OF_AGENT_ENDING: Readonly<Record<AgentEndingName, InterruptionCause>> = {
+  'network-outage':        'network-outage',
+  'authentication-failed': 'authentication-failed',
+};
 
 /** How Talos ended a child that did not end by itself, and the cause its job is interrupted with. */
 const INTERRUPTION_CAUSE_OF_TALOS_END: Readonly<Partial<Record<ChildEnd['reason'], InterruptionCause>>> = {
@@ -76,7 +79,7 @@ function recognisedEndingCauseAt(childObservation: ChildObservation, sequence: n
 /**
  * A question opens its decision and a closing result moves the job to verification in the hold that reads them; the cursor moves with them.
  * A top-level usage refusal interrupts the job instead, and the error result after it is no closing result; under API billing so do a 429
- * result, a refused key and a budget stop. A result Talos recognised as an ending interrupts the job with its cause and stops its session.
+ * result, a refused key and a budget stop. An ending Talos recognised interrupts the job and stops its session, a refused sign-in holding launches.
  */
 function applyChildEvents(
   change: BoardTransaction,
@@ -112,6 +115,11 @@ function applyChildEvents(
           continue;
         }
         const endingCause = event.kind === 'result' && state === 'running' ? recognisedEndingCauseAt(childObservation, entry.sequence) : null;
+        if (endingCause === 'authentication-failed') {
+          ApiBillingStops.interruptOnRefusedAuthentication(board, childObservation.jobId, apiBilling, '', facts.decisionWordingOf, at);
+          stoppedSessions.push({ jobId: childObservation.jobId, childInstance: childObservation.instance });
+          continue;
+        }
         if (endingCause !== null) {
           board.interruptJob(childObservation.jobId, endingCause, at);
           stoppedSessions.push({ jobId: childObservation.jobId, childInstance: childObservation.instance });

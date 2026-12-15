@@ -91,6 +91,17 @@ function apiAuthenticationFailedWordingOf(adapter: BillingFactsOfAdapter): Decis
   };
 }
 
+/** A login that expired or was refused under the agent's own sign-in, where no key of forge's is at stake. */
+const AGENT_SIGN_IN_FAILED_WORDING: DecisionWording = {
+  questions: [{
+    question:    'The agent program on this machine is not signed in, or its sign-in was refused, so its session stopped. No agent starts until you answer.',
+    header:      'agent-sign-in-failed',
+    multiSelect: false,
+    options:     [],
+  }],
+  context: 'Sign the agent program in again on this machine. Then answer: the stopped sessions resume.',
+};
+
 /** The board's "no pipeline" question, which the setup answers: its Apply withdraws it, so User need not answer it by hand. */
 const CHECKS_NOT_SET_WORDING: DecisionWording = {
   questions: [{
@@ -120,6 +131,7 @@ function decisionWordingOf(draft: DecisionDraft, adapter: BillingFactsOfAdapter)
   if (draft.kind === 'checks-not-set') return CHECKS_NOT_SET_WORDING;
   if (draft.kind === 'api-key-not-set') return apiKeyNotSetWordingOf(adapter);
   if (draft.kind === 'api-authentication-failed') return apiAuthenticationFailedWordingOf(adapter);
+  if (draft.kind === 'agent-sign-in-failed') return AGENT_SIGN_IN_FAILED_WORDING;
   if (draft.kind === 'budget-reached') return budgetReachedWordingOf(draft);
   return {
     questions: [{
