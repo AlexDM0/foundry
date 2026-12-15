@@ -10,11 +10,6 @@ An agentic software factory is an orchestrated workflow, integrated in the compa
 
 This post is my ideal of such a factory, and the ideal moves: it changes as I learn, and this is where it stands on 12 December 2026. The next post is about foundry, the software that runs its first stages today: one factory, for one owner, on one machine, moving toward this ideal.
 
-::: note
-**How to read this.** The concept is written as a paper you can click through: walk a ticket through a pipeline, break a gate, select a part of a diagram. An earlier post of 21 November 2026 covered the same ground three weeks before; this one stands alone. [[4]]
-:::
-
-
 ## 1. Why a workflow management system
 
 A company runs on a number of workflows, and AI changes what each of them needs from its tooling. [[1]]
@@ -418,4 +413,3 @@ The next features run on the new configuration. The elements the team controls a
 1. *Agentic Software Factory: Structured Whitepaper v2*, the concept document by Alex de Mulder, 12 December 2026. [claude.ai/artifact/W6nLUqAF5UsteDbwB9vWnM](https://claude.ai/artifact/W6nLUqAF5UsteDbwB9vWnM)
 2. *Agentic Software Factory: Structured Whitepaper*, the first version of the concept document, 20 November 2026. [claude.ai/artifact/AjfAP5hJDYQrZT8dcAcbKc](https://claude.ai/artifact/AjfAP5hJDYQrZT8dcAcbKc)
 3. *Shared state and many machines*, versions 2, 3 and 4: `docs/research/remote-state/` in [github.com/AlexDM0/foundry](https://github.com/AlexDM0/foundry). Version 1: `apps/forge/docs/research/remote-state/findings.md`, same repository.
-4. *The agentic software factory*, the first post, 21 November 2026.

@@ -683,7 +683,7 @@ td:first-child { white-space: normal; min-width: 11em; }
 
 </style>
 </head>
-<body data-source-file="agentic-software-factory-3.md">
+<body>
 <div class="reading-progress" aria-hidden="true"><div class="reading-progress-bar" data-role="reading-progress"></div></div>
 
 <header class="top-bar">
@@ -717,7 +717,7 @@ td:first-child { white-space: normal; min-width: 11em; }
 </header>
 
 <main id="top">
-  <header class="hero full" data-line="2">
+  <header class="hero full">
     <div class="hero-text">
       <p class="eyebrow">Part 2: the software</p>
       <h1>Foundry: the first stages of an agentic software factory</h1>
@@ -744,36 +744,17 @@ td:first-child { white-space: normal; min-width: 11em; }
     </svg>
   </header>
 
-<p data-line="9">The previous post described my ideal of an agentic software factory: a deterministic Workflow Loop runs the process, agents do the work inside it, and gates the agents cannot skip decide what moves on. That ideal keeps moving. <sup class="citation"><a href="#source-1">[1]</a></sup></p>
-<p data-line="11">Foundry is the software that runs the first stages of it: one factory, for one owner, on one machine. This post is about foundry itself: what it is today, the road ahead, and how it got here, from a progress tracker in September to the factory of December.</p>
-<aside class="callout callout-note" data-line="13"><p data-line="14"><strong>How to read this.</strong> Chapters 1 to 3 are foundry as it stands, chapter 4 is the road ahead and chapter 5 is its history. Chapter numbers of the concept post are named as such.</p></aside>
-<h2 class="chapter-heading" id="1-meet-foundry" data-line="17" data-table-of-contents="Meet foundry"><span class="chapter-number">1</span>Meet foundry</h2>
-<p data-line="19"><a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">foundry</a> is the repository where the first stages of this concept run. It holds two apps. <strong>forge</strong> runs agents through the tickets of one repository and lands their work on main once code has checked it. <strong>Gaia</strong> shows every forge on the machine in one window: what waits on the owner, every agent at work, every forge's controls. <sup class="citation"><a href="#source-9">[9]</a></sup></p>
-<p data-line="21">The two are cleanly apart. A forge is headless: a loop of code runs the pipeline, a process supervisor commands every agent and gate process, and it serves no page. Gaia is the one interface, reached through a versioned API. This post says &quot;foundry&quot; for the whole and &quot;a forge&quot; for the factory of one repository; the code says forge. <sup class="citation"><a href="#source-7">[7]</a></sup></p>
-<p data-line="23">Most teams work in one repository, or a monorepo, so a team usually has one forge. A team with five repositories has five forges, each with its own pipeline, stack and constitution, and one Gaia over all of them.</p>
-<p data-line="25">The parts carry names, and the rest of this post uses them.</p>
-<figure class="widget widget-selector wide" id="widget-names" data-widget="names" data-widget-kind="selector" data-layout="" data-line="27">
-<div class="widget-body"></div>
-<script type="application/json" class="widget-items">[{"title":"Hephaestus","titleHtml":"Hephaestus","line":30,"metadata":{"tag":"Built"},"html":"<p data-line=\"32\">The Workflow Loop. It runs a forge's pipeline as a state machine over the forge's data. Its pass launches every job and decides, one pass at a time, what happens next.<\/p>"},{"title":"The Playbook","titleHtml":"The Playbook","line":34,"metadata":{"tag":"Built"},"html":"<p data-line=\"36\">A pure function inside Hephaestus. It derives what runs next from the forge's state and what was observed: facts in, next steps out.<\/p>"},{"title":"Talos","titleHtml":"Talos","line":38,"metadata":{"tag":"Built"},"html":"<p data-line=\"40\">The process supervisor, one per forge. It runs every agent session, gate line and prepare line, and it outlives a restart of Hephaestus.<\/p>"},{"title":"The Hatch and the Bouncer","titleHtml":"The Hatch and the Bouncer","line":42,"metadata":{"tag":"Built"},"html":"<p data-line=\"44\">The Hatch is a job's request folder: how an agent asks the loop for something. The Bouncer is the table that says which request each job role may make.<\/p>"},{"title":"Customs","titleHtml":"Customs","line":46,"metadata":{"tag":"Built"},"html":"<p data-line=\"48\">The check on what a session left behind, against git and the ticket. An agent's report is only its word until Customs has passed it.<\/p>"},{"title":"The Airlock","titleHtml":"The Airlock","line":50,"metadata":{"tag":"Built"},"html":"<p data-line=\"52\">The merge slot. It lets one merge at a time into a target and lands it.<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":54,"metadata":{"tag":"Built"},"html":"<p data-line=\"56\">The interface: one window over every forge on the machine.<\/p>"},{"title":"Hestia","titleHtml":"Hestia","line":58,"metadata":{"tag":"Built"},"html":"<p data-line=\"60\">The forge's data service: it owns a forge's data, answers queries on it, streams its changes and relays between Gaia and engines.<\/p>"},{"title":"An engine","titleHtml":"An engine","line":62,"metadata":{"tag":"Built"},"html":"<p data-line=\"64\">Hephaestus with its Talos: a state machine over the forge's data in Hestia. It holds the whole domain and claims one stage at a time.<\/p>"},{"title":"agent-bridge","titleHtml":"agent-bridge","line":66,"metadata":{"tag":"Built"},"html":"<p data-line=\"68\">The tool Hephaestus hands to the sessions it launches, for their requests and their reads of the forge's state.<\/p>"}]</script>
-<figcaption><p data-line="28">The names in foundry. Select a name.</p></figcaption>
-</figure>
-<div class="screenshot-row wide" data-count="3"><figure class="screenshot" data-screenshot="gaia-attention-december" data-line="71"><div class="screenshot-placeholder" role="img" aria-label="Screenshot placeholder: gaia-attention-december"><span class="screenshot-placeholder-label">Screenshot placeholder</span><code>screenshots/gaia-attention-december.png</code></div><figcaption><p data-line="72"><strong>Gaia, the attention list.</strong> What waits on the owner across every forge on the machine.</p></figcaption></figure>
-<figure class="screenshot" data-screenshot="board-pipeline-december" data-line="75"><div class="screenshot-placeholder" role="img" aria-label="Screenshot placeholder: board-pipeline-december"><span class="screenshot-placeholder-label">Screenshot placeholder</span><code>screenshots/board-pipeline-december.png</code></div><figcaption><p data-line="76"><strong>A forge's Pipeline view.</strong> The four phases with their steps, gate steps and hook points.</p></figcaption></figure>
-<figure class="screenshot" data-screenshot="ticket-documents-december" data-line="79"><div class="screenshot-placeholder" role="img" aria-label="Screenshot placeholder: ticket-documents-december"><span class="screenshot-placeholder-label">Screenshot placeholder</span><code>screenshots/ticket-documents-december.png</code></div><figcaption><p data-line="80"><strong>A ticket's documents.</strong> The delivered files of a ticket, each with its versions and sign-offs.</p></figcaption></figure></div>
-<h3 id="one-ticket-from-intake-to-merged" data-line="83">One ticket, from intake to merged</h3>
-<p data-line="85">In foundry an agent's report is only its word, and code decides. The phases are fixed in code, in this order: Ticket, Build, Review, Merge. A forge configures the steps inside them, in a versioned pipeline that a pipeline setup agent in Gaia proposes as a draft, which I apply and can roll back: per step the agent and what it reads and delivers, the gates and how often a red returns the work, the approvals, the prepare steps and the hooks at seven points. <sup class="citation"><a href="#source-4">[4]</a></sup> <sup class="citation"><a href="#source-5">[5]</a></sup></p>
-<p data-line="87">Fixed phases fit a software factory: what a team configures is the pipeline inside them. The preconfigured parts can be switched off, except Ticket and Build, without which nothing gets done.</p>
-<figure class="widget widget-selector wide" id="widget-foundry-ticket-path" data-widget="foundry-ticket-path" data-widget-kind="selector" data-layout="rail" data-line="89">
-<div class="widget-body"></div>
-<script type="application/json" class="widget-items">[{"title":"Intake","titleHtml":"Intake","line":92,"metadata":{"tag":"The owner and an agent"},"html":"<p data-line=\"94\">The owner describes the work in Gaia, and an agent questions them and writes it down as a delivered file with numbered acceptance items. A forge chooses one of two routes. On &quot;Single ticket&quot;, the default, a product owner agent delivers <code>ticket.md<\/code>. On &quot;Spec, then plan&quot; a Spec agent delivers <code>spec.md<\/code> and a Plan agent delivers <code>plan.md<\/code>, each followed by an approval.<\/p>"},{"title":"Approve","titleHtml":"Approve","line":96,"metadata":{"tag":"The owner"},"html":"<p data-line=\"98\">By default the owner approves each ticket before an agent picks it up, and on the longer route also the spec and the plan. A sign-off is stored per file and per version.<\/p>"},{"title":"Build","titleHtml":"Build","line":100,"metadata":{"tag":"Hephaestus"},"html":"<p data-line=\"102\">Hephaestus starts a builder in a worktree of its own, after the forge's prepare steps. The builder commits, then reports. Customs checks the report against git, and the build gates run on the final commit. A red gate returns the work to the agent a set number of times, two by default, and then the ticket is parked for the owner. A gate step can instead halt for the owner at the first red.<\/p>"},{"title":"Review","titleHtml":"Review","line":104,"metadata":{"tag":"Hephaestus"},"html":"<p data-line=\"106\">If the forge has review on, Hephaestus first brings the branch up to main and runs the build gates on the merged tree. A conflict or a red gate there goes back to the builder. Then a separate reviewer judges each acceptance item and commits its fixes, and the review gates run on its result. A re-review runs when the fixes change more lines than a threshold, 750 by default.<\/p>"},{"title":"Approve the code","titleHtml":"Approve the code","line":108,"metadata":{"tag":"The owner, if switched on"},"html":"<p data-line=\"110\">An optional step, off by default: the owner reads the code change in Gaia and signs it off. There are no pull requests.<\/p>"},{"title":"The Airlock","titleHtml":"The Airlock","line":112,"metadata":{"tag":"Hephaestus"},"html":"<p data-line=\"114\">One ticket at a time. Hephaestus merges the target into the ticket's branch, runs the merge gates on the merged tree, and fast-forwards the target only if it has not moved since.<\/p>"},{"title":"Done on main","titleHtml":"Done on main","line":116,"metadata":{"tag":"Done"},"html":"<p data-line=\"118\">Done means merged.<\/p>"}]</script>
-<figcaption><p data-line="90">A ticket's path in foundry today. Select a step to see who moves it.</p></figcaption>
-</figure>
-<h2 class="chapter-heading" id="2-the-architecture" data-line="121" data-table-of-contents="The architecture"><span class="chapter-number">2</span>The architecture</h2>
-<p data-line="123">Foundry's state lives in a data service of its own, apart from the loop that changes it. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
-<p data-line="125">Four parts, each in charge of one thing:</p>
-<ul data-line="127"><li><strong>Hestia serves the forge's state and owns its data,</strong> one per forge. It is a data service and holds no behaviour.</li><li><strong>Hephaestus runs the pipeline,</strong> as a state machine over that data. The whole domain is here.</li><li><strong>Talos runs the agents.</strong> The agents reach Hephaestus through <code>agent-bridge</code>, never the data directly.</li><li><strong>Gaia is the portal:</strong> how a person sees the forge and acts on it. It writes nothing.</li></ul>
-<p data-line="132"><code>forge</code> is only a launcher. Hephaestus with its Talos is an engine, and with no engine running there are no commands. On one machine the same programs run as in the cloud: Hestia on the loopback address, writing files on disk, and one engine. Local is a preset of settings, not another system. Two rules hold through it: an agent's output is only its word, and only the engine turns it into state; and Hestia owns the forge's data, while only an engine decides what changes in it.</p>
-<figure class="widget widget-foundry-target full" id="widget-architecture" data-widget="architecture" data-widget-kind="foundry-target" data-layout="" data-line="134">
+<p>The previous post described my ideal of an agentic software factory: a deterministic Workflow Loop runs the process, agents do the work inside it, and gates the agents cannot skip decide what moves on. That ideal keeps moving. <sup class="citation"><a href="#source-1">[1]</a></sup></p>
+<p>Foundry is the software that runs the first stages of it: one factory, for one owner, on one machine. This post is about foundry itself: what it is today, the road ahead, and how it got here, from a progress tracker in September to the factory of December.</p>
+<h2 class="chapter-heading" id="1-the-architecture" data-table-of-contents="The architecture"><span class="chapter-number">1</span>The architecture</h2>
+<p><a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">foundry</a> is the repository where the first stages of this concept run. It holds two apps. <strong>forge</strong> runs agents through the tickets of one repository and lands their work on main once code has checked it. <strong>Gaia</strong> shows every forge on the machine in one window: what waits on the owner, every agent at work, every forge's controls. <sup class="citation"><a href="#source-9">[9]</a></sup></p>
+<p>The two are cleanly apart. A forge is headless: a loop of code runs the pipeline, a process supervisor commands every agent and gate process, and it serves no page. Gaia is the one interface, reached through a versioned API. This post says &quot;foundry&quot; for the whole and &quot;a forge&quot; for the factory of one repository; the code says forge. <sup class="citation"><a href="#source-7">[7]</a></sup></p>
+<p>Most teams work in one repository, or a monorepo, so a team usually has one forge. A team with five repositories has five forges, each with its own pipeline, stack and constitution, and one Gaia over all of them.</p>
+<p>Foundry's state lives in a data service of its own, apart from the loop that changes it. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
+<p>Four parts, each in charge of one thing:</p>
+<ul><li><strong>Hestia serves the forge's state and owns its data,</strong> one per forge. It is a data service and holds no behaviour.</li><li><strong>Hephaestus runs the pipeline,</strong> as a state machine over that data. The whole domain is here.</li><li><strong>Talos runs the agents.</strong> The agents reach Hephaestus through <code>agent-bridge</code>, never the data directly.</li><li><strong>Gaia is the portal:</strong> how a person sees the forge and acts on it. It writes nothing.</li></ul>
+<p><code>forge</code> is only a launcher. Hephaestus with its Talos is an engine, and with no engine running there are no commands. On one machine the same programs run as in the cloud: Hestia on the loopback address, writing files on disk, and one engine. Local is a preset of settings, not another system. Two rules hold through it: an agent's output is only its word, and only the engine turns it into state; and Hestia owns the forge's data, while only an engine decides what changes in it.</p>
+<figure class="widget widget-foundry-target full" id="widget-architecture" data-widget="architecture" data-widget-kind="foundry-target" data-layout="">
 <div class="widget-body"><div class="mode-controls">
   <div>
     <span class="field-label">The engine</span>
@@ -869,49 +850,68 @@ td:first-child { white-space: normal; min-width: 11em; }
   <div class="detail-panel" data-role="detail-panel" aria-live="polite"></div>
 </div>
 </div>
-<script type="application/json" class="widget-items">[{"title":"Hestia","titleHtml":"Hestia","line":137,"metadata":{"id":"hestia"},"html":"<p data-line=\"139\"><strong>The forge's data service, one per forge.<\/strong> Hestia owns the forge's data: its tickets, epics and pipeline, and the specs and plans with their versions and resources. It knows the data's models and answers queries close to the data, so search, sorting and paging happen there, and no client pulls every ticket ever. Clients use its service contract, human readable, named after the data models and versioned per endpoint. Its storage adapter meets a data contract of its own, and Hestia translates between the two, so no client sees how or where anything is stored. Every change passes through it, so it keeps the change history: who changed what, and when. It keeps the measurements engines report, and a statistic is a query over them, so a new statistic also covers the past. It owns the protocol, live flows included, relays between Gaia and engines, and knows which engines are connected. It enforces who may write what: engines write the forge's state, and Gaia writes nothing. It holds no behaviour and no git.<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":141,"metadata":{"id":"gaia"},"html":"<p data-line=\"143\"><strong>Data driven, and it writes nothing.<\/strong> Gaia keeps one store per domain, such as the tickets, the epics and the pipeline, filled from Hestia and updated by its events, and each view takes from them what it needs. Its models are its own: Hestia's responses and events pass a mapping layer into them, so a renamed field in Hestia changes only the mapper. There is no assembled document. Every change a person makes in Gaia, from readying a ticket to editing the constitution, is tunnelled through Hestia to an engine. Each change shows a loading state until the engine answers, and a modal explains what is happening when that takes longer than two seconds. So are the interactive sessions: the Assistant, intake, a document's edit session and the pipeline setup agent. Ticket and pipeline work runs as jobs started in Gaia, never from a plain Claude Code session.<\/p>"},{"title":"The engine","titleHtml":"The engine","line":145,"metadata":{"id":"engine"},"html":"<p data-line=\"147\"><strong>Hephaestus with its Talos, and transient.<\/strong> It holds the whole domain and a clone of the repository. An engine is started and stopped as the work needs, so whatever must outlive it goes to Hestia, or to git, when it happens. Its word is taken, because it is foundry's own code and not an agent. It only ever dials out.<\/p>"},{"title":"Hephaestus","titleHtml":"Hephaestus","line":149,"metadata":{"id":"hephaestus"},"html":"<p data-line=\"151\"><strong>A state machine over the data in Hestia.<\/strong> The whole domain stays here: every command and its refusals, the Playbook, the Bouncer, Customs, the gates, the Airlock and git. It writes by updating Hestia's data models with what changed, such as ticket 12 approved, by whom and when. It writes the activity record, the events with a meaning only the state machine knows, such as a red gate that sent the work back to the builder. And it reports plain measurements as they happen: a gate run with its start, end and result, a job with its tokens and cost.<\/p>"},{"title":"Talos","titleHtml":"Talos","line":153,"metadata":{"id":"talos"},"html":"<p data-line=\"155\"><strong>Unchanged, and free of domain.<\/strong> It runs and watches the engine's child processes. It names no job or ticket.<\/p>"},{"title":"Agent sessions and agent-bridge","titleHtml":"Agent sessions and agent-bridge","line":157,"metadata":{"id":"agent-bridge"},"html":"<p data-line=\"159\"><strong>Hephaestus's own tool for the sessions it launches.<\/strong> It carries a session's requests and its reads of the forge's state to Hephaestus, never to Hestia's data directly: it writes a request into the job's Hatch folder, waits for the reply and prints the outcome. Hephaestus judges the request and writes the result to Hestia. The tool offers only the requests the job's role may make. An agent cannot reach a launcher verb: its tool has no start or stop to refuse.<\/p>"},{"title":"One storage adapter","titleHtml":"One storage adapter","line":161,"metadata":{"id":"adapters"},"html":"<p data-line=\"163\"><strong>All stored data goes through one adapter,<\/strong> records and files alike, on one machine as files on disk. Only Hestia calls the adapter. Resources, the designs, screenshots and documents of chapter 3, are data here: a new or changed one makes a new version of its ticket or spec and cancels the sign-off. A picture sent in a chat becomes a resource when a person marks it as one; otherwise it is gone when the chat ends.<\/p>"},{"title":"forge, the launcher","titleHtml":"forge, the launcher","line":165,"metadata":{"id":"launcher"},"html":"<p data-line=\"167\"><strong>start, stop, init, update.<\/strong> The <code>forge<\/code> program keeps what no running engine can do for itself, with <code>version<\/code> and <code>help<\/code> beside them. The CLI is for starting things only: nobody runs a verb by hand, and Gaia is the one way a person acts on a forge. Creating a forge's data is the engine's work, and the engine has an entry program of its own. <code>forge start<\/code> starts Hestia, then the engine. <code>forge stop<\/code> stops the engine, and Hestia stays up until nothing uses it.<\/p>"},{"title":"The repository","titleHtml":"The repository","line":169,"metadata":{"id":"git"},"html":"<p data-line=\"171\"><strong>Code changes are stored in git.<\/strong> A code stage ends in at least one commit: one when the builder says it is done, and one more after each fix a failing gate sends back, so that another factory can pick up afterwards. The constitution and the agent briefs live in the repository too, or are taken from foundry's defaults, and git versions them.<\/p>"},{"title":"The engine runs","titleHtml":"The engine runs","line":173,"metadata":{"id":"mode-engine-running"},"html":"<p data-line=\"175\">Gaia shows the forge's state and sends commands. Each command goes through Hestia to the engine, and a refusal reads as the engine's own sentence. An engine is expected to run whenever someone is working.<\/p>"},{"title":"The engine is stopped","titleHtml":"The engine is stopped","line":177,"metadata":{"id":"mode-engine-stopped"},"html":"<p data-line=\"179\">Gaia shows that no engine is working and shows the state as of the last engine, with the work that was running marked accordingly. Every action is switched off, with the reason beside it, and Gaia offers to start an engine, ideally on the person's own machine. An engine started for one action comes up with launches held, applies that one command and stays held until the person resumes. Nothing is queued: a command is never accepted to be applied later.<\/p>"}]</script>
-<figcaption><p data-line="135">The architecture on one machine. Select a part, and stop the engine to see what Gaia still does.</p></figcaption>
+<script type="application/json" class="widget-items">[{"title":"Hestia","titleHtml":"Hestia","line":35,"metadata":{"id":"hestia"},"html":"<p><strong>The forge's data service, one per forge.<\/strong> Hestia owns the forge's data: its tickets, epics and pipeline, and the specs and plans with their versions and resources. It knows the data's models and answers queries close to the data, so search, sorting and paging happen there, and no client pulls every ticket ever. Clients use its service contract, human readable, named after the data models and versioned per endpoint. Its storage adapter meets a data contract of its own, and Hestia translates between the two, so no client sees how or where anything is stored. Every change passes through it, so it keeps the change history: who changed what, and when. It keeps the measurements engines report, and a statistic is a query over them, so a new statistic also covers the past. It owns the protocol, live flows included, relays between Gaia and engines, and knows which engines are connected. It enforces who may write what: engines write the forge's state, and Gaia writes nothing. It holds no behaviour and no git.<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":39,"metadata":{"id":"gaia"},"html":"<p><strong>Data driven, and it writes nothing.<\/strong> Gaia keeps one store per domain, such as the tickets, the epics and the pipeline, filled from Hestia and updated by its events, and each view takes from them what it needs. Its models are its own: Hestia's responses and events pass a mapping layer into them, so a renamed field in Hestia changes only the mapper. There is no assembled document. Every change a person makes in Gaia, from readying a ticket to editing the constitution, is tunnelled through Hestia to an engine. Each change shows a loading state until the engine answers, and a modal explains what is happening when that takes longer than two seconds. So are the interactive sessions: the Assistant, intake, a document's edit session and the pipeline setup agent. Ticket and pipeline work runs as jobs started in Gaia, never from a plain Claude Code session.<\/p>"},{"title":"The engine","titleHtml":"The engine","line":43,"metadata":{"id":"engine"},"html":"<p><strong>Hephaestus with its Talos, and transient.<\/strong> It holds the whole domain and a clone of the repository. An engine is started and stopped as the work needs, so whatever must outlive it goes to Hestia, or to git, when it happens. Its word is taken, because it is foundry's own code and not an agent. It only ever dials out.<\/p>"},{"title":"Hephaestus","titleHtml":"Hephaestus","line":47,"metadata":{"id":"hephaestus"},"html":"<p><strong>A state machine over the data in Hestia.<\/strong> The whole domain stays here: every command and its refusals, the Playbook, the Bouncer, Customs, the gates, the Airlock and git. It writes by updating Hestia's data models with what changed, such as ticket 12 approved, by whom and when. It writes the activity record, the events with a meaning only the state machine knows, such as a red gate that sent the work back to the builder. And it reports plain measurements as they happen: a gate run with its start, end and result, a job with its tokens and cost.<\/p>"},{"title":"Talos","titleHtml":"Talos","line":51,"metadata":{"id":"talos"},"html":"<p><strong>Unchanged, and free of domain.<\/strong> It runs and watches the engine's child processes. It names no job or ticket.<\/p>"},{"title":"Agent sessions and agent-bridge","titleHtml":"Agent sessions and agent-bridge","line":55,"metadata":{"id":"agent-bridge"},"html":"<p><strong>Hephaestus's own tool for the sessions it launches.<\/strong> It carries a session's requests and its reads of the forge's state to Hephaestus, never to Hestia's data directly: it writes a request into the job's Hatch folder, waits for the reply and prints the outcome. Hephaestus judges the request and writes the result to Hestia. The tool offers only the requests the job's role may make. An agent cannot reach a launcher verb: its tool has no start or stop to refuse.<\/p>"},{"title":"One storage adapter","titleHtml":"One storage adapter","line":59,"metadata":{"id":"adapters"},"html":"<p><strong>All stored data goes through one adapter,<\/strong> records and files alike, on one machine as files on disk. Only Hestia calls the adapter. Resources, the designs, screenshots and documents of chapter 6, are data here: a new or changed one makes a new version of its ticket or spec and cancels the sign-off. A picture sent in a chat becomes a resource when a person marks it as one; otherwise it is gone when the chat ends.<\/p>"},{"title":"forge, the launcher","titleHtml":"forge, the launcher","line":63,"metadata":{"id":"launcher"},"html":"<p><strong>start, stop, init, update.<\/strong> The <code>forge<\/code> program keeps what no running engine can do for itself, with <code>version<\/code> and <code>help<\/code> beside them. The CLI is for starting things only: nobody runs a verb by hand, and Gaia is the one way a person acts on a forge. Creating a forge's data is the engine's work, and the engine has an entry program of its own. <code>forge start<\/code> starts Hestia, then the engine. <code>forge stop<\/code> stops the engine, and Hestia stays up until nothing uses it.<\/p>"},{"title":"The repository","titleHtml":"The repository","line":67,"metadata":{"id":"git"},"html":"<p><strong>Code changes are stored in git.<\/strong> A code stage ends in at least one commit: one when the builder says it is done, and one more after each fix a failing gate sends back, so that another factory can pick up afterwards. The constitution and the agent briefs live in the repository too, or are taken from foundry's defaults, and git versions them.<\/p>"},{"title":"The engine runs","titleHtml":"The engine runs","line":71,"metadata":{"id":"mode-engine-running"},"html":"<p>Gaia shows the forge's state and sends commands. Each command goes through Hestia to the engine, and a refusal reads as the engine's own sentence. An engine is expected to run whenever someone is working.<\/p>"},{"title":"The engine is stopped","titleHtml":"The engine is stopped","line":75,"metadata":{"id":"mode-engine-stopped"},"html":"<p>Gaia shows that no engine is working and shows the state as of the last engine, with the work that was running marked accordingly. Every action is switched off, with the reason beside it, and Gaia offers to start an engine, ideally on the person's own machine. An engine started for one action comes up with launches held, applies that one command and stays held until the person resumes. Nothing is queued: a command is never accepted to be applied later.<\/p>"}]</script>
+<figcaption><p>The architecture on one machine. Select a part, and stop the engine to see what Gaia still does.</p></figcaption>
 </figure>
-<h3 id="what-lives-where" data-line="182">What lives where</h3>
-<div class="table-frame" data-line="184"><table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>The forge's state: tickets, epics and the pipeline, specs and plans with their versions and resources, the change history and the measurements</td><td>Hestia</td></tr><tr><td>What only runs a stage: an artifact's scratch files, the Hatch, the job folders</td><td>Hephaestus, and it goes when the engine goes</td></tr><tr><td>Code, and the repository's own documents: the constitution and the agent briefs</td><td>Git</td></tr><tr><td>Transcripts and crash logs</td><td>Not kept. An agent's output is a live flow while it runs; a crash log comes from a file on disk. The conversation of an interactive session is kept, in Hestia: what the person wrote and what the agent answered</td></tr></tbody></table></div>
-<h3 id="the-conventions-applied-to-the-factory" data-line="191">The conventions, applied to the factory</h3>
-<p data-line="193">This architecture is my conventions applied to foundry itself, and the constitution of chapter 3 holds the rules it rests on. Its section on state says that a store belongs to a domain and never to a view, is filled from its endpoint and updated by events, and that no code assembles one state for all views: that is Gaia's stores, and the end of the assembled document. Its rules on a service the application calls say that the service's contract is mapped in by one mapper, even when the mapping is one to one, because the contract is not ours: that is Gaia's mapping layer in front of Hestia, and Hestia keeps its storage apart from its clients by the same idea. <sup class="citation"><a href="#source-8">[8]</a></sup></p>
-<h2 class="chapter-heading" id="3-the-conventions-making-agents-build-my-way" data-line="195" data-table-of-contents="The conventions: making agents build my way"><span class="chapter-number">3</span>The conventions: making agents build my way</h2>
-<p data-line="197">Agents that build a codebase need the same thing a new colleague needs: the rules of the house. In foundry those are my coding conventions, one file of 16 numbered sections that opens with &quot;These are rules, not preferences.&quot; The repository's instructions name that file as the rules of all code, and each area has a rule file that holds only its own rules and its deviations from the conventions, each with its reason. <sup class="citation"><a href="#source-8">[8]</a></sup></p>
-<p data-line="199">A few of the rules, to show their kind:</p>
-<ul data-line="201"><li>Code explains itself. Names are full and descriptive, and comments are for a <em>why</em> that would otherwise be lost.</li><li>A feature never imports another feature. Code starts beside its only consumer and is hoisted only when a second consumer needs it.</li><li>A function that decides for its caller returns a verdict, not a throw. When the machine cannot answer, it takes the safe verdict.</li><li>&quot;A clock gives no fact.&quot; Identity is a content hash, order is a sequence number.</li><li>Each outside system sits behind one boundary. Only that boundary's specs touch the real system, and they record its answers.</li></ul>
-<p data-line="207">Rules that a machine can read from the source are held by architecture tests, such as import direction, no cycles and file naming. Those run as a gate. On 26 November the code was reviewed against the conventions, and the findings were ranked into work packages that landed in the days after.</p>
-<h3 id="from-conventions-to-a-constitution-and-briefs" data-line="209">From conventions to a constitution and briefs</h3>
-<p data-line="211">In the first days of December the conventions became material for agents, in a repository of their own. It is not part of foundry yet.</p>
-<ul data-line="213"><li><strong>A constitution.</strong> The conventions rewritten for an agent: flat sections, each opening with one line of reason, so that an agent can decide a case no rule names.</li><li><strong>Briefs per role.</strong> Five recipes, for the spec agent, the plan agent, the ticket writer, the builder and the reviewer, are assembled from 18 shared fragments by a small compiler into one standalone brief each. The compiler warns when a sentence repeats the constitution.</li><li><strong>Document checks.</strong> Tools that check a spec, a plan or a ticket for its form.</li><li><strong>Architecture tests</strong> that another repository can adopt by editing one settings file.</li><li><strong>A before and an after.</strong> One task written as a spec and a plan under the old briefs and the new ones. The four documents exist. No score or verdict on them is recorded.</li></ul>
-<p data-line="219">How this feeds the factory is written as a plan of seven parts: the constitution becomes a forge's <code>forge/constitution.md</code>, each brief becomes the instructions of its step, the document checks become a gate on a delivered document, and the architecture tests go into a repository's test gate. One part gives a spec and a ticket their resources: the designs, screenshots and documents that show what I mean, each with a description, so that a later agent reads the descriptions and opens a file only when it needs it. Chapter 2 makes them data in Hestia. Nothing of the plan is in foundry's code yet, and five points in it are open; it is taken up with compounding. It is chapter 7 of the concept post by hand: the constitution, the agent briefs and the gates are exactly the levers compounding is meant to propose changes to.</p>
-<h2 class="chapter-heading" id="4-the-road-ahead" data-line="221" data-table-of-contents="The road ahead"><span class="chapter-number">4</span>The road ahead</h2>
-<p data-line="223">The road from foundry to the concept has eight stages. The order is a proposal, set by what each stage needs from the ones before it. <sup class="citation"><a href="#source-2">[2]</a></sup></p>
-<figure class="widget widget-stage-road wide" id="widget-roadmap" data-widget="roadmap" data-widget-kind="stage-road" data-layout="" data-line="225">
+<h3 id="what-lives-where">What lives where</h3>
+<div class="table-frame"><table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>The forge's state: tickets, epics and the pipeline, specs and plans with their versions and resources, the change history and the measurements</td><td>Hestia</td></tr><tr><td>What only runs a stage: an artifact's scratch files, the Hatch, the job folders</td><td>Hephaestus, and it goes when the engine goes</td></tr><tr><td>Code, and the repository's own documents: the constitution and the agent briefs</td><td>Git</td></tr><tr><td>Transcripts and crash logs</td><td>Not kept. An agent's output is a live flow while it runs; a crash log comes from a file on disk. The conversation of an interactive session is kept, in Hestia: what the person wrote and what the agent answered</td></tr></tbody></table></div>
+<h3 id="the-conventions-applied-to-the-factory">The conventions, applied to the factory</h3>
+<p>This architecture is my conventions applied to foundry itself, and the constitution of chapter 6 holds the rules it rests on. Its section on state says that a store belongs to a domain and never to a view, is filled from its endpoint and updated by events, and that no code assembles one state for all views: that is Gaia's stores, and the end of the assembled document. Its rules on a service the application calls say that the service's contract is mapped in by one mapper, even when the mapping is one to one, because the contract is not ours: that is Gaia's mapping layer in front of Hestia, and Hestia keeps its storage apart from its clients by the same idea. <sup class="citation"><a href="#source-8">[8]</a></sup></p>
+<h2 class="chapter-heading" id="2-the-pipeline" data-table-of-contents="The pipeline"><span class="chapter-number">2</span>The pipeline</h2>
+<p>In foundry an agent's report is only its word, and code decides. The phases are fixed in code, in this order: Ticket, Build, Review, Merge. Each ticket walks them, and Hephaestus moves it on only when the step before is done. <sup class="citation"><a href="#source-4">[4]</a></sup></p>
+<figure class="widget widget-selector wide" id="widget-foundry-ticket-path" data-widget="foundry-ticket-path" data-widget-kind="selector" data-layout="rail">
 <div class="widget-body"></div>
-<script type="application/json" class="widget-items">[{"title":"One trustworthy factory","titleHtml":"One trustworthy factory","line":228,"metadata":{"stage":"1","state":"built","chapters":"Chapters 3 to 5","today":"this is where it stands"},"html":"<p data-line=\"233\">The core loop in depth, for one owner on one machine: a deterministic loop, supervised agents, intake and a signed-off ticket, a constitution, gates run by the loop, agent review, a guarded merge, recovery, and one window.<\/p>"},{"title":"A configurable workflow","titleHtml":"A configurable workflow","line":235,"metadata":{"stage":"2","state":"largely-built","chapters":"Chapters 3 and 4","today":"fixed phases, configurable steps, a versioned pipeline"},"html":"<p data-line=\"240\">The phases stay fixed and the steps are configurable. Two ticket routes, gate steps, hooks at seven points, agents per step, approvals with sign-offs and a versioned pipeline are built. Rewinding a ticket to a chosen step is parked.<\/p>"},{"title":"Company systems at the boundary","titleHtml":"Company systems at the boundary","line":242,"metadata":{"stage":"3","state":"not-started","chapters":"Chapter 6","today":"a Jira connector and pull requests researched; nothing built"},"html":"<p data-line=\"247\">Here the boundary moves from the git repository to company-owned systems. A connector, such as one for Jira, is a client of Hestia: it feeds intake, keyed by origin, and keeps the Jira board in step with the factory, one way. Pull requests, or a published branch, and remote CI come in, so foundry's git code starts to fetch and push, and a developer reviews the branch any way they like. Landing stays a merge in git, by the Airlock or by the person whose review is required, and not necessarily on GitHub or GitLab. Agents gain MCP servers, so company knowledge enriches tickets, specs and plans; it can also be written into the constitution. Docs go to Confluence and notifications to Slack or Teams. Every adapter stays optional, so the local factory keeps working. <sup class=\"citation\"><a href=\"#source-3\">[3]<\/a><\/sup> <sup class=\"citation\"><a href=\"#source-10\">[10]<\/a><\/sup><\/p>"},{"title":"Shared state, many machines","titleHtml":"Shared state, many machines","line":249,"metadata":{"stage":"4","state":"partly-built","chapters":"Chapter 3","today":"Hestia on one machine is built; beyond it is designed"},"html":"<p data-line=\"254\">Hestia as the forge's data service, Hephaestus as a state machine over its data, a data-driven Gaia that writes nothing, engines that claim stages, and the same programs on one machine as in the cloud. Chapter 2 describes it on one machine, and the milestones below are its steps.<\/p>"},{"title":"Insights","titleHtml":"Insights","line":256,"metadata":{"stage":"5","state":"not-started","chapters":"Chapter 1","today":"tokens and cost are measured per job; no view yet"},"html":"<p data-line=\"261\">Gaia shows what the factory measures: token and credit burn per forge, gate runs and their failures, rework and duration. A statistic is a query over the measurements Hestia keeps, so it also covers past work. Compounding builds on it.<\/p>"},{"title":"Compounding","titleHtml":"Compounding","line":263,"metadata":{"stage":"6","state":"designed","chapters":"Chapter 7","today":"researched, no code"},"html":"<p data-line=\"268\">Measure finished work, propose improvements, optional replay experiments, and a human decides. It builds on insights and needs nothing beyond the machine. Deterministic metrics come first, figures are always available without a run, and in an experiment the user names which phase is compounded. What outlives a session for it, a transcript or a digest, is researched when it starts, and so is the plan of chapter 3 that turns the conventions into a constitution and briefs.<\/p>"},{"title":"Teams and the company","titleHtml":"Teams and the company","line":270,"metadata":{"stage":"7","state":"not-started","chapters":"Chapters 1, 6 and 7","today":"single owner by design"},"html":"<p data-line=\"275\">Identity and team members, and Gaia becomes each person's dashboard: one window over every forge they belong to, wherever its Hestia runs. The company whitelisting what a team controls. Governance above the factory, company-level monitoring, and an agent store where teams share versioned agents. Stage 4 gives it a start: Hestia, engine identity, and the least of a person's sign-in that a remote forge needs.<\/p>"},{"title":"Other workflows","titleHtml":"Other workflows","line":277,"metadata":{"stage":"8","state":"not-started","chapters":"Chapter 1","today":"software only"},"html":"<p data-line=\"282\">Business analysis and design become factories of their own and feed the software factory through the company's systems.<\/p>"}]</script>
-<figcaption><p data-line="226">Eight stages, each with where foundry stands on it. Select a stage.</p></figcaption>
+<script type="application/json" class="widget-items">[{"title":"Intake","titleHtml":"Intake","line":100,"metadata":{"tag":"The owner and an agent"},"html":"<p>The owner describes the work in Gaia, and an agent questions them and writes it down as a delivered file with numbered acceptance items. A forge chooses one of two routes. On &quot;Single ticket&quot;, the default, a product owner agent delivers <code>ticket.md<\/code>. On &quot;Spec, then plan&quot; a Spec agent delivers <code>spec.md<\/code> and a Plan agent delivers <code>plan.md<\/code>, each followed by an approval.<\/p>"},{"title":"Approve","titleHtml":"Approve","line":104,"metadata":{"tag":"The owner"},"html":"<p>By default the owner approves each ticket before an agent picks it up, and on the longer route also the spec and the plan. A sign-off is stored per file and per version.<\/p>"},{"title":"Build","titleHtml":"Build","line":108,"metadata":{"tag":"Hephaestus"},"html":"<p>Hephaestus starts a builder in a worktree of its own, after the forge's prepare steps. The builder commits, then reports. Customs checks the report against git, and the build gates run on the final commit. A red gate returns the work to the agent a set number of times, two by default, and then the ticket is parked for the owner. A gate step can instead halt for the owner at the first red.<\/p>"},{"title":"Review","titleHtml":"Review","line":112,"metadata":{"tag":"Hephaestus"},"html":"<p>If the forge has review on, Hephaestus first brings the branch up to main and runs the build gates on the merged tree. A conflict or a red gate there goes back to the builder. Then a separate reviewer judges each acceptance item and commits its fixes, and the review gates run on its result. A re-review runs when the fixes change more lines than a threshold, 750 by default.<\/p>"},{"title":"Approve the code","titleHtml":"Approve the code","line":116,"metadata":{"tag":"The owner, if switched on"},"html":"<p>An optional step, off by default: the owner reads the code change in Gaia and signs it off. There are no pull requests.<\/p>"},{"title":"The Airlock","titleHtml":"The Airlock","line":120,"metadata":{"tag":"Hephaestus"},"html":"<p>One ticket at a time. Hephaestus merges the target into the ticket's branch, runs the merge gates on the merged tree, and fast-forwards the target only if it has not moved since.<\/p>"},{"title":"Done on main","titleHtml":"Done on main","line":124,"metadata":{"tag":"Done"},"html":"<p>Done means merged.<\/p>"}]</script>
+<figcaption><p>A ticket's path in foundry today. Select a step to see who moves it.</p></figcaption>
 </figure>
-<h3 id="the-milestones-of-stage-4" data-line="285">The milestones of stage 4</h3>
-<p data-line="287">Eight steps, ordered by what each needs. The first five change nothing outside one machine. Milestones 2 and 5 are done, with the part of milestone 1 they need: milestone 5 is the architecture of chapter 2. Milestones 3 and 4 wait for the work beyond one machine, which the last three are. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
-<div class="table-frame" data-line="289"><table><thead><tr><th>Milestone</th><th>State</th><th>What it adds</th><th>Needs</th></tr></thead><tbody><tr><td>1. Split the pass</td><td>Partly</td><td>No hold of the store spans a git call. A change is a transaction on the store, or an intent, a git step and an outcome. A write names the revisions it read</td><td>Nothing</td></tr><tr><td>2. Split the program</td><td>Done</td><td><code>forge</code> becomes the launcher and keeps start, stop, init, update, version and help. The engine gets an entry program of its own. <code>agent-bridge</code> ships with Hephaestus and carries the reads sessions make today too. The two skills' text moves into the prompts of the intake and pipeline jobs</td><td>Nothing</td></tr><tr><td>3. Name the engine</td><td>Designed</td><td>An engine's identity and its published capacity. A claim names its holder</td><td>Nothing</td></tr><tr><td>4. Continuation record</td><td>Designed</td><td>A question to the owner outlives a session and a machine</td><td>Nothing</td></tr><tr><td>5. Hestia, on one machine</td><td>Done</td><td>Hestia on loopback and files, with its service contract, one storage adapter, the change history and the measurements. Hephaestus writes Hestia's data models and the activity record. Gaia moves to stores per domain fed by Hestia and its events, and the assembled document goes. Commands, sessions and live output are relayed. With the engine stopped Gaia still shows the state as of the last engine</td><td>2, and part of 1</td></tr><tr><td>6. Hestia, remote</td><td>Designed</td><td>A database adapter or files on a volume, a private network, workload identity for cloud engines, enrolment by a person's sign-in for a laptop that builds</td><td>5, and where Hestia may live and who may enrol an engine</td></tr><tr><td>7. Branches travel</td><td>Designed</td><td>Fetch and push. Landing is a fast-forward push that origin refuses if main moved</td><td>Shares its code with stage 3</td></tr><tr><td>8. Several engines</td><td>Designed</td><td>The progress record, one for every ticket of a forge today, split per ticket first. Claims per stage as leases, one stored merge order, draining, a cap on engines</td><td>3, 4, 6 and 7, and the rest of 1</td></tr></tbody></table></div>
-<p data-line="300">Milestone 5 already pays on one machine: the forge's state, and Gaia's view of it, stay up while the engine restarts or updates.</p>
-<h3 id="beyond-one-machine" data-line="302">Beyond one machine</h3>
-<p data-line="304">Stage 4 ends past the machine. The parts of chapter 2 stay as they are: where Hestia runs and which adapter it uses are independent choices. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
-<ul data-line="306"><li><strong>A remote Hestia.</strong> Hestia moves off the machine and its adapter writes to a database or a volume. It sits in a private network that is never trusted by itself, because engines run agents, and agents run code a model wrote. Only Hestia holds the storage credential.</li><li><strong>Engines that come and go.</strong> An engine claims one stage of a ticket: an agentic step and the gates after it. Claims are leases and the first claim wins. There is no load balancer and no fleet manager.</li><li><strong>Code between machines.</strong> A ticket's branch leaves a machine only by a push to origin, and a merge is done when origin has it.</li><li><strong>The continuation record.</strong> A question to a person outlives the session and the machine that asked it.</li><li><strong>Connectors.</strong> A connector, such as one for Jira, is a client of Hestia that writes into its own inbox there, keyed by origin, keeps the Jira board in step one way, and sends no command to an engine.</li></ul>
-<p data-line="312">Open: where Hestia may live, how people reach a remote one, who may add an engine, and what happens when a stage's engine is lost.</p>
-<h3 id="what-foundry-brings-that-the-concept-should-keep" data-line="314">What foundry brings that the concept should keep</h3>
-<p data-line="316">Foundry spends most of its design on making one factory trustworthy, which the concept covers in a sentence or two. These should survive every stage: <sup class="citation"><a href="#source-2">[2]</a></sup></p>
-<ul data-line="318"><li><strong>Customs.</strong> Every agent's report is checked against git before it counts. Commits that touch gate definitions, the agent's configuration or the forge's documents are refused, changes must stay inside the project's folder and its reach, and expected deliveries are checked. <sup class="citation"><a href="#source-6">[6]</a></sup></li><li><strong>Confinement.</strong> On macOS and Linux, sessions and gates run confined.</li><li><strong>Talos.</strong> Process supervision with a lease, event logs and a clean quit.</li><li><strong>Recovery.</strong> A truthful record after a restart, and a checked handover between instances of Hephaestus.</li><li><strong>A versioned pipeline.</strong> One draft, apply and rollback, set up with an agent.</li><li><strong>Waivers.</strong> Only the owner can waive an acceptance item.</li></ul>
-<h2 class="chapter-heading" id="5-how-it-got-here" data-line="325" data-table-of-contents="How it got here"><span class="chapter-number">5</span>How it got here</h2>
-<p data-line="327">Foundry was not designed top-down from the concept. It grew out of a progress tracker, and the written concept came after most of it. <sup class="citation"><a href="#source-8">[8]</a></sup> <sup class="citation"><a href="#source-9">[9]</a></sup></p>
-<figure class="widget widget-timeline wide" id="widget-history" data-widget="history" data-widget-kind="timeline" data-layout="" data-line="329">
+<div class="screenshot-row wide" data-count="1"><figure class="screenshot" data-screenshot="ticket-documents-december"><div class="screenshot-placeholder" role="img" aria-label="Screenshot placeholder: ticket-documents-december"><span class="screenshot-placeholder-label">Screenshot placeholder</span><code>screenshots/ticket-documents-december.png</code></div><figcaption><p><strong>A ticket's documents.</strong> The delivered files of a ticket, each with its versions and sign-offs.</p></figcaption></figure></div>
+<h2 class="chapter-heading" id="3-configurability" data-table-of-contents="Configurability"><span class="chapter-number">3</span>Configurability</h2>
+<p>A forge configures the steps inside the fixed phases, in a versioned pipeline that a pipeline setup agent in Gaia proposes as a draft, which I apply and can roll back: per step the agent and what it reads and delivers, the gates and how often a red returns the work, the approvals, the prepare steps and the hooks at seven points. <sup class="citation"><a href="#source-4">[4]</a></sup> <sup class="citation"><a href="#source-5">[5]</a></sup></p>
+<p>Fixed phases fit a software factory: what a team configures is the pipeline inside them. The preconfigured parts can be switched off, except Ticket and Build, without which nothing gets done.</p>
+<div class="screenshot-row wide" data-count="1"><figure class="screenshot" data-screenshot="board-pipeline-december"><div class="screenshot-placeholder" role="img" aria-label="Screenshot placeholder: board-pipeline-december"><span class="screenshot-placeholder-label">Screenshot placeholder</span><code>screenshots/board-pipeline-december.png</code></div><figcaption><p><strong>A forge's Pipeline view.</strong> The four phases with their steps, gate steps and hook points.</p></figcaption></figure></div>
+<h2 class="chapter-heading" id="4-the-ui-layer" data-table-of-contents="The UI layer"><span class="chapter-number">4</span>The UI layer</h2>
+<p>Gaia is the one interface: one window over every forge on the machine, reached through a versioned API. It shows what waits on the owner, every agent at work and every forge's controls. <sup class="citation"><a href="#source-7">[7]</a></sup> <sup class="citation"><a href="#source-9">[9]</a></sup></p>
+<div class="screenshot-row wide" data-count="1"><figure class="screenshot" data-screenshot="gaia-attention-december"><div class="screenshot-placeholder" role="img" aria-label="Screenshot placeholder: gaia-attention-december"><span class="screenshot-placeholder-label">Screenshot placeholder</span><code>screenshots/gaia-attention-december.png</code></div><figcaption><p><strong>Gaia, the attention list.</strong> What waits on the owner across every forge on the machine.</p></figcaption></figure></div>
+<p>Gaia is data driven and writes nothing. It keeps one store per domain, such as the tickets, the epics and the pipeline, filled from Hestia and updated by its events, and each view takes from them what it needs. Its models are its own, behind a mapping layer, so a renamed field in Hestia changes only the mapper. Every change a person makes in Gaia is tunnelled through Hestia to an engine and shows a loading state until the engine answers; the interactive sessions go the same way: the Assistant, intake, a document's edit session and the pipeline setup agent.</p>
+<p>With no engine running, Gaia shows the state as of the last engine, switches every action off with the reason beside it, and offers to start an engine.</p>
+<h2 class="chapter-heading" id="5-handling-remote-state" data-table-of-contents="Handling remote state"><span class="chapter-number">5</span>Handling remote state</h2>
+<p>Today a forge's state lives in Hestia on one machine. Taking it beyond the machine is stage 4 of the road ahead in chapter 7, designed in eight milestones. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
+<h3 id="the-milestones">The milestones</h3>
+<p>Eight steps, ordered by what each needs. The first five change nothing outside one machine. Milestones 2 and 5 are done, with the part of milestone 1 they need: milestone 5 is the architecture of chapter 1. Milestones 3 and 4 wait for the work beyond one machine, which the last three are. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
+<div class="table-frame"><table><thead><tr><th>Milestone</th><th>State</th><th>What it adds</th><th>Needs</th></tr></thead><tbody><tr><td>1. Split the pass</td><td>Partly</td><td>No hold of the store spans a git call. A change is a transaction on the store, or an intent, a git step and an outcome. A write names the revisions it read</td><td>Nothing</td></tr><tr><td>2. Split the program</td><td>Done</td><td><code>forge</code> becomes the launcher and keeps start, stop, init, update, version and help. The engine gets an entry program of its own. <code>agent-bridge</code> ships with Hephaestus and carries the reads sessions make today too. The two skills' text moves into the prompts of the intake and pipeline jobs</td><td>Nothing</td></tr><tr><td>3. Name the engine</td><td>Designed</td><td>An engine's identity and its published capacity. A claim names its holder</td><td>Nothing</td></tr><tr><td>4. Continuation record</td><td>Designed</td><td>A question to the owner outlives a session and a machine</td><td>Nothing</td></tr><tr><td>5. Hestia, on one machine</td><td>Done</td><td>Hestia on loopback and files, with its service contract, one storage adapter, the change history and the measurements. Hephaestus writes Hestia's data models and the activity record. Gaia moves to stores per domain fed by Hestia and its events, and the assembled document goes. Commands, sessions and live output are relayed. With the engine stopped Gaia still shows the state as of the last engine</td><td>2, and part of 1</td></tr><tr><td>6. Hestia, remote</td><td>Designed</td><td>A database adapter or files on a volume, a private network, workload identity for cloud engines, enrolment by a person's sign-in for a laptop that builds</td><td>5, and where Hestia may live and who may enrol an engine</td></tr><tr><td>7. Branches travel</td><td>Designed</td><td>Fetch and push. Landing is a fast-forward push that origin refuses if main moved</td><td>Shares its code with stage 3</td></tr><tr><td>8. Several engines</td><td>Designed</td><td>The progress record, one for every ticket of a forge today, split per ticket first. Claims per stage as leases, one stored merge order, draining, a cap on engines</td><td>3, 4, 6 and 7, and the rest of 1</td></tr></tbody></table></div>
+<p>Milestone 5 already pays on one machine: the forge's state, and Gaia's view of it, stay up while the engine restarts or updates.</p>
+<h3 id="beyond-one-machine">Beyond one machine</h3>
+<p>Stage 4 ends past the machine. The parts of chapter 1 stay as they are: where Hestia runs and which adapter it uses are independent choices. <sup class="citation"><a href="#source-3">[3]</a></sup></p>
+<ul><li><strong>A remote Hestia.</strong> Hestia moves off the machine and its adapter writes to a database or a volume. It sits in a private network that is never trusted by itself, because engines run agents, and agents run code a model wrote. Only Hestia holds the storage credential.</li><li><strong>Engines that come and go.</strong> An engine claims one stage of a ticket: an agentic step and the gates after it. Claims are leases and the first claim wins. There is no load balancer and no fleet manager.</li><li><strong>Code between machines.</strong> A ticket's branch leaves a machine only by a push to origin, and a merge is done when origin has it.</li><li><strong>The continuation record.</strong> A question to a person outlives the session and the machine that asked it.</li><li><strong>Connectors.</strong> A connector, such as one for Jira, is a client of Hestia that writes into its own inbox there, keyed by origin, keeps the Jira board in step one way, and sends no command to an engine.</li></ul>
+<p>Open: where Hestia may live, how people reach a remote one, who may add an engine, and what happens when a stage's engine is lost.</p>
+<h2 class="chapter-heading" id="6-the-conventions-making-agents-build-my-way" data-table-of-contents="The conventions: making agents build my way"><span class="chapter-number">6</span>The conventions: making agents build my way</h2>
+<p>Agents that build a codebase need the same thing a new colleague needs: the rules of the house. In foundry those are my coding conventions, one file of 16 numbered sections that opens with &quot;These are rules, not preferences.&quot; The repository's instructions name that file as the rules of all code, and each area has a rule file that holds only its own rules and its deviations from the conventions, each with its reason. <sup class="citation"><a href="#source-8">[8]</a></sup></p>
+<p>A few of the rules, to show their kind:</p>
+<ul><li>Code explains itself. Names are full and descriptive, and comments are for a <em>why</em> that would otherwise be lost.</li><li>A feature never imports another feature. Code starts beside its only consumer and is hoisted only when a second consumer needs it.</li><li>A function that decides for its caller returns a verdict, not a throw. When the machine cannot answer, it takes the safe verdict.</li><li>&quot;A clock gives no fact.&quot; Identity is a content hash, order is a sequence number.</li><li>Each outside system sits behind one boundary. Only that boundary's specs touch the real system, and they record its answers.</li></ul>
+<p>Rules that a machine can read from the source are held by architecture tests, such as import direction, no cycles and file naming. Those run as a gate. On 26 November the code was reviewed against the conventions, and the findings were ranked into work packages that landed in the days after.</p>
+<h3 id="from-conventions-to-a-constitution-and-briefs">From conventions to a constitution and briefs</h3>
+<p>In the first days of December the conventions became material for agents, in a repository of their own. It is not part of foundry yet.</p>
+<ul><li><strong>A constitution.</strong> The conventions rewritten for an agent: flat sections, each opening with one line of reason, so that an agent can decide a case no rule names.</li><li><strong>Briefs per role.</strong> Five recipes, for the spec agent, the plan agent, the ticket writer, the builder and the reviewer, are assembled from 18 shared fragments by a small compiler into one standalone brief each. The compiler warns when a sentence repeats the constitution.</li><li><strong>Document checks.</strong> Tools that check a spec, a plan or a ticket for its form.</li><li><strong>Architecture tests</strong> that another repository can adopt by editing one settings file.</li><li><strong>A before and an after.</strong> One task written as a spec and a plan under the old briefs and the new ones. The four documents exist. No score or verdict on them is recorded.</li></ul>
+<p>How this feeds the factory is written as a plan of seven parts: the constitution becomes a forge's <code>forge/constitution.md</code>, each brief becomes the instructions of its step, the document checks become a gate on a delivered document, and the architecture tests go into a repository's test gate. One part gives a spec and a ticket their resources: the designs, screenshots and documents that show what I mean, each with a description, so that a later agent reads the descriptions and opens a file only when it needs it. Chapter 1 makes them data in Hestia. Nothing of the plan is in foundry's code yet, and five points in it are open; it is taken up with compounding. It is chapter 7 of the concept post by hand: the constitution, the agent briefs and the gates are exactly the levers compounding is meant to propose changes to.</p>
+<h2 class="chapter-heading" id="7-the-road-ahead" data-table-of-contents="The road ahead"><span class="chapter-number">7</span>The road ahead</h2>
+<p>The road from foundry to the concept has eight stages. The order is a proposal, set by what each stage needs from the ones before it. <sup class="citation"><a href="#source-2">[2]</a></sup></p>
+<figure class="widget widget-stage-road wide" id="widget-roadmap" data-widget="roadmap" data-widget-kind="stage-road" data-layout="">
 <div class="widget-body"></div>
-<script type="application/json" class="widget-items">[{"title":"agent-progress","titleHtml":"agent-progress","line":332,"metadata":{"date":"2026-09-19","when":"19 September","kind":"milestone"},"html":"<p data-line=\"336\">A small tracker that shows what an orchestrator session and its agents are working on: tickets and a dashboard.<\/p>"},{"title":"It hands out the work","titleHtml":"It hands out the work","line":338,"metadata":{"date":"2026-09-20","end":"2026-09-23","when":"20 to 23 September","kind":"build"},"html":"<p data-line=\"343\">Within a week the tracker stops only watching. A dispatcher on the board hands out tickets to agents, with a cap on how many run at once.<\/p>"},{"title":"agent-dashboard","titleHtml":"agent-dashboard","line":345,"metadata":{"date":"2026-10-21","end":"2026-10-25","when":"21 to 25 October","kind":"milestone"},"html":"<p data-line=\"350\">Every tracked repository on one page. The idea returns three weeks later as Gaia.<\/p>"},{"title":"Agents report, code decides","titleHtml":"Agents report, code decides","line":352,"metadata":{"date":"2026-10-27","when":"27 October","kind":"milestone"},"html":"<p data-line=\"356\">A second version of agent-progress turns the idea around: an agent's report is only its word, and code decides what it is worth.<\/p>"},{"title":"forge","titleHtml":"forge","line":358,"metadata":{"date":"2026-11-09","when":"9 November","kind":"milestone"},"html":"<p data-line=\"362\">The second version replaces the first and is renamed forge.<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":364,"metadata":{"date":"2026-11-12","when":"12 November","kind":"milestone"},"html":"<p data-line=\"368\">One window over every forge on the machine, in a repository of its own.<\/p>"},{"title":"foundry","titleHtml":"foundry","line":370,"metadata":{"date":"2026-11-15","end":"2026-11-16","when":"15 and 16 November","kind":"milestone"},"html":"<p data-line=\"375\">forge and Gaia move into one repository, which is renamed foundry the next day.<\/p>"},{"title":"Shared state, version 1","titleHtml":"Shared state, version 1","line":377,"metadata":{"date":"2026-11-16","when":"16 November","kind":"research"},"html":"<p data-line=\"381\">The first research into a forge's state beyond one machine. Three more versions follow.<\/p>"},{"title":"Hephaestus and Talos","titleHtml":"Hephaestus and Talos","line":383,"metadata":{"date":"2026-11-17","end":"2026-11-21","when":"17 to 21 November","kind":"build"},"html":"<p data-line=\"388\">An agent-built run that gives every process one supervisor, Talos, and names the loop Hephaestus.<\/p>"},{"title":"The written concept","titleHtml":"The written concept","line":390,"metadata":{"date":"2026-11-21","when":"21 November","kind":"milestone"},"html":"<p data-line=\"394\">The concept of the factory is written down for the first time, after most of foundry, together with the first blog post.<\/p>"},{"title":"Convention review","titleHtml":"Convention review","line":396,"metadata":{"date":"2026-11-26","when":"26 November","kind":"build"},"html":"<p data-line=\"400\">The code is reviewed against my coding conventions, and the findings land as work packages in the days after.<\/p>"},{"title":"The context pipeline","titleHtml":"The context pipeline","line":402,"metadata":{"date":"2026-12-01","end":"2026-12-12","when":"1 to 12 December","kind":"build"},"html":"<p data-line=\"407\">A second agent-built run gives a forge its configurable pipeline: fixed phases with steps, routes, gate steps, approvals and hooks. Five leftovers rounds follow.<\/p>"},{"title":"Hestia","titleHtml":"Hestia","line":409,"metadata":{"date":"2026-12-12","when":"12 December","kind":"research"},"html":"<p data-line=\"413\">Shared state reaches its fourth version, and with it the design of Hestia, the forge's data service.<\/p>"}]</script>
-<figcaption><p data-line="330">From a progress tracker to foundry, 19 September to 12 December 2026. Select an event, or step through them.</p></figcaption>
+<script type="application/json" class="widget-items">[{"title":"One trustworthy factory","titleHtml":"One trustworthy factory","line":221,"metadata":{"stage":"1","state":"built","chapters":"Chapters 3 to 5","today":"this is where it stands"},"html":"<p>The core loop in depth, for one owner on one machine: a deterministic loop, supervised agents, intake and a signed-off ticket, a constitution, gates run by the loop, agent review, a guarded merge, recovery, and one window.<\/p>"},{"title":"A configurable workflow","titleHtml":"A configurable workflow","line":228,"metadata":{"stage":"2","state":"largely-built","chapters":"Chapters 3 and 4","today":"fixed phases, configurable steps, a versioned pipeline"},"html":"<p>The phases stay fixed and the steps are configurable. Two ticket routes, gate steps, hooks at seven points, agents per step, approvals with sign-offs and a versioned pipeline are built. Rewinding a ticket to a chosen step is parked.<\/p>"},{"title":"Company systems at the boundary","titleHtml":"Company systems at the boundary","line":235,"metadata":{"stage":"3","state":"not-started","chapters":"Chapter 6","today":"a Jira connector and pull requests researched; nothing built"},"html":"<p>Here the boundary moves from the git repository to company-owned systems. A connector, such as one for Jira, is a client of Hestia: it feeds intake, keyed by origin, and keeps the Jira board in step with the factory, one way. Pull requests, or a published branch, and remote CI come in, so foundry's git code starts to fetch and push, and a developer reviews the branch any way they like. Landing stays a merge in git, by the Airlock or by the person whose review is required, and not necessarily on GitHub or GitLab. Agents gain MCP servers, so company knowledge enriches tickets, specs and plans; it can also be written into the constitution. Docs go to Confluence and notifications to Slack or Teams. Every adapter stays optional, so the local factory keeps working. <sup class=\"citation\"><a href=\"#source-3\">[3]<\/a><\/sup> <sup class=\"citation\"><a href=\"#source-10\">[10]<\/a><\/sup><\/p>"},{"title":"Shared state, many machines","titleHtml":"Shared state, many machines","line":242,"metadata":{"stage":"4","state":"partly-built","chapters":"Chapter 3","today":"Hestia on one machine is built; beyond it is designed"},"html":"<p>Hestia as the forge's data service, Hephaestus as a state machine over its data, a data-driven Gaia that writes nothing, engines that claim stages, and the same programs on one machine as in the cloud. Chapter 1 describes it on one machine, and chapter 5 lays out its milestones.<\/p>"},{"title":"Insights","titleHtml":"Insights","line":249,"metadata":{"stage":"5","state":"not-started","chapters":"Chapter 1","today":"tokens and cost are measured per job; no view yet"},"html":"<p>Gaia shows what the factory measures: token and credit burn per forge, gate runs and their failures, rework and duration. A statistic is a query over the measurements Hestia keeps, so it also covers past work. Compounding builds on it.<\/p>"},{"title":"Compounding","titleHtml":"Compounding","line":256,"metadata":{"stage":"6","state":"designed","chapters":"Chapter 7","today":"researched, no code"},"html":"<p>Measure finished work, propose improvements, optional replay experiments, and a human decides. It builds on insights and needs nothing beyond the machine. Deterministic metrics come first, figures are always available without a run, and in an experiment the user names which phase is compounded. What outlives a session for it, a transcript or a digest, is researched when it starts, and so is the plan of chapter 6 that turns the conventions into a constitution and briefs.<\/p>"},{"title":"Teams and the company","titleHtml":"Teams and the company","line":263,"metadata":{"stage":"7","state":"not-started","chapters":"Chapters 1, 6 and 7","today":"single owner by design"},"html":"<p>Identity and team members, and Gaia becomes each person's dashboard: one window over every forge they belong to, wherever its Hestia runs. The company whitelisting what a team controls. Governance above the factory, company-level monitoring, and an agent store where teams share versioned agents. Stage 4 gives it a start: Hestia, engine identity, and the least of a person's sign-in that a remote forge needs.<\/p>"},{"title":"Other workflows","titleHtml":"Other workflows","line":270,"metadata":{"stage":"8","state":"not-started","chapters":"Chapter 1","today":"software only"},"html":"<p>Business analysis and design become factories of their own and feed the software factory through the company's systems.<\/p>"}]</script>
+<figcaption><p>Eight stages, each with where foundry stands on it. Select a stage.</p></figcaption>
 </figure>
-<h2 class="chapter-heading" id="sources" data-line="416" data-table-of-contents="Sources">Sources</h2>
-<ol class="source-list" data-line="418"><li id="source-1"><em>Designing an agentic software factory</em>, the concept post, 12 December 2026. It rests on <em>Agentic Software Factory: Structured Whitepaper v2</em>, <a href="https://claude.ai/artifact/W6nLUqAF5UsteDbwB9vWnM" target="_blank" rel="noopener">claude.ai/artifact/W6nLUqAF5UsteDbwB9vWnM</a>.</li><li id="source-2"><em>Foundry on the road to the factory</em>, the second tab of the concept document v2, 12 December 2026.</li><li id="source-3"><em>Shared state and many machines</em>, versions 2, 3 and 4: <code>docs/research/remote-state/</code> in <a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">github.com/AlexDM0/foundry</a>. Version 1: <code>apps/forge/docs/research/remote-state/findings.md</code>, same repository. The Jira connector research: <code>docs/research/connectors/jira-connector.md</code>.</li><li id="source-4"><code>apps/forge/docs/concepts/overview.md</code> and <code>apps/forge/docs/glossary.md</code>, same repository.</li><li id="source-5"><code>apps/forge/src/domain/tracker-model/@types/Pipeline.ts</code> and <code>HookPoint.ts</code>, and <code>constants/PipelineDefaults.ts</code>, same repository.</li><li id="source-6"><code>apps/forge/src/services/lifecycle/Customs.ts</code>, same repository.</li><li id="source-7"><code>docs/monorepo/hephaestus-talos.md</code> and <code>docs/monorepo/hephaestus-talos-implementation/</code>, same repository.</li><li id="source-8">My coding conventions and the repository that compiles them into a constitution and briefs. Not public.</li><li id="source-9">Git history and README of <a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">github.com/AlexDM0/foundry</a>, <a href="https://github.com/AlexDM0/agent-progress" target="_blank" rel="noopener">agent-progress</a> and <a href="https://github.com/AlexDM0/agent-dashboard" target="_blank" rel="noopener">agent-dashboard</a>.</li><li id="source-10"><em>Pull requests</em>, research: <code>docs/research/code-host/pull-requests.md</code>, same repository.</li></ol>
+<h3 id="what-foundry-brings-that-the-concept-should-keep">What foundry brings that the concept should keep</h3>
+<p>Foundry spends most of its design on making one factory trustworthy, which the concept covers in a sentence or two. These should survive every stage: <sup class="citation"><a href="#source-2">[2]</a></sup></p>
+<ul><li><strong>Customs.</strong> Every agent's report is checked against git before it counts. Commits that touch gate definitions, the agent's configuration or the forge's documents are refused, changes must stay inside the project's folder and its reach, and expected deliveries are checked. <sup class="citation"><a href="#source-6">[6]</a></sup></li><li><strong>Confinement.</strong> On macOS and Linux, sessions and gates run confined.</li><li><strong>Talos.</strong> Process supervision with a lease, event logs and a clean quit.</li><li><strong>Recovery.</strong> A truthful record after a restart, and a checked handover between instances of Hephaestus.</li><li><strong>A versioned pipeline.</strong> One draft, apply and rollback, set up with an agent.</li><li><strong>Waivers.</strong> Only the owner can waive an acceptance item.</li></ul>
+<h2 class="chapter-heading" id="8-how-it-got-here" data-table-of-contents="How it got here"><span class="chapter-number">8</span>How it got here</h2>
+<p>Foundry was not designed top-down from the concept. It grew out of a progress tracker, and the written concept came after most of it. <sup class="citation"><a href="#source-8">[8]</a></sup> <sup class="citation"><a href="#source-9">[9]</a></sup></p>
+<figure class="widget widget-timeline wide" id="widget-history" data-widget="history" data-widget-kind="timeline" data-layout="">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"agent-progress","titleHtml":"agent-progress","line":296,"metadata":{"date":"2026-09-19","when":"19 September","kind":"milestone"},"html":"<p>A small tracker that shows what an orchestrator session and its agents are working on: tickets and a dashboard.<\/p>"},{"title":"It hands out the work","titleHtml":"It hands out the work","line":302,"metadata":{"date":"2026-09-20","end":"2026-09-23","when":"20 to 23 September","kind":"build"},"html":"<p>Within a week the tracker stops only watching. A dispatcher on the board hands out tickets to agents, with a cap on how many run at once.<\/p>"},{"title":"agent-dashboard","titleHtml":"agent-dashboard","line":309,"metadata":{"date":"2026-10-21","end":"2026-10-25","when":"21 to 25 October","kind":"milestone"},"html":"<p>Every tracked repository on one page. The idea returns three weeks later as Gaia.<\/p>"},{"title":"Agents report, code decides","titleHtml":"Agents report, code decides","line":316,"metadata":{"date":"2026-10-27","when":"27 October","kind":"milestone"},"html":"<p>A second version of agent-progress turns the idea around: an agent's report is only its word, and code decides what it is worth.<\/p>"},{"title":"forge","titleHtml":"forge","line":322,"metadata":{"date":"2026-11-09","when":"9 November","kind":"milestone"},"html":"<p>The second version replaces the first and is renamed forge.<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":328,"metadata":{"date":"2026-11-12","when":"12 November","kind":"milestone"},"html":"<p>One window over every forge on the machine, in a repository of its own.<\/p>"},{"title":"foundry","titleHtml":"foundry","line":334,"metadata":{"date":"2026-11-15","end":"2026-11-16","when":"15 and 16 November","kind":"milestone"},"html":"<p>forge and Gaia move into one repository, which is renamed foundry the next day.<\/p>"},{"title":"Shared state, version 1","titleHtml":"Shared state, version 1","line":341,"metadata":{"date":"2026-11-16","when":"16 November","kind":"research"},"html":"<p>The first research into a forge's state beyond one machine. Three more versions follow.<\/p>"},{"title":"Hephaestus and Talos","titleHtml":"Hephaestus and Talos","line":347,"metadata":{"date":"2026-11-17","end":"2026-11-21","when":"17 to 21 November","kind":"build"},"html":"<p>An agent-built run that gives every process one supervisor, Talos, and names the loop Hephaestus.<\/p>"},{"title":"The written concept","titleHtml":"The written concept","line":354,"metadata":{"date":"2026-11-21","when":"21 November","kind":"milestone"},"html":"<p>The concept of the factory is written down for the first time, after most of foundry, together with the first blog post.<\/p>"},{"title":"Convention review","titleHtml":"Convention review","line":360,"metadata":{"date":"2026-11-26","when":"26 November","kind":"build"},"html":"<p>The code is reviewed against my coding conventions, and the findings land as work packages in the days after.<\/p>"},{"title":"The context pipeline","titleHtml":"The context pipeline","line":366,"metadata":{"date":"2026-12-01","end":"2026-12-12","when":"1 to 12 December","kind":"build"},"html":"<p>A second agent-built run gives a forge its configurable pipeline: fixed phases with steps, routes, gate steps, approvals and hooks. Five leftovers rounds follow.<\/p>"},{"title":"Hestia","titleHtml":"Hestia","line":373,"metadata":{"date":"2026-12-12","when":"12 December","kind":"research"},"html":"<p>Shared state reaches its fourth version, and with it the design of Hestia, the forge's data service.<\/p>"}]</script>
+<figcaption><p>From a progress tracker to foundry, 19 September to 12 December 2026. Select an event, or step through them.</p></figcaption>
+</figure>
+<h2 class="chapter-heading" id="sources" data-table-of-contents="Sources">Sources</h2>
+<ol class="source-list"><li id="source-1"><em>Designing an agentic software factory</em>, the concept post, 12 December 2026. It rests on <em>Agentic Software Factory: Structured Whitepaper v2</em>, <a href="https://claude.ai/artifact/W6nLUqAF5UsteDbwB9vWnM" target="_blank" rel="noopener">claude.ai/artifact/W6nLUqAF5UsteDbwB9vWnM</a>.</li><li id="source-2"><em>Foundry on the road to the factory</em>, the second tab of the concept document v2, 12 December 2026.</li><li id="source-3"><em>Shared state and many machines</em>, versions 2, 3 and 4: <code>docs/research/remote-state/</code> in <a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">github.com/AlexDM0/foundry</a>. Version 1: <code>apps/forge/docs/research/remote-state/findings.md</code>, same repository. The Jira connector research: <code>docs/research/connectors/jira-connector.md</code>.</li><li id="source-4"><code>apps/forge/docs/concepts/overview.md</code> and <code>apps/forge/docs/glossary.md</code>, same repository.</li><li id="source-5"><code>apps/forge/src/domain/tracker-model/@types/Pipeline.ts</code> and <code>HookPoint.ts</code>, and <code>constants/PipelineDefaults.ts</code>, same repository.</li><li id="source-6"><code>apps/forge/src/services/lifecycle/Customs.ts</code>, same repository.</li><li id="source-7"><code>docs/monorepo/hephaestus-talos.md</code> and <code>docs/monorepo/hephaestus-talos-implementation/</code>, same repository.</li><li id="source-8">My coding conventions and the repository that compiles them into a constitution and briefs. Not public.</li><li id="source-9">Git history and README of <a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">github.com/AlexDM0/foundry</a>, <a href="https://github.com/AlexDM0/agent-progress" target="_blank" rel="noopener">agent-progress</a> and <a href="https://github.com/AlexDM0/agent-dashboard" target="_blank" rel="noopener">agent-dashboard</a>.</li><li id="source-10"><em>Pull requests</em>, research: <code>docs/research/code-host/pull-requests.md</code>, same repository.</li></ol>
 
   <footer class="page-footer full">
     <p>Alex de Mulder <span aria-hidden="true">·</span> 12 December 2026 <span aria-hidden="true">·</span> <a href="https://github.com/AlexDM0/foundry" target="_blank" rel="noopener">github.com/AlexDM0/foundry</a></p>
@@ -1821,399 +1821,6 @@ td:first-child { white-space: normal; min-width: 11em; }
 
 </script>
 
-<!-- REVIEW LAYER START: draft only. Delete everything down to "REVIEW LAYER END" (or compile with --final) to remove it. -->
-<style>
-  .review-layer {
-    --review-ink: var(--ink, #181818);
-    --review-quiet: var(--ink-quiet, #707070);
-    --review-card: var(--card, #ffffff);
-    --review-ground: var(--ground, #f6f6f6);
-    --review-line: var(--line-strong, #bdbdbd);
-    --review-accent: var(--orange-button, #f55a00);
-    --review-accent-text: var(--orange-text, #c43300);
-    --review-tint: var(--orange-tint, #ffece2);
-    font-family: var(--sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
-    font-size: 14px;
-    line-height: 1.45;
-    color: var(--review-ink);
-  }
-  .review-bar { position: fixed; left: 16px; bottom: 16px; z-index: 2147483000; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 14px; border: 1px solid var(--review-line); border-radius: 22px; background: var(--review-card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
-  .review-bar-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--review-accent-text); }
-  .review-button { padding: 6px 12px; border: 1px solid var(--review-line); border-radius: 999px; background: var(--review-card); font: inherit; font-weight: 600; color: var(--review-ink); cursor: pointer; }
-  .review-button[aria-pressed='true'] { background: var(--review-accent); border-color: var(--review-accent); color: #fff; }
-  .review-button:disabled { opacity: 0.45; cursor: not-allowed; }
-  .review-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2147483001; width: min(380px, 100vw); display: none; flex-direction: column; gap: 12px; padding: 16px; overflow: auto; background: var(--review-card); border-left: 1px solid var(--review-line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
-  .review-drawer.is-open { display: flex; }
-  .review-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .review-drawer-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
-  .review-help { margin: 0; color: var(--review-quiet); font-size: 13px; }
-  .review-composer { display: none; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--review-accent); border-radius: 10px; background: var(--review-tint); }
-  .review-composer.is-open { display: flex; }
-  .review-anchor-line { margin: 0; font-size: 12px; font-weight: 600; color: var(--review-accent-text); }
-  .review-anchor-excerpt { margin: 0; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .review-textarea { width: 100%; min-height: 96px; padding: 8px 10px; border: 1px solid var(--review-line); border-radius: 8px; background: var(--review-card); color: var(--review-ink); font: inherit; resize: vertical; box-sizing: border-box; }
-  .review-row { display: flex; flex-wrap: wrap; gap: 6px; }
-  .review-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .review-comment { padding: 10px 12px; border: 1px solid var(--review-line); border-radius: 10px; background: var(--review-ground); }
-  .review-comment-meta { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--review-quiet); }
-  .review-comment-quote { margin: 0 0 6px; padding-left: 8px; border-left: 2px solid var(--review-line); font-size: 12.5px; color: var(--review-quiet); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .review-comment-text { margin: 0 0 8px; white-space: pre-wrap; }
-  .review-link { padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--review-accent-text); cursor: pointer; text-decoration: underline; }
-  .review-export { width: 100%; min-height: 120px; padding: 8px 10px; border: 1px solid var(--review-line); border-radius: 8px; background: var(--review-ground); color: var(--review-ink); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; resize: vertical; box-sizing: border-box; }
-  .review-status { margin: 0; font-size: 12.5px; min-height: 18px; }
-  body.is-reviewing [data-line], body.is-reviewing [data-review-anchor] { cursor: crosshair; }
-  body.is-reviewing .review-hover { outline: 2px dashed var(--orange, #fa5f01); outline-offset: 3px; }
-  .has-review-comment { box-shadow: -4px 0 0 0 var(--orange, #fa5f01); }
-  .review-flash { animation: review-flash 1.4s ease-out 1; }
-  @keyframes review-flash { 0% { outline: 3px solid var(--orange, #fa5f01); outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
-  @media print { .review-layer { display: none; } }
-</style>
-
-<div class="review-layer" data-role="review-layer">
-  <div class="review-bar">
-    <span class="review-bar-title">Draft review</span>
-    <button class="review-button" type="button" aria-pressed="false" data-review-action="toggle-mode">Add comments</button>
-    <button class="review-button" type="button" data-review-action="toggle-drawer">Comments (0)</button>
-    <button class="review-button" type="button" data-review-action="copy-json" disabled>Copy JSON</button>
-  </div>
-
-  <aside class="review-drawer" data-role="review-drawer" aria-label="Review comments">
-    <div class="review-drawer-head">
-      <h2>Review comments</h2>
-      <button class="review-button" type="button" data-review-action="toggle-drawer">Close</button>
-    </div>
-    <p class="review-help">Turn on "Add comments", then click any paragraph, heading, figure or part of a widget. Select text first to quote it. Comments live in this tab only: copy the JSON before you reload.</p>
-    <div class="review-row">
-      <button class="review-button" type="button" data-review-action="comment-on-page">Comment on the whole page</button>
-    </div>
-
-    <div class="review-composer" data-role="review-composer">
-      <p class="review-anchor-line" data-role="review-anchor-line"></p>
-      <p class="review-anchor-excerpt" data-role="review-anchor-excerpt"></p>
-      <textarea class="review-textarea" data-role="review-text" placeholder="What should change here?" aria-label="Comment"></textarea>
-      <div class="review-row">
-        <button class="review-button" type="button" aria-pressed="true" data-review-action="save-comment">Save comment</button>
-        <button class="review-button" type="button" data-review-action="cancel-comment">Cancel</button>
-      </div>
-    </div>
-
-    <ol class="review-list" data-role="review-list"></ol>
-
-    <div class="review-row">
-      <button class="review-button" type="button" aria-pressed="true" data-review-action="copy-json" disabled>Copy JSON for the chat</button>
-      <button class="review-button" type="button" data-review-action="load-json">Load JSON</button>
-      <button class="review-button" type="button" data-review-action="clear-comments">Clear all</button>
-    </div>
-    <p class="review-status" data-role="review-status" aria-live="polite"></p>
-    <textarea class="review-export" data-role="review-export" aria-label="Comments as JSON" placeholder="The comments as JSON appear here. To restore earlier comments, paste their JSON here and press Load JSON."></textarea>
-  </aside>
-</div>
-
-<script>
-(function () {
-  'use strict';
-
-  const EXCERPT_LENGTH = 160;
-  const CLICKED_LABEL_LENGTH = 90;
-  const ANCHOR_SELECTOR = '[data-line], [data-review-anchor]';
-  const AUTOMATIC_ANCHOR_SELECTOR = 'h1, h2, h3, h4, p, li, figure, table, blockquote, pre, details, [data-widget]';
-  const CLICKED_PART_SELECTOR = 'button, a, summary, th, td, figcaption, [role="button"], [data-part]';
-  const ELEMENT_KINDS = { P: 'paragraph', H1: 'title', H2: 'heading', H3: 'heading', H4: 'heading', UL: 'list', OL: 'list', LI: 'list item', BLOCKQUOTE: 'quote', FIGURE: 'figure', ASIDE: 'note', PRE: 'code', HEADER: 'heading', TABLE: 'table', DIV: 'block', BUTTON: 'widget item' };
-
-  const layer = document.querySelector('[data-role="review-layer"]');
-  const pageRoot = document.querySelector('main') ?? document.body;
-  const drawer = layer.querySelector('[data-role="review-drawer"]');
-  const composer = layer.querySelector('[data-role="review-composer"]');
-  const anchorLine = layer.querySelector('[data-role="review-anchor-line"]');
-  const anchorExcerpt = layer.querySelector('[data-role="review-anchor-excerpt"]');
-  const commentInput = layer.querySelector('[data-role="review-text"]');
-  const commentList = layer.querySelector('[data-role="review-list"]');
-  const exportArea = layer.querySelector('[data-role="review-export"]');
-  const statusLine = layer.querySelector('[data-role="review-status"]');
-  const modeButton = layer.querySelector('[data-review-action="toggle-mode"]');
-  const drawerButtons = [...layer.querySelectorAll('[data-review-action="toggle-drawer"]')];
-  const copyButtons = [...layer.querySelectorAll('[data-review-action="copy-json"]')];
-
-  let comments = [];
-  let nextCommentNumber = 1;
-  let pendingAnchor = null;
-  let editedCommentNumber = null;
-  let hasUncopiedChanges = false;
-  let hoveredElement = null;
-
-  /* A page that was not compiled from markdown has no line anchors: number its blocks instead. */
-  if (pageRoot.querySelector('[data-line]') === null) {
-    [...pageRoot.querySelectorAll(AUTOMATIC_ANCHOR_SELECTOR)]
-      .filter((element) => !layer.contains(element))
-      .forEach((element, elementIndex) => { element.dataset.reviewAnchor = String(elementIndex + 1); });
-  }
-
-  const shorten = (text, length) => {
-    const flattened = text.replace(/\s+/g, ' ').trim();
-    return flattened.length > length ? `${flattened.slice(0, length - 1)}…` : flattened;
-  };
-
-  function headingBefore(element) {
-    let headingText = '';
-    pageRoot.querySelectorAll('h1, h2').forEach((heading) => {
-      const headingComesFirst = heading === element || heading.contains(element) || (heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-      if (headingComesFirst) { headingText = shorten([...heading.childNodes].map((node) => node.textContent.trim()).filter((part) => part !== '').join(' '), 80); }
-    });
-    return headingText;
-  }
-
-  function anchorOf(targetElement, selectionText) {
-    const anchoredElement = targetElement.closest(ANCHOR_SELECTOR);
-    if (anchoredElement === null || layer.contains(anchoredElement)) { return null; }
-    const widgetElement = targetElement.closest('[data-widget]');
-    const clickedPart = targetElement.closest(CLICKED_PART_SELECTOR);
-    const clickedLabel = clickedPart === null || clickedPart === anchoredElement || !anchoredElement.contains(clickedPart)
-      ? null
-      : shorten(clickedPart.getAttribute('aria-label') ?? clickedPart.textContent, CLICKED_LABEL_LENGTH);
-    return {
-      element: anchoredElement,
-      line: anchoredElement.dataset.line === undefined ? null : Number(anchoredElement.dataset.line),
-      anchor: anchoredElement.dataset.reviewAnchor ?? null,
-      widget: widgetElement === null ? null : widgetElement.dataset.widget,
-      chapter: headingBefore(anchoredElement),
-      kind: widgetElement === anchoredElement ? 'widget' : (ELEMENT_KINDS[anchoredElement.tagName] ?? anchoredElement.tagName.toLowerCase()),
-      excerpt: shorten(anchoredElement.textContent, EXCERPT_LENGTH),
-      selection: selectionText === '' ? null : shorten(selectionText, 400),
-      clicked: clickedLabel,
-    };
-  }
-
-  const placeOf = (anchor) => (anchor.line !== null ? `line ${anchor.line}` : anchor.anchor !== null ? `block ${anchor.anchor}` : 'whole page');
-
-  function openComposer(anchor, existingComment) {
-    pendingAnchor = anchor;
-    editedCommentNumber = existingComment === undefined ? null : existingComment.number;
-    drawer.classList.add('is-open');
-    composer.classList.add('is-open');
-    anchorLine.textContent = `${placeOf(anchor)}${anchor.widget === null ? '' : ` · widget ${anchor.widget}`}${anchor.clicked === null ? '' : ` · ${anchor.clicked}`}`;
-    anchorExcerpt.textContent = anchor.selection ?? anchor.excerpt;
-    commentInput.value = existingComment === undefined ? '' : existingComment.comment;
-    commentInput.focus();
-  }
-
-  function closeComposer() {
-    pendingAnchor = null;
-    editedCommentNumber = null;
-    composer.classList.remove('is-open');
-  }
-
-  function exportedJson() {
-    return JSON.stringify({
-      page: document.title,
-      source: document.body.dataset.sourceFile ?? null,
-      exportedAt: new Date().toISOString(),
-      comments: comments.map((comment) => ({
-        number: comment.number,
-        line: comment.line,
-        anchor: comment.anchor,
-        chapter: comment.chapter,
-        widget: comment.widget,
-        element: comment.kind,
-        excerpt: comment.excerpt,
-        selection: comment.selection,
-        clicked: comment.clicked,
-        comment: comment.comment,
-      })),
-      ...(window.pageQuestions === undefined ? {} : { answers: window.pageQuestions.exportAnswers() }),
-    }, null, 2);
-  }
-
-  function render() {
-    drawerButtons[0].textContent = `Comments (${comments.length})`;
-    const answerCount = window.pageQuestions === undefined ? 0 : window.pageQuestions.exportAnswers().length;
-    copyButtons.forEach((copyButton) => { copyButton.disabled = comments.length === 0 && answerCount === 0; });
-    document.querySelectorAll('.has-review-comment').forEach((element) => element.classList.remove('has-review-comment'));
-    commentList.replaceChildren(...comments.map((comment) => {
-      const elementIsOnPage = comment.element !== null && comment.element.isConnected;
-      if (elementIsOnPage && !(comment.element instanceof SVGElement)) {
-        comment.element.classList.add('has-review-comment');
-      }
-      const item = document.createElement('li');
-      item.className = 'review-comment';
-      const meta = document.createElement('p');
-      meta.className = 'review-comment-meta';
-      meta.textContent = `#${comment.number} · ${placeOf(comment)}${comment.widget === null ? '' : ` · ${comment.widget}`}${comment.chapter === '' ? '' : ` · ${comment.chapter}`}`;
-      const quote = document.createElement('p');
-      quote.className = 'review-comment-quote';
-      quote.textContent = comment.selection ?? comment.clicked ?? comment.excerpt;
-      const text = document.createElement('p');
-      text.className = 'review-comment-text';
-      text.textContent = comment.comment;
-      const actions = document.createElement('div');
-      actions.className = 'review-row';
-      const actionButton = (label, onClick) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'review-link';
-        button.textContent = label;
-        button.addEventListener('click', onClick);
-        return button;
-      };
-      if (elementIsOnPage) {
-        actions.append(actionButton('Show', () => {
-          comment.element.scrollIntoView({ block: 'center', behavior: 'smooth' });
-          comment.element.classList.remove('review-flash');
-          window.requestAnimationFrame(() => comment.element.classList.add('review-flash'));
-        }));
-      }
-      actions.append(actionButton('Edit', () => openComposer(comment, comment)));
-      actions.append(actionButton('Delete', () => {
-        comments = comments.filter((candidate) => candidate.number !== comment.number);
-        hasUncopiedChanges = comments.length > 0;
-        render();
-      }));
-      item.append(meta, quote, text, actions);
-      return item;
-    }));
-    exportArea.value = comments.length === 0 ? '' : exportedJson();
-  }
-
-  function saveComment() {
-    const commentText = commentInput.value.trim();
-    if (pendingAnchor === null || commentText === '') { return; }
-    if (editedCommentNumber === null) {
-      comments.push({ ...pendingAnchor, number: nextCommentNumber, comment: commentText });
-      nextCommentNumber += 1;
-    } else {
-      comments.find((comment) => comment.number === editedCommentNumber).comment = commentText;
-    }
-    hasUncopiedChanges = true;
-    statusLine.textContent = '';
-    closeComposer();
-    render();
-  }
-
-  function setReviewMode(isOn) {
-    document.body.classList.toggle('is-reviewing', isOn);
-    modeButton.setAttribute('aria-pressed', String(isOn));
-    modeButton.textContent = isOn ? 'Adding comments: on' : 'Add comments';
-    if (!isOn && hoveredElement !== null) { hoveredElement.classList.remove('review-hover'); }
-  }
-
-  function copyThroughSelection() {
-    exportArea.focus();
-    exportArea.select();
-    document.execCommand('copy');
-    return Promise.resolve();
-  }
-
-  function copyJson() {
-    const jsonText = exportedJson();
-    const copied = navigator.clipboard !== undefined && window.isSecureContext
-      ? navigator.clipboard.writeText(jsonText).catch(copyThroughSelection)
-      : copyThroughSelection();
-    copied.then(() => {
-      hasUncopiedChanges = false;
-      const answerCount = window.pageQuestions === undefined ? 0 : window.pageQuestions.exportAnswers().length;
-      const answerPart = answerCount === 0 ? '' : ` and ${answerCount} ${answerCount === 1 ? 'answer' : 'answers'}`;
-      statusLine.textContent = `Copied ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}${answerPart}. Paste it into the chat.`;
-    });
-  }
-
-  function elementOfLoadedComment(loadedComment) {
-    if (loadedComment.line !== null && loadedComment.line !== undefined) {
-      return pageRoot.querySelector(`[data-line="${loadedComment.line}"]`);
-    }
-    if (loadedComment.anchor !== null && loadedComment.anchor !== undefined) {
-      return pageRoot.querySelector(`[data-review-anchor="${loadedComment.anchor}"]`);
-    }
-    return null;
-  }
-
-  function loadJson() {
-    try {
-      const loaded = JSON.parse(exportArea.value);
-      const loadedComments = Array.isArray(loaded) ? loaded : loaded.comments ?? [];
-      if (window.pageQuestions !== undefined && Array.isArray(loaded.answers)) {
-        window.pageQuestions.restoreAnswers(loaded.answers);
-      }
-      comments = loadedComments.map((loadedComment, commentIndex) => ({
-        number: commentIndex + 1,
-        line: loadedComment.line ?? null,
-        anchor: loadedComment.anchor ?? null,
-        chapter: loadedComment.chapter ?? '',
-        widget: loadedComment.widget ?? null,
-        kind: loadedComment.element ?? 'block',
-        excerpt: loadedComment.excerpt ?? '',
-        selection: loadedComment.selection ?? null,
-        clicked: loadedComment.clicked ?? null,
-        comment: loadedComment.comment ?? '',
-        element: elementOfLoadedComment(loadedComment),
-      }));
-      nextCommentNumber = comments.length + 1;
-      hasUncopiedChanges = false;
-      statusLine.textContent = `Loaded ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}.`;
-      render();
-    } catch (error) {
-      statusLine.textContent = 'That is not the JSON this page exports.';
-    }
-  }
-
-  /* An answer to a question is exported with the comments, so it also enables "Copy JSON". */
-  if (window.pageQuestions !== undefined) { window.pageQuestions.onChange(render); }
-
-  /* Capture phase: in review mode a click comments on the thing, it does not operate it. */
-  document.addEventListener('click', (clickEvent) => {
-    if (!document.body.classList.contains('is-reviewing') || layer.contains(clickEvent.target)) { return; }
-    const selection = window.getSelection();
-    const selectionText = selection === null ? '' : selection.toString().trim();
-    const selectionParent = selectionText === '' || selection.anchorNode === null ? null : selection.anchorNode.parentElement;
-    const anchor = anchorOf(selectionParent ?? clickEvent.target, selectionText);
-    if (anchor === null) { return; }
-    clickEvent.preventDefault();
-    clickEvent.stopPropagation();
-    openComposer(anchor);
-  }, true);
-
-  document.addEventListener('mouseover', (mouseEvent) => {
-    if (!document.body.classList.contains('is-reviewing') || layer.contains(mouseEvent.target)) { return; }
-    const anchoredElement = mouseEvent.target.closest(ANCHOR_SELECTOR);
-    if (anchoredElement === hoveredElement) { return; }
-    if (hoveredElement !== null) { hoveredElement.classList.remove('review-hover'); }
-    hoveredElement = anchoredElement;
-    if (hoveredElement !== null) { hoveredElement.classList.add('review-hover'); }
-  });
-
-  document.addEventListener('keydown', (keyboardEvent) => {
-    if (keyboardEvent.key === 'Escape' && composer.classList.contains('is-open')) { closeComposer(); }
-    if (keyboardEvent.key === 'Enter' && (keyboardEvent.metaKey || keyboardEvent.ctrlKey) && document.activeElement === commentInput) { saveComment(); }
-  });
-
-  layer.addEventListener('click', (clickEvent) => {
-    const actionButton = clickEvent.target.closest('[data-review-action]');
-    if (actionButton === null) { return; }
-    const action = actionButton.dataset.reviewAction;
-    if (action === 'toggle-mode') { setReviewMode(!document.body.classList.contains('is-reviewing')); }
-    if (action === 'toggle-drawer') { drawer.classList.toggle('is-open'); }
-    if (action === 'save-comment') { saveComment(); }
-    if (action === 'cancel-comment') { closeComposer(); }
-    if (action === 'copy-json') { copyJson(); }
-    if (action === 'load-json') { loadJson(); }
-    if (action === 'comment-on-page') { openComposer({ element: null, line: null, anchor: null, widget: null, chapter: '', kind: 'page', excerpt: 'The whole page', selection: null, clicked: null }); }
-    if (action === 'clear-comments') {
-      comments = [];
-      hasUncopiedChanges = false;
-      statusLine.textContent = 'Cleared.';
-      render();
-    }
-  });
-
-  window.addEventListener('beforeunload', (unloadEvent) => {
-    if (hasUncopiedChanges) {
-      unloadEvent.preventDefault();
-      unloadEvent.returnValue = '';
-    }
-  });
-
-  render();
-}());
-</script>
-<!-- REVIEW LAYER END -->
 
 </body>
 </html>

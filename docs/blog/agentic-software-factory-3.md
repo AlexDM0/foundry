@@ -10,115 +10,13 @@ The previous post described my ideal of an agentic software factory: a determini
 
 Foundry is the software that runs the first stages of it: one factory, for one owner, on one machine. This post is about foundry itself: what it is today, the road ahead, and how it got here, from a progress tracker in September to the factory of December.
 
-::: note
-**How to read this.** Chapters 1 to 3 are foundry as it stands, chapter 4 is the road ahead and chapter 5 is its history. Chapter numbers of the concept post are named as such.
-:::
-
-## 1. Meet foundry
+## 1. The architecture
 
 [foundry](https://github.com/AlexDM0/foundry) is the repository where the first stages of this concept run. It holds two apps. **forge** runs agents through the tickets of one repository and lands their work on main once code has checked it. **Gaia** shows every forge on the machine in one window: what waits on the owner, every agent at work, every forge's controls. [[9]]
 
 The two are cleanly apart. A forge is headless: a loop of code runs the pipeline, a process supervisor commands every agent and gate process, and it serves no page. Gaia is the one interface, reached through a versioned API. This post says "foundry" for the whole and "a forge" for the factory of one repository; the code says forge. [[7]]
 
 Most teams work in one repository, or a monorepo, so a team usually has one forge. A team with five repositories has five forges, each with its own pipeline, stack and constitution, and one Gaia over all of them.
-
-The parts carry names, and the rest of this post uses them.
-
-::: widget names wide kind=selector
-The names in foundry. Select a name.
-
-### Hephaestus
-@tag: Built
-The Workflow Loop. It runs a forge's pipeline as a state machine over the forge's data. Its pass launches every job and decides, one pass at a time, what happens next.
-
-### The Playbook
-@tag: Built
-A pure function inside Hephaestus. It derives what runs next from the forge's state and what was observed: facts in, next steps out.
-
-### Talos
-@tag: Built
-The process supervisor, one per forge. It runs every agent session, gate line and prepare line, and it outlives a restart of Hephaestus.
-
-### The Hatch and the Bouncer
-@tag: Built
-The Hatch is a job's request folder: how an agent asks the loop for something. The Bouncer is the table that says which request each job role may make.
-
-### Customs
-@tag: Built
-The check on what a session left behind, against git and the ticket. An agent's report is only its word until Customs has passed it.
-
-### The Airlock
-@tag: Built
-The merge slot. It lets one merge at a time into a target and lands it.
-
-### Gaia
-@tag: Built
-The interface: one window over every forge on the machine.
-
-### Hestia
-@tag: Built
-The forge's data service: it owns a forge's data, answers queries on it, streams its changes and relays between Gaia and engines.
-
-### An engine
-@tag: Built
-Hephaestus with its Talos: a state machine over the forge's data in Hestia. It holds the whole domain and claims one stage at a time.
-
-### agent-bridge
-@tag: Built
-The tool Hephaestus hands to the sessions it launches, for their requests and their reads of the forge's state.
-:::
-
-::: screenshot gaia-attention-december
-**Gaia, the attention list.** What waits on the owner across every forge on the machine.
-:::
-
-::: screenshot board-pipeline-december
-**A forge's Pipeline view.** The four phases with their steps, gate steps and hook points.
-:::
-
-::: screenshot ticket-documents-december
-**A ticket's documents.** The delivered files of a ticket, each with its versions and sign-offs.
-:::
-
-### One ticket, from intake to merged
-
-In foundry an agent's report is only its word, and code decides. The phases are fixed in code, in this order: Ticket, Build, Review, Merge. A forge configures the steps inside them, in a versioned pipeline that a pipeline setup agent in Gaia proposes as a draft, which I apply and can roll back: per step the agent and what it reads and delivers, the gates and how often a red returns the work, the approvals, the prepare steps and the hooks at seven points. [[4]] [[5]]
-
-Fixed phases fit a software factory: what a team configures is the pipeline inside them. The preconfigured parts can be switched off, except Ticket and Build, without which nothing gets done.
-
-::: widget foundry-ticket-path wide kind=selector layout=rail
-A ticket's path in foundry today. Select a step to see who moves it.
-
-### Intake
-@tag: The owner and an agent
-The owner describes the work in Gaia, and an agent questions them and writes it down as a delivered file with numbered acceptance items. A forge chooses one of two routes. On "Single ticket", the default, a product owner agent delivers `ticket.md`. On "Spec, then plan" a Spec agent delivers `spec.md` and a Plan agent delivers `plan.md`, each followed by an approval.
-
-### Approve
-@tag: The owner
-By default the owner approves each ticket before an agent picks it up, and on the longer route also the spec and the plan. A sign-off is stored per file and per version.
-
-### Build
-@tag: Hephaestus
-Hephaestus starts a builder in a worktree of its own, after the forge's prepare steps. The builder commits, then reports. Customs checks the report against git, and the build gates run on the final commit. A red gate returns the work to the agent a set number of times, two by default, and then the ticket is parked for the owner. A gate step can instead halt for the owner at the first red.
-
-### Review
-@tag: Hephaestus
-If the forge has review on, Hephaestus first brings the branch up to main and runs the build gates on the merged tree. A conflict or a red gate there goes back to the builder. Then a separate reviewer judges each acceptance item and commits its fixes, and the review gates run on its result. A re-review runs when the fixes change more lines than a threshold, 750 by default.
-
-### Approve the code
-@tag: The owner, if switched on
-An optional step, off by default: the owner reads the code change in Gaia and signs it off. There are no pull requests.
-
-### The Airlock
-@tag: Hephaestus
-One ticket at a time. Hephaestus merges the target into the ticket's branch, runs the merge gates on the merged tree, and fast-forwards the target only if it has not moved since.
-
-### Done on main
-@tag: Done
-Done means merged.
-:::
-
-## 2. The architecture
 
 Foundry's state lives in a data service of its own, apart from the loop that changes it. [[3]]
 
@@ -160,7 +58,7 @@ The architecture on one machine. Select a part, and stop the engine to see what 
 
 ### One storage adapter
 @id: adapters
-**All stored data goes through one adapter,** records and files alike, on one machine as files on disk. Only Hestia calls the adapter. Resources, the designs, screenshots and documents of chapter 3, are data here: a new or changed one makes a new version of its ticket or spec and cancels the sign-off. A picture sent in a chat becomes a resource when a person marks it as one; otherwise it is gone when the chat ends.
+**All stored data goes through one adapter,** records and files alike, on one machine as files on disk. Only Hestia calls the adapter. Resources, the designs, screenshots and documents of chapter 6, are data here: a new or changed one makes a new version of its ticket or spec and cancels the sign-off. A picture sent in a chat becomes a resource when a person marks it as one; otherwise it is gone when the chat ends.
 
 ### forge, the launcher
 @id: launcher
@@ -190,9 +88,104 @@ Gaia shows that no engine is working and shows the state as of the last engine, 
 
 ### The conventions, applied to the factory
 
-This architecture is my conventions applied to foundry itself, and the constitution of chapter 3 holds the rules it rests on. Its section on state says that a store belongs to a domain and never to a view, is filled from its endpoint and updated by events, and that no code assembles one state for all views: that is Gaia's stores, and the end of the assembled document. Its rules on a service the application calls say that the service's contract is mapped in by one mapper, even when the mapping is one to one, because the contract is not ours: that is Gaia's mapping layer in front of Hestia, and Hestia keeps its storage apart from its clients by the same idea. [[8]]
+This architecture is my conventions applied to foundry itself, and the constitution of chapter 6 holds the rules it rests on. Its section on state says that a store belongs to a domain and never to a view, is filled from its endpoint and updated by events, and that no code assembles one state for all views: that is Gaia's stores, and the end of the assembled document. Its rules on a service the application calls say that the service's contract is mapped in by one mapper, even when the mapping is one to one, because the contract is not ours: that is Gaia's mapping layer in front of Hestia, and Hestia keeps its storage apart from its clients by the same idea. [[8]]
 
-## 3. The conventions: making agents build my way
+## 2. The pipeline
+
+In foundry an agent's report is only its word, and code decides. The phases are fixed in code, in this order: Ticket, Build, Review, Merge. Each ticket walks them, and Hephaestus moves it on only when the step before is done. [[4]]
+
+::: widget foundry-ticket-path wide kind=selector layout=rail
+A ticket's path in foundry today. Select a step to see who moves it.
+
+### Intake
+@tag: The owner and an agent
+The owner describes the work in Gaia, and an agent questions them and writes it down as a delivered file with numbered acceptance items. A forge chooses one of two routes. On "Single ticket", the default, a product owner agent delivers `ticket.md`. On "Spec, then plan" a Spec agent delivers `spec.md` and a Plan agent delivers `plan.md`, each followed by an approval.
+
+### Approve
+@tag: The owner
+By default the owner approves each ticket before an agent picks it up, and on the longer route also the spec and the plan. A sign-off is stored per file and per version.
+
+### Build
+@tag: Hephaestus
+Hephaestus starts a builder in a worktree of its own, after the forge's prepare steps. The builder commits, then reports. Customs checks the report against git, and the build gates run on the final commit. A red gate returns the work to the agent a set number of times, two by default, and then the ticket is parked for the owner. A gate step can instead halt for the owner at the first red.
+
+### Review
+@tag: Hephaestus
+If the forge has review on, Hephaestus first brings the branch up to main and runs the build gates on the merged tree. A conflict or a red gate there goes back to the builder. Then a separate reviewer judges each acceptance item and commits its fixes, and the review gates run on its result. A re-review runs when the fixes change more lines than a threshold, 750 by default.
+
+### Approve the code
+@tag: The owner, if switched on
+An optional step, off by default: the owner reads the code change in Gaia and signs it off. There are no pull requests.
+
+### The Airlock
+@tag: Hephaestus
+One ticket at a time. Hephaestus merges the target into the ticket's branch, runs the merge gates on the merged tree, and fast-forwards the target only if it has not moved since.
+
+### Done on main
+@tag: Done
+Done means merged.
+:::
+
+::: screenshot ticket-documents-december
+**A ticket's documents.** The delivered files of a ticket, each with its versions and sign-offs.
+:::
+
+## 3. Configurability
+
+A forge configures the steps inside the fixed phases, in a versioned pipeline that a pipeline setup agent in Gaia proposes as a draft, which I apply and can roll back: per step the agent and what it reads and delivers, the gates and how often a red returns the work, the approvals, the prepare steps and the hooks at seven points. [[4]] [[5]]
+
+Fixed phases fit a software factory: what a team configures is the pipeline inside them. The preconfigured parts can be switched off, except Ticket and Build, without which nothing gets done.
+
+::: screenshot board-pipeline-december
+**A forge's Pipeline view.** The four phases with their steps, gate steps and hook points.
+:::
+
+## 4. The UI layer
+
+Gaia is the one interface: one window over every forge on the machine, reached through a versioned API. It shows what waits on the owner, every agent at work and every forge's controls. [[7]] [[9]]
+
+::: screenshot gaia-attention-december
+**Gaia, the attention list.** What waits on the owner across every forge on the machine.
+:::
+
+Gaia is data driven and writes nothing. It keeps one store per domain, such as the tickets, the epics and the pipeline, filled from Hestia and updated by its events, and each view takes from them what it needs. Its models are its own, behind a mapping layer, so a renamed field in Hestia changes only the mapper. Every change a person makes in Gaia is tunnelled through Hestia to an engine and shows a loading state until the engine answers; the interactive sessions go the same way: the Assistant, intake, a document's edit session and the pipeline setup agent.
+
+With no engine running, Gaia shows the state as of the last engine, switches every action off with the reason beside it, and offers to start an engine.
+
+## 5. Handling remote state
+
+Today a forge's state lives in Hestia on one machine. Taking it beyond the machine is stage 4 of the road ahead in chapter 7, designed in eight milestones. [[3]]
+
+### The milestones
+
+Eight steps, ordered by what each needs. The first five change nothing outside one machine. Milestones 2 and 5 are done, with the part of milestone 1 they need: milestone 5 is the architecture of chapter 1. Milestones 3 and 4 wait for the work beyond one machine, which the last three are. [[3]]
+
+| Milestone | State | What it adds | Needs |
+| --- | --- | --- | --- |
+| 1. Split the pass | Partly | No hold of the store spans a git call. A change is a transaction on the store, or an intent, a git step and an outcome. A write names the revisions it read | Nothing |
+| 2. Split the program | Done | `forge` becomes the launcher and keeps start, stop, init, update, version and help. The engine gets an entry program of its own. `agent-bridge` ships with Hephaestus and carries the reads sessions make today too. The two skills' text moves into the prompts of the intake and pipeline jobs | Nothing |
+| 3. Name the engine | Designed | An engine's identity and its published capacity. A claim names its holder | Nothing |
+| 4. Continuation record | Designed | A question to the owner outlives a session and a machine | Nothing |
+| 5. Hestia, on one machine | Done | Hestia on loopback and files, with its service contract, one storage adapter, the change history and the measurements. Hephaestus writes Hestia's data models and the activity record. Gaia moves to stores per domain fed by Hestia and its events, and the assembled document goes. Commands, sessions and live output are relayed. With the engine stopped Gaia still shows the state as of the last engine | 2, and part of 1 |
+| 6. Hestia, remote | Designed | A database adapter or files on a volume, a private network, workload identity for cloud engines, enrolment by a person's sign-in for a laptop that builds | 5, and where Hestia may live and who may enrol an engine |
+| 7. Branches travel | Designed | Fetch and push. Landing is a fast-forward push that origin refuses if main moved | Shares its code with stage 3 |
+| 8. Several engines | Designed | The progress record, one for every ticket of a forge today, split per ticket first. Claims per stage as leases, one stored merge order, draining, a cap on engines | 3, 4, 6 and 7, and the rest of 1 |
+
+Milestone 5 already pays on one machine: the forge's state, and Gaia's view of it, stay up while the engine restarts or updates.
+
+### Beyond one machine
+
+Stage 4 ends past the machine. The parts of chapter 1 stay as they are: where Hestia runs and which adapter it uses are independent choices. [[3]]
+
+- **A remote Hestia.** Hestia moves off the machine and its adapter writes to a database or a volume. It sits in a private network that is never trusted by itself, because engines run agents, and agents run code a model wrote. Only Hestia holds the storage credential.
+- **Engines that come and go.** An engine claims one stage of a ticket: an agentic step and the gates after it. Claims are leases and the first claim wins. There is no load balancer and no fleet manager.
+- **Code between machines.** A ticket's branch leaves a machine only by a push to origin, and a merge is done when origin has it.
+- **The continuation record.** A question to a person outlives the session and the machine that asked it.
+- **Connectors.** A connector, such as one for Jira, is a client of Hestia that writes into its own inbox there, keyed by origin, keeps the Jira board in step one way, and sends no command to an engine.
+
+Open: where Hestia may live, how people reach a remote one, who may add an engine, and what happens when a stage's engine is lost.
+
+## 6. The conventions: making agents build my way
 
 Agents that build a codebase need the same thing a new colleague needs: the rules of the house. In foundry those are my coding conventions, one file of 16 numbered sections that opens with "These are rules, not preferences." The repository's instructions name that file as the rules of all code, and each area has a rule file that holds only its own rules and its deviations from the conventions, each with its reason. [[8]]
 
@@ -216,9 +209,9 @@ In the first days of December the conventions became material for agents, in a r
 - **Architecture tests** that another repository can adopt by editing one settings file.
 - **A before and an after.** One task written as a spec and a plan under the old briefs and the new ones. The four documents exist. No score or verdict on them is recorded.
 
-How this feeds the factory is written as a plan of seven parts: the constitution becomes a forge's `forge/constitution.md`, each brief becomes the instructions of its step, the document checks become a gate on a delivered document, and the architecture tests go into a repository's test gate. One part gives a spec and a ticket their resources: the designs, screenshots and documents that show what I mean, each with a description, so that a later agent reads the descriptions and opens a file only when it needs it. Chapter 2 makes them data in Hestia. Nothing of the plan is in foundry's code yet, and five points in it are open; it is taken up with compounding. It is chapter 7 of the concept post by hand: the constitution, the agent briefs and the gates are exactly the levers compounding is meant to propose changes to.
+How this feeds the factory is written as a plan of seven parts: the constitution becomes a forge's `forge/constitution.md`, each brief becomes the instructions of its step, the document checks become a gate on a delivered document, and the architecture tests go into a repository's test gate. One part gives a spec and a ticket their resources: the designs, screenshots and documents that show what I mean, each with a description, so that a later agent reads the descriptions and opens a file only when it needs it. Chapter 1 makes them data in Hestia. Nothing of the plan is in foundry's code yet, and five points in it are open; it is taken up with compounding. It is chapter 7 of the concept post by hand: the constitution, the agent briefs and the gates are exactly the levers compounding is meant to propose changes to.
 
-## 4. The road ahead
+## 7. The road ahead
 
 The road from foundry to the concept has eight stages. The order is a proposal, set by what each stage needs from the ones before it. [[2]]
 
@@ -251,7 +244,7 @@ Here the boundary moves from the git repository to company-owned systems. A conn
 @state: partly-built
 @chapters: Chapter 3
 @today: Hestia on one machine is built; beyond it is designed
-Hestia as the forge's data service, Hephaestus as a state machine over its data, a data-driven Gaia that writes nothing, engines that claim stages, and the same programs on one machine as in the cloud. Chapter 2 describes it on one machine, and the milestones below are its steps.
+Hestia as the forge's data service, Hephaestus as a state machine over its data, a data-driven Gaia that writes nothing, engines that claim stages, and the same programs on one machine as in the cloud. Chapter 1 describes it on one machine, and chapter 5 lays out its milestones.
 
 ### Insights
 @stage: 5
@@ -265,7 +258,7 @@ Gaia shows what the factory measures: token and credit burn per forge, gate runs
 @state: designed
 @chapters: Chapter 7
 @today: researched, no code
-Measure finished work, propose improvements, optional replay experiments, and a human decides. It builds on insights and needs nothing beyond the machine. Deterministic metrics come first, figures are always available without a run, and in an experiment the user names which phase is compounded. What outlives a session for it, a transcript or a digest, is researched when it starts, and so is the plan of chapter 3 that turns the conventions into a constitution and briefs.
+Measure finished work, propose improvements, optional replay experiments, and a human decides. It builds on insights and needs nothing beyond the machine. Deterministic metrics come first, figures are always available without a run, and in an experiment the user names which phase is compounded. What outlives a session for it, a transcript or a digest, is researched when it starts, and so is the plan of chapter 6 that turns the conventions into a constitution and briefs.
 
 ### Teams and the company
 @stage: 7
@@ -282,35 +275,6 @@ Identity and team members, and Gaia becomes each person's dashboard: one window 
 Business analysis and design become factories of their own and feed the software factory through the company's systems.
 :::
 
-### The milestones of stage 4
-
-Eight steps, ordered by what each needs. The first five change nothing outside one machine. Milestones 2 and 5 are done, with the part of milestone 1 they need: milestone 5 is the architecture of chapter 2. Milestones 3 and 4 wait for the work beyond one machine, which the last three are. [[3]]
-
-| Milestone | State | What it adds | Needs |
-| --- | --- | --- | --- |
-| 1. Split the pass | Partly | No hold of the store spans a git call. A change is a transaction on the store, or an intent, a git step and an outcome. A write names the revisions it read | Nothing |
-| 2. Split the program | Done | `forge` becomes the launcher and keeps start, stop, init, update, version and help. The engine gets an entry program of its own. `agent-bridge` ships with Hephaestus and carries the reads sessions make today too. The two skills' text moves into the prompts of the intake and pipeline jobs | Nothing |
-| 3. Name the engine | Designed | An engine's identity and its published capacity. A claim names its holder | Nothing |
-| 4. Continuation record | Designed | A question to the owner outlives a session and a machine | Nothing |
-| 5. Hestia, on one machine | Done | Hestia on loopback and files, with its service contract, one storage adapter, the change history and the measurements. Hephaestus writes Hestia's data models and the activity record. Gaia moves to stores per domain fed by Hestia and its events, and the assembled document goes. Commands, sessions and live output are relayed. With the engine stopped Gaia still shows the state as of the last engine | 2, and part of 1 |
-| 6. Hestia, remote | Designed | A database adapter or files on a volume, a private network, workload identity for cloud engines, enrolment by a person's sign-in for a laptop that builds | 5, and where Hestia may live and who may enrol an engine |
-| 7. Branches travel | Designed | Fetch and push. Landing is a fast-forward push that origin refuses if main moved | Shares its code with stage 3 |
-| 8. Several engines | Designed | The progress record, one for every ticket of a forge today, split per ticket first. Claims per stage as leases, one stored merge order, draining, a cap on engines | 3, 4, 6 and 7, and the rest of 1 |
-
-Milestone 5 already pays on one machine: the forge's state, and Gaia's view of it, stay up while the engine restarts or updates.
-
-### Beyond one machine
-
-Stage 4 ends past the machine. The parts of chapter 2 stay as they are: where Hestia runs and which adapter it uses are independent choices. [[3]]
-
-- **A remote Hestia.** Hestia moves off the machine and its adapter writes to a database or a volume. It sits in a private network that is never trusted by itself, because engines run agents, and agents run code a model wrote. Only Hestia holds the storage credential.
-- **Engines that come and go.** An engine claims one stage of a ticket: an agentic step and the gates after it. Claims are leases and the first claim wins. There is no load balancer and no fleet manager.
-- **Code between machines.** A ticket's branch leaves a machine only by a push to origin, and a merge is done when origin has it.
-- **The continuation record.** A question to a person outlives the session and the machine that asked it.
-- **Connectors.** A connector, such as one for Jira, is a client of Hestia that writes into its own inbox there, keyed by origin, keeps the Jira board in step one way, and sends no command to an engine.
-
-Open: where Hestia may live, how people reach a remote one, who may add an engine, and what happens when a stage's engine is lost.
-
 ### What foundry brings that the concept should keep
 
 Foundry spends most of its design on making one factory trustworthy, which the concept covers in a sentence or two. These should survive every stage: [[2]]
@@ -322,7 +286,7 @@ Foundry spends most of its design on making one factory trustworthy, which the c
 - **A versioned pipeline.** One draft, apply and rollback, set up with an agent.
 - **Waivers.** Only the owner can waive an acceptance item.
 
-## 5. How it got here
+## 8. How it got here
 
 Foundry was not designed top-down from the concept. It grew out of a progress tracker, and the written concept came after most of it. [[8]] [[9]]
 

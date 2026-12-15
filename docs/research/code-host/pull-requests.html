@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pull requests and the code host</title>
+<meta name="description" content="How foundry opens a pull request on GitHub or GitLab, who merges it, and how the board learns that it is merged, on top of the remote-state design v4.">
+<style>
+:root {
+  --ground: #f6f6f6;
+  --card: #fefefe;
+  --ink: #181818;
+  --ink-quiet: #707070;
+  --line: #e1e1e1;
+  --line-strong: #bdbdbd;
+  --orange: #fa5f01;
+  --orange-button: #f55a00;
+  --orange-text: #c43300;
+  --orange-tint: #ffece2;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.6; }
+main { display: grid; grid-template-columns: minmax(20px, 1fr) minmax(0, 180px) min(720px, calc(100% - 40px)) minmax(0, 180px) minmax(20px, 1fr); padding: 48px 0 96px; }
+main > * { grid-column: 3; min-width: 0; }
+main > .wide { grid-column: 2 / 5; }
+main > .full { grid-column: 1 / -1; padding: 0 20px; }
+h1 { margin: 0; font-size: clamp(36px, 6vw, 60px); line-height: 1.05; }
+.deck { font-size: 21px; color: var(--ink-quiet); }
+.byline, figcaption { font-size: 14px; color: var(--ink-quiet); }
+.part-heading { margin: 56px 0 8px; padding: 40px 20px; background: #1b1b1b; color: #f6f6f6; text-align: center; }
+.part-label { margin: 0; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+.part-title { margin: 0; font-size: 40px; }
+.chapter-heading { margin: 56px 0 16px; padding-top: 16px; border-top: 1px solid var(--line-strong); font-size: 30px; line-height: 1.15; }
+.chapter-number { margin-right: 12px; color: var(--orange-text); }
+a { color: var(--orange-text); }
+.citation { font-size: 0.7em; line-height: 0; }
+.pull-quote { margin: 8px 0 24px; padding-left: 20px; border-left: 3px solid var(--orange); font-size: 23px; line-height: 1.35; }
+.callout { margin: 24px 0; padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--orange); border-radius: 10px; }
+.callout p { margin: 0; }
+.table-frame { margin: 8px 0 24px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.code-block { padding: 14px 16px; overflow: auto; background: #efefef; border-radius: 10px; font-size: 13.5px; }
+.widget { margin: 28px 0 32px; }
+.widget-body { padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.selector-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.selector-option { padding: 14px; text-align: left; font: inherit; font-weight: 600; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); cursor: pointer; }
+.selector-option[aria-pressed='true'] { border-color: var(--orange); background: var(--orange-tint); }
+.selector-detail { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.screenshot-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin: 28px 0 32px; }
+.screenshot { margin: 0; }
+.screenshot-image { display: block; width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+.screenshot-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; aspect-ratio: 16 / 10; border: 1.5px dashed var(--line-strong); border-radius: 10px; color: var(--ink-quiet); }
+.source-list li:target { background: var(--orange-tint); }
+.connector-diagram { display: block; width: 100%; min-width: 760px; height: auto; }
+.widget-diagram .widget-body { overflow-x: auto; }
+.connector-diagram text { font-family: var(--sans); fill: var(--ink); }
+.connector-diagram .zone { fill: none; stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.connector-diagram .zone-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; fill: var(--ink-quiet); }
+.connector-diagram .box { stroke-width: 1.5; }
+.connector-diagram .outside { fill: var(--ground); stroke: var(--line-strong); }
+.connector-diagram .plugin { fill: var(--orange-tint); stroke: var(--orange); }
+.connector-diagram .store { fill: #eef3f8; stroke: #8aa6c1; }
+.connector-diagram .engine { fill: #f3f0e8; stroke: #b39e6b; }
+.connector-diagram .part { cursor: pointer; outline: none; }
+.connector-diagram .part:hover .box, .connector-diagram .part:focus-visible .box { stroke-width: 2.5; }
+.connector-diagram .part.selected .box { stroke: var(--orange-button); stroke-width: 3; }
+.connector-diagram .part-title { font-size: 15px; font-weight: 700; }
+.connector-diagram .part-text { font-size: 12.5px; fill: var(--ink-quiet); }
+.connector-diagram .arrow { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.connector-diagram .arrow-label { font-size: 11.5px; fill: var(--ink-quiet); }
+.diagram-detail { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.diagram-detail p { margin: 0; }
+.steps-rail { display: flex; flex-wrap: wrap; gap: 8px; }
+.steps-rail button { min-width: 44px; padding: 8px 12px; font: inherit; font-weight: 700; border: 1px solid var(--line); border-radius: 99px; background: var(--ground); cursor: pointer; }
+.steps-rail button[aria-pressed='true'] { border-color: var(--orange); background: var(--orange-tint); }
+.steps-detail { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.steps-detail h4 { margin: 0 0 6px; font-size: 17px; }
+.steps-detail p { margin: 0; }
+.steps-navigation { display: flex; justify-content: space-between; margin-top: 12px; }
+.steps-navigation button { padding: 6px 14px; font: inherit; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); cursor: pointer; }
+.steps-navigation button:disabled { opacity: 0.4; cursor: default; }
+
+</style>
+</head>
+<body data-source-file="pull-requests.md">
+<main>
+  <header class="page-header" data-line="2">
+    <h1>Pull requests and the code host</h1>
+    <p class="deck">How foundry opens a pull request on GitHub or GitLab, who merges it, and how the board learns that it is merged, on top of the remote-state design v4.</p>
+    <p class="byline">Draft for Alex de Mulder · 12 December 2026</p>
+  </header>
+<p data-line="8">Remote-state v4 lets a ticket's branch leave a machine by a push to origin, and calls a merge done only when origin has it. <sup class="citation"><a href="#source-1">[1]</a></sup> It says nothing yet about a team whose way of working requires a pull request, or about a person who reviews and merges on the code host. This page proposes how both fit: two switches in the pipeline, a code-host connector beside Hestia, and one rule about the main line. Nothing on this page is built.</p>
+<aside class="callout callout-note" data-line="10"><p data-line="11"><strong>How to read this.</strong> Chapter 1 is the whole idea: two switches and the four combinations they give. Chapter 2 is what the code does today. Chapters 3 and 4 walk through the two combinations that use a pull request. Chapters 5 to 8 cover how a merge is learned, the connector, credentials and the main line. Chapter 9 lists what this asks of the other pages, and chapter 10 asks the decisions that are still open.</p></aside>
+<h2 class="chapter-heading" id="1-two-switches-four-combinations" data-line="14" data-table-of-contents="Two switches, four combinations"><span class="chapter-number">1</span>Two switches, four combinations</h2>
+<p data-line="16">Today the merge phase of a pipeline has one switch, the code approver: User approves the code, or the Airlock alone decides. <sup class="citation"><a href="#source-2">[2]</a></sup> A pull request is not a third approver. It is a second switch beside the first: does the team's way of working require that code reaches the main line through a pull request?</p>
+<div class="table-frame" data-line="18"><table><thead><tr><th></th><th>No pull request</th><th>Pull request required</th></tr></thead><tbody><tr><td><strong>Airlock only</strong></td><td>The Airlock lands, as today</td><td>The Airlock opens the pull request and merges it</td></tr><tr><td><strong>User approves the code</strong></td><td>User approves in Gaia, the Airlock lands</td><td>User reviews and merges on the code host</td></tr></tbody></table></div>
+<figure class="widget widget-selector wide" id="widget-four-combinations" data-widget="four-combinations" data-widget-kind="selector" data-layout="" data-line="23">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"Airlock only, no pull request","titleHtml":"Airlock only, no pull request","line":26,"metadata":{},"html":"<p data-line=\"27\"><strong>As today.<\/strong> The Airlock merges the main line into the ticket's tree, runs the merge gates and lands. With v4's option to push on merge, landing is a fast-forward pushed to origin, which origin refuses if the main line moved. <sup class=\"citation\"><a href=\"#source-1\">[1]<\/a><\/sup><\/p>"},{"title":"User approves, no pull request","titleHtml":"User approves, no pull request","line":29,"metadata":{},"html":"<p data-line=\"30\"><strong>As today.<\/strong> The ticket waits at Approve the code. User signs off in Gaia, and the order of approving is the order of merging. Then the Airlock lands as in the first combination. <sup class=\"citation\"><a href=\"#source-3\">[3]<\/a><\/sup><\/p>"},{"title":"Airlock only, pull request required","titleHtml":"Airlock only, pull request required","line":32,"metadata":{},"html":"<p data-line=\"33\"><strong>The Airlock opens the pull request and merges it.<\/strong> The Airlock still owns the branch, the merge order and the gates. Landing changes from &quot;push a fast-forward&quot; to &quot;ask the code host to merge this pull request at this commit&quot;. Chapter 3 has the steps.<\/p>"},{"title":"User approves, pull request required","titleHtml":"User approves, pull request required","line":35,"metadata":{},"html":"<p data-line=\"36\"><strong>User decides the merge on the code host.<\/strong> The Airlock does not land. Once the pull request is open the branch is User's, and foundry only watches for &quot;merged&quot; or &quot;closed&quot;. Chapter 4 has the steps.<\/p>"}]</script>
+<figcaption><p data-line="24">Select a combination. The left column is what foundry does today; the right column is this page.</p></figcaption>
+</figure>
+<p data-line="39">The owner set three of these rules on 12 December 2026: with User review configured, User decides the merge and the Airlock does not; with the Airlock only and pull requests required, the Airlock creates the pull request and merges it; and a change User wants during the review is made by User, outside foundry. Chapter 10 lists them.</p>
+<h2 class="chapter-heading" id="2-where-foundry-starts" data-line="41" data-table-of-contents="Where foundry starts"><span class="chapter-number">2</span>Where foundry starts</h2>
+<p data-line="43">Read from the code on 12 December 2026.</p>
+<ul data-line="45"><li><strong>The run order ends in the Airlock.</strong> After the review comes the hook point after the review, then Approve the code, its hook point, Airlock merge, done on main, and the hook point after the merge. A row is dormant when the board's switches leave it out. <sup class="citation"><a href="#source-4">[4]</a></sup></li><li><strong>The code approver has two values,</strong> <code>you-approve-the-code</code> and <code>airlock-only</code>. The default is the Airlock alone. <sup class="citation"><a href="#source-2">[2]</a></sup></li><li><strong>A program lands, not an agent.</strong> The Airlock merges the target's tip into the tree, runs the merge gates, and fast-forwards the main checkout only if the target has not moved. An agent appears only on a conflict or a red gate. <sup class="citation"><a href="#source-5">[5]</a></sup></li><li><strong>Git never leaves the machine.</strong> Forge's git code makes no fetch, pull or push call, and <code>push</code> is a denied command for a worker. <sup class="citation"><a href="#source-1">[1]</a></sup> <sup class="citation"><a href="#source-6">[6]</a></sup></li><li><strong>Forge writes the main line in one more place.</strong> A change to the board's documents under <code>forge/</code>, the constitution and the agents' instructions, is one commit that an Airlock job makes and lands. The rules call it the one tracked write to the main line outside a ticket's landing. <sup class="citation"><a href="#source-7">[7]</a></sup></li><li><strong>A script hook can already call the outside.</strong> It may run after Approve the code or after the merge, with network, and with secrets named as machine variables if it reads no code. <sup class="citation"><a href="#source-8">[8]</a></sup></li></ul>
+<p data-line="52">What v4 adds, and this page builds on: <sup class="citation"><a href="#source-1">[1]</a></sup></p>
+<ul data-line="54"><li><strong>Branches travel</strong> (milestone 7). A ticket's branch is pushed when a stage releases its claim. A worker still may not push.</li><li><strong>A merge is done when origin has it.</strong></li><li><strong>Waiting holds nothing.</strong> A stage that waits on User holds no claim and no slot.</li><li><strong>Stage 4 of the roadmap</strong> needs the same fetch and push for pull requests, and puts the final gates on a runner no agent touched.</li></ul>
+<p data-line="59">And from the connector page, as revised on 12 December: a connector is an independent program and a client of Hestia. It holds its own credential for the outside system, sends no command, writes into an inbox, and follows public events that engines write. <sup class="citation"><a href="#source-9">[9]</a></sup></p>
+<h2 class="chapter-heading" id="3-airlock-only-with-a-pull-request" data-line="61" data-table-of-contents="Airlock only, with a pull request"><span class="chapter-number">3</span>Airlock only, with a pull request</h2>
+<p data-line="63">The Airlock keeps everything it has today but the last move. It no longer pushes the main line; it asks the code host to merge.</p>
+<figure class="widget widget-steps wide" id="widget-airlock-merges" data-widget="airlock-merges" data-widget-kind="steps" data-layout="" data-line="65">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"The review ends","titleHtml":"The review ends","line":68,"metadata":{"tag":"1"},"html":"<p data-line=\"70\">The reviewer's stage releases its claim, and v4 pushes the ticket's branch to origin at that moment. The description of the pull request is a file the review's last agent delivers, like any other artifact. No agent talks to the code host.<\/p>"},{"title":"The Airlock brings the branch up to date","titleHtml":"The Airlock brings the branch up to date","line":72,"metadata":{"tag":"2"},"html":"<p data-line=\"74\">An engine claims the merge. It merges the main line into the branch, an agent fixes a conflict if there is one, the merge gates run on the merged tree, and the engine pushes the branch.<\/p>"},{"title":"The connector opens the pull request","titleHtml":"The connector opens the pull request","line":76,"metadata":{"tag":"3"},"html":"<p data-line=\"78\">The engine writes a public event that the code is ready, with the branch, its head commit and the description. The connector opens the pull request and reports its number and address through the inbox, so Gaia can link to it.<\/p>"},{"title":"The Airlock asks for the merge","titleHtml":"The Airlock asks for the merge","line":80,"metadata":{"tag":"4"},"html":"<p data-line=\"82\">The engine records an intent: merge this pull request at this head commit. It is the first half of a step in two parts, the shape milestone 1 of v4 gives every step that leaves the store. <sup class=\"citation\"><a href=\"#source-1\">[1]<\/a><\/sup><\/p>"},{"title":"The connector makes the call","titleHtml":"The connector makes the call","line":84,"metadata":{"tag":"5"},"html":"<p data-line=\"86\">The connector asks the code host to merge and names the head commit it expects. Both GitHub and GitLab refuse the merge when the branch's head is another commit. <sup class=\"citation\"><a href=\"#source-10\">[10]<\/a><\/sup> <sup class=\"citation\"><a href=\"#source-11\">[11]<\/a><\/sup><\/p>"},{"title":"The outcome comes back","titleHtml":"The outcome comes back","line":88,"metadata":{"tag":"6"},"html":"<p data-line=\"90\">The connector reports through the inbox: merged, with the merge commit, or refused, with the host's reason.<\/p>"},{"title":"The engine settles it","titleHtml":"The engine settles it","line":92,"metadata":{"tag":"7"},"html":"<p data-line=\"94\">On &quot;merged&quot; an engine fetches, checks that the merge commit is on origin's main line, marks the ticket done and runs the hooks after the merge. On &quot;refused&quot; the landing starts again at step 2, as v4 already says for a refused push.<\/p>"}]</script>
+<figcaption><p data-line="66">Select a step. An engine acts in steps 1, 2, 4 and 7; the connector in steps 3, 5 and 6.</p></figcaption>
+</figure>
+<p data-line="97">Two things keep this as safe as today's landing.</p>
+<ul data-line="99"><li><strong>The head is compared.</strong> Naming the expected head commit on the merge call is the Airlock's compare-and-swap, moved to the host.</li><li><strong>The main line must be compared too, and only the host can do that.</strong> The merge call names the head and nothing about the base, so by itself it lets the host merge onto a main line that moved since the gates ran. GitHub's branch protection has a setting for it: with required status checks set to strict, a branch must be up to date with the base branch before it merges; a merge queue is the host's other way to the same end. <sup class="citation"><a href="#source-12">[12]</a></sup> Without such a rule the host merges a tree the Airlock never gated. The pipeline setup should say so when it finds the rule missing.</li></ul>
+<p data-line="102"><strong>One limit.</strong> This combination works where the way of working asks for a pull request and green checks. It does not work where it also asks for a person's approval. On GitHub the author of a pull request cannot approve it, <sup class="citation"><a href="#source-13">[13]</a></sup> and the pull request's author here is the bot. GitLab prevents approval by the author by default. <sup class="citation"><a href="#source-14">[14]</a></sup> A host can be told to let an actor bypass its rules, <sup class="citation"><a href="#source-15">[15]</a></sup> but then the rule no longer says what the team meant. A board on such a host is in the other combination, whatever its pipeline says.</p>
+<h2 class="chapter-heading" id="4-user-approves-on-the-code-host" data-line="104" data-table-of-contents="User approves, on the code host"><span class="chapter-number">4</span>User approves, on the code host</h2>
+<p data-line="106">Here the merge is User's decision and User's act. The Airlock's merge step is dormant.</p>
+<figure class="widget widget-steps wide" id="widget-user-merges" data-widget="user-merges" data-widget-kind="steps" data-layout="" data-line="108">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"The review ends","titleHtml":"The review ends","line":111,"metadata":{"tag":"1"},"html":"<p data-line=\"113\">As in chapter 3: the branch is on origin, and the description is a delivered file. The ticket reaches Approve the code and waits. Under v4 that wait holds no claim and no slot.<\/p>"},{"title":"The connector opens the pull request","titleHtml":"The connector opens the pull request","line":115,"metadata":{"tag":"2"},"html":"<p data-line=\"117\">On the public event that the code is ready, the connector opens the pull request and reports its number and address. Gaia shows the ticket as waiting on User, with a link to the pull request.<\/p>"},{"title":"The branch is User's","titleHtml":"The branch is User's","line":119,"metadata":{"tag":"3"},"html":"<p data-line=\"121\">From here foundry does not push to the branch. User reviews on the code host. If something is wrong User changes it, by hand or with an agent of User's own, and pushes. Updating the branch with the main line and fixing a conflict are User's too. All of it is outside foundry.<\/p>"},{"title":"The connector sees the end","titleHtml":"The connector sees the end","line":123,"metadata":{"tag":"4"},"html":"<p data-line=\"125\">The connector reports &quot;merged&quot;, with the merge commit, or &quot;closed&quot;.<\/p>"},{"title":"An engine settles it","titleHtml":"An engine settles it","line":127,"metadata":{"tag":"5"},"html":"<p data-line=\"129\">On &quot;merged&quot; an engine claims a short stage, fetches, checks the merge commit on origin's main line, records it on the ticket, marks the ticket done and runs the hooks after the merge. What happens on &quot;closed&quot; is an open decision in chapter 10.<\/p>"}]</script>
+<figcaption><p data-line="109">Select a step. An engine acts in steps 1 and 5; the connector in steps 2 and 4; User in step 3.</p></figcaption>
+</figure>
+<p data-line="132">What follows from handing the branch over:</p>
+<ul data-line="134"><li><strong>Foundry and User never push to the same branch at the same time.</strong> Before the pull request the branch is foundry's; after it, User's.</li><li><strong>The wait needs no engine.</strong> Only the connector watches. A board with no engine running still learns of the merge when an engine next starts, because the report waits in the inbox.</li><li><strong>Foundry's gates cover the commit it handed over, not what is merged.</strong> A commit User adds is checked by the host's own checks, or by nothing. Foundry's verdict can be shown on the pull request, but as a required check it would block the merge after User's first extra commit, since no engine gates that commit.</li><li><strong>The ticket records the merge commit.</strong> Gaia's view of the ticket's code then shows what landed, User's changes included, and the hooks after the merge run against that.</li><li><strong>A fix User pushes may need a second person.</strong> GitHub's branch protection can require that the most recent push is approved by someone other than the person who pushed it. <sup class="citation"><a href="#source-12">[12]</a></sup> On a host with that rule, User cannot approve a pull request after pushing a change to it. That is the host's rule working as the team set it; foundry does nothing about it.</li></ul>
+<h2 class="chapter-heading" id="5-how-foundry-learns-of-a-merge" data-line="140" data-table-of-contents="How foundry learns of a merge"><span class="chapter-number">5</span>How foundry learns of a merge</h2>
+<p data-line="142">Git alone cannot answer it. A merge commit keeps the branch's commits on the main line, so &quot;is my head an ancestor of main&quot; works. A squash merge does not: the host combines the pull request's commits into one new commit on the base branch, and the branch's own commits never reach the main line. <sup class="citation"><a href="#source-16">[16]</a></sup> So foundry needs two things.</p>
+<ul data-line="144"><li><strong>The host's word:</strong> this pull request is merged, and this is the merge commit. GitHub's API gives both, as <code>merged</code> and <code>merge_commit_sha</code>; after a squash merge that is the squashed commit on the base branch, and after a rebase merge the commit the base branch was updated to. <sup class="citation"><a href="#source-17">[17]</a></sup></li><li><strong>Git as the check:</strong> an engine fetches and confirms that commit is on origin's main line before it marks the ticket done. That keeps v4's rule that a merge is done when origin has it.</li></ul>
+<p data-line="147">The connector learns it by asking the host at an interval, which works on a laptop and inside a private network. Where the connector has a public address, the host's webhook can tell it sooner. Which one is the build's choice; the board behaves the same.</p>
+<p data-line="149">An engine's own main checkout follows origin: with the host merging, the engine fetches and fast-forwards its main line, and no longer moves it itself.</p>
+<h2 class="chapter-heading" id="6-the-code-host-connector" data-line="151" data-table-of-contents="The code-host connector"><span class="chapter-number">6</span>The code-host connector</h2>
+<p data-line="153">It is a connector as the connector page defines one: its own program, a client of Hestia with a connector's rights, holding its own credential for the code host. <sup class="citation"><a href="#source-9">[9]</a></sup> It keeps the differences between GitHub and GitLab in one place, so that engines speak only git.</p>
+<div class="table-frame" data-line="155"><table><thead><tr><th>The connector does</th><th>When</th></tr></thead><tbody><tr><td>Opens a pull request, with the delivered description</td><td>On the event that a ticket's code is ready, on a board where pull requests are required</td></tr><tr><td>Merges a pull request at a named head commit</td><td>On the Airlock's recorded intent, in the Airlock-only combination</td></tr><tr><td>Reports opened, merged, closed and refused through the inbox</td><td>When the host says so</td></tr><tr><td>Shows foundry's gate verdict on the pull request</td><td>On the event that a gate run ended for a commit, if the board wants it</td></tr></tbody></table></div>
+<p data-line="162">It never decides. Whether a ticket is done, whether a refusal restarts the landing, and what a closed pull request means are an engine's to judge when it reads the report.</p>
+<p data-line="164"><strong>Why not the engine itself.</strong> An engine could hold the host's credential and make these calls. Then every engine of a fleet holds it, on every machine where agents run, and both hosts' APIs live inside the domain. v4 lists the same question as open for Jira, <sup class="citation"><a href="#source-1">[1]</a></sup> and the connector page answers it the same way. <sup class="citation"><a href="#source-9">[9]</a></sup></p>
+<p data-line="166"><strong>Why not a script hook.</strong> A hook after Approve the code can run a command with a secret today. <sup class="citation"><a href="#source-8">[8]</a></sup> But a hook runs on whichever engine holds the claim, so the secret is on every machine, and a hook cannot wait days for a merge.</p>
+<h2 class="chapter-heading" id="7-credentials" data-line="168" data-table-of-contents="Credentials"><span class="chapter-number">7</span>Credentials</h2>
+<p data-line="170">Three credentials, kept apart. The split is Claude's proposal.</p>
+<div class="table-frame" data-line="172"><table><thead><tr><th>Credential</th><th>Held by</th><th>Used for</th></tr></thead><tbody><tr><td>The code host's API credential: a GitHub App's key, or a GitLab project token</td><td>The connector</td><td>Opening, reading and merging pull requests</td></tr><tr><td>A git credential that may fetch, and push branches other than the main line</td><td>Each engine, outside every sandbox</td><td>Ticket branches and document branches</td></tr><tr><td>A person's sign-in</td><td>Hestia's way in for people, as v4 has it</td><td>Saying who sent a command</td></tr></tbody></table></div>
+<ul data-line="178"><li><strong>A bot is the author of the pull request.</strong> On GitHub an author cannot approve the author's own pull request, <sup class="citation"><a href="#source-13">[13]</a></sup> so a pull request opened with User's own credential is one User cannot approve. With a bot as its author, User is not the author.</li><li><strong>An engine never needs to push the main line.</strong> Chapter 8 makes that a rule, so the main line can be protected with no exception for foundry.</li><li><strong>An engine's git credential comes from its deployment:</strong> a deploy key or a secret of its platform in the cloud, and User's own git credential on a laptop. A GitHub App's installation token expires after one hour, <sup class="citation"><a href="#source-18">[18]</a></sup> which would suit v4's wish for a git credential that ends with the lease, but something would have to hand it to engines. Hestia holds no outside credential since the connector page's revision, so that stays hardening for later.</li><li><strong>No session gets any of them.</strong> The sandbox stays the boundary, and <code>push</code> stays denied for a worker. <sup class="citation"><a href="#source-6">[6]</a></sup></li></ul>
+<h2 class="chapter-heading" id="8-foundry-never-commits-to-the-main-line-directly" data-line="183" data-table-of-contents="Foundry never commits to the main line directly"><span class="chapter-number">8</span>Foundry never commits to the main line directly</h2>
+<p data-line="185">The owner's rule of 12 December 2026: nothing reaches the main line from foundry but by landing a branch through the board's merge road. On a board without pull requests that road is the Airlock's fast-forward, as today. On a board with them it is a pull request.</p>
+<p data-line="187">Tickets already obey it. The board's documents do not: today an Airlock job makes their one commit and lands it on the main line itself, and the pipeline's new version is written in the hold that lands it. <sup class="citation"><a href="#source-7">[7]</a></sup> Under the rule that commit goes on a branch of its own.</p>
+<ul data-line="189"><li><strong>A document change is a quick one-off branch with a merge.</strong> One commit, merged straight away, the branch deleted. The owner confirmed this shape.</li><li><strong>The pipeline's version is written when origin has the merge,</strong> reported by the connector as for a ticket. &quot;Update pipeline&quot; already has a waiting state for the documents' commit; the wait only lasts longer.</li><li><strong>Tickets in flight keep the landed version until then,</strong> which is the rule today.</li><li><strong>Two document changes in flight can conflict.</strong> The later branch is brought up to date with the main line before it lands, as a ticket's is.</li></ul>
+<p data-line="194">Who merges a document's pull request where User approves the code is an open decision in chapter 10.</p>
+<h2 class="chapter-heading" id="9-what-this-asks-of-the-other-pages" data-line="196" data-table-of-contents="What this asks of the other pages"><span class="chapter-number">9</span>What this asks of the other pages</h2>
+<p data-line="198"><strong>Of the connector page.</strong> <sup class="citation"><a href="#source-9">[9]</a></sup></p>
+<ul data-line="200"><li><strong>A second kind of inbox entry.</strong> The inbox holds intake requests, each known by its origin. A code-host connector reports facts about tickets that exist: opened, merged, closed, refused. The rule stays the same: an outside writer appends, and only an engine turns the entry into board state.</li><li><strong>A second case for &quot;its own&quot;.</strong> A connector sees its own origins and nothing else. A code-host connector concerns every ticket of a board that requires pull requests, whatever its origin, and the board's document branches. Its rights are better scoped by what it may read: the tickets that wait on a pull request, with their branch, head commit and description.</li><li><strong>More public events.</strong> The vocabulary has <code>stage-entered</code> and <code>ticket-merged</code>. This page needs three more: a ticket's code is ready, with its branch, head commit and description; the Airlock wants a pull request merged at a head commit; and a gate run ended for a commit, with its verdict.</li></ul>
+<p data-line="204"><strong>Of remote-state v4.</strong> <sup class="citation"><a href="#source-1">[1]</a></sup></p>
+<ul data-line="206"><li><strong>Landing gets a second form.</strong> &quot;Pushes a fast-forward that origin refuses if the main line moved&quot; becomes one of two; the other is &quot;has a pull request merged at a head commit, on a host that refuses if the main line moved&quot;.</li><li><strong>&quot;Committing them is an engine's work&quot;</strong> stays true for the board's documents, but the commit goes on a branch.</li><li><strong>Milestone 7 is the entry ticket.</strong> A board needs branches on origin before it can require pull requests. It does not need several engines: everything on this page works with one.</li></ul>
+<p data-line="210"><strong>Of the pipeline.</strong> The second switch belongs in the merge phase beside the code approver. Which host and which repository are not pipeline. This page proposes that they are the connector's settings, committed in <code>forge/</code> with no secret, as v4 commits the address of a remote board. <sup class="citation"><a href="#source-1">[1]</a></sup></p>
+<h2 class="chapter-heading" id="10-decisions" data-line="212" data-table-of-contents="Decisions"><span class="chapter-number">10</span>Decisions</h2>
+<h3 id="closed-on-12-december-2026" data-line="214">Closed on 12 December 2026</h3>
+<div class="table-frame" data-line="216"><table><thead><tr><th>Asked</th><th>The owner's answer</th></tr></thead><tbody><tr><td>With User review configured, who decides the merge?</td><td>User does. The Airlock does not.</td></tr><tr><td>With the Airlock only, and pull requests required by the way of working?</td><td>The Airlock creates the pull request and merges it too.</td></tr><tr><td>User finds something wrong during the review. Does the ticket go back to the builder?</td><td>No. User changes it, with an agent of User's own if wanted. That is outside foundry.</td></tr><tr><td>May foundry commit to the main line directly?</td><td>Never.</td></tr><tr><td>How does a board document reach the main line, then?</td><td>A quick one-off branch with a merge.</td></tr><tr><td>Is a connector a plugin inside Hestia?</td><td>No. It is an independent client of Hestia, as the revised connector page has it.</td></tr></tbody></table></div>
+<h3 id="open-for-the-owner" data-line="225">Open, for the owner</h3>
+<p data-line="227">Each question carries Claude's recommendation. Mechanics, such as asking the host at an interval or by webhook, are the build's to choose.</p>
+<figure class="question " id="question-closed-without-merge" data-question="closed-without-merge" data-question-mode="single" data-own-answer="true" data-line="229">
+<div class="question-prompt"><p data-line="230">User closes a pull request without merging it. What happens to the ticket?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"It waits for User in Gaia","titleHtml":"It waits for User in Gaia","line":232,"metadata":{"recommended":"yes"},"html":"<p data-line=\"234\">Gaia shows the ticket as closed on the host and offers the moves a ticket at Approve the code has today. Nothing is lost, and a pull request closed by accident costs one click. The cost is one more state that waits on User.<\/p>"},{"title":"The ticket is abandoned","titleHtml":"The ticket is abandoned","line":236,"metadata":{},"html":"<p data-line=\"237\">Closing the pull request is the decision. It is fast, but a mistaken close throws away a reviewed build, and the host's close button becomes a board command.<\/p>"},{"title":"It goes back to the builder","titleHtml":"It goes back to the builder","line":239,"metadata":{},"html":"<p data-line=\"240\">The close is read as &quot;not good enough&quot;. But a close carries no findings, so the builder has nothing to work from.<\/p>"}]</script>
+</figure>
+<figure class="question " id="question-document-branch-merger" data-question="document-branch-merger" data-question-mode="single" data-own-answer="true" data-line="243">
+<div class="question-prompt"><p data-line="244">Where User approves the code and pull requests are required, who merges the pull request of a board document's branch?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"The Airlock, always","titleHtml":"The Airlock, always","line":246,"metadata":{"recommended":"yes"},"html":"<p data-line=\"248\">User already signed the document off in Gaia, so a second review on the host adds nothing, and the change stays quick. It fails only on a host that demands a person's approval on every pull request; there the pull request waits for User.<\/p>"},{"title":"User, on the host","titleHtml":"User, on the host","line":250,"metadata":{},"html":"<p data-line=\"251\">One rule for everything on the board: where User approves the code, User merges. The cost is two acts for every document change, and a pipeline that stays on its old version until the second one.<\/p>"},{"title":"The host's merge is the sign-off","titleHtml":"The host's merge is the sign-off","line":253,"metadata":{},"html":"<p data-line=\"254\">User does not sign documents off in Gaia on such a board; the merge on the host is the approval. One act, but documents are then reviewed as a raw diff on the host, not in Gaia's editor.<\/p>"}]</script>
+</figure>
+<figure class="question " id="question-airlock-only-needs-approval" data-question="airlock-only-needs-approval" data-question-mode="single" data-own-answer="true" data-line="257">
+<div class="question-prompt"><p data-line="258">A board is set to Airlock only with pull requests required, and its host demands a person's approval. What does the pipeline setup do?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"It refuses the combination","titleHtml":"It refuses the combination","line":260,"metadata":{"recommended":"yes"},"html":"<p data-line=\"262\">The setup names the host's rule and asks for User approval of the code. No pull request can then sit unmergeable. The cost is that the setup must read the host's rules, through the connector.<\/p>"},{"title":"It warns and goes on","titleHtml":"It warns and goes on","line":264,"metadata":{},"html":"<p data-line=\"265\">The board works until the first merge is refused, and the refusal then says why. Simpler to build, but the first ticket pays for it.<\/p>"},{"title":"The bot is given a bypass","titleHtml":"The bot is given a bypass","line":267,"metadata":{},"html":"<p data-line=\"268\">The team lets the bot past the rule on the host. Everything runs unattended, but the host's rule no longer means what it says.<\/p>"}]</script>
+</figure>
+<figure class="question " id="question-gate-verdict-on-pull-request" data-question="gate-verdict-on-pull-request" data-question-mode="single" data-own-answer="true" data-line="271">
+<div class="question-prompt"><p data-line="272">Does foundry show its gate verdict on the pull request?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"Yes, shown but never required","titleHtml":"Yes, shown but never required","line":274,"metadata":{"recommended":"yes"},"html":"<p data-line=\"276\">The reviewer sees that the handed-over commit was green. It is not a required check, so a commit User adds does not block the merge. In the Airlock-only combination the team may still make it required on the host, since there every commit is gated.<\/p>"},{"title":"No","titleHtml":"No","line":278,"metadata":{},"html":"<p data-line=\"279\">The pull request shows only the host's own checks. Less to build, but a reviewer cannot see on the host what foundry already ran.<\/p>"},{"title":"Yes, and required everywhere","titleHtml":"Yes, and required everywhere","line":281,"metadata":{},"html":"<p data-line=\"282\">The main line only takes what foundry gated. Then an engine must gate every commit User pushes, which brings User's changes back inside foundry and contradicts the owner's answer above.<\/p>"}]</script>
+</figure>
+<figure class="question " id="question-outside-commits-as-rework" data-question="outside-commits-as-rework" data-question-mode="single" data-own-answer="true" data-line="285">
+<div class="question-prompt"><p data-line="286">When a pull request is merged with commits foundry did not make, does the board record that?</p></div>
+<div class="question-body"></div>
+<script type="application/json" class="question-items">[{"title":"It counts them on the ticket","titleHtml":"It counts them on the ticket","line":288,"metadata":{"recommended":"yes"},"html":"<p data-line=\"290\">The ticket records how many commits and changed lines came from outside. Stage 2's measurements then see reviews that needed a hand fix, which is rework no log shows today. The cost is one comparison at the merge.<\/p>"},{"title":"It records nothing","titleHtml":"It records nothing","line":292,"metadata":{},"html":"<p data-line=\"293\">The merge commit is on the ticket, and anyone can look. Nothing to build, and the measurements of cost and rework stay blind to this.<\/p>"}]</script>
+</figure>
+<h2 class="chapter-heading" id="sources" data-line="296" data-table-of-contents="Sources">Sources</h2>
+<ol class="source-list" data-line="298"><li id="source-1"><em>Shared state and many machines</em>, remote-state roadmap v4, 12 December 2026: <code>docs/research/remote-state/remote-state-v4.html</code>, sections &quot;Where foundry starts&quot;, &quot;The target&quot;, &quot;Engines and their identity&quot;, &quot;Claims per stage&quot;, &quot;Input from outside&quot;, &quot;Milestones&quot; and &quot;Among the other stages&quot;.</li><li id="source-2">The code approver in the pipeline model: <code>apps/forge/src/domain/tracker-model/@types/Pipeline.ts</code> (<code>CodeApprover</code>) and <code>apps/forge/src/domain/tracker-model/constants/PipelineDefaults.ts</code>.</li><li id="source-3">Forge's rules, &quot;Tickets&quot;, on Approve the code: <code>.claude/rules/forge.md</code>.</li><li id="source-4">The pipeline's run order: <code>apps/forge/src/domain/tracker-model/utils/PipelineRunOrderUtil.ts</code>.</li><li id="source-5">The Airlock and its landing: <code>apps/forge/src/services/hephaestus/Airlocks.ts</code>, <code>apps/forge/src/services/hephaestus/AirlockLandings.ts</code> and <code>apps/forge/src/services/lifecycle/Landing.ts</code>.</li><li id="source-6">The commands a worker is denied: <code>apps/forge/src/services/hephaestus/WorkerProfiles.ts</code>.</li><li id="source-7">The board documents' commit: <code>apps/forge/src/services/hephaestus/ConstitutionCommits.ts</code>, <code>apps/forge/src/services/hephaestus/ConstitutionCommitAirlock.ts</code>, and forge's rules, &quot;Tickets&quot;, on the board's documents: <code>.claude/rules/forge.md</code>.</li><li id="source-8">Hooks in the pipeline model and a script hook's run: <code>apps/forge/src/domain/tracker-model/@types/Pipeline.ts</code> (<code>ScriptHook</code>) and <code>apps/forge/src/services/hephaestus/ScriptHookLines.ts</code>.</li><li id="source-9"><em>A Jira connector beside Hestia</em>, as revised on 12 December 2026: <code>docs/research/connectors/jira-connector.md</code>.</li><li id="source-10">GitHub REST API, &quot;Merge a pull request&quot;, parameter <code>sha</code>: <a href="https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request" target="_blank" rel="noopener">docs.github.com/en/rest/pulls/pulls#merge-a-pull-request</a></li><li id="source-11">GitLab Merge requests API, &quot;Merge a merge request&quot;, attribute <code>sha</code>: <a href="https://docs.gitlab.com/api/merge_requests/#merge-a-merge-request" target="_blank" rel="noopener">docs.gitlab.com/api/merge_requests/#merge-a-merge-request</a></li><li id="source-12">GitHub, &quot;About protected branches&quot;, &quot;Require status checks before merging&quot; and &quot;Require pull request reviews before merging&quot;: <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches" target="_blank" rel="noopener">docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches</a></li><li id="source-13">GitHub, &quot;Approving a pull request with required reviews&quot;: <a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews" target="_blank" rel="noopener">docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews</a></li><li id="source-14">GitLab, &quot;Merge request approval settings&quot;, &quot;Prevent approval by merge request creator&quot;: <a href="https://docs.gitlab.com/user/project/merge_requests/approvals/settings/" target="_blank" rel="noopener">docs.gitlab.com/user/project/merge_requests/approvals/settings/</a></li><li id="source-15">GitHub, &quot;About rulesets&quot;, bypass list: <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets" target="_blank" rel="noopener">docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets</a></li><li id="source-16">GitHub, &quot;About pull request merges&quot;, &quot;Squash and merge your commits&quot;: <a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges" target="_blank" rel="noopener">docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges</a></li><li id="source-17">GitHub REST API, &quot;Get a pull request&quot;, the field <code>merged</code> and the description of <code>merge_commit_sha</code>: <a href="https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request" target="_blank" rel="noopener">docs.github.com/en/rest/pulls/pulls#get-a-pull-request</a></li><li id="source-18">GitHub, &quot;Generating an installation access token for a GitHub App&quot;: <a href="https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app" target="_blank" rel="noopener">docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app</a></li></ol>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  /* Every "::: widget" block of the markdown arrives as figure.widget with its items as JSON. */
+  function itemsOf(widgetElement) {
+    return JSON.parse(widgetElement.querySelector('.widget-items').textContent);
+  }
+
+  /* kind=selector: one button per "### item", and a panel that shows the chosen item's text. */
+  function initialiseSelector(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const optionRow = document.createElement('div');
+    optionRow.className = 'selector-options';
+    const detailPanel = document.createElement('div');
+    detailPanel.className = 'selector-detail';
+    detailPanel.setAttribute('aria-live', 'polite');
+    const optionButtons = widgetItems.map((widgetItem, itemIndex) => {
+      const optionButton = document.createElement('button');
+      optionButton.type = 'button';
+      optionButton.className = 'selector-option';
+      optionButton.innerHTML = widgetItem.titleHtml;
+      optionButton.dataset.line = widgetItem.line;
+      optionButton.addEventListener('click', () => select(itemIndex));
+      optionRow.append(optionButton);
+      return optionButton;
+    });
+    function select(selectedIndex) {
+      optionButtons.forEach((optionButton, buttonIndex) => optionButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex)));
+      detailPanel.dataset.line = widgetItems[selectedIndex].line;
+      detailPanel.innerHTML = widgetItems[selectedIndex].html;
+    }
+    widgetBody.append(optionRow, detailPanel);
+    select(0);
+  }
+
+  /* kind=diagram: the parts of the SVG carry data-part; each "### item" names its part with @id. */
+  function initialiseDiagram(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const detailPanel = widgetElement.querySelector('.diagram-detail');
+    const partElements = Array.from(widgetElement.querySelectorAll('[data-part]'));
+    function select(partIdentifier) {
+      const selectedItem = widgetItems.find((widgetItem) => widgetItem.metadata.id === partIdentifier);
+      if (selectedItem === undefined) { return; }
+      partElements.forEach((partElement) => partElement.classList.toggle('selected', partElement.dataset.part === partIdentifier));
+      detailPanel.dataset.line = selectedItem.line;
+      detailPanel.innerHTML = selectedItem.html;
+    }
+    partElements.forEach((partElement) => {
+      const partItem = widgetItems.find((widgetItem) => widgetItem.metadata.id === partElement.dataset.part);
+      if (partItem !== undefined) { partElement.dataset.line = partItem.line; }
+      partElement.addEventListener('click', () => select(partElement.dataset.part));
+      partElement.addEventListener('keydown', (keyEvent) => {
+        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') { keyEvent.preventDefault(); select(partElement.dataset.part); }
+      });
+    });
+    select(widgetItems[1] === undefined ? widgetItems[0].metadata.id : widgetItems[1].metadata.id);
+  }
+
+  /* kind=steps: a numbered rail, the chosen step's title and text, and previous and next. */
+  function initialiseSteps(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const stepRail = document.createElement('div');
+    stepRail.className = 'steps-rail';
+    const detailPanel = document.createElement('div');
+    detailPanel.className = 'steps-detail';
+    detailPanel.setAttribute('aria-live', 'polite');
+    const navigationRow = document.createElement('div');
+    navigationRow.className = 'steps-navigation';
+    const previousButton = document.createElement('button');
+    previousButton.type = 'button';
+    previousButton.textContent = 'Previous';
+    const nextButton = document.createElement('button');
+    nextButton.type = 'button';
+    nextButton.textContent = 'Next';
+    navigationRow.append(previousButton, nextButton);
+    let selectedIndex = 0;
+    const stepButtons = widgetItems.map((widgetItem, itemIndex) => {
+      const stepButton = document.createElement('button');
+      stepButton.type = 'button';
+      stepButton.textContent = widgetItem.metadata.tag || String(itemIndex + 1);
+      stepButton.title = widgetItem.title;
+      stepButton.dataset.line = widgetItem.line;
+      stepButton.addEventListener('click', () => select(itemIndex));
+      stepRail.append(stepButton);
+      return stepButton;
+    });
+    function select(newIndex) {
+      selectedIndex = newIndex;
+      stepButtons.forEach((stepButton, buttonIndex) => stepButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex)));
+      const selectedItem = widgetItems[selectedIndex];
+      detailPanel.dataset.line = selectedItem.line;
+      detailPanel.innerHTML = '<h4>' + selectedItem.titleHtml + '</h4>' + selectedItem.html;
+      previousButton.disabled = selectedIndex === 0;
+      nextButton.disabled = selectedIndex === widgetItems.length - 1;
+    }
+    previousButton.addEventListener('click', () => select(Math.max(0, selectedIndex - 1)));
+    nextButton.addEventListener('click', () => select(Math.min(widgetItems.length - 1, selectedIndex + 1)));
+    widgetBody.append(stepRail, detailPanel, navigationRow);
+    select(0);
+  }
+
+  const WIDGET_INITIALISERS = { selector: initialiseSelector, diagram: initialiseDiagram, steps: initialiseSteps };
+
+  document.querySelectorAll('figure.widget').forEach((widgetElement) => {
+    const initialise = WIDGET_INITIALISERS[widgetElement.dataset.widgetKind];
+    if (initialise === undefined) { return; }
+    try {
+      initialise(widgetElement);
+    } catch (error) {
+      console.error(`The widget ${widgetElement.dataset.widget} failed to start`, error);
+    }
+  });
+}());
+
+</script>
+<!-- QUESTION ELEMENT START: a multiple-choice question with a recommended option and an own answer. The compile script adds this block when the markdown has a "::: question"; in a hand-written page, paste it before </body>. -->
+<style>
+  .question, .question-bar {
+    --question-ink: var(--ink, #181818);
+    --question-quiet: var(--ink-quiet, #5c5c5c);
+    --question-card: var(--card, #ffffff);
+    --question-line: var(--line-strong, #bdbdbd);
+    --question-accent: var(--orange-button, #f55a00);
+    --question-accent-text: var(--orange-text, #c43300);
+    --question-tint: var(--orange-tint, #ffece2);
+    font-family: var(--sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
+    color: var(--question-ink);
+  }
+  .question { margin: 16px 0 40px; }
+  .question-prompt { margin: 0 0 10px; font-weight: 600; }
+  .question-prompt > :first-child { margin-top: 0; }
+  .question-prompt > :last-child { margin-bottom: 0; }
+  .question-options { display: grid; gap: 8px; }
+  .question-option { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--question-line); border-radius: 10px; background: var(--question-card); cursor: pointer; }
+  .question-option[data-chosen='true'] { border-color: var(--question-accent); box-shadow: inset 0 0 0 1px var(--question-accent); background: var(--question-tint); }
+  .question-option input { flex: none; margin: 5px 0 0; accent-color: var(--question-accent); }
+  .question-option-text { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+  .question-option-title { font-weight: 600; line-height: 1.35; }
+  .question-option-body { font-size: 0.92em; line-height: 1.5; }
+  .question-option-body > :first-child { margin-top: 0; }
+  .question-option-body > :last-child { margin-bottom: 0; }
+  .question-tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; vertical-align: 1px; background: #ececec; color: #454545; }
+  .question-tag[data-recommended='true'] { background: var(--question-ink); color: #ffffff; }
+  .question-own-answer, .question-remark textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--question-line); border-radius: 8px; background: #ffffff; font: inherit; font-size: 0.92em; color: var(--question-ink); resize: vertical; }
+  .question-remark { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; font-size: 14px; color: var(--question-quiet); }
+  .question-clear { margin-top: 10px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--question-accent-text); text-decoration: underline; cursor: pointer; }
+  .question[data-answered='false'] .question-clear { display: none; }
+  .question-bar { position: fixed; right: 16px; bottom: 16px; z-index: 2147482000; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 16px; border: 1px solid var(--question-line); border-radius: 999px; background: var(--question-card); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14); font-size: 14px; line-height: 1.45; }
+  .question-bar-count { font-weight: 600; }
+  .question-bar-status { color: var(--question-quiet); }
+  .question-bar-button { padding: 6px 12px; border: 1px solid var(--question-line); border-radius: 999px; background: var(--question-card); font: inherit; font-weight: 600; color: var(--question-ink); cursor: pointer; }
+  .question-bar-button[data-primary='true'] { background: var(--question-accent); border-color: var(--question-accent); color: #ffffff; }
+  .question-bar-export { flex-basis: 100%; height: 120px; border: 1px solid var(--question-line); border-radius: 8px; font: 12px ui-monospace, Menlo, monospace; }
+  .question button:focus-visible, .question input:focus-visible, .question textarea:focus-visible, .question-bar button:focus-visible { outline: 2px solid var(--question-accent-text); outline-offset: 2px; }
+  @media (max-width: 760px) { .question-bar { bottom: 72px; border-radius: 16px; } }
+  @media print { .question-bar { display: none; } }
+</style>
+<script>
+(function () {
+  'use strict';
+
+  const OWN_ANSWER_VALUE = 'own-answer';
+  const pageRoot = document.querySelector('main') ?? document.body;
+  const questionElements = [...document.querySelectorAll('figure.question')];
+  if (questionElements.length === 0) { return; }
+
+  const answersByQuestion = new Map();
+  const questionControllers = [];
+  const changeListeners = [];
+  let barCount = null;
+  let barStatus = null;
+
+  function headingBefore(element) {
+    const headings = [...pageRoot.querySelectorAll('h2, h3')];
+    const precedingHeadings = headings.filter((heading) => heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (precedingHeadings.length === 0) { return ''; }
+    const nearestHeading = precedingHeadings[precedingHeadings.length - 1];
+    /* A heading can hold its number and its title in separate elements: join them with a space. */
+    return [...nearestHeading.childNodes].map((childNode) => childNode.textContent.trim()).filter((part) => part !== '').join(' ').replace(/\s+/g, ' ');
+  }
+
+  function buildQuestion(questionElement) {
+    const questionItems = JSON.parse(questionElement.querySelector('.question-items').textContent);
+    const questionName = questionElement.dataset.question;
+    const allowsSeveral = questionElement.dataset.questionMode === 'multiple';
+    const offersOwnAnswer = questionElement.dataset.ownAnswer !== 'false';
+    const questionBody = questionElement.querySelector('.question-body');
+    const promptElement = questionElement.querySelector('.question-prompt');
+    const promptText = promptElement === null ? '' : promptElement.textContent.replace(/\s+/g, ' ').trim();
+    const optionList = document.createElement('div');
+    optionList.className = 'question-options';
+    optionList.setAttribute('role', allowsSeveral ? 'group' : 'radiogroup');
+    optionList.setAttribute('aria-label', promptText === '' ? headingBefore(questionElement) : promptText);
+
+    function addOption(optionValue, titleHtml, tagText, isRecommended, bodyHtml, sourceLine) {
+      const optionLabel = document.createElement('label');
+      optionLabel.className = 'question-option';
+      if (sourceLine !== undefined) { optionLabel.dataset.line = sourceLine; }
+      const choiceInput = document.createElement('input');
+      choiceInput.type = allowsSeveral ? 'checkbox' : 'radio';
+      choiceInput.name = `question-${questionName}`;
+      choiceInput.value = optionValue;
+      choiceInput.addEventListener('change', record);
+      const optionText = document.createElement('span');
+      optionText.className = 'question-option-text';
+      const optionTitle = document.createElement('span');
+      optionTitle.className = 'question-option-title';
+      optionTitle.innerHTML = titleHtml;
+      if (tagText !== '') {
+        const optionTag = document.createElement('span');
+        optionTag.className = 'question-tag';
+        optionTag.dataset.recommended = String(isRecommended);
+        optionTag.textContent = tagText;
+        optionTitle.append(' ', optionTag);
+      }
+      optionText.append(optionTitle);
+      if (bodyHtml !== '') {
+        const optionBody = document.createElement('span');
+        optionBody.className = 'question-option-body';
+        optionBody.innerHTML = bodyHtml;
+        optionText.append(optionBody);
+      }
+      optionLabel.append(choiceInput, optionText);
+      optionList.append(optionLabel);
+      return { choiceInput, optionText };
+    }
+
+    questionItems.forEach((questionItem, itemIndex) => {
+      const isRecommended = questionItem.metadata.recommended !== undefined && questionItem.metadata.recommended !== 'no';
+      const tagText = questionItem.metadata.tag ?? (isRecommended ? 'Recommended' : '');
+      addOption(String(itemIndex), questionItem.titleHtml, tagText, isRecommended, questionItem.html, questionItem.line);
+    });
+
+    let ownAnswerInput = null;
+    let ownAnswerField = null;
+    if (offersOwnAnswer) {
+      const ownAnswerOption = addOption(OWN_ANSWER_VALUE, 'Something else', '', false, '');
+      ownAnswerInput = ownAnswerOption.choiceInput;
+      ownAnswerField = document.createElement('textarea');
+      ownAnswerField.className = 'question-own-answer';
+      ownAnswerField.rows = 2;
+      ownAnswerField.placeholder = 'Your own answer';
+      ownAnswerField.setAttribute('aria-label', 'Your own answer');
+      const chooseOwnAnswer = () => { ownAnswerInput.checked = true; record(); };
+      ownAnswerField.addEventListener('focus', chooseOwnAnswer);
+      ownAnswerField.addEventListener('input', chooseOwnAnswer);
+      ownAnswerOption.optionText.append(ownAnswerField);
+    }
+
+    const remarkLabel = document.createElement('label');
+    remarkLabel.className = 'question-remark';
+    const remarkCaption = document.createElement('span');
+    remarkCaption.textContent = 'Remark (optional)';
+    const remarkField = document.createElement('textarea');
+    remarkField.rows = 1;
+    remarkField.addEventListener('input', record);
+    remarkLabel.append(remarkCaption, remarkField);
+
+    const clearButton = document.createElement('button');
+    clearButton.type = 'button';
+    clearButton.className = 'question-clear';
+    clearButton.textContent = 'Clear this answer';
+    clearButton.addEventListener('click', () => restore(null));
+
+    function record() {
+      const choiceInputs = [...optionList.querySelectorAll('input')];
+      choiceInputs.forEach((choiceInput) => { choiceInput.closest('.question-option').dataset.chosen = String(choiceInput.checked); });
+      const chosenItems = choiceInputs
+        .filter((choiceInput) => choiceInput.checked && choiceInput.value !== OWN_ANSWER_VALUE)
+        .map((choiceInput) => questionItems[Number(choiceInput.value)]);
+      const ownAnswerText = ownAnswerInput !== null && ownAnswerInput.checked ? ownAnswerField.value.trim() : '';
+      const isAnswered = chosenItems.length > 0 || ownAnswerText !== '';
+      questionElement.dataset.answered = String(isAnswered);
+      if (isAnswered) {
+        answersByQuestion.set(questionName, {
+          question: questionName,
+          line: questionElement.dataset.line === undefined ? null : Number(questionElement.dataset.line),
+          heading: headingBefore(questionElement),
+          prompt: promptText === '' ? null : promptText,
+          chosen: chosenItems.map((chosenItem) => chosenItem.title),
+          choseRecommended: chosenItems.some((chosenItem) => chosenItem.metadata.recommended !== undefined && chosenItem.metadata.recommended !== 'no'),
+          ownAnswer: ownAnswerText === '' ? null : ownAnswerText,
+          remark: remarkField.value.trim() === '' ? null : remarkField.value.trim(),
+        });
+      } else {
+        answersByQuestion.delete(questionName);
+      }
+      refreshBar();
+      changeListeners.forEach((changeListener) => changeListener());
+    }
+
+    function restore(answer) {
+      const chosenTitles = answer === null ? [] : answer.chosen ?? [];
+      [...optionList.querySelectorAll('input')].forEach((choiceInput) => {
+        choiceInput.checked = choiceInput.value === OWN_ANSWER_VALUE
+          ? answer !== null && typeof answer.ownAnswer === 'string' && answer.ownAnswer !== ''
+          : chosenTitles.includes(questionItems[Number(choiceInput.value)].title);
+      });
+      if (ownAnswerField !== null) { ownAnswerField.value = answer === null ? '' : answer.ownAnswer ?? ''; }
+      remarkField.value = answer === null ? '' : answer.remark ?? '';
+      record();
+    }
+
+    questionBody.append(optionList, remarkLabel, clearButton);
+    questionElement.dataset.answered = 'false';
+    questionControllers.push({ questionName, restore });
+  }
+
+  function exportAnswers() {
+    return questionControllers
+      .map((questionController) => answersByQuestion.get(questionController.questionName))
+      .filter((answer) => answer !== undefined);
+  }
+
+  function restoreAnswers(loadedAnswers) {
+    questionControllers.forEach((questionController) => {
+      const loadedAnswer = loadedAnswers.find((candidate) => candidate.question === questionController.questionName);
+      questionController.restore(loadedAnswer ?? null);
+    });
+  }
+
+  function exportedJson() {
+    return JSON.stringify({
+      page: document.title,
+      source: document.body.dataset.sourceFile ?? null,
+      exportedAt: new Date().toISOString(),
+      answered: answersByQuestion.size,
+      questions: questionControllers.length,
+      answers: exportAnswers(),
+    }, null, 2);
+  }
+
+  function refreshBar() {
+    if (barCount === null) { return; }
+    barCount.textContent = `${answersByQuestion.size} of ${questionControllers.length} answered`;
+    barStatus.textContent = '';
+  }
+
+  function buildBar() {
+    const bar = document.createElement('div');
+    bar.className = 'question-bar';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Your answers');
+    barCount = document.createElement('span');
+    barCount.className = 'question-bar-count';
+    barStatus = document.createElement('span');
+    barStatus.className = 'question-bar-status';
+    barStatus.setAttribute('role', 'status');
+    const barButton = (label, onClick) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'question-bar-button';
+      button.textContent = label;
+      button.addEventListener('click', onClick);
+      return button;
+    };
+    const exportArea = document.createElement('textarea');
+    exportArea.className = 'question-bar-export';
+    exportArea.hidden = true;
+    exportArea.setAttribute('aria-label', 'Answers as JSON');
+    const nextButton = barButton('Next open question', () => {
+      const openQuestion = questionElements.find((questionElement) => questionElement.dataset.answered === 'false');
+      if (openQuestion === undefined) { barStatus.textContent = 'Every question has an answer.'; return; }
+      openQuestion.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    const loadButton = barButton('Load answers', () => {
+      if (exportArea.hidden) {
+        exportArea.hidden = false;
+        exportArea.value = '';
+        exportArea.placeholder = 'Paste copied answers here, then press "Load answers" again';
+        exportArea.focus();
+        return;
+      }
+      try {
+        const loaded = JSON.parse(exportArea.value);
+        restoreAnswers(Array.isArray(loaded) ? loaded : loaded.answers);
+        exportArea.hidden = true;
+        barStatus.textContent = 'Answers loaded.';
+      } catch (error) {
+        barStatus.textContent = 'That is not a copy of answers from this page.';
+      }
+    });
+    const copyButton = barButton('Copy answers', () => {
+      const jsonText = exportedJson();
+      const copyThroughSelection = () => {
+        exportArea.hidden = false;
+        exportArea.value = jsonText;
+        exportArea.focus();
+        exportArea.select();
+        document.execCommand('copy');
+        return Promise.resolve();
+      };
+      const copied = navigator.clipboard !== undefined && window.isSecureContext
+        ? navigator.clipboard.writeText(jsonText).catch(copyThroughSelection)
+        : copyThroughSelection();
+      copied.then(() => { barStatus.textContent = 'Copied. Paste it into the chat.'; });
+    });
+    copyButton.dataset.primary = 'true';
+    bar.append(barCount, barStatus, nextButton, loadButton, copyButton, exportArea);
+    document.body.append(bar);
+    refreshBar();
+  }
+
+  questionElements.forEach((questionElement) => {
+    try {
+      buildQuestion(questionElement);
+    } catch (error) {
+      console.error(`The question ${questionElement.dataset.question} failed to start`, error);
+    }
+  });
+  buildBar();
+
+  /* The review layer reads and restores the answers through this, so one "Copy JSON" carries comments and answers. */
+  window.pageQuestions = {
+    exportAnswers,
+    restoreAnswers,
+    onChange: (changeListener) => { changeListeners.push(changeListener); },
+  };
+}());
+</script>
+<!-- QUESTION ELEMENT END -->
+
+<!-- REVIEW LAYER START: draft only. Delete everything down to "REVIEW LAYER END" (or compile with --final) to remove it. -->
+<style>
+  .review-layer {
+    --review-ink: var(--ink, #181818);
+    --review-quiet: var(--ink-quiet, #707070);
+    --review-card: var(--card, #ffffff);
+    --review-ground: var(--ground, #f6f6f6);
+    --review-line: var(--line-strong, #bdbdbd);
+    --review-accent: var(--orange-button, #f55a00);
+    --review-accent-text: var(--orange-text, #c43300);
+    --review-tint: var(--orange-tint, #ffece2);
+    font-family: var(--sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--review-ink);
+  }
+  .review-bar { position: fixed; left: 16px; bottom: 16px; z-index: 2147483000; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 14px; border: 1px solid var(--review-line); border-radius: 22px; background: var(--review-card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
+  .review-bar-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--review-accent-text); }
+  .review-button { padding: 6px 12px; border: 1px solid var(--review-line); border-radius: 999px; background: var(--review-card); font: inherit; font-weight: 600; color: var(--review-ink); cursor: pointer; }
+  .review-button[aria-pressed='true'] { background: var(--review-accent); border-color: var(--review-accent); color: #fff; }
+  .review-button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .review-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2147483001; width: min(380px, 100vw); display: none; flex-direction: column; gap: 12px; padding: 16px; overflow: auto; background: var(--review-card); border-left: 1px solid var(--review-line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
+  .review-drawer.is-open { display: flex; }
+  .review-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .review-drawer-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  .review-help { margin: 0; color: var(--review-quiet); font-size: 13px; }
+  .review-composer { display: none; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--review-accent); border-radius: 10px; background: var(--review-tint); }
+  .review-composer.is-open { display: flex; }
+  .review-anchor-line { margin: 0; font-size: 12px; font-weight: 600; color: var(--review-accent-text); }
+  .review-anchor-excerpt { margin: 0; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .review-textarea { width: 100%; min-height: 96px; padding: 8px 10px; border: 1px solid var(--review-line); border-radius: 8px; background: var(--review-card); color: var(--review-ink); font: inherit; resize: vertical; box-sizing: border-box; }
+  .review-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .review-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .review-comment { padding: 10px 12px; border: 1px solid var(--review-line); border-radius: 10px; background: var(--review-ground); }
+  .review-comment-meta { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--review-quiet); }
+  .review-comment-quote { margin: 0 0 6px; padding-left: 8px; border-left: 2px solid var(--review-line); font-size: 12.5px; color: var(--review-quiet); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .review-comment-text { margin: 0 0 8px; white-space: pre-wrap; }
+  .review-link { padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--review-accent-text); cursor: pointer; text-decoration: underline; }
+  .review-export { width: 100%; min-height: 120px; padding: 8px 10px; border: 1px solid var(--review-line); border-radius: 8px; background: var(--review-ground); color: var(--review-ink); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; resize: vertical; box-sizing: border-box; }
+  .review-status { margin: 0; font-size: 12.5px; min-height: 18px; }
+  body.is-reviewing [data-line], body.is-reviewing [data-review-anchor] { cursor: crosshair; }
+  body.is-reviewing .review-hover { outline: 2px dashed var(--orange, #fa5f01); outline-offset: 3px; }
+  .has-review-comment { box-shadow: -4px 0 0 0 var(--orange, #fa5f01); }
+  .review-flash { animation: review-flash 1.4s ease-out 1; }
+  @keyframes review-flash { 0% { outline: 3px solid var(--orange, #fa5f01); outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
+  @media print { .review-layer { display: none; } }
+</style>
+
+<div class="review-layer" data-role="review-layer">
+  <div class="review-bar">
+    <span class="review-bar-title">Draft review</span>
+    <button class="review-button" type="button" aria-pressed="false" data-review-action="toggle-mode">Add comments</button>
+    <button class="review-button" type="button" data-review-action="toggle-drawer">Comments (0)</button>
+    <button class="review-button" type="button" data-review-action="copy-json" disabled>Copy JSON</button>
+  </div>
+
+  <aside class="review-drawer" data-role="review-drawer" aria-label="Review comments">
+    <div class="review-drawer-head">
+      <h2>Review comments</h2>
+      <button class="review-button" type="button" data-review-action="toggle-drawer">Close</button>
+    </div>
+    <p class="review-help">Turn on "Add comments", then click any paragraph, heading, figure or part of a widget. Select text first to quote it. Comments live in this tab only: copy the JSON before you reload.</p>
+    <div class="review-row">
+      <button class="review-button" type="button" data-review-action="comment-on-page">Comment on the whole page</button>
+    </div>
+
+    <div class="review-composer" data-role="review-composer">
+      <p class="review-anchor-line" data-role="review-anchor-line"></p>
+      <p class="review-anchor-excerpt" data-role="review-anchor-excerpt"></p>
+      <textarea class="review-textarea" data-role="review-text" placeholder="What should change here?" aria-label="Comment"></textarea>
+      <div class="review-row">
+        <button class="review-button" type="button" aria-pressed="true" data-review-action="save-comment">Save comment</button>
+        <button class="review-button" type="button" data-review-action="cancel-comment">Cancel</button>
+      </div>
+    </div>
+
+    <ol class="review-list" data-role="review-list"></ol>
+
+    <div class="review-row">
+      <button class="review-button" type="button" aria-pressed="true" data-review-action="copy-json" disabled>Copy JSON for the chat</button>
+      <button class="review-button" type="button" data-review-action="load-json">Load JSON</button>
+      <button class="review-button" type="button" data-review-action="clear-comments">Clear all</button>
+    </div>
+    <p class="review-status" data-role="review-status" aria-live="polite"></p>
+    <textarea class="review-export" data-role="review-export" aria-label="Comments as JSON" placeholder="The comments as JSON appear here. To restore earlier comments, paste their JSON here and press Load JSON."></textarea>
+  </aside>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const EXCERPT_LENGTH = 160;
+  const CLICKED_LABEL_LENGTH = 90;
+  const ANCHOR_SELECTOR = '[data-line], [data-review-anchor]';
+  const AUTOMATIC_ANCHOR_SELECTOR = 'h1, h2, h3, h4, p, li, figure, table, blockquote, pre, details, [data-widget]';
+  const CLICKED_PART_SELECTOR = 'button, a, summary, th, td, figcaption, [role="button"], [data-part]';
+  const ELEMENT_KINDS = { P: 'paragraph', H1: 'title', H2: 'heading', H3: 'heading', H4: 'heading', UL: 'list', OL: 'list', LI: 'list item', BLOCKQUOTE: 'quote', FIGURE: 'figure', ASIDE: 'note', PRE: 'code', HEADER: 'heading', TABLE: 'table', DIV: 'block', BUTTON: 'widget item' };
+
+  const layer = document.querySelector('[data-role="review-layer"]');
+  const pageRoot = document.querySelector('main') ?? document.body;
+  const drawer = layer.querySelector('[data-role="review-drawer"]');
+  const composer = layer.querySelector('[data-role="review-composer"]');
+  const anchorLine = layer.querySelector('[data-role="review-anchor-line"]');
+  const anchorExcerpt = layer.querySelector('[data-role="review-anchor-excerpt"]');
+  const commentInput = layer.querySelector('[data-role="review-text"]');
+  const commentList = layer.querySelector('[data-role="review-list"]');
+  const exportArea = layer.querySelector('[data-role="review-export"]');
+  const statusLine = layer.querySelector('[data-role="review-status"]');
+  const modeButton = layer.querySelector('[data-review-action="toggle-mode"]');
+  const drawerButtons = [...layer.querySelectorAll('[data-review-action="toggle-drawer"]')];
+  const copyButtons = [...layer.querySelectorAll('[data-review-action="copy-json"]')];
+
+  let comments = [];
+  let nextCommentNumber = 1;
+  let pendingAnchor = null;
+  let editedCommentNumber = null;
+  let hasUncopiedChanges = false;
+  let hoveredElement = null;
+
+  /* A page that was not compiled from markdown has no line anchors: number its blocks instead. */
+  if (pageRoot.querySelector('[data-line]') === null) {
+    [...pageRoot.querySelectorAll(AUTOMATIC_ANCHOR_SELECTOR)]
+      .filter((element) => !layer.contains(element))
+      .forEach((element, elementIndex) => { element.dataset.reviewAnchor = String(elementIndex + 1); });
+  }
+
+  const shorten = (text, length) => {
+    const flattened = text.replace(/\s+/g, ' ').trim();
+    return flattened.length > length ? `${flattened.slice(0, length - 1)}…` : flattened;
+  };
+
+  function headingBefore(element) {
+    let headingText = '';
+    pageRoot.querySelectorAll('h1, h2').forEach((heading) => {
+      const headingComesFirst = heading === element || heading.contains(element) || (heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      if (headingComesFirst) { headingText = shorten([...heading.childNodes].map((node) => node.textContent.trim()).filter((part) => part !== '').join(' '), 80); }
+    });
+    return headingText;
+  }
+
+  function anchorOf(targetElement, selectionText) {
+    const anchoredElement = targetElement.closest(ANCHOR_SELECTOR);
+    if (anchoredElement === null || layer.contains(anchoredElement)) { return null; }
+    const widgetElement = targetElement.closest('[data-widget]');
+    const clickedPart = targetElement.closest(CLICKED_PART_SELECTOR);
+    const clickedLabel = clickedPart === null || clickedPart === anchoredElement || !anchoredElement.contains(clickedPart)
+      ? null
+      : shorten(clickedPart.getAttribute('aria-label') ?? clickedPart.textContent, CLICKED_LABEL_LENGTH);
+    return {
+      element: anchoredElement,
+      line: anchoredElement.dataset.line === undefined ? null : Number(anchoredElement.dataset.line),
+      anchor: anchoredElement.dataset.reviewAnchor ?? null,
+      widget: widgetElement === null ? null : widgetElement.dataset.widget,
+      chapter: headingBefore(anchoredElement),
+      kind: widgetElement === anchoredElement ? 'widget' : (ELEMENT_KINDS[anchoredElement.tagName] ?? anchoredElement.tagName.toLowerCase()),
+      excerpt: shorten(anchoredElement.textContent, EXCERPT_LENGTH),
+      selection: selectionText === '' ? null : shorten(selectionText, 400),
+      clicked: clickedLabel,
+    };
+  }
+
+  const placeOf = (anchor) => (anchor.line !== null ? `line ${anchor.line}` : anchor.anchor !== null ? `block ${anchor.anchor}` : 'whole page');
+
+  function openComposer(anchor, existingComment) {
+    pendingAnchor = anchor;
+    editedCommentNumber = existingComment === undefined ? null : existingComment.number;
+    drawer.classList.add('is-open');
+    composer.classList.add('is-open');
+    anchorLine.textContent = `${placeOf(anchor)}${anchor.widget === null ? '' : ` · widget ${anchor.widget}`}${anchor.clicked === null ? '' : ` · ${anchor.clicked}`}`;
+    anchorExcerpt.textContent = anchor.selection ?? anchor.excerpt;
+    commentInput.value = existingComment === undefined ? '' : existingComment.comment;
+    commentInput.focus();
+  }
+
+  function closeComposer() {
+    pendingAnchor = null;
+    editedCommentNumber = null;
+    composer.classList.remove('is-open');
+  }
+
+  function exportedJson() {
+    return JSON.stringify({
+      page: document.title,
+      source: document.body.dataset.sourceFile ?? null,
+      exportedAt: new Date().toISOString(),
+      comments: comments.map((comment) => ({
+        number: comment.number,
+        line: comment.line,
+        anchor: comment.anchor,
+        chapter: comment.chapter,
+        widget: comment.widget,
+        element: comment.kind,
+        excerpt: comment.excerpt,
+        selection: comment.selection,
+        clicked: comment.clicked,
+        comment: comment.comment,
+      })),
+      ...(window.pageQuestions === undefined ? {} : { answers: window.pageQuestions.exportAnswers() }),
+    }, null, 2);
+  }
+
+  function render() {
+    drawerButtons[0].textContent = `Comments (${comments.length})`;
+    const answerCount = window.pageQuestions === undefined ? 0 : window.pageQuestions.exportAnswers().length;
+    copyButtons.forEach((copyButton) => { copyButton.disabled = comments.length === 0 && answerCount === 0; });
+    document.querySelectorAll('.has-review-comment').forEach((element) => element.classList.remove('has-review-comment'));
+    commentList.replaceChildren(...comments.map((comment) => {
+      const elementIsOnPage = comment.element !== null && comment.element.isConnected;
+      if (elementIsOnPage && !(comment.element instanceof SVGElement)) {
+        comment.element.classList.add('has-review-comment');
+      }
+      const item = document.createElement('li');
+      item.className = 'review-comment';
+      const meta = document.createElement('p');
+      meta.className = 'review-comment-meta';
+      meta.textContent = `#${comment.number} · ${placeOf(comment)}${comment.widget === null ? '' : ` · ${comment.widget}`}${comment.chapter === '' ? '' : ` · ${comment.chapter}`}`;
+      const quote = document.createElement('p');
+      quote.className = 'review-comment-quote';
+      quote.textContent = comment.selection ?? comment.clicked ?? comment.excerpt;
+      const text = document.createElement('p');
+      text.className = 'review-comment-text';
+      text.textContent = comment.comment;
+      const actions = document.createElement('div');
+      actions.className = 'review-row';
+      const actionButton = (label, onClick) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'review-link';
+        button.textContent = label;
+        button.addEventListener('click', onClick);
+        return button;
+      };
+      if (elementIsOnPage) {
+        actions.append(actionButton('Show', () => {
+          comment.element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          comment.element.classList.remove('review-flash');
+          window.requestAnimationFrame(() => comment.element.classList.add('review-flash'));
+        }));
+      }
+      actions.append(actionButton('Edit', () => openComposer(comment, comment)));
+      actions.append(actionButton('Delete', () => {
+        comments = comments.filter((candidate) => candidate.number !== comment.number);
+        hasUncopiedChanges = comments.length > 0;
+        render();
+      }));
+      item.append(meta, quote, text, actions);
+      return item;
+    }));
+    exportArea.value = comments.length === 0 ? '' : exportedJson();
+  }
+
+  function saveComment() {
+    const commentText = commentInput.value.trim();
+    if (pendingAnchor === null || commentText === '') { return; }
+    if (editedCommentNumber === null) {
+      comments.push({ ...pendingAnchor, number: nextCommentNumber, comment: commentText });
+      nextCommentNumber += 1;
+    } else {
+      comments.find((comment) => comment.number === editedCommentNumber).comment = commentText;
+    }
+    hasUncopiedChanges = true;
+    statusLine.textContent = '';
+    closeComposer();
+    render();
+  }
+
+  function setReviewMode(isOn) {
+    document.body.classList.toggle('is-reviewing', isOn);
+    modeButton.setAttribute('aria-pressed', String(isOn));
+    modeButton.textContent = isOn ? 'Adding comments: on' : 'Add comments';
+    if (!isOn && hoveredElement !== null) { hoveredElement.classList.remove('review-hover'); }
+  }
+
+  function copyThroughSelection() {
+    exportArea.focus();
+    exportArea.select();
+    document.execCommand('copy');
+    return Promise.resolve();
+  }
+
+  function copyJson() {
+    const jsonText = exportedJson();
+    const copied = navigator.clipboard !== undefined && window.isSecureContext
+      ? navigator.clipboard.writeText(jsonText).catch(copyThroughSelection)
+      : copyThroughSelection();
+    copied.then(() => {
+      hasUncopiedChanges = false;
+      const answerCount = window.pageQuestions === undefined ? 0 : window.pageQuestions.exportAnswers().length;
+      const answerPart = answerCount === 0 ? '' : ` and ${answerCount} ${answerCount === 1 ? 'answer' : 'answers'}`;
+      statusLine.textContent = `Copied ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}${answerPart}. Paste it into the chat.`;
+    });
+  }
+
+  function elementOfLoadedComment(loadedComment) {
+    if (loadedComment.line !== null && loadedComment.line !== undefined) {
+      return pageRoot.querySelector(`[data-line="${loadedComment.line}"]`);
+    }
+    if (loadedComment.anchor !== null && loadedComment.anchor !== undefined) {
+      return pageRoot.querySelector(`[data-review-anchor="${loadedComment.anchor}"]`);
+    }
+    return null;
+  }
+
+  function loadJson() {
+    try {
+      const loaded = JSON.parse(exportArea.value);
+      const loadedComments = Array.isArray(loaded) ? loaded : loaded.comments ?? [];
+      if (window.pageQuestions !== undefined && Array.isArray(loaded.answers)) {
+        window.pageQuestions.restoreAnswers(loaded.answers);
+      }
+      comments = loadedComments.map((loadedComment, commentIndex) => ({
+        number: commentIndex + 1,
+        line: loadedComment.line ?? null,
+        anchor: loadedComment.anchor ?? null,
+        chapter: loadedComment.chapter ?? '',
+        widget: loadedComment.widget ?? null,
+        kind: loadedComment.element ?? 'block',
+        excerpt: loadedComment.excerpt ?? '',
+        selection: loadedComment.selection ?? null,
+        clicked: loadedComment.clicked ?? null,
+        comment: loadedComment.comment ?? '',
+        element: elementOfLoadedComment(loadedComment),
+      }));
+      nextCommentNumber = comments.length + 1;
+      hasUncopiedChanges = false;
+      statusLine.textContent = `Loaded ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}.`;
+      render();
+    } catch (error) {
+      statusLine.textContent = 'That is not the JSON this page exports.';
+    }
+  }
+
+  /* An answer to a question is exported with the comments, so it also enables "Copy JSON". */
+  if (window.pageQuestions !== undefined) { window.pageQuestions.onChange(render); }
+
+  /* Capture phase: in review mode a click comments on the thing, it does not operate it. */
+  document.addEventListener('click', (clickEvent) => {
+    if (!document.body.classList.contains('is-reviewing') || layer.contains(clickEvent.target)) { return; }
+    const selection = window.getSelection();
+    const selectionText = selection === null ? '' : selection.toString().trim();
+    const selectionParent = selectionText === '' || selection.anchorNode === null ? null : selection.anchorNode.parentElement;
+    const anchor = anchorOf(selectionParent ?? clickEvent.target, selectionText);
+    if (anchor === null) { return; }
+    clickEvent.preventDefault();
+    clickEvent.stopPropagation();
+    openComposer(anchor);
+  }, true);
+
+  document.addEventListener('mouseover', (mouseEvent) => {
+    if (!document.body.classList.contains('is-reviewing') || layer.contains(mouseEvent.target)) { return; }
+    const anchoredElement = mouseEvent.target.closest(ANCHOR_SELECTOR);
+    if (anchoredElement === hoveredElement) { return; }
+    if (hoveredElement !== null) { hoveredElement.classList.remove('review-hover'); }
+    hoveredElement = anchoredElement;
+    if (hoveredElement !== null) { hoveredElement.classList.add('review-hover'); }
+  });
+
+  document.addEventListener('keydown', (keyboardEvent) => {
+    if (keyboardEvent.key === 'Escape' && composer.classList.contains('is-open')) { closeComposer(); }
+    if (keyboardEvent.key === 'Enter' && (keyboardEvent.metaKey || keyboardEvent.ctrlKey) && document.activeElement === commentInput) { saveComment(); }
+  });
+
+  layer.addEventListener('click', (clickEvent) => {
+    const actionButton = clickEvent.target.closest('[data-review-action]');
+    if (actionButton === null) { return; }
+    const action = actionButton.dataset.reviewAction;
+    if (action === 'toggle-mode') { setReviewMode(!document.body.classList.contains('is-reviewing')); }
+    if (action === 'toggle-drawer') { drawer.classList.toggle('is-open'); }
+    if (action === 'save-comment') { saveComment(); }
+    if (action === 'cancel-comment') { closeComposer(); }
+    if (action === 'copy-json') { copyJson(); }
+    if (action === 'load-json') { loadJson(); }
+    if (action === 'comment-on-page') { openComposer({ element: null, line: null, anchor: null, widget: null, chapter: '', kind: 'page', excerpt: 'The whole page', selection: null, clicked: null }); }
+    if (action === 'clear-comments') {
+      comments = [];
+      hasUncopiedChanges = false;
+      statusLine.textContent = 'Cleared.';
+      render();
+    }
+  });
+
+  window.addEventListener('beforeunload', (unloadEvent) => {
+    if (hasUncopiedChanges) {
+      unloadEvent.preventDefault();
+      unloadEvent.returnValue = '';
+    }
+  });
+
+  render();
+}());
+</script>
+<!-- REVIEW LAYER END -->
+
+</body>
+</html>
