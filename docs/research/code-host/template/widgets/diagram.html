@@ -1,0 +1,86 @@
+<svg class="connector-diagram" viewBox="0 0 980 430" role="img" aria-label="Who talks to the code host: User, Gaia, Hestia, the forge with its code-host port, and GitHub or GitLab">
+  <defs>
+    <marker id="arrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+  </defs>
+
+  <rect class="zone" x="404" y="34" width="300" height="384" rx="14"/>
+  <text class="zone-label" x="424" y="58">Forge · Hephaestus and Talos</text>
+
+  <g class="part" data-part="user" tabindex="0" role="button" aria-label="User">
+    <rect class="box outside" x="16" y="166" width="150" height="96" rx="10"/>
+    <text class="part-title" x="30" y="198">User</text>
+    <text class="part-text" x="30" y="220">reviews in the IDE</text>
+    <text class="part-text" x="30" y="236">or on the host</text>
+  </g>
+
+  <g class="part" data-part="gaia" tabindex="0" role="button" aria-label="Gaia">
+    <rect class="box outside" x="214" y="86" width="150" height="84" rx="10"/>
+    <text class="part-title" x="228" y="118">Gaia</text>
+    <text class="part-text" x="228" y="140">sign off, merge,</text>
+    <text class="part-text" x="228" y="156">Bring-up, Decisions</text>
+  </g>
+
+  <g class="part" data-part="hestia" tabindex="0" role="button" aria-label="Hestia">
+    <rect class="box store" x="214" y="290" width="150" height="84" rx="10"/>
+    <text class="part-title" x="228" y="322">Hestia</text>
+    <text class="part-text" x="228" y="344">tickets, stages, the</text>
+    <text class="part-text" x="228" y="360">pull request's facts</text>
+  </g>
+
+  <g class="part" data-part="airlock" tabindex="0" role="button" aria-label="Airlock and pipeline">
+    <rect class="box engine" x="424" y="74" width="260" height="70" rx="10"/>
+    <text class="part-title" x="440" y="102">Pipeline and Airlock</text>
+    <text class="part-text" x="440" y="124">decide when to open, merge, update</text>
+  </g>
+
+  <g class="part" data-part="port" tabindex="0" role="button" aria-label="Code-host port">
+    <rect class="box plugin" x="424" y="164" width="260" height="84" rx="10"/>
+    <text class="part-title" x="440" y="192">Code-host port</text>
+    <text class="part-text" x="440" y="214">GitHub adapter first,</text>
+    <text class="part-text" x="440" y="230">GitLab against the same shape</text>
+  </g>
+
+  <g class="part" data-part="token" tabindex="0" role="button" aria-label="Token port">
+    <rect class="box engine" x="424" y="268" width="260" height="58" rx="10"/>
+    <text class="part-title" x="440" y="292">Token port</text>
+    <text class="part-text" x="440" y="312">a fresh token per call</text>
+  </g>
+
+  <g class="part" data-part="secret" tabindex="0" role="button" aria-label="Secret store">
+    <rect class="box outside" x="424" y="346" width="260" height="54" rx="10"/>
+    <text class="part-title" x="440" y="370">Secret store</text>
+    <text class="part-text" x="440" y="389">the App's key, on the machine</text>
+  </g>
+
+  <g class="part" data-part="host" tabindex="0" role="button" aria-label="Code host">
+    <rect class="box outside" x="760" y="134" width="204" height="150" rx="10"/>
+    <text class="part-title" x="776" y="166">Code host</text>
+    <text class="part-text" x="776" y="188">GitHub or GitLab:</text>
+    <text class="part-text" x="776" y="206">pull requests, CI,</text>
+    <text class="part-text" x="776" y="222">branch rules, merge</text>
+    <text class="part-text" x="776" y="238">queue, approvals</text>
+  </g>
+
+  <path class="arrow" marker-end="url(#arrowHead)" d="M91 166 V14 H862 V134"/>
+  <text class="arrow-label" x="300" y="28">reviews, pushes changes, approves, merges on the host</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" d="M166 196 L214 150"/>
+  <text class="arrow-label" x="186" y="190">uses</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M289 170 V290"/>
+  <text class="arrow-label" x="282" y="232" text-anchor="end">reads state,</text>
+  <text class="arrow-label" x="282" y="247" text-anchor="end">sends commands</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M364 346 H384 V109 H424"/>
+  <text class="arrow-label" x="214" y="394">relays commands to the forge,</text>
+  <text class="arrow-label" x="214" y="409">which writes the ticket back</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" d="M554 144 V164"/>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M554 268 V248"/>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M554 346 V326"/>
+
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M684 206 L760 206"/>
+  <text class="arrow-label" x="712" y="196">as the bot</text>
+  <text class="arrow-label" x="712" y="226">polls</text>
+</svg>
+<div class="diagram-detail" aria-live="polite"></div>

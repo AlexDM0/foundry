@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pull requests and the code host</title>
+<meta name="description" content="A feature design for landing forge's work through pull requests on GitHub or GitLab, so a team reviews and merges the factory's output the way it already works.">
+<style>
+:root {
+  --ground: #f6f6f6;
+  --card: #fefefe;
+  --ink: #181818;
+  --ink-quiet: #707070;
+  --line: #e1e1e1;
+  --line-strong: #bdbdbd;
+  --orange: #fa5f01;
+  --orange-button: #f55a00;
+  --orange-text: #c43300;
+  --orange-tint: #ffece2;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.6; }
+main { display: grid; grid-template-columns: minmax(20px, 1fr) minmax(0, 180px) min(720px, calc(100% - 40px)) minmax(0, 180px) minmax(20px, 1fr); padding: 48px 0 96px; }
+main > * { grid-column: 3; min-width: 0; }
+main > .wide { grid-column: 2 / 5; }
+main > .full { grid-column: 1 / -1; padding: 0 20px; }
+h1 { margin: 0; font-size: clamp(36px, 6vw, 60px); line-height: 1.05; }
+.deck { font-size: 21px; color: var(--ink-quiet); }
+.byline, figcaption { font-size: 14px; color: var(--ink-quiet); }
+.part-heading { margin: 56px 0 8px; padding: 40px 20px; background: #1b1b1b; color: #f6f6f6; text-align: center; }
+.part-label { margin: 0; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+.part-title { margin: 0; font-size: 40px; }
+.chapter-heading { margin: 56px 0 16px; padding-top: 16px; border-top: 1px solid var(--line-strong); font-size: 30px; line-height: 1.15; }
+.chapter-number { margin-right: 12px; color: var(--orange-text); }
+a { color: var(--orange-text); }
+.citation { font-size: 0.7em; line-height: 0; }
+.pull-quote { margin: 8px 0 24px; padding-left: 20px; border-left: 3px solid var(--orange); font-size: 23px; line-height: 1.35; }
+.callout { margin: 24px 0; padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--orange); border-radius: 10px; }
+.callout p { margin: 0; }
+.table-frame { margin: 8px 0 24px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.code-block { padding: 14px 16px; overflow: auto; background: #efefef; border-radius: 10px; font-size: 13.5px; }
+.widget { margin: 28px 0 32px; }
+.widget-body { padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.selector-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.selector-option { padding: 14px; text-align: left; font: inherit; font-weight: 600; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); cursor: pointer; }
+.selector-option[aria-pressed='true'] { border-color: var(--orange); background: var(--orange-tint); }
+.selector-detail { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.screenshot-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin: 28px 0 32px; }
+.screenshot { margin: 0; }
+.screenshot-image { display: block; width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+.screenshot-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; aspect-ratio: 16 / 10; border: 1.5px dashed var(--line-strong); border-radius: 10px; color: var(--ink-quiet); }
+.source-list li:target { background: var(--orange-tint); }
+.connector-diagram { display: block; width: 100%; min-width: 760px; height: auto; }
+.widget-diagram .widget-body { overflow-x: auto; }
+.connector-diagram text { font-family: var(--sans); fill: var(--ink); }
+.connector-diagram .zone { fill: none; stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.connector-diagram .zone-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; fill: var(--ink-quiet); }
+.connector-diagram .box { stroke-width: 1.5; }
+.connector-diagram .outside { fill: var(--ground); stroke: var(--line-strong); }
+.connector-diagram .plugin { fill: var(--orange-tint); stroke: var(--orange); }
+.connector-diagram .store { fill: #eef3f8; stroke: #8aa6c1; }
+.connector-diagram .engine { fill: #f3f0e8; stroke: #b39e6b; }
+.connector-diagram .part { cursor: pointer; outline: none; }
+.connector-diagram .part:hover .box, .connector-diagram .part:focus-visible .box { stroke-width: 2.5; }
+.connector-diagram .part.selected .box { stroke: var(--orange-button); stroke-width: 3; }
+.connector-diagram .part-title { font-size: 15px; font-weight: 700; }
+.connector-diagram .part-text { font-size: 12.5px; fill: var(--ink-quiet); }
+.connector-diagram .arrow { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.connector-diagram .arrow-label { font-size: 11.5px; fill: var(--ink-quiet); }
+.diagram-detail { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.diagram-detail p { margin: 0; }
+.steps-rail { display: flex; flex-wrap: wrap; gap: 8px; }
+.steps-rail button { min-width: 44px; padding: 8px 12px; font: inherit; font-weight: 700; border: 1px solid var(--line); border-radius: 99px; background: var(--ground); cursor: pointer; }
+.steps-rail button[aria-pressed='true'] { border-color: var(--orange); background: var(--orange-tint); }
+.steps-detail { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.steps-detail h4 { margin: 0 0 6px; font-size: 17px; }
+.steps-detail p { margin: 0; }
+.steps-navigation { display: flex; justify-content: space-between; margin-top: 12px; }
+.steps-navigation button { padding: 6px 14px; font: inherit; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); cursor: pointer; }
+.steps-navigation button:disabled { opacity: 0.4; cursor: default; }
+
+</style>
+</head>
+<body data-source-file="pull-requests.md">
+<main>
+  <header class="page-header" data-line="2">
+    <h1>Pull requests and the code host</h1>
+    <p class="deck">A feature design for landing forge's work through pull requests on GitHub or GitLab, so a team reviews and merges the factory's output the way it already works.</p>
+    <p class="byline">Draft for Alex de Mulder · a living document, kept current as the design moves</p>
+  </header>
+<p data-line="8">Forge builds a ticket, reviews it and lands it on the main line by itself. Many teams do not let anything reach main that way: their code goes through a pull request, a colleague approves it, and the code host's CI checks it. This feature lets forge work inside that habit. A ticket can land through a pull request on GitHub or GitLab, as an official flow that ships with forge, while local work without any host stays the default. Nothing on this page is built yet.</p>
+<aside class="callout callout-note" data-line="10"><p data-line="11"><strong>How to read this.</strong> This page explains how the feature works, with pictures: what it is, how a ticket travels, how it is set up and what happens when something goes wrong. Every decision behind it is numbered <code>#1</code> to <code>#63</code> in <code>plan.md</code> beside this folder, marked Decided, Proposed, Postponed or Cut; the page cites one as <code>#n</code> where it rests on it. Why each was taken, and the facts checked about the hosts with their sources, are in <code>history.md</code>.</p></aside>
+<h2 class="chapter-heading" id="1-what-the-feature-is" data-line="14" data-table-of-contents="What the feature is"><span class="chapter-number">1</span>What the feature is</h2>
+<p data-line="16"><strong>The problem.</strong> Today forge lands a ticket with a fast-forward of the main checkout on the machine it runs on. Git never leaves that machine. A team that protects its main branch, wants a person to approve every change, or relies on its CI, has no way to put forge's work through that process.</p>
+<p data-line="18"><strong>What changes.</strong></p>
+<ul data-line="20"><li>A board can choose to <strong>land through a pull request</strong>. Forge then opens a pull request for each ticket, and the ticket is done when the code host says it is merged.</li><li>A board that stays local can <strong>push to origin</strong> after each landing, so a team shares one main line without pull requests.</li><li>Forge talks to the code host <strong>as a bot of its own</strong>, so the people on the team can review and approve its work.</li><li><strong>Who merges stays a choice of the board</strong>: forge's Airlock, or User after reviewing.</li></ul>
+<p data-line="25"><strong>What stays the same.</strong> A board with no origin works exactly as today. Building, reviewing and gating a ticket do not change; only the last step, how the work reaches main, does. The default for a new board is still the Airlock landing locally (#5).</p>
+<p data-line="27"><strong>Not part of this feature.</strong> Running several forges for one repository, managing a team in Gaia, waiting on the host's own CI, connectors such as Jira, and hosts other than GitHub and GitLab. Chapter 12 lists them.</p>
+<h2 class="chapter-heading" id="2-what-this-builds-on" data-line="29" data-table-of-contents="What this builds on"><span class="chapter-number">2</span>What this builds on</h2>
+<p data-line="31">Everything a reader needs from the rest of forge's design, in one place.</p>
+<p data-line="33"><strong>Forge today.</strong> A board's forge builds a ticket, reviews it, and lands it with its Airlock: one merge at a time per target, main merged into the ticket's branch, the merge gates run on that tree, and the main checkout fast-forwarded only if main has not moved. Git never leaves the machine: forge makes no fetch and no push. Where User approves the code, a ticket waits at <strong>Approve the code</strong> in the merge queue until User signs it off in Gaia. The review already merges main into the branch before its reviewer starts (the <em>catch-up</em>), and <strong>Bring-up</strong> is User's &quot;bring this branch up to date first&quot;, which merges main in again and runs the gates.</p>
+<p data-line="35"><strong>Three applications.</strong></p>
+<ul data-line="37"><li><strong>Forge</strong>: Hephaestus and Talos together, the program that runs the pipeline and its agents.</li><li><strong>Hestia</strong>: one per repository, a data service. It stores the repository's state, streams its changes as events, and relays commands between Gaia and the forges. It holds no state machine, no rules and no git.</li><li><strong>Gaia</strong>: the window User works through. It shows what Hestia holds and passes every change User makes to a forge as a relayed command; it writes nothing itself.</li></ul>
+<p data-line="41"><strong>Hestia's rules this design relies on.</strong></p>
+<ul data-line="43"><li>Each kind of record has one writer.</li><li>A program outside forge that links another system, a <strong>connector</strong>, writes data only: requests for new tickets and external references. It never sends a forge a command.</li><li>An <strong>external reference</strong> only says &quot;this ticket is known over there&quot;; nothing behaves differently because of it.</li><li>Hestia has no authentication or roles yet.</li></ul>
+<p data-line="48"><strong>A ticket in Hestia.</strong> A ticket has its identity and metadata, a <strong>git part</strong> (branch, base, commits), and an append-only list of <strong>stages</strong>: <code>ticketing</code>, <code>building</code>, <code>reviewing</code> and <code>merging</code>, one entry per pass, each with its start, end, outcome (such as <code>built</code>, <code>failed</code>, <code>approved</code>, <code>returned</code>, <code>merged</code>, <code>abandoned</code>), its jobs and a <code>data</code> field of its own. From these facts the forge derives the ticket's <strong>state</strong>: its status, whom it waits on, the commands it accepts and its place in the launch order. The state is stored, so Gaia can show a board while no forge runs. Approvals and sign-offs are records of their own.</p>
+<p data-line="50"><strong>Several machines, later.</strong> When several forges work for one repository, a forge claims one stage at a time and releases the claim while the ticket waits for someone. A merge counts as done when origin has it.</p>
+<h2 class="chapter-heading" id="3-four-ways-to-land" data-line="52" data-table-of-contents="Four ways to land"><span class="chapter-number">3</span>Four ways to land</h2>
+<p data-line="54">Two settings of the pipeline's merge part decide how a ticket lands: who approves the code, and whether landing goes through a pull request. Together they give four combinations.</p>
+<figure class="widget widget-selector wide" id="widget-combinations" data-widget="combinations" data-widget-kind="selector" data-layout="" data-line="56">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"Airlock only, local","titleHtml":"Airlock only, local","line":59,"metadata":{},"html":"<p data-line=\"60\"><strong>As today.<\/strong> The Airlock merges main into the ticket's branch, runs the merge gates and lands. With &quot;Push to origin&quot; on, which is the default, the push is the landing: a fast-forward that origin refuses if main moved, which starts the landing again.<\/p>"},{"title":"User approves, local","titleHtml":"User approves, local","line":62,"metadata":{},"html":"<p data-line=\"63\"><strong>As today.<\/strong> The review merges main in before it hands off. The ticket waits at Approve the code; User signs off in Gaia, and the Airlock lands as above.<\/p>"},{"title":"Airlock only, pull request","titleHtml":"Airlock only, pull request","line":65,"metadata":{},"html":"<p data-line=\"66\"><strong>Forge opens and merges the pull request.<\/strong> The Airlock merges main into the branch, runs its merge gates, and if they pass asks the code host to merge at that head. The host refuses if main moved since, when it requires branches to be up to date, and the landing starts again. The host's own CI is extra.<\/p>"},{"title":"User approves, pull request","titleHtml":"User approves, pull request","line":68,"metadata":{},"html":"<p data-line=\"69\"><strong>User reviews and merges.<\/strong> The bot opens the pull request when the ticket's review has passed. User reviews in the IDE or on the host, may push changes, and merges through Gaia where the host allows it, or on the host. A merge on the host is the sign-off, and the host's CI is the merge gate.<\/p>"}]</script>
+<figcaption><p data-line="57">Select a combination. The two local ones are what forge does today, with the push to origin added.</p></figcaption>
+</figure>
+<p data-line="72">Where each setting lives in the pipeline:</p>
+<div class="table-frame" data-line="74"><table><thead><tr><th>Setting</th><th>Where</th><th>Values</th><th>Default</th></tr></thead><tbody><tr><td>Who approves the code</td><td>merge part</td><td>Airlock only, or User approves</td><td>Airlock only (#5)</td></tr><tr><td>Landing</td><td>merge part</td><td>local, or pull request</td><td>local (#2)</td></tr><tr><td>Push to origin</td><td>Airlock merge step</td><td>on or off; ignored when there is no origin</td><td>on (#3)</td></tr><tr><td>Code host</td><td>Git tab</td><td>GitHub or GitLab, detected from origin and confirmed</td><td>detected (#4, #49)</td></tr><tr><td>Self-hosted base URL</td><td>Git tab</td><td>only where detection cannot decide</td><td>none (#49)</td></tr><tr><td><code>Co-authored-by</code> User</td><td>Git tab</td><td>on or off</td><td>off (#44)</td></tr></tbody></table></div>
+<p data-line="83">The Git tab holds git details, never flow and never a secret (#49).</p>
+<h2 class="chapter-heading" id="4-who-does-what" data-line="85" data-table-of-contents="Who does what"><span class="chapter-number">4</span>Who does what</h2>
+<p data-line="87">Forge reaches the code host through a <strong>port</strong>: a capability its core calls and owns, answered by an adapter for each host. GitHub's adapter comes first; the port is shaped against GitLab too, so GitLab is an adapter, not a redesign (#7, #8, #9). It is a port, not a connector, because landing <em>commands</em> the code host, and a connector is a program that only offers data to Hestia and never takes a command (#7).</p>
+<figure class="widget widget-diagram full" id="widget-host-map" data-widget="host-map" data-widget-kind="diagram" data-layout="" data-line="89">
+<div class="widget-body"><svg class="connector-diagram" viewBox="0 0 980 430" role="img" aria-label="Who talks to the code host: User, Gaia, Hestia, the forge with its code-host port, and GitHub or GitLab">
+  <defs>
+    <marker id="arrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+  </defs>
+
+  <rect class="zone" x="404" y="34" width="300" height="384" rx="14"/>
+  <text class="zone-label" x="424" y="58">Forge · Hephaestus and Talos</text>
+
+  <g class="part" data-part="user" tabindex="0" role="button" aria-label="User">
+    <rect class="box outside" x="16" y="166" width="150" height="96" rx="10"/>
+    <text class="part-title" x="30" y="198">User</text>
+    <text class="part-text" x="30" y="220">reviews in the IDE</text>
+    <text class="part-text" x="30" y="236">or on the host</text>
+  </g>
+
+  <g class="part" data-part="gaia" tabindex="0" role="button" aria-label="Gaia">
+    <rect class="box outside" x="214" y="86" width="150" height="84" rx="10"/>
+    <text class="part-title" x="228" y="118">Gaia</text>
+    <text class="part-text" x="228" y="140">sign off, merge,</text>
+    <text class="part-text" x="228" y="156">Bring-up, Decisions</text>
+  </g>
+
+  <g class="part" data-part="hestia" tabindex="0" role="button" aria-label="Hestia">
+    <rect class="box store" x="214" y="290" width="150" height="84" rx="10"/>
+    <text class="part-title" x="228" y="322">Hestia</text>
+    <text class="part-text" x="228" y="344">tickets, stages, the</text>
+    <text class="part-text" x="228" y="360">pull request's facts</text>
+  </g>
+
+  <g class="part" data-part="airlock" tabindex="0" role="button" aria-label="Airlock and pipeline">
+    <rect class="box engine" x="424" y="74" width="260" height="70" rx="10"/>
+    <text class="part-title" x="440" y="102">Pipeline and Airlock</text>
+    <text class="part-text" x="440" y="124">decide when to open, merge, update</text>
+  </g>
+
+  <g class="part" data-part="port" tabindex="0" role="button" aria-label="Code-host port">
+    <rect class="box plugin" x="424" y="164" width="260" height="84" rx="10"/>
+    <text class="part-title" x="440" y="192">Code-host port</text>
+    <text class="part-text" x="440" y="214">GitHub adapter first,</text>
+    <text class="part-text" x="440" y="230">GitLab against the same shape</text>
+  </g>
+
+  <g class="part" data-part="token" tabindex="0" role="button" aria-label="Token port">
+    <rect class="box engine" x="424" y="268" width="260" height="58" rx="10"/>
+    <text class="part-title" x="440" y="292">Token port</text>
+    <text class="part-text" x="440" y="312">a fresh token per call</text>
+  </g>
+
+  <g class="part" data-part="secret" tabindex="0" role="button" aria-label="Secret store">
+    <rect class="box outside" x="424" y="346" width="260" height="54" rx="10"/>
+    <text class="part-title" x="440" y="370">Secret store</text>
+    <text class="part-text" x="440" y="389">the App's key, on the machine</text>
+  </g>
+
+  <g class="part" data-part="host" tabindex="0" role="button" aria-label="Code host">
+    <rect class="box outside" x="760" y="134" width="204" height="150" rx="10"/>
+    <text class="part-title" x="776" y="166">Code host</text>
+    <text class="part-text" x="776" y="188">GitHub or GitLab:</text>
+    <text class="part-text" x="776" y="206">pull requests, CI,</text>
+    <text class="part-text" x="776" y="222">branch rules, merge</text>
+    <text class="part-text" x="776" y="238">queue, approvals</text>
+  </g>
+
+  <path class="arrow" marker-end="url(#arrowHead)" d="M91 166 V14 H862 V134"/>
+  <text class="arrow-label" x="300" y="28">reviews, pushes changes, approves, merges on the host</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" d="M166 196 L214 150"/>
+  <text class="arrow-label" x="186" y="190">uses</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M289 170 V290"/>
+  <text class="arrow-label" x="282" y="232" text-anchor="end">reads state,</text>
+  <text class="arrow-label" x="282" y="247" text-anchor="end">sends commands</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M364 346 H384 V109 H424"/>
+  <text class="arrow-label" x="214" y="394">relays commands to the forge,</text>
+  <text class="arrow-label" x="214" y="409">which writes the ticket back</text>
+
+  <path class="arrow" marker-end="url(#arrowHead)" d="M554 144 V164"/>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M554 268 V248"/>
+  <path class="arrow" marker-end="url(#arrowHead)" d="M554 346 V326"/>
+
+  <path class="arrow" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)" d="M684 206 L760 206"/>
+  <text class="arrow-label" x="712" y="196">as the bot</text>
+  <text class="arrow-label" x="712" y="226">polls</text>
+</svg>
+<div class="diagram-detail" aria-live="polite"></div>
+</div>
+<script type="application/json" class="widget-items">[{"title":"User","titleHtml":"User","line":92,"metadata":{"id":"user"},"html":"<p data-line=\"94\">User reviews forge's work in the IDE, where the ticket's branch already is, or in the browser on the host (#19). User may push changes to the pull request; another reviewer approves where the host requires it (#13). User merges through Gaia or on the host (#20).<\/p>"},{"title":"Gaia","titleHtml":"Gaia","line":96,"metadata":{"id":"gaia"},"html":"<p data-line=\"98\">Gaia shows the ticket's state and the pull request's link, offers the merge button where the host would accept the merge, Bring-up while the branch holds only forge's commits, and the Decisions when something needs User (#20, #22, #27). Every action is a command relayed to the forge (#11). Gaia never approves on User's behalf and holds no host credential.<\/p>"},{"title":"Hestia","titleHtml":"Hestia","line":100,"metadata":{"id":"hestia"},"html":"<p data-line=\"102\">Hestia stores what the ticket looks like: its git part with the pull request's number, link and state, each merging pass with what it did, and the derived state that says who has to act (#32, #33, #38). It decides nothing and never talks to the host.<\/p>"},{"title":"Pipeline and Airlock","titleHtml":"Pipeline and Airlock","line":104,"metadata":{"id":"airlock"},"html":"<p data-line=\"106\">The forge's pipeline decides when a pull request opens, when the Airlock asks for a merge, and what a refusal means. The Airlock keeps its merge gates on an Airlock-only board (#47).<\/p>"},{"title":"Code-host port","titleHtml":"Code-host port","line":108,"metadata":{"id":"port"},"html":"<p data-line=\"110\">One shape for every host: a change request with its state, its head and merge commit, whether it can merge now and why not, merge at a named head, who acted, and a commit status for forge's gate result (#9). Review threads and comments stay out. The forge polls the pull requests that are open; a webhook later only speeds that up (#10).<\/p>"},{"title":"Token port","titleHtml":"Token port","line":112,"metadata":{"id":"token"},"html":"<p data-line=\"114\">The port never sees the App's key. It asks for &quot;a token for this repository&quot; for each call, so a long gate run never holds an expired token (#17).<\/p>"},{"title":"Secret store","titleHtml":"Secret store","line":116,"metadata":{"id":"secret"},"html":"<p data-line=\"118\">On a laptop the GitHub App's key lives in the operating system's secret store, once per App, shared by every forge on the machine (#16). No session and no agent ever gets it (#15).<\/p>"},{"title":"Code host","titleHtml":"Code host","line":120,"metadata":{"id":"host"},"html":"<p data-line=\"122\">GitHub or GitLab holds the pull request, runs the team's CI, enforces the branch rules and records who approved and merged. Forge acts there as its bot: it opens the pull request, authors and pushes forge's commits, and merges (#12, #13).<\/p>"}]</script>
+<figcaption><p data-line="90">Select a part of the picture.</p></figcaption>
+</figure>
+<p data-line="125"><strong>The bot.</strong> Forge acts on the host as a bot identity: a GitHub App, or a project or group access token on GitLab. A pull request's author can never approve it on GitHub, and by default not on GitLab either, so the pull request must not be User's own if User is to approve it (#12). The bot opens the pull request and is the author and committer of forge's commits; the host also records the bot for a merge made through Gaia, and forge's own record says which person pressed the button (#13, #55).</p>
+<h2 class="chapter-heading" id="5-a-ticket-s-journey" data-line="127" data-table-of-contents="A ticket's journey"><span class="chapter-number">5</span>A ticket's journey</h2>
+<p data-line="129">The common case: User approves the code, and the board lands through pull requests.</p>
+<figure class="widget widget-steps wide" id="widget-user-merges" data-widget="user-merges" data-widget-kind="steps" data-layout="" data-line="131">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"The review ends","titleHtml":"The review ends","line":134,"metadata":{"tag":"1"},"html":"<p data-line=\"136\">The review merges main into the branch before its reviewer, as it does today, the review and its gates pass, the hooks after the review run, and the ticket becomes <code>reviewed<\/code>: available for merge (#25, #40).<\/p>"},{"title":"The pull request opens","titleHtml":"The pull request opens","line":138,"metadata":{"tag":"2"},"html":"<p data-line=\"140\">The bot pushes the branch and opens the pull request, titled after the ticket, with forge's gate result as a commit status (#45, #63). The ticket waits on User, and Gaia shows where to act (#38).<\/p>"},{"title":"User reviews and changes","titleHtml":"User reviews and changes","line":142,"metadata":{"tag":"3"},"html":"<p data-line=\"144\">User reviews in the IDE or on the host and may push changes; from then on forge does not touch the branch (#27). Gaia shows how far the branch is behind main and, while only forge's commits are on it, offers Bring-up.<\/p>"},{"title":"The merge","titleHtml":"The merge","line":146,"metadata":{"tag":"4"},"html":"<p data-line=\"148\">User merges through Gaia where the host allows it, or on the host, after whatever approval the host requires. The host's CI is the merge gate, and the host decides the merge method (#46, #52).<\/p>"},{"title":"Forge settles it","titleHtml":"Forge settles it","line":150,"metadata":{"tag":"5"},"html":"<p data-line=\"152\">Polling sees the merge. A short merging pass checks with git that the merge commit is on origin's main, records who merged, fast-forwards local main, and the ticket is delivered (#21, #51, #52).<\/p>"}]</script>
+<figcaption><p data-line="132">The flow where User approves the code. Select a step.</p></figcaption>
+</figure>
+<p data-line="155">On an <strong>Airlock-only</strong> board nobody waits: the Airlock does the merge, and keeps forge's own merge gates.</p>
+<figure class="widget widget-steps wide" id="widget-airlock-merges" data-widget="airlock-merges" data-widget-kind="steps" data-layout="" data-line="157">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"The review ends","titleHtml":"The review ends","line":160,"metadata":{"tag":"1"},"html":"<p data-line=\"162\">The ticket becomes <code>reviewed<\/code> and joins the merge queue.<\/p>"},{"title":"The Airlock gates the merge","titleHtml":"The Airlock gates the merge","line":164,"metadata":{"tag":"2"},"html":"<p data-line=\"166\">The Airlock merges main into the branch, a merge agent resolves a conflict if there is one, and the merge gates run on that tree (#47).<\/p>"},{"title":"The pull request is merged at its head","titleHtml":"The pull request is merged at its head","line":168,"metadata":{"tag":"3"},"html":"<p data-line=\"170\">The bot pushes the branch, opens the pull request, and asks the host to merge at the head the gates passed. The host refuses if the head is another commit, or, when it requires up-to-date branches, if main moved (#53).<\/p>"},{"title":"The outcome","titleHtml":"The outcome","line":172,"metadata":{"tag":"4"},"html":"<p data-line=\"174\">Merged: the ticket is delivered once git confirms the merge commit on origin's main. Refused because main moved: the landing starts again. Refused for another reason: the ticket rests in <code>reviewed<\/code> with a Decision (#23, #37).<\/p>"}]</script>
+<figcaption><p data-line="158">The flow on an Airlock-only board. Select a step.</p></figcaption>
+</figure>
+<p data-line="177"><strong>What a dependent ticket waits for.</strong> A ticket that depends on another starts once the other's work has <em>landed</em> on its target, not when its review passed. An open pull request is not on main yet (#50).</p>
+<h2 class="chapter-heading" id="6-setting-it-up" data-line="179" data-table-of-contents="Setting it up"><span class="chapter-number">6</span>Setting it up</h2>
+<p data-line="181">Pull-request mode is chosen in the pipeline's setup, and can be added later to a board that started local, through Update pipeline (#2).</p>
+<figure class="widget widget-steps wide" id="widget-setup" data-widget="setup" data-widget-kind="steps" data-layout="" data-line="183">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"Choose the landing","titleHtml":"Choose the landing","line":186,"metadata":{"tag":"1"},"html":"<p data-line=\"188\">In the merge part User chooses pull request, and who approves the code. The Git tab shows the host and repository read from origin, which User confirms (#4, #49).<\/p>"},{"title":"Connect the host","titleHtml":"Connect the host","line":190,"metadata":{"tag":"2"},"html":"<p data-line=\"192\">Gaia and the forge, never the setup agent, create the GitHub App through GitHub's App manifest flow and put its key in the machine's secret store. User installs the App on the repository (#15, #16, #58).<\/p>"},{"title":"Read the host's rules","titleHtml":"Read the host's rules","line":194,"metadata":{"tag":"3"},"html":"<p data-line=\"196\">The forge reads main's rules through the port (required reviews, required up-to-date branches, who may push) and records them as research findings beside what the setup agent found in the repository (#42).<\/p>"},{"title":"Propose and warn","titleHtml":"Propose and warn","line":198,"metadata":{"tag":"4"},"html":"<p data-line=\"200\">The setup agent proposes the pipeline with those facts. Where the pipeline does not fit the host, setup warns and does not refuse, so the team can change the host instead: an Airlock-only board on a host that requires an approval, a missing &quot;require up to date&quot; rule on an Airlock-only board, hooks placed after Approve the code (#41, #53, #57).<\/p>"},{"title":"The first pull request","titleHtml":"The first pull request","line":202,"metadata":{"tag":"5"},"html":"<p data-line=\"204\">The pipeline and constitution go to main as a pull request too. Where User approves the code, Gaia sends User to it on the host, and the pipeline takes effect when it is merged; until then no ticket starts (#39).<\/p>"}]</script>
+<figcaption><p data-line="184">Setting up a board that lands through pull requests. Select a step.</p></figcaption>
+</figure>
+<p data-line="207">The App asks for these permissions on GitHub: Metadata read, Contents write, Pull requests write, Commit statuses write, Administration read (to read classic branch protection), and Workflows write, so forge can also land changes to the repository's CI (#58).</p>
+<h2 class="chapter-heading" id="7-keeping-main-fresh" data-line="209" data-table-of-contents="Keeping main fresh"><span class="chapter-number">7</span>Keeping main fresh</h2>
+<p data-line="211"><strong>Two mains.</strong> With an origin, there is the main on origin and the main in User's checkout. When &quot;Push to origin&quot; is on, origin's main is the truth: new worktrees start from it, &quot;behind main&quot; is measured against it, and the local main is fast-forwarded after each landing. When it is off, the local main is the truth, as today (#24, #51).</p>
+<div class="table-frame" data-line="213"><table><thead><tr><th>Moment</th><th>What happens to main</th></tr></thead><tbody><tr><td>A worktree is made, for a ticket or the pipeline agent</td><td>origin is fetched first</td></tr><tr><td>The review starts</td><td>main is merged into the branch, the catch-up forge does today (#25)</td></tr><tr><td>The ticket waits for User</td><td>nothing by itself; Gaia shows how far behind it is (#26)</td></tr><tr><td>User asks for Bring-up</td><td>main is merged in again, while only forge's commits are on the branch (#27)</td></tr><tr><td>The merge</td><td>the host checks, with its CI and, if the team uses them, its merge queue or merge trains (#28, #46)</td></tr></tbody></table></div>
+<p data-line="221"><strong>When forge stops touching a branch.</strong> Forge works on a pull request's branch only while its newest commit is the bot's. As soon as a person has pushed, including the host's own &quot;Update branch&quot; button, the branch is that person's, and forge leaves it alone: no Bring-up and no push. That keeps forge's checks and agents away from User's work (#27).</p>
+<h2 class="chapter-heading" id="8-when-something-goes-wrong" data-line="223" data-table-of-contents="When something goes wrong"><span class="chapter-number">8</span>When something goes wrong</h2>
+<p data-line="225">Every problem that needs a person becomes a <strong>Decision</strong> on the ticket, visible in the kanban and every other view, and its answers follow the cause (#23, #36).</p>
+<figure class="widget widget-selector wide" id="widget-problems" data-widget="problems" data-widget-kind="selector" data-layout="" data-line="227">
+<div class="widget-body"></div>
+<script type="application/json" class="widget-items">[{"title":"The pull request is closed","titleHtml":"The pull request is closed","line":230,"metadata":{},"html":"<p data-line=\"231\">Someone closed it on the host without merging. Gaia asks User: <strong>reopen<\/strong> (push the branch again if it is gone, then reopen or open a new pull request), <strong>rework<\/strong> (back to the builder with User's note), or <strong>abandon<\/strong> (a warning, then the branch on the host is deleted). Reopening on the host clears the question by itself (#22).<\/p>"},{"title":"The merge is refused","titleHtml":"The merge is refused","line":233,"metadata":{},"html":"<p data-line=\"234\">The host would not merge: an approval or a check is missing, the branch is behind main, or it conflicts. The ticket rests in <code>reviewed<\/code> with a Decision whose answers fit the reason: Bring-up where the branch is behind or conflicts, a link to the host where an approval or check is missing (#23, #36).<\/p>"},{"title":"Main moved during the landing","titleHtml":"Main moved during the landing","line":236,"metadata":{},"html":"<p data-line=\"237\">On an Airlock-only board the host refuses a merge onto a main the gates never saw, when it requires up-to-date branches, and the Airlock simply starts the landing again (#53).<\/p>"},{"title":"The push to origin is refused","titleHtml":"The push to origin is refused","line":239,"metadata":{},"html":"<p data-line=\"240\">With &quot;Push to origin&quot; on, a refusal for a moved main restarts the landing. Any other refusal, such as a protected branch, leaves the ticket in <code>reviewed<\/code> with a Decision that suggests pull-request mode (#3).<\/p>"},{"title":"User has unpushed commits on main","titleHtml":"User has unpushed commits on main","line":242,"metadata":{},"html":"<p data-line=\"243\">Commits on the local main that origin lacks stop the landing with a Decision; forge never publishes them silently (#51).<\/p>"},{"title":"The board switches mode","titleHtml":"The board switches mode","line":245,"metadata":{},"html":"<p data-line=\"246\">A ticket takes its road when it becomes <code>reviewed<\/code>: one already waiting keeps its road, and an open pull request finishes on the host even after a switch back to local (#40, #61).<\/p>"}]</script>
+<figcaption><p data-line="228">Select what happened.</p></figcaption>
+</figure>
+<h2 class="chapter-heading" id="9-who-is-who" data-line="249" data-table-of-contents="Who is who"><span class="chapter-number">9</span>Who is who</h2>
+<div class="table-frame" data-line="251"><table><thead><tr><th>Identity</th><th>What it does</th><th>Where it shows</th></tr></thead><tbody><tr><td>The bot</td><td>opens pull requests, authors, commits and pushes forge's work in pull-request mode, merges for the Airlock and for Gaia</td><td>on the host</td></tr><tr><td>A person</td><td>approves, has to act, changes something; today the only person is User (#55)</td><td>in forge's records and Gaia</td></tr><tr><td>User's own git identity</td><td>authors forge's commits in local mode, as today (#43)</td><td>in git</td></tr></tbody></table></div>
+<p data-line="257">A merge is an action forge records with the person who made it, not a commit a person signs (#55). A ticket that was built before the board switched to pull requests keeps User as author; if the host's rules then keep User from approving, someone else approves (#54).</p>
+<h2 class="chapter-heading" id="10-what-hestia-stores" data-line="259" data-table-of-contents="What Hestia stores"><span class="chapter-number">10</span>What Hestia stores</h2>
+<p data-line="261">A ticket in Hestia has facts, a git part, an append-only list of stages and a derived state (chapter 2). This feature adds:</p>
+<div class="table-frame" data-line="263"><table><thead><tr><th>What</th><th>Where in Hestia</th><th>Written by</th></tr></thead><tbody><tr><td>The pull request: host, number, link, state</td><td>the ticket's git part, beside branch, base and commits (#32)</td><td>the forge</td></tr><tr><td>What one merge attempt did: expected head, refusal reason, merge commit</td><td>that merging pass's <code>data</code> (#33)</td><td>the forge</td></tr><tr><td>A refused attempt</td><td>the merging pass ends <code>refused</code> (#37)</td><td>the forge</td></tr><tr><td>Who has to act on an open pull request</td><td><code>state.waitsOn: user</code> (#38)</td><td>the forge</td></tr><tr><td>A link from another system, such as Jira</td><td>an external reference (#34)</td><td>a connector, never the forge</td></tr></tbody></table></div>
+<h2 class="chapter-heading" id="11-special-cases" data-line="271" data-table-of-contents="Special cases"><span class="chapter-number">11</span>Special cases</h2>
+<ul data-line="273"><li><strong>Tracks.</strong> On a track, only <strong>Merge to main</strong> goes through a pull request. The track's own tickets land on the track's branch as today: a track is a staging line, and main is what the team protects (#56).</li><li><strong>Forks.</strong> A fork is just a repository. Forge's pull requests go into the repository it works on, never across to the original (#62).</li><li><strong>An empty repository.</strong> The first commit is forge's <code>.gitignore</code>, pushed straight to main, the one direct commit forge ever makes (#6, #59).</li><li><strong>Hooks after Approve the code.</strong> Where User approves through pull requests, a merge on the host is the sign-off, so that hook point does not exist; setup warns and the team moves those hooks (#57).</li><li><strong>Board documents edited on the host.</strong> If someone edits the pipeline's pull request before merging, forge checks and uses what landed (#60).</li><li><strong>Changes to CI.</strong> The App may push under <code>.github/workflows/</code>, so forge can land CI changes; review and the gates are the guard there (#58).</li></ul>
+<h2 class="chapter-heading" id="12-not-in-this-feature-yet" data-line="280" data-table-of-contents="Not in this feature yet"><span class="chapter-number">12</span>Not in this feature yet</h2>
+<ul data-line="282"><li><strong>Authentication and onboarding</strong> of people and of forges in containers, which Hestia does not have yet.</li><li><strong>Several forges for one repository</strong>: the fleet, a fleet manager holding the keys, and the Airlock's state moving into Hestia so they share one merge order.</li><li><strong>Managing a team</strong> in Gaia: members, roles, assigning stages to a person.</li><li><strong>Waiting on the host's own CI</strong>, and offering a re-review when someone else's commits land on a pull request.</li><li><strong>Connectors</strong> such as Jira or GitHub issues, a webhook receiver, and hosts beyond GitHub and GitLab.</li></ul>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  /* Every "::: widget" block of the markdown arrives as figure.widget with its items as JSON. */
+  function itemsOf(widgetElement) {
+    return JSON.parse(widgetElement.querySelector('.widget-items').textContent);
+  }
+
+  /* kind=selector: one button per "### item", and a panel that shows the chosen item's text. */
+  function initialiseSelector(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const optionRow = document.createElement('div');
+    optionRow.className = 'selector-options';
+    const detailPanel = document.createElement('div');
+    detailPanel.className = 'selector-detail';
+    detailPanel.setAttribute('aria-live', 'polite');
+    const optionButtons = widgetItems.map((widgetItem, itemIndex) => {
+      const optionButton = document.createElement('button');
+      optionButton.type = 'button';
+      optionButton.className = 'selector-option';
+      optionButton.innerHTML = widgetItem.titleHtml;
+      optionButton.dataset.line = widgetItem.line;
+      optionButton.addEventListener('click', () => select(itemIndex));
+      optionRow.append(optionButton);
+      return optionButton;
+    });
+    function select(selectedIndex) {
+      optionButtons.forEach((optionButton, buttonIndex) => optionButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex)));
+      detailPanel.dataset.line = widgetItems[selectedIndex].line;
+      detailPanel.innerHTML = widgetItems[selectedIndex].html;
+    }
+    widgetBody.append(optionRow, detailPanel);
+    select(0);
+  }
+
+  /* kind=diagram: the parts of the SVG carry data-part; each "### item" names its part with @id. */
+  function initialiseDiagram(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const detailPanel = widgetElement.querySelector('.diagram-detail');
+    const partElements = Array.from(widgetElement.querySelectorAll('[data-part]'));
+    function select(partIdentifier) {
+      const selectedItem = widgetItems.find((widgetItem) => widgetItem.metadata.id === partIdentifier);
+      if (selectedItem === undefined) { return; }
+      partElements.forEach((partElement) => partElement.classList.toggle('selected', partElement.dataset.part === partIdentifier));
+      detailPanel.dataset.line = selectedItem.line;
+      detailPanel.innerHTML = selectedItem.html;
+    }
+    partElements.forEach((partElement) => {
+      const partItem = widgetItems.find((widgetItem) => widgetItem.metadata.id === partElement.dataset.part);
+      if (partItem !== undefined) { partElement.dataset.line = partItem.line; }
+      partElement.addEventListener('click', () => select(partElement.dataset.part));
+      partElement.addEventListener('keydown', (keyEvent) => {
+        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') { keyEvent.preventDefault(); select(partElement.dataset.part); }
+      });
+    });
+    select(widgetItems[1] === undefined ? widgetItems[0].metadata.id : widgetItems[1].metadata.id);
+  }
+
+  /* kind=steps: a numbered rail, the chosen step's title and text, and previous and next. */
+  function initialiseSteps(widgetElement) {
+    const widgetItems = itemsOf(widgetElement);
+    const widgetBody = widgetElement.querySelector('.widget-body');
+    const stepRail = document.createElement('div');
+    stepRail.className = 'steps-rail';
+    const detailPanel = document.createElement('div');
+    detailPanel.className = 'steps-detail';
+    detailPanel.setAttribute('aria-live', 'polite');
+    const navigationRow = document.createElement('div');
+    navigationRow.className = 'steps-navigation';
+    const previousButton = document.createElement('button');
+    previousButton.type = 'button';
+    previousButton.textContent = 'Previous';
+    const nextButton = document.createElement('button');
+    nextButton.type = 'button';
+    nextButton.textContent = 'Next';
+    navigationRow.append(previousButton, nextButton);
+    let selectedIndex = 0;
+    const stepButtons = widgetItems.map((widgetItem, itemIndex) => {
+      const stepButton = document.createElement('button');
+      stepButton.type = 'button';
+      stepButton.textContent = widgetItem.metadata.tag || String(itemIndex + 1);
+      stepButton.title = widgetItem.title;
+      stepButton.dataset.line = widgetItem.line;
+      stepButton.addEventListener('click', () => select(itemIndex));
+      stepRail.append(stepButton);
+      return stepButton;
+    });
+    function select(newIndex) {
+      selectedIndex = newIndex;
+      stepButtons.forEach((stepButton, buttonIndex) => stepButton.setAttribute('aria-pressed', String(buttonIndex === selectedIndex)));
+      const selectedItem = widgetItems[selectedIndex];
+      detailPanel.dataset.line = selectedItem.line;
+      detailPanel.innerHTML = '<h4>' + selectedItem.titleHtml + '</h4>' + selectedItem.html;
+      previousButton.disabled = selectedIndex === 0;
+      nextButton.disabled = selectedIndex === widgetItems.length - 1;
+    }
+    previousButton.addEventListener('click', () => select(Math.max(0, selectedIndex - 1)));
+    nextButton.addEventListener('click', () => select(Math.min(widgetItems.length - 1, selectedIndex + 1)));
+    widgetBody.append(stepRail, detailPanel, navigationRow);
+    select(0);
+  }
+
+  const WIDGET_INITIALISERS = { selector: initialiseSelector, diagram: initialiseDiagram, steps: initialiseSteps };
+
+  document.querySelectorAll('figure.widget').forEach((widgetElement) => {
+    const initialise = WIDGET_INITIALISERS[widgetElement.dataset.widgetKind];
+    if (initialise === undefined) { return; }
+    try {
+      initialise(widgetElement);
+    } catch (error) {
+      console.error(`The widget ${widgetElement.dataset.widget} failed to start`, error);
+    }
+  });
+}());
+
+</script>
+
+<!-- REVIEW LAYER START: draft only. Delete everything down to "REVIEW LAYER END" (or compile with --final) to remove it. -->
+<style>
+  .review-layer {
+    --review-ink: var(--ink, #181818);
+    --review-quiet: var(--ink-quiet, #707070);
+    --review-card: var(--card, #ffffff);
+    --review-ground: var(--ground, #f6f6f6);
+    --review-line: var(--line-strong, #bdbdbd);
+    --review-accent: var(--orange-button, #f55a00);
+    --review-accent-text: var(--orange-text, #c43300);
+    --review-tint: var(--orange-tint, #ffece2);
+    font-family: var(--sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--review-ink);
+  }
+  .review-bar { position: fixed; left: 16px; bottom: 16px; z-index: 2147483000; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 10px 8px 14px; border: 1px solid var(--review-line); border-radius: 22px; background: var(--review-card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
+  .review-bar-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--review-accent-text); }
+  .review-button { padding: 6px 12px; border: 1px solid var(--review-line); border-radius: 999px; background: var(--review-card); font: inherit; font-weight: 600; color: var(--review-ink); cursor: pointer; }
+  .review-button[aria-pressed='true'] { background: var(--review-accent); border-color: var(--review-accent); color: #fff; }
+  .review-button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .review-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2147483001; width: min(380px, 100vw); display: none; flex-direction: column; gap: 12px; padding: 16px; overflow: auto; background: var(--review-card); border-left: 1px solid var(--review-line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
+  .review-drawer.is-open { display: flex; }
+  .review-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .review-drawer-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  .review-help { margin: 0; color: var(--review-quiet); font-size: 13px; }
+  .review-composer { display: none; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--review-accent); border-radius: 10px; background: var(--review-tint); }
+  .review-composer.is-open { display: flex; }
+  .review-anchor-line { margin: 0; font-size: 12px; font-weight: 600; color: var(--review-accent-text); }
+  .review-anchor-excerpt { margin: 0; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .review-textarea { width: 100%; min-height: 96px; padding: 8px 10px; border: 1px solid var(--review-line); border-radius: 8px; background: var(--review-card); color: var(--review-ink); font: inherit; resize: vertical; box-sizing: border-box; }
+  .review-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .review-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .review-comment { padding: 10px 12px; border: 1px solid var(--review-line); border-radius: 10px; background: var(--review-ground); }
+  .review-comment-meta { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--review-quiet); }
+  .review-comment-quote { margin: 0 0 6px; padding-left: 8px; border-left: 2px solid var(--review-line); font-size: 12.5px; color: var(--review-quiet); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .review-comment-text { margin: 0 0 8px; white-space: pre-wrap; }
+  .review-link { padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--review-accent-text); cursor: pointer; text-decoration: underline; }
+  .review-export { width: 100%; min-height: 120px; padding: 8px 10px; border: 1px solid var(--review-line); border-radius: 8px; background: var(--review-ground); color: var(--review-ink); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; resize: vertical; box-sizing: border-box; }
+  .review-status { margin: 0; font-size: 12.5px; min-height: 18px; }
+  body.is-reviewing [data-line], body.is-reviewing [data-review-anchor] { cursor: crosshair; }
+  body.is-reviewing .review-hover { outline: 2px dashed var(--orange, #fa5f01); outline-offset: 3px; }
+  .has-review-comment { box-shadow: -4px 0 0 0 var(--orange, #fa5f01); }
+  .review-flash { animation: review-flash 1.4s ease-out 1; }
+  @keyframes review-flash { 0% { outline: 3px solid var(--orange, #fa5f01); outline-offset: 4px; } 100% { outline: 3px solid transparent; outline-offset: 4px; } }
+  @media print { .review-layer { display: none; } }
+</style>
+
+<div class="review-layer" data-role="review-layer">
+  <div class="review-bar">
+    <span class="review-bar-title">Draft review</span>
+    <button class="review-button" type="button" aria-pressed="false" data-review-action="toggle-mode">Add comments</button>
+    <button class="review-button" type="button" data-review-action="toggle-drawer">Comments (0)</button>
+    <button class="review-button" type="button" data-review-action="copy-json" disabled>Copy JSON</button>
+  </div>
+
+  <aside class="review-drawer" data-role="review-drawer" aria-label="Review comments">
+    <div class="review-drawer-head">
+      <h2>Review comments</h2>
+      <button class="review-button" type="button" data-review-action="toggle-drawer">Close</button>
+    </div>
+    <p class="review-help">Turn on "Add comments", then click any paragraph, heading, figure or part of a widget. Select text first to quote it. Comments live in this tab only: copy the JSON before you reload.</p>
+    <div class="review-row">
+      <button class="review-button" type="button" data-review-action="comment-on-page">Comment on the whole page</button>
+    </div>
+
+    <div class="review-composer" data-role="review-composer">
+      <p class="review-anchor-line" data-role="review-anchor-line"></p>
+      <p class="review-anchor-excerpt" data-role="review-anchor-excerpt"></p>
+      <textarea class="review-textarea" data-role="review-text" placeholder="What should change here?" aria-label="Comment"></textarea>
+      <div class="review-row">
+        <button class="review-button" type="button" aria-pressed="true" data-review-action="save-comment">Save comment</button>
+        <button class="review-button" type="button" data-review-action="cancel-comment">Cancel</button>
+      </div>
+    </div>
+
+    <ol class="review-list" data-role="review-list"></ol>
+
+    <div class="review-row">
+      <button class="review-button" type="button" aria-pressed="true" data-review-action="copy-json" disabled>Copy JSON for the chat</button>
+      <button class="review-button" type="button" data-review-action="load-json">Load JSON</button>
+      <button class="review-button" type="button" data-review-action="clear-comments">Clear all</button>
+    </div>
+    <p class="review-status" data-role="review-status" aria-live="polite"></p>
+    <textarea class="review-export" data-role="review-export" aria-label="Comments as JSON" placeholder="The comments as JSON appear here. To restore earlier comments, paste their JSON here and press Load JSON."></textarea>
+  </aside>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const EXCERPT_LENGTH = 160;
+  const CLICKED_LABEL_LENGTH = 90;
+  const ANCHOR_SELECTOR = '[data-line], [data-review-anchor]';
+  const AUTOMATIC_ANCHOR_SELECTOR = 'h1, h2, h3, h4, p, li, figure, table, blockquote, pre, details, [data-widget]';
+  const CLICKED_PART_SELECTOR = 'button, a, summary, th, td, figcaption, [role="button"], [data-part]';
+  const ELEMENT_KINDS = { P: 'paragraph', H1: 'title', H2: 'heading', H3: 'heading', H4: 'heading', UL: 'list', OL: 'list', LI: 'list item', BLOCKQUOTE: 'quote', FIGURE: 'figure', ASIDE: 'note', PRE: 'code', HEADER: 'heading', TABLE: 'table', DIV: 'block', BUTTON: 'widget item' };
+
+  const layer = document.querySelector('[data-role="review-layer"]');
+  const pageRoot = document.querySelector('main') ?? document.body;
+  const drawer = layer.querySelector('[data-role="review-drawer"]');
+  const composer = layer.querySelector('[data-role="review-composer"]');
+  const anchorLine = layer.querySelector('[data-role="review-anchor-line"]');
+  const anchorExcerpt = layer.querySelector('[data-role="review-anchor-excerpt"]');
+  const commentInput = layer.querySelector('[data-role="review-text"]');
+  const commentList = layer.querySelector('[data-role="review-list"]');
+  const exportArea = layer.querySelector('[data-role="review-export"]');
+  const statusLine = layer.querySelector('[data-role="review-status"]');
+  const modeButton = layer.querySelector('[data-review-action="toggle-mode"]');
+  const drawerButtons = [...layer.querySelectorAll('[data-review-action="toggle-drawer"]')];
+  const copyButtons = [...layer.querySelectorAll('[data-review-action="copy-json"]')];
+
+  let comments = [];
+  let nextCommentNumber = 1;
+  let pendingAnchor = null;
+  let editedCommentNumber = null;
+  let hasUncopiedChanges = false;
+  let hoveredElement = null;
+
+  /* A page that was not compiled from markdown has no line anchors: number its blocks instead. */
+  if (pageRoot.querySelector('[data-line]') === null) {
+    [...pageRoot.querySelectorAll(AUTOMATIC_ANCHOR_SELECTOR)]
+      .filter((element) => !layer.contains(element))
+      .forEach((element, elementIndex) => { element.dataset.reviewAnchor = String(elementIndex + 1); });
+  }
+
+  const shorten = (text, length) => {
+    const flattened = text.replace(/\s+/g, ' ').trim();
+    return flattened.length > length ? `${flattened.slice(0, length - 1)}…` : flattened;
+  };
+
+  function headingBefore(element) {
+    let headingText = '';
+    pageRoot.querySelectorAll('h1, h2').forEach((heading) => {
+      const headingComesFirst = heading === element || heading.contains(element) || (heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      if (headingComesFirst) { headingText = shorten([...heading.childNodes].map((node) => node.textContent.trim()).filter((part) => part !== '').join(' '), 80); }
+    });
+    return headingText;
+  }
+
+  function anchorOf(targetElement, selectionText) {
+    const anchoredElement = targetElement.closest(ANCHOR_SELECTOR);
+    if (anchoredElement === null || layer.contains(anchoredElement)) { return null; }
+    const widgetElement = targetElement.closest('[data-widget]');
+    const clickedPart = targetElement.closest(CLICKED_PART_SELECTOR);
+    const clickedLabel = clickedPart === null || clickedPart === anchoredElement || !anchoredElement.contains(clickedPart)
+      ? null
+      : shorten(clickedPart.getAttribute('aria-label') ?? clickedPart.textContent, CLICKED_LABEL_LENGTH);
+    return {
+      element: anchoredElement,
+      line: anchoredElement.dataset.line === undefined ? null : Number(anchoredElement.dataset.line),
+      anchor: anchoredElement.dataset.reviewAnchor ?? null,
+      widget: widgetElement === null ? null : widgetElement.dataset.widget,
+      chapter: headingBefore(anchoredElement),
+      kind: widgetElement === anchoredElement ? 'widget' : (ELEMENT_KINDS[anchoredElement.tagName] ?? anchoredElement.tagName.toLowerCase()),
+      excerpt: shorten(anchoredElement.textContent, EXCERPT_LENGTH),
+      selection: selectionText === '' ? null : shorten(selectionText, 400),
+      clicked: clickedLabel,
+    };
+  }
+
+  const placeOf = (anchor) => (anchor.line !== null ? `line ${anchor.line}` : anchor.anchor !== null ? `block ${anchor.anchor}` : 'whole page');
+
+  function openComposer(anchor, existingComment) {
+    pendingAnchor = anchor;
+    editedCommentNumber = existingComment === undefined ? null : existingComment.number;
+    drawer.classList.add('is-open');
+    composer.classList.add('is-open');
+    anchorLine.textContent = `${placeOf(anchor)}${anchor.widget === null ? '' : ` · widget ${anchor.widget}`}${anchor.clicked === null ? '' : ` · ${anchor.clicked}`}`;
+    anchorExcerpt.textContent = anchor.selection ?? anchor.excerpt;
+    commentInput.value = existingComment === undefined ? '' : existingComment.comment;
+    commentInput.focus();
+  }
+
+  function closeComposer() {
+    pendingAnchor = null;
+    editedCommentNumber = null;
+    composer.classList.remove('is-open');
+  }
+
+  function exportedJson() {
+    return JSON.stringify({
+      page: document.title,
+      source: document.body.dataset.sourceFile ?? null,
+      exportedAt: new Date().toISOString(),
+      comments: comments.map((comment) => ({
+        number: comment.number,
+        line: comment.line,
+        anchor: comment.anchor,
+        chapter: comment.chapter,
+        widget: comment.widget,
+        element: comment.kind,
+        excerpt: comment.excerpt,
+        selection: comment.selection,
+        clicked: comment.clicked,
+        comment: comment.comment,
+      })),
+      ...(window.pageQuestions === undefined ? {} : { answers: window.pageQuestions.exportAnswers() }),
+    }, null, 2);
+  }
+
+  function render() {
+    drawerButtons[0].textContent = `Comments (${comments.length})`;
+    const answerCount = window.pageQuestions === undefined ? 0 : window.pageQuestions.exportAnswers().length;
+    copyButtons.forEach((copyButton) => { copyButton.disabled = comments.length === 0 && answerCount === 0; });
+    document.querySelectorAll('.has-review-comment').forEach((element) => element.classList.remove('has-review-comment'));
+    commentList.replaceChildren(...comments.map((comment) => {
+      const elementIsOnPage = comment.element !== null && comment.element.isConnected;
+      if (elementIsOnPage && !(comment.element instanceof SVGElement)) {
+        comment.element.classList.add('has-review-comment');
+      }
+      const item = document.createElement('li');
+      item.className = 'review-comment';
+      const meta = document.createElement('p');
+      meta.className = 'review-comment-meta';
+      meta.textContent = `#${comment.number} · ${placeOf(comment)}${comment.widget === null ? '' : ` · ${comment.widget}`}${comment.chapter === '' ? '' : ` · ${comment.chapter}`}`;
+      const quote = document.createElement('p');
+      quote.className = 'review-comment-quote';
+      quote.textContent = comment.selection ?? comment.clicked ?? comment.excerpt;
+      const text = document.createElement('p');
+      text.className = 'review-comment-text';
+      text.textContent = comment.comment;
+      const actions = document.createElement('div');
+      actions.className = 'review-row';
+      const actionButton = (label, onClick) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'review-link';
+        button.textContent = label;
+        button.addEventListener('click', onClick);
+        return button;
+      };
+      if (elementIsOnPage) {
+        actions.append(actionButton('Show', () => {
+          comment.element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          comment.element.classList.remove('review-flash');
+          window.requestAnimationFrame(() => comment.element.classList.add('review-flash'));
+        }));
+      }
+      actions.append(actionButton('Edit', () => openComposer(comment, comment)));
+      actions.append(actionButton('Delete', () => {
+        comments = comments.filter((candidate) => candidate.number !== comment.number);
+        hasUncopiedChanges = comments.length > 0;
+        render();
+      }));
+      item.append(meta, quote, text, actions);
+      return item;
+    }));
+    exportArea.value = comments.length === 0 ? '' : exportedJson();
+  }
+
+  function saveComment() {
+    const commentText = commentInput.value.trim();
+    if (pendingAnchor === null || commentText === '') { return; }
+    if (editedCommentNumber === null) {
+      comments.push({ ...pendingAnchor, number: nextCommentNumber, comment: commentText });
+      nextCommentNumber += 1;
+    } else {
+      comments.find((comment) => comment.number === editedCommentNumber).comment = commentText;
+    }
+    hasUncopiedChanges = true;
+    statusLine.textContent = '';
+    closeComposer();
+    render();
+  }
+
+  function setReviewMode(isOn) {
+    document.body.classList.toggle('is-reviewing', isOn);
+    modeButton.setAttribute('aria-pressed', String(isOn));
+    modeButton.textContent = isOn ? 'Adding comments: on' : 'Add comments';
+    if (!isOn && hoveredElement !== null) { hoveredElement.classList.remove('review-hover'); }
+  }
+
+  function copyThroughSelection() {
+    exportArea.focus();
+    exportArea.select();
+    document.execCommand('copy');
+    return Promise.resolve();
+  }
+
+  function copyJson() {
+    const jsonText = exportedJson();
+    const copied = navigator.clipboard !== undefined && window.isSecureContext
+      ? navigator.clipboard.writeText(jsonText).catch(copyThroughSelection)
+      : copyThroughSelection();
+    copied.then(() => {
+      hasUncopiedChanges = false;
+      const answerCount = window.pageQuestions === undefined ? 0 : window.pageQuestions.exportAnswers().length;
+      const answerPart = answerCount === 0 ? '' : ` and ${answerCount} ${answerCount === 1 ? 'answer' : 'answers'}`;
+      statusLine.textContent = `Copied ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}${answerPart}. Paste it into the chat.`;
+    });
+  }
+
+  function elementOfLoadedComment(loadedComment) {
+    if (loadedComment.line !== null && loadedComment.line !== undefined) {
+      return pageRoot.querySelector(`[data-line="${loadedComment.line}"]`);
+    }
+    if (loadedComment.anchor !== null && loadedComment.anchor !== undefined) {
+      return pageRoot.querySelector(`[data-review-anchor="${loadedComment.anchor}"]`);
+    }
+    return null;
+  }
+
+  function loadJson() {
+    try {
+      const loaded = JSON.parse(exportArea.value);
+      const loadedComments = Array.isArray(loaded) ? loaded : loaded.comments ?? [];
+      if (window.pageQuestions !== undefined && Array.isArray(loaded.answers)) {
+        window.pageQuestions.restoreAnswers(loaded.answers);
+      }
+      comments = loadedComments.map((loadedComment, commentIndex) => ({
+        number: commentIndex + 1,
+        line: loadedComment.line ?? null,
+        anchor: loadedComment.anchor ?? null,
+        chapter: loadedComment.chapter ?? '',
+        widget: loadedComment.widget ?? null,
+        kind: loadedComment.element ?? 'block',
+        excerpt: loadedComment.excerpt ?? '',
+        selection: loadedComment.selection ?? null,
+        clicked: loadedComment.clicked ?? null,
+        comment: loadedComment.comment ?? '',
+        element: elementOfLoadedComment(loadedComment),
+      }));
+      nextCommentNumber = comments.length + 1;
+      hasUncopiedChanges = false;
+      statusLine.textContent = `Loaded ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}.`;
+      render();
+    } catch (error) {
+      statusLine.textContent = 'That is not the JSON this page exports.';
+    }
+  }
+
+  /* An answer to a question is exported with the comments, so it also enables "Copy JSON". */
+  if (window.pageQuestions !== undefined) { window.pageQuestions.onChange(render); }
+
+  /* Capture phase: in review mode a click comments on the thing, it does not operate it. */
+  document.addEventListener('click', (clickEvent) => {
+    if (!document.body.classList.contains('is-reviewing') || layer.contains(clickEvent.target)) { return; }
+    const selection = window.getSelection();
+    const selectionText = selection === null ? '' : selection.toString().trim();
+    const selectionParent = selectionText === '' || selection.anchorNode === null ? null : selection.anchorNode.parentElement;
+    const anchor = anchorOf(selectionParent ?? clickEvent.target, selectionText);
+    if (anchor === null) { return; }
+    clickEvent.preventDefault();
+    clickEvent.stopPropagation();
+    openComposer(anchor);
+  }, true);
+
+  document.addEventListener('mouseover', (mouseEvent) => {
+    if (!document.body.classList.contains('is-reviewing') || layer.contains(mouseEvent.target)) { return; }
+    const anchoredElement = mouseEvent.target.closest(ANCHOR_SELECTOR);
+    if (anchoredElement === hoveredElement) { return; }
+    if (hoveredElement !== null) { hoveredElement.classList.remove('review-hover'); }
+    hoveredElement = anchoredElement;
+    if (hoveredElement !== null) { hoveredElement.classList.add('review-hover'); }
+  });
+
+  document.addEventListener('keydown', (keyboardEvent) => {
+    if (keyboardEvent.key === 'Escape' && composer.classList.contains('is-open')) { closeComposer(); }
+    if (keyboardEvent.key === 'Enter' && (keyboardEvent.metaKey || keyboardEvent.ctrlKey) && document.activeElement === commentInput) { saveComment(); }
+  });
+
+  layer.addEventListener('click', (clickEvent) => {
+    const actionButton = clickEvent.target.closest('[data-review-action]');
+    if (actionButton === null) { return; }
+    const action = actionButton.dataset.reviewAction;
+    if (action === 'toggle-mode') { setReviewMode(!document.body.classList.contains('is-reviewing')); }
+    if (action === 'toggle-drawer') { drawer.classList.toggle('is-open'); }
+    if (action === 'save-comment') { saveComment(); }
+    if (action === 'cancel-comment') { closeComposer(); }
+    if (action === 'copy-json') { copyJson(); }
+    if (action === 'load-json') { loadJson(); }
+    if (action === 'comment-on-page') { openComposer({ element: null, line: null, anchor: null, widget: null, chapter: '', kind: 'page', excerpt: 'The whole page', selection: null, clicked: null }); }
+    if (action === 'clear-comments') {
+      comments = [];
+      hasUncopiedChanges = false;
+      statusLine.textContent = 'Cleared.';
+      render();
+    }
+  });
+
+  window.addEventListener('beforeunload', (unloadEvent) => {
+    if (hasUncopiedChanges) {
+      unloadEvent.preventDefault();
+      unloadEvent.returnValue = '';
+    }
+  });
+
+  render();
+}());
+</script>
+<!-- REVIEW LAYER END -->
+
+</body>
+</html>

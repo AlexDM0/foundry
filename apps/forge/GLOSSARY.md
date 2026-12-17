@@ -260,6 +260,11 @@ Asking a session to finish its work and report.
 
 ### Hephaestus and its parts
 
+**Forge**:
+**Hephaestus** and **Talos** together: the program that runs a **Board**'s **Pipeline** and its **Agents**. Hestia,
+which stores the **Board**, and Gaia, through which **User** works, are applications of their own.
+_Avoid_: Engine
+
 **Hephaestus**:
 The one long-running process per **Board** that launches, stops and lands every **Job**; everything else only records
 facts.
@@ -385,3 +390,25 @@ settles.
 **Constitution commit**:
 The **Job** that commits the **Board**'s changed documents, such as the **Constitution**, to the **Main line** through
 its **Airlock**; it has no agent and no **Gate**.
+
+### Ports and connectors
+
+**Port**:
+A capability the **Forge** calls and owns, named for what it does, never for a vendor or platform: the operating
+system, the agent, the store. An **Adapter** answers it inside the **Forge**, as part of the
+**Forge**'s own work.
+_Avoid_: Plug-in, integration
+
+**Adapter**:
+One implementation of a **Port** for one outside thing, such as Claude Code for the agent or local files for
+the store; it runs inside the program that owns the **Port**.
+_Avoid_: Driver, provider
+
+**Connector**:
+An independent program that links an outside system, such as Jira, to a **Board**: it calls Hestia, writes data only,
+never commands a **Forge**, and a **Board** works the same without one.
+_Avoid_: Plug-in, integration, Adapter
+
+**Code host**:
+The service that holds the repository's origin and its pull requests, such as GitHub or GitLab.
+_Avoid_: Git host, git provider, code origin, remote
