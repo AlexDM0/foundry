@@ -22,25 +22,25 @@ import {
   test
 } from 'bun:test';
 
-import { HEPHAESTUS_LOCK_FORMAT_VERSION }                 from '../../src/adapters/hephaestus-lock/HephaestusLockIngestion.ts';
-import { childFilesOf, talosRecordPathOf }                from '../../src/domain/talos/TalosFiles.ts';
-import { type TalosRecord, talosRecordOf }                from '../../src/domain/talos/TalosRecord.ts';
-import { processIsGone }                                  from '../../src/lib/process-identity/ProcessIdentity.ts';
-import { CodeVersion }                                    from '../../src/services/hephaestus/CodeVersion.ts';
-import { workspacePathsFor }                              from '../../src/services/tracker/Workspace.ts';
-import { fakeAgentVariableOf }                            from '../../src/shared/Environment.ts';
-import { PRODUCT_NAMES }                                  from '../../src/shared/constants/ProductNames.ts';
-import { CHILD_PROCESS_CASE_TIMEOUT_MILLISECONDS }        from '../../src/testing/ChildProcessCaseTimeout.ts';
-import { startScratchBoardTalos }                         from '../../src/testing/DrivePassHarness.ts';
-import { FAKE_AGENT_VENDOR }                              from '../../src/testing/FakeAgentAdapter.ts';
-import { nativePlatformPorts }                            from '../../src/testing/NativePlatformPorts.ts';
-import { PlantedChild }                                   from '../../src/testing/PlantedChild.ts';
-import { stopProcessesReachingInto }                      from '../../src/testing/ProcessesInFolder.ts';
-import { type RecordedGitStage, useRecordedGit }          from '../../src/testing/RecordedGit.ts';
-import { createScratchDirectory, removeScratchDirectory } from '../../src/testing/ScratchWorkspace.ts';
-import { talosChildReadingsWith }                         from '../../src/testing/TalosChildReadings.ts';
-import { describeWhenGitIsRecorded }                      from '../../src/testing/ToolGuard.ts';
-import { firstValueOf, waitUntil }                        from '../../src/testing/WaitUntil.ts';
+import { HEPHAESTUS_LOCK_FORMAT_VERSION }                         from '../../src/adapters/hephaestus-lock/HephaestusLockIngestion.ts';
+import { childFilesOf, talosRecordPathOf }                        from '../../src/domain/talos/TalosFiles.ts';
+import { type TalosRecord, talosRecordOf }                        from '../../src/domain/talos/TalosRecord.ts';
+import { processIsGone }                                          from '../../src/lib/process-identity/ProcessIdentity.ts';
+import { CodeVersion }                                            from '../../src/services/hephaestus/CodeVersion.ts';
+import { workspacePathsFor }                                      from '../../src/services/tracker/Workspace.ts';
+import { FAKE_AGENT_KEEPS_WORKING_VARIABLE, fakeAgentVariableOf } from '../../src/shared/Environment.ts';
+import { PRODUCT_NAMES }                                          from '../../src/shared/constants/ProductNames.ts';
+import { CHILD_PROCESS_CASE_TIMEOUT_MILLISECONDS }                from '../../src/testing/ChildProcessCaseTimeout.ts';
+import { startScratchBoardTalos }                                 from '../../src/testing/DrivePassHarness.ts';
+import { FAKE_AGENT_VENDOR }                                      from '../../src/testing/FakeAgentAdapter.ts';
+import { nativePlatformPorts }                                    from '../../src/testing/NativePlatformPorts.ts';
+import { PlantedChild }                                           from '../../src/testing/PlantedChild.ts';
+import { stopProcessesReachingInto }                              from '../../src/testing/ProcessesInFolder.ts';
+import { type RecordedGitStage, useRecordedGit }                  from '../../src/testing/RecordedGit.ts';
+import { createScratchDirectory, removeScratchDirectory }         from '../../src/testing/ScratchWorkspace.ts';
+import { talosChildReadingsWith }                                 from '../../src/testing/TalosChildReadings.ts';
+import { describeWhenGitIsRecorded }                              from '../../src/testing/ToolGuard.ts';
+import { firstValueOf, waitUntil }                                from '../../src/testing/WaitUntil.ts';
 import {
   type AgentProgressResult,
   runAgentProgressBesideRecordedGit,
@@ -162,7 +162,7 @@ function hephaestusAnswersIn(repository: string): RecordedGitStage {
 }
 
 async function runAgentProgress(
-  commandLineArguments: readonly string[], options: { currentDirectory: string; homeDirectory: string },
+  commandLineArguments: readonly string[], options: { currentDirectory: string; homeDirectory: string; environment?: Record<string, string> },
 ): Promise<AgentProgressResult> {
   return await runAgentProgressBesideRecordedGit(
     recordedGit, isolationCheckOf(options.currentDirectory), commandLineArguments, { ...options, sharedRecordedGitAnswers: sharedAnswersOfThisCase() },
@@ -390,7 +390,9 @@ describeWhenGitIsRecorded('run start, status, restart and stop', () => {
 
   test('a preflight that fails a step: restart exits 1 restart-failed and the old Hephaestus keeps driving, logging it and warning', async () => {
     await turnTheAssistantOn();
-    const detached = await runAgentProgress(['start', '--port', '0', '--json'], { currentDirectory: repositoryDirectory, homeDirectory });
+    // A session that ends before its start is read ends its launching job, so the listed job's session keeps working to the restart.
+    const keepsWorking = { [FAKE_AGENT_KEEPS_WORKING_VARIABLE]: '1' };
+    const detached = await runAgentProgress(['start', '--port', '0', '--json'], { currentDirectory: repositoryDirectory, homeDirectory, environment: keepsWorking });
     expect(detached.exitCode, detached.standardError).toBe(0);
     const { url } = JSON.parse(detached.standardOutput) as { url: string };
     const hephaestusLockBefore = hephaestusLockOf('lock-1.json');
