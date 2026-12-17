@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistics and velocity: what forge logs</title>
+<style>
+  :root {
+    --background: #f7f5f2; --surface: #ffffff; --ink: #1f1d1a; --muted: #6b665e; --line: #e4dfd7;
+    --accent: #d9622b; --accent-soft: #fbe9df;
+    --decided: #2f7d4f; --decided-soft: #e3f2e8; --inferred: #8a6d1d; --inferred-soft: #f6efd9;
+    --proposed: #3b5fa8; --proposed-soft: #e4ebf8; --open: #a33b3b; --open-soft: #f7e3e3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #171614; --surface: #211f1c; --ink: #ece8e1; --muted: #a39d93; --line: #35322d;
+      --accent: #ef8a55; --accent-soft: #3a261b;
+      --decided: #7cc89a; --decided-soft: #1d3326; --inferred: #d9b85e; --inferred-soft: #352d17;
+      --proposed: #8eaae6; --proposed-soft: #1e2a40; --open: #e48a8a; --open-soft: #3d2121;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--background); color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+  .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; gap: 32px; padding: 32px 24px 80px; }
+  nav { position: sticky; top: 24px; align-self: start; font-size: 14px; }
+  nav .brand { font-weight: 700; margin-bottom: 14px; color: var(--accent); letter-spacing: .02em; }
+  nav a { display: block; color: var(--muted); text-decoration: none; padding: 5px 10px; border-left: 2px solid var(--line); }
+  nav a:hover, nav a.active { color: var(--ink); border-left-color: var(--accent); }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 21px; margin: 44px 0 12px; padding-top: 8px; }
+  h3 { font-size: 16px; margin: 0; }
+  p { margin: 0 0 12px; }
+  .subtitle { color: var(--muted); margin-bottom: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .chip.decided { color: var(--decided); background: var(--decided-soft); }
+  .chip.inferred { color: var(--inferred); background: var(--inferred-soft); }
+  .chip.proposed { color: var(--proposed); background: var(--proposed-soft); }
+  .chip.open { color: var(--open); background: var(--open-soft); }
+  .chip.area { color: var(--muted); background: transparent; border: 1px solid var(--line); font-weight: 500; }
+  .principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .principle .key { font-weight: 700; color: var(--accent); margin-right: 6px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .toolbar input[type=search] { flex: 1 1 220px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font: inherit; }
+  .filter { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px;
+    padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .filter[aria-pressed=true] { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
+  .decisions { display: grid; gap: 10px; }
+  .decision { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .decision summary { list-style: none; cursor: pointer; padding: 13px 18px; display: flex; gap: 12px; align-items: baseline; }
+  .decision summary::-webkit-details-marker { display: none; }
+  .decision .id { font-weight: 700; color: var(--accent); min-width: 38px; font-variant-numeric: tabular-nums; }
+  .decision .title { flex: 1; font-weight: 600; }
+  .decision .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .decision .body { padding: 0 18px 16px 68px; color: var(--ink); }
+  .decision .body ul { margin: 6px 0 10px; padding-left: 18px; }
+  .decision .parts { margin-top: 8px; display: grid; gap: 6px; }
+  .decision .part { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+  .decision[open] summary .title::after { content: ""; }
+  .count { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); cursor: pointer; user-select: none; }
+  tr:last-child td { border-bottom: none; }
+  td.gap { color: var(--open); }
+  td.nogap { color: var(--decided); }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+  .risks { display: grid; gap: 10px; }
+  .risk h3 { margin-bottom: 4px; }
+  ol.sources { padding-left: 22px; font-size: 14px; }
+  ol.sources li { margin-bottom: 6px; }
+  ol.sources li:target { background: var(--accent-soft); }
+  sup a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); }
+  @media (max-width: 820px) {
+    .layout { grid-template-columns: 1fr; }
+    nav { position: static; display: flex; flex-wrap: wrap; gap: 4px; }
+    nav .brand { width: 100%; }
+    .decision .body { padding-left: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="navigation">
+    <div class="brand">forge · statistics</div>
+    <a href="#goal">Goal</a>
+    <a href="#principles">Principles</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#today">Recorded today</a>
+    <a href="#scope">Out of scope</a>
+    <a href="#risks">Open risks</a>
+    <a href="#next">Next steps</a>
+    <a href="#sources">Sources</a>
+  </nav>
+
+  <main>
+    <h1>Statistics and velocity: what forge logs</h1>
+    <p class="subtitle">The plan from the brainstorm of 17 December 2026, for Gaia, Hestia, Hephaestus and Talos.</p>
+
+    <section id="goal" class="card">
+      <p>Forge logs enough facts, at the moment they happen, to answer later questions about <strong>insights, team
+      composition and compounding</strong>: tokens, turns and time per agentic task, waits on people, review findings,
+      back and forth, conflicts, gate timings and velocity.</p>
+      <p>This plan designs <strong>what is logged</strong>. Statistics, calendars and the compounding process are
+      analysis over that log, and come later. The design must work in the target of remote-state v4, where Hestia owns
+      the data and holds no git, engines are transient, and code travels only through git.<sup><a href="#source-3">[3]</a></sup></p>
+      <div class="legend">
+        <span class="chip decided">Decided</span><span class="muted" style="font-size:13px">User settled it</span>
+        <span class="chip inferred">Decided, inferred</span><span class="muted" style="font-size:13px">read from a short "agreed"</span>
+        <span class="chip proposed">Proposed</span><span class="muted" style="font-size:13px">Claude's, not confirmed</span>
+        <span class="chip open">Open</span>
+      </div>
+    </section>
+
+    <h2 id="principles">Principles</h2>
+    <div class="principles" id="principle-list"></div>
+
+    <h2 id="decisions">Decisions</h2>
+    <div class="toolbar">
+      <input type="search" id="decision-search" placeholder="Search decisions (tokens, conflict, hook…)" aria-label="Search decisions">
+      <span id="area-filters"></span>
+    </div>
+    <div class="toolbar">
+      <span id="status-filters"></span>
+      <button class="filter" id="toggle-all" type="button">Expand all</button>
+      <span class="count" id="decision-count"></span>
+    </div>
+    <div class="decisions" id="decision-list"></div>
+
+    <h2 id="today">What forge records today</h2>
+    <p class="muted">From a sweep of the forge app. The Board's log is <code>log.jsonl</code>; its record kinds are in
+    <code>LogRecordSchema.ts</code>.<sup><a href="#source-6">[6]</a></sup> Click a column to sort.</p>
+    <div class="toolbar">
+      <button class="filter" id="gaps-only" type="button" aria-pressed="false">Only facts with a gap</button>
+    </div>
+    <table id="today-table">
+      <thead><tr><th data-key="fact">Fact</th><th data-key="today">Today</th><th data-key="gap">Gap for this plan</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <h2 id="scope">Out of scope</h2>
+    <div class="card"><ul id="scope-list" style="margin:0;padding-left:18px"></ul></div>
+
+    <h2 id="risks">Open risks</h2>
+    <div class="risks" id="risk-list"></div>
+
+    <h2 id="next">Next steps</h2>
+    <div class="card"><ul id="next-list" style="margin:0;padding-left:18px"></ul></div>
+
+    <h2 id="sources">Sources</h2>
+    <ol class="sources" id="source-list"></ol>
+  </main>
+</div>
+
+<script>
+const PRINCIPLES = [
+  { key: "P1", text: "Log facts with their timestamps when they happen. Durations, working days, sizes and attributions are computed by the analysis, never stored." },
+  { key: "P2", text: "Log only from forge's own records and its Report contract, the structured result Customs checks. Never depend on what an agent's instructions ask it to write: the instructions belong to the Board's Pipeline." },
+  { key: "P3", text: "What must outlive an engine goes to Hestia or to git when it happens. Code and commits go to git, never into Hestia.", source: 3 },
+  { key: "P4", text: "Hephaestus writes the facts, Hestia answers statistics as named queries, Gaia shows them.", source: 1 }
+];
+
+const AREAS = ["People", "Phases and tasks", "Review", "Conflicts and velocity", "Gates", "Later"];
+
+const DECISIONS = [
+  { id: "D1", area: "People", title: "Team composition means human review capacity", status: "decided",
+    body: "<p>The question is whether a Board has enough people for the reviews its agents produce. A long time from \"needs review\" to \"merged\" is a signal, but only the part spent waiting on a person says anything about staffing.</p>" },
+  { id: "D2", area: "People", title: "A wait figure per kind of wait", status: "inferred",
+    body: "<p>Spec approval, Plan approval, readying a Draft ticket, Approve the code, Decisions and hook sign-offs are separate kinds, so the analysis can show where the queue builds up. The derived figures (time to approval, wait per version, number of revisions) are analysis.</p>" },
+  { id: "D3", area: "People", title: "Waits on a person are computed after the fact", status: "decided",
+    body: "<p>Logging guarantees an explicit start and end of every wait, sharing the same subject. The start of a Spec or Plan review is the start of its hook-point phase (D7). A wait passed by hand or cleared by a reset ends with its cause.</p>" },
+  { id: "D4", area: "People", title: "Working days are analysis", status: "decided",
+    body: "<p>Logging stores wall-clock timestamps only; a working calendar is applied when a statistic is queried.</p>" },
+  { id: "D5", area: "Review", title: "Back and forth: an existing agent brought back because a gate is red", status: "decided",
+    body: "<p>A Red handoff, or the Merge agent on a red Merged tree.<sup><a href=\"#source-5\">[5]</a></sup> A Re-reviewer is a fresh agent and does not count.</p>",
+    parts: [{ status: "inferred", text: "Each return logs its cause (gate, Customs check or a hook's no), the gate name or Customs check id, the exit code and the resume count." }] },
+  { id: "D6", area: "Phases and tasks", title: "Tokens and turns per agentic task", status: "decided",
+    body: "<p>The agentic task is a <strong>Job</strong>: an Intake, a Spec or Plan agent, a build, a review, an agent hook. Figures are recorded <strong>per launch</strong>, so the cost of a Red handoff's rework stays visible; the Job total is their sum.</p>",
+    parts: [{ status: "proposed", text: "The Assistant never ends, so its figures need a cut-off: per Incident or per day." }] },
+  { id: "D7", area: "Phases and tasks", title: "Phases, with each hook point a phase of its own", status: "decided",
+    body: "<ul><li>They are called <strong>Phases</strong>, not stages; the Hestia contract plan's <code>stages</code> (ticketing, building, reviewing, merging) take this name.<sup><a href=\"#source-2\">[2]</a></sup></li><li>Every phase logs its start, end and outcome; a phase with an agentic part also logs tokens and turns.</li></ul>",
+    parts: [
+      { status: "inferred", text: "One phase per hook point, not per hook: the ticket waits until all its hooks settle. Each hook run is a timed record inside it." },
+      { status: "inferred", text: "A phase entry carries the phase it belongs to, so a Ticket phase cut by hook points still adds up to one pass; pass counts look only at the four phase types." }
+    ] },
+  { id: "D8", area: "Phases and tasks", title: "The breakdown inside a phase is separate timed records", status: "inferred",
+    body: "<p>Jobs, launches, gate runs and waits each have their own timed record pointing at the phase. They are not called phases.</p>" },
+  { id: "D9", area: "Phases and tasks", title: "Wall-clock time per launch", status: "decided",
+    body: "<p>Each launch records wall-clock time, the vendor's API time and the time held (waiting for User's answer, or for a gate in a handoff), so a slow vendor or a slow gate is not blamed on the agent. Interruptions already end a launch, so their gaps fall outside it.</p>" },
+  { id: "D17", area: "Phases and tasks", title: "The session digest, written when the Job ends", status: "decided",
+    body: "<ul><li>Written per launch through a new capability of the agent Port, \"measurements of a session\": only the agent Adapter reads the vendor's stream.<sup><a href=\"#source-4\">[4]</a></sup></li><li>Holds tokens by kind (input, cache read, cache creation, output, thinking), totals per model, turns, wall-clock time, vendor API time, held time, peak context, cost, and per tool the number of calls and their time.</li><li>Per-path detail is not kept. In remote-state v4 an engine's raw logs go with the engine.<sup><a href=\"#source-3\">[3]</a></sup></li></ul>" },
+  { id: "SID", area: "Phases and tasks", title: "The session id, returned by every launch", status: "decided",
+    body: "<p>The launch always returns the session id that took effect, read from the agent's first event, and forge logs it under a vendor-neutral name with the launch's subagent sessions. An Adapter whose vendor accepts a chosen id still passes the id forge derives from the tracker id and the owning Job,<sup><a href=\"#source-7\">[7]</a></sup> so a session stays findable after a crash before its id was recorded.</p>" },
+  { id: "D16", area: "Phases and tasks", title: "The configuration of each Job", status: "decided",
+    body: "<p>The version of the Constitution a Job used is kept. Each launch already records the content hash of every instruction file it read, the Constitution's included, but not the content; keeping the content by that hash closes it.<sup><a href=\"#source-4\">[4]</a></sup></p>",
+    parts: [{ status: "proposed", text: "The rest of the fingerprint: the Pipeline's content hash per Job, and the real model id with the vendor's version beside the tier." }] },
+  { id: "D10", area: "Review", title: "Findings per reviewer are a count of the findings list", status: "decided",
+    body: "<p>The review record holds severity, class and outcome (fixed or filed) per finding.<sup><a href=\"#source-6\">[6]</a></sup> Counting per severity and class is analysis. A rule a finding cites is not logged: only an instruction could ask for it (P2).</p>" },
+  { id: "D11", area: "Review", title: "User's changes before a ticket lands, measured through git", status: "decided",
+    body: "<p>User's own commits on a ticket's branch at Approve the code, or at a hook done by User, are measured against the agents' work through git. Comparing them to the agents' diff and charging them to a reviewer is analysis.</p>" },
+  { id: "D15", area: "Review", title: "User's diffs stay available for later analysis by agents", status: "decided",
+    body: "<p>Logging only; compounding reads what is logged. The ingredients are already recorded and linked by ticket: the start and end commits of each User run and of each worker's round, the Spec or Plan versions each run read (<code>madeFrom</code>), and the review record.</p>",
+    parts: [{ status: "inferred", text: "On a forge that pushes to origin, the kept refs of a ticket's recorded commits are pushed with its branch, so they survive a squash and the engine." }] },
+  { id: "D12", area: "Conflicts and velocity", title: "Conflicts show whether the ticket split and dependencies are clean", status: "decided",
+    body: "<p>The analysis tells three causes apart: an unclean split, landing out of dependency order (for example through User's approval order), and plain parallelism. Whether a pair shared an Intake or Epic and was ordered is read from the tickets later.</p>",
+    parts: [{ status: "proposed", text: "Per Airlock attempt that conflicts, log the conflicting files and the other ticket or tickets that landed on the Target since the branch's base and touched them." }] },
+  { id: "D13", area: "Conflicts and velocity", title: "Velocity: measured size, time per ticket, time per T-shirt class", status: "decided",
+    body: "<p>Size is measured after the fact from the delivered diff and the tokens spent. A ticket's size (XS to XXL) already exists as an optional field.<sup><a href=\"#source-6\">[6]</a></sup></p>",
+    parts: [{ status: "inferred", text: "Size becomes required when a ticket is readied." }] },
+  { id: "D14", area: "Gates", title: "What each gate item's record carries", status: "decided",
+    body: "<ul><li>Its Job, ticket and tree.</li><li>Where it ran: handoff, review catch-up, merge before User's accept, the Airlock's Merged tree.</li><li>Start and end timestamps beside its awake run time.</li><li>Its exit code, with \"could not run\" kept apart from red.</li><li>Its wait for a gate slot.</li><li>For a red item, the tail of its output, capped in size.</li></ul>" },
+  { id: "D18", area: "Later", title: "No experiment mark now", status: "decided",
+    body: "<p>When experiments are designed, the mark goes on every record kind in one go.<sup><a href=\"#source-4\">[4]</a></sup></p>" },
+  { id: "D19", area: "Later", title: "Full agent sessions are not kept by the product", status: "decided",
+    body: "<p>A Board may later export them to its own collector, outside Hestia, through the agent Adapter's launch settings; this is not built now.<sup><a href=\"#source-10\">[10]</a></sup> The provider does not retain conversation content by default,<sup><a href=\"#source-11\">[11]</a></sup> and the Compliance API serves Claude Code transcripts only for Claude Enterprise sign-ins, not for API-key or Microsoft Foundry sessions.<sup><a href=\"#source-12\">[12]</a></sup> Early compounding reads the sessions on the local machine.</p>" }
+];
+
+const TODAY = [
+  { fact: "Tokens and cost per Job", today: "agent-stopped: input (with cache), cache read, output, cost, top-level calls", gap: "Per launch; cache creation apart; thinking; totals per model; turns; API time; held time; per-tool figures" },
+  { fact: "Turns", today: "Only the bound (session-bound.json)", gap: "Not recorded" },
+  { fact: "Session id", today: "Derived from tracker id and Job id, passed with --session-id", gap: "Not logged" },
+  { fact: "Spec and Plan", today: "ticket-document-versioned, ticket-document-approved", gap: "" },
+  { fact: "Hook points", today: "hook-point-entered, hook-point-left", gap: "The hook point as a phase (D7)" },
+  { fact: "Jobs", today: "job-launched, job-ended, job-resumed with cause handoff-red", gap: "" },
+  { fact: "Red handoff detail", today: "red-handoff.json, one per Job, overwritten", gap: "Cause, gate or check id, exit code, resume count" },
+  { fact: "Review", today: "review-recorded: findings with severity, class, outcome; rework lines", gap: "" },
+  { fact: "Conflicts", today: "merge-started predicted conflict files; Merge agent outcome", gap: "Conflicting files and the other ticket per attempt" },
+  { fact: "Gate items", today: "pipeline-step-ran: step, gate, phase, run time, ending; subject the Board", gap: "Job, ticket, tree, place, exit code, timestamps, slot wait, red output" },
+  { fact: "User's commits", today: "Start and end commit of each User run in the ticket's meta.json, kept under refs", gap: "Pushed with the branch on forges that push" },
+  { fact: "Configuration", today: "Each instruction file's hash per launch, the Constitution's included; the Constitution's commit on pipeline-applied", gap: "The content kept by hash; the Pipeline's hash per Job and the real model id (Proposed)" },
+  { fact: "Ticket size", today: "Optional size, XS to XXL", gap: "Required when readied" },
+  { fact: "Phases", today: "Planned as stages in the Hestia contract plan", gap: "Renamed to phases; hook-point phases" },
+  { fact: "Gate statistics", today: "Served in the pipeline record as gateStatistics since Forge 7.4", gap: "" }
+];
+
+const OUT_OF_SCOPE = [
+  "Statistic definitions, working calendars, attribution rules and every derived figure (analysis).",
+  "The compounding process itself, and the agents that analyse diffs.",
+  "Gaia's views of statistics.",
+  "Experiments and their mark (D18).",
+  "Exporting full sessions (D19)."
+];
+
+const RISKS = [
+  { title: "Claude Code prunes local transcripts", text: "Its cleanupPeriodDays setting removes old sessions, 30 days by default. Early compounding on a local machine then sees about a month, unless the machine that runs the forge raises it.", source: 13 },
+  { title: "Custom refs on a code host", text: "Whether every code host accepts and keeps the pushed kept refs (D15) is not yet confirmed." },
+  { title: "Kept refs grow without bound", text: "Only clear --all removes a ticket's kept refs, so they are kept for as long as compounding needs them, and are never pruned." },
+  { title: "The Airlock ignores dependencies", text: "It picks by priority, clean merges first, fewest conflicts caused, readiness and ticket id, or by User's accepts under merge approval. So the Airlock itself can land a dependent before its dependency, and a conflict of D12's second cause is not always User's.", source: 14 },
+  { title: "Hestia's statistics read only measurements", text: "Section 3.6 of the Hestia plan defines a statistic as a query over measurements. Waits computed from start and end records (D3) need statistics to read those records as well. Proposed: only records that come in start and end pairs.", source: 1 },
+  { title: "Glossary", text: "\"Phase\" changes from one of four stages to a timed span of a ticket's progress, of one of five kinds, a hook point being one. That is a glossary change for the build, not made now.", source: 5 }
+];
+
+const NEXT_STEPS = [
+  "Fold the measurement records into the Hestia plan: the records of D5, D9, D12, D14 and D17, the phase entries of D7, and the session id.",
+  "Settle the Proposed points: D6's Assistant cut-off, D12's conflict record, the D16 fingerprint and Hestia's statistics over start and end pairs.",
+  "Check whether code hosts keep pushed custom refs before D15 rests on it."
+];
+
+const SOURCES = [
+  { text: "docs/monorepo/hestia/plan-of-attack.md, section 3.6: measurements and statistics" },
+  { text: ".claude/.evidence/hestia-contract-direction/plan.md, section 6.3: the ticket's stages" },
+  { text: "docs/research/remote-state/remote-state-v4.html: transient engines, code in git, Hestia without git" },
+  { text: "docs/research/compounding/compounding-v2.html and apps/forge/docs/research/compounding/data-and-improvements.md: the session digest, the configuration fingerprint, retention, experiments" },
+  { text: "apps/forge/GLOSSARY.md: Phase, Job, Red handoff, Hook point, Merge agent" },
+  { text: "apps/forge/src/domain/tracker-model/constants/LogRecordSchema.ts and @types/Ticket.ts: the log's record kinds, the ticket's size" },
+  { text: "apps/forge/src/lib/claude-code/ClaudeCodeAdapter.ts: the derived session id" },
+  { text: "apps/forge/skills/forge-po/SKILL.md: how the Product owner merges and orders drafts" },
+  { text: "apps/forge/docs/cli.md: dependencies settle when reviewed; the Merge queue's order" },
+  { text: "Claude Code, monitoring usage (OpenTelemetry export)", url: "https://code.claude.com/docs/en/monitoring-usage" },
+  { text: "Claude API, data retention", url: "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention" },
+  { text: "Claude Compliance API, sessions", url: "https://platform.claude.com/docs/en/manage-claude/compliance-sessions" },
+  { text: "Claude Code, settings reference (cleanupPeriodDays)", url: "https://code.claude.com/docs/en/settings-reference" },
+  { text: "apps/forge/src/services/hephaestus/AirlockAllocation.ts: the Airlock's order" },
+  { text: "apps/forge/docs/reference/hephaestus-api.md: the gate statistics served since Forge 7.4" }
+];
+
+const STATUS_LABEL = { decided: "Decided", inferred: "Decided, inferred", proposed: "Proposed", open: "Open" };
+
+function escapeText(text) {
+  return text.replace(/[&<>"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[character]);
+}
+
+function citation(sourceNumber) {
+  return sourceNumber ? `<sup><a href="#source-${sourceNumber}">[${sourceNumber}]</a></sup>` : "";
+}
+
+function chip(status) {
+  return `<span class="chip ${status}">${STATUS_LABEL[status]}</span>`;
+}
+
+function renderPrinciples() {
+  document.getElementById("principle-list").innerHTML = PRINCIPLES.map((principle) =>
+    `<div class="card principle"><span class="key">${principle.key}</span>${escapeText(principle.text)}${citation(principle.source)}</div>`
+  ).join("");
+}
+
+const filterState = { search: "", area: "All", status: "All" };
+
+function statusesOf(decision) {
+  return [decision.status, ...(decision.parts || []).map((part) => part.status)];
+}
+
+function matchesFilters(decision) {
+  if (filterState.area !== "All" && decision.area !== filterState.area) return false;
+  if (filterState.status !== "All" && !statusesOf(decision).includes(filterState.status)) return false;
+  if (!filterState.search) return true;
+  const haystack = (decision.id + " " + decision.title + " " + decision.body + " " +
+    (decision.parts || []).map((part) => part.text).join(" ")).toLowerCase();
+  return haystack.includes(filterState.search);
+}
+
+function renderDecisions() {
+  const visibleDecisions = DECISIONS.filter(matchesFilters);
+  document.getElementById("decision-list").innerHTML = visibleDecisions.map((decision) => {
+    const partChips = (decision.parts || []).map((part) => part.status).filter((status) => status !== decision.status);
+    const uniquePartChips = [...new Set(partChips)].map(chip).join("");
+    const parts = (decision.parts || []).map((part) =>
+      `<div class="part">${chip(part.status)}<span>${escapeText(part.text)}</span></div>`).join("");
+    return `<details class="decision" id="decision-${decision.id}">
+      <summary><span class="id">${decision.id}</span><span class="title">${escapeText(decision.title)}</span>
+      <span class="chips"><span class="chip area">${decision.area}</span>${chip(decision.status)}${uniquePartChips}</span></summary>
+      <div class="body">${decision.body}${parts ? `<div class="parts">${parts}</div>` : ""}</div>
+    </details>`;
+  }).join("") || `<p class="muted">No decision matches.</p>`;
+  document.getElementById("decision-count").textContent = `${visibleDecisions.length} of ${DECISIONS.length}`;
+}
+
+function renderFilterButtons(containerId, values, stateKey, labelOf) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = values.map((value) =>
+    `<button type="button" class="filter" data-value="${value}" aria-pressed="${filterState[stateKey] === value}">${labelOf(value)}</button>`
+  ).join(" ");
+  container.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    filterState[stateKey] = button.dataset.value;
+    container.querySelectorAll("button").forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+    renderDecisions();
+  });
+}
+
+let sortKey = null;
+let sortAscending = true;
+let gapsOnly = false;
+
+function renderToday() {
+  let rows = TODAY.filter((row) => !gapsOnly || row.gap);
+  if (sortKey) {
+    rows = [...rows].sort((a, b) => (a[sortKey] || "").localeCompare(b[sortKey] || "") * (sortAscending ? 1 : -1));
+  }
+  document.querySelector("#today-table tbody").innerHTML = rows.map((row) =>
+    `<tr><td><strong>${escapeText(row.fact)}</strong></td><td>${escapeText(row.today)}</td>
+     <td class="${row.gap ? "gap" : "nogap"}">${row.gap ? escapeText(row.gap) : "Nothing to add"}</td></tr>`
+  ).join("");
+}
+
+function renderLists() {
+  document.getElementById("scope-list").innerHTML = OUT_OF_SCOPE.map((item) => `<li>${escapeText(item)}</li>`).join("");
+  document.getElementById("next-list").innerHTML = NEXT_STEPS.map((item) => `<li>${escapeText(item)}</li>`).join("");
+  document.getElementById("risk-list").innerHTML = RISKS.map((risk) =>
+    `<div class="card risk"><h3>${escapeText(risk.title)}</h3><p style="margin:0">${escapeText(risk.text)}${citation(risk.source)}</p></div>`
+  ).join("");
+  document.getElementById("source-list").innerHTML = SOURCES.map((source, index) =>
+    `<li id="source-${index + 1}">${source.url ? `<a href="${source.url}">${escapeText(source.text)}</a>` : `<code>${escapeText(source.text.split(":")[0])}</code>${escapeText(source.text.slice(source.text.split(":")[0].length))}`}</li>`
+  ).join("");
+}
+
+function wireControls() {
+  document.getElementById("decision-search").addEventListener("input", (event) => {
+    filterState.search = event.target.value.trim().toLowerCase();
+    renderDecisions();
+  });
+  const toggleButton = document.getElementById("toggle-all");
+  toggleButton.addEventListener("click", () => {
+    const opening = toggleButton.textContent === "Expand all";
+    document.querySelectorAll(".decision").forEach((decision) => { decision.open = opening; });
+    toggleButton.textContent = opening ? "Collapse all" : "Expand all";
+  });
+  document.querySelectorAll("#today-table th").forEach((header) => header.addEventListener("click", () => {
+    sortAscending = sortKey === header.dataset.key ? !sortAscending : true;
+    sortKey = header.dataset.key;
+    renderToday();
+  }));
+  const gapsButton = document.getElementById("gaps-only");
+  gapsButton.addEventListener("click", () => {
+    gapsOnly = !gapsOnly;
+    gapsButton.setAttribute("aria-pressed", String(gapsOnly));
+    renderToday();
+  });
+  const navigationLinks = [...document.querySelectorAll("nav a")];
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      navigationLinks.forEach((link) => link.classList.toggle("active", link.getAttribute("href") === "#" + entry.target.id));
+    });
+  }, { rootMargin: "-10% 0px -80% 0px" });
+  document.querySelectorAll("main [id]").forEach((section) => { if (section.tagName === "H2" || section.id === "goal") observer.observe(section); });
+}
+
+renderPrinciples();
+renderFilterButtons("area-filters", ["All", ...AREAS], "area", (value) => value);
+renderFilterButtons("status-filters", ["All", "decided", "inferred", "proposed", "open"], "status", (value) => value === "All" ? "Any status" : STATUS_LABEL[value]);
+renderDecisions();
+renderToday();
+renderLists();
+wireControls();
+</script>
+</body>
+</html>
