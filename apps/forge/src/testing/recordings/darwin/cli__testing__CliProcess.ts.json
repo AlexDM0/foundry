@@ -2,7 +2,7 @@
   "stamp": {
     "boundary": "cli/testing/CliProcess.ts",
     "system": "bun",
-    "version": "1.4.2",
+    "version": "1.4.5",
     "os": "darwin"
   },
   "answers": [

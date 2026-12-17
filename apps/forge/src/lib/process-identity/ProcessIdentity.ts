@@ -105,6 +105,11 @@ export function processIsGone(processId: number): boolean {
   }
 }
 
+/** The runtime reports a signal without a name, such as a Linux real-time signal, as its number; it is carried on as that number's text. */
+export function signalNameOf(signalCode: NodeJS.Signals | number | null): string | null {
+  return typeof signalCode === 'number' ? String(signalCode) : signalCode;
+}
+
 /** How a child that ran ended, read from what the runtime reports of it once it exited. */
 export function childEndOf(child: { readonly exitCode: number | null; readonly signalCode: string | null }): ChildEnd {
   return child.signalCode === null

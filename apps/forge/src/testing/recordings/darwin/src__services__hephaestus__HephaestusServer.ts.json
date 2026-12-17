@@ -2,7 +2,7 @@
   "stamp": {
     "boundary": "src/services/hephaestus/HephaestusServer.ts",
     "system": "bun",
-    "version": "1.4.2",
+    "version": "1.4.5",
     "os": "darwin"
   },
   "answers": [
@@ -36,8 +36,8 @@
       "callShape": "any request, nothing listens on the port",
       "answer": {
         "name": "TypeError",
-        "code": "ConnectionRefused",
-        "message": "Unable to connect. Is the computer able to access the url?"
+        "code": "ECONNREFUSED",
+        "message": "ECONNREFUSED: Unable to connect. Is the computer able to access the url?"
       }
     },
     {
@@ -57,8 +57,8 @@
           "processId": 4242,
           "talosProtocolVersion": 2,
           "contracts": {
-            "summary": 2,
-            "monitor": 5,
+            "summary": 3,
+            "monitor": 6,
             "control": 3
           }
         }

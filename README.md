@@ -17,7 +17,7 @@
   <tr>
     <td align="center"><sub>APPS</sub><br><b>2</b><br><sub>forge · Gaia</sub></td>
     <td align="center"><sub>SHARED PACKAGES</sub><br><b>2</b><br><sub>contracts · versions</sub></td>
-    <td align="center"><sub>RUNTIME</sub><br><b>Bun 1.4.2</b><br><sub>+ TypeScript, React 19</sub></td>
+    <td align="center"><sub>RUNTIME</sub><br><b>Bun 1.4.5</b><br><sub>+ TypeScript, React 19</sub></td>
     <td align="center"><sub>BUILD</sub><br><b>Turborepo</b><br><sub>one cache</sub></td>
   </tr>
 </table>
@@ -207,7 +207,7 @@ workspace's test preload applies only in its own folder.
 <table>
   <tr>
     <td width="190"><b>Requires</b></td>
-    <td>Bun 1.4.2, git, a logged-in Claude Code (<code>claude</code>); Google Chrome or Microsoft Edge for Gaia's window</td>
+    <td>Bun 1.4.5, git, a logged-in Claude Code (<code>claude</code>); Google Chrome or Microsoft Edge for Gaia's window</td>
   </tr>
   <tr>
     <td width="190"><b>Runs on</b></td>

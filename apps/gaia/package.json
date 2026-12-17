@@ -4,7 +4,7 @@
   "description": "One window over every forge on a machine: what waits on User, every running agent, and every forge's state and controls",
   "type": "module",
   "private": true,
-  "engines": { "bun": "1.4.2" },
+  "engines": { "bun": "1.4.5" },
   "bin": { "gaia": "src/Main.ts" },
   "files": ["src", "page", "resources", "tsconfig.json"],
   "scripts": {

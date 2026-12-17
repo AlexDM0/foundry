@@ -25,9 +25,10 @@ function relayStopSignals(source: SignalSource, tool: SignalledTool): void {
   for (const signal of GROUP_SIGNALS) source.on(signal, () => undefined);
 }
 
-/** The tool's own exit code, or 128 plus the number of the signal that ended it. */
-function exitCodeOf(exitCode: number, signalCode: NodeJS.Signals | null): number {
-  return signalCode === null ? exitCode : SIGNAL_EXIT_CODE_BASE + constants.signals[signalCode];
+/** The tool's own exit code, or 128 plus the number of the signal that ended it; the runtime reports a signal without a name as its number. */
+function exitCodeOf(exitCode: number, signalCode: NodeJS.Signals | number | null): number {
+  if (signalCode === null) return exitCode;
+  return SIGNAL_EXIT_CODE_BASE + (typeof signalCode === 'number' ? signalCode : constants.signals[signalCode]);
 }
 
 export const LauncherSignals = Object.freeze({ relayStopSignals, exitCodeOf });

@@ -3,6 +3,7 @@
  * whole environment and working directory and the spawn options of a supervised child, hands on each line of its output, stops its tree at
  * its owner's stop, and answers the end as Talos's record would read. It keeps no time bound: that is Talos's own, held by its specs.
  */
+import { signalNameOf }                from '../lib/process-identity/ProcessIdentity.ts';
 import type { LineRunEnd, LineRunner } from '../services/lifecycle/GateRun.ts';
 import { nativePlatformPorts }         from './NativePlatformPorts.ts';
 
@@ -55,7 +56,7 @@ export const spawnedLineRunner: LineRunner = async (request) => {
   };
   const [exitCode] = await Promise.all([lineProcess.exited, linesOf(lineProcess.stdout, takeLine), linesOf(lineProcess.stderr, takeLine)]);
   request.stopSignal?.removeEventListener('abort', stop);
-  const signalCode = lineProcess.signalCode ?? null;
+  const signalCode = signalNameOf(lineProcess.signalCode ?? null);
   const end: LineRunEnd = {
     exitCode:        signalCode === null ? exitCode : null,
     signalCode,

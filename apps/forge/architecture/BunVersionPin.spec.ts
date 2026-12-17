@@ -22,9 +22,9 @@ function bunPinDriftOf(pinnedVersion: string, lockText: string): string | null {
 const WORKSPACE_ROOT = workspaceRootOfProgram(repositoryRootOfThisCheckout());
 
 describe('the pinned Bun version', () => {
-  test('.bun-version holds 1.4.2, the @types/bun version bun.lock locks', () => {
+  test('.bun-version holds 1.4.5, the @types/bun version bun.lock locks', () => {
     const pinnedVersion = readFileSync(join(WORKSPACE_ROOT, '.bun-version'), 'utf8').trim();
-    expect(pinnedVersion).toBe('1.4.2');
+    expect(pinnedVersion).toBe('1.4.5');
     expect(bunPinDriftOf(pinnedVersion, readFileSync(join(WORKSPACE_ROOT, 'bun.lock'), 'utf8'))).toBeNull();
   });
 

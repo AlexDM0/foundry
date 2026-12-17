@@ -1,11 +1,12 @@
 {
   "recordingVersion": 1,
+  "recordingMinor": 0,
   "stamp": {
     "recordingName": "process-run",
     "operatingSystem": "darwin",
     "system": "bun",
     "source": "recorded",
-    "systemVersion": "1.4.2"
+    "systemVersion": "1.4.5"
   },
   "answers": [
     {
@@ -22,7 +23,7 @@
       "answer": {
         "verdict": "finished",
         "exitCode": 0,
-        "standardOutput": "1.4.2\n",
+        "standardOutput": "1.4.5\n",
         "standardError": ""
       }
     },
@@ -57,7 +58,7 @@
       "callShape": "start owned [\"sh\",\"-c\",\"exit 3\"]",
       "answer": {
         "verdict": "started",
-        "processId": 1105,
+        "processId": 27555,
         "ending": {
           "by": "itself",
           "exitCode": 3
@@ -68,7 +69,7 @@
       "callShape": "start owned [\"sleep\",\"30\"]",
       "answer": {
         "verdict": "started",
-        "processId": 1104,
+        "processId": 27554,
         "ending": {
           "by": "stop",
           "exitCode": 143

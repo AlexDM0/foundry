@@ -150,9 +150,10 @@ function channelOver(writtenDescriptor: number, readDescriptor: number): ChildCh
   };
 }
 
-function exitCodeOf(exitCode: number | null, signalName: NodeJS.Signals | null): number {
+/** The runtime reports a signal without a name, such as a Linux real-time signal, as its number. */
+function exitCodeOf(exitCode: number | null, signalCode: NodeJS.Signals | number | null): number {
   if (exitCode !== null) return exitCode;
-  const signalNumber = signalName === null ? 0 : constants.signals[signalName];
+  const signalNumber = signalCode === null ? 0 : typeof signalCode === 'number' ? signalCode : constants.signals[signalCode];
   return SHELL_EXIT_CODE_BASE_FOR_A_SIGNAL + signalNumber;
 }
 

@@ -60,8 +60,8 @@ describe('the recorded Hephaestus fetch', () => {
     const hephaestus = recordedHephaestus();
     expect(() => hephaestus.startOnGivenPort(hephaestus.port)).toThrow('hephaestus-port-in-use');
     hephaestus.stop();
-    await expect(hephaestus.fetch('/api/identity')).rejects.toMatchObject({ name: 'TypeError', code: 'ConnectionRefused' });
-    await expect(recordedHephaestus().fetch('http://127.0.0.1:1/api/identity')).rejects.toMatchObject({ code: 'ConnectionRefused' });
+    await expect(hephaestus.fetch('/api/identity')).rejects.toMatchObject({ name: 'TypeError', code: 'ECONNREFUSED' });
+    await expect(recordedHephaestus().fetch('http://127.0.0.1:1/api/identity')).rejects.toMatchObject({ code: 'ECONNREFUSED' });
   });
 
   test('a request with no recorded answer fails, and is kept for the case to fail on', async () => {

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A server's system version and the oldest it still serves, the compatibility registry of what it keeps for older clients, and the report of what raising that minimum removes",
   "type": "module",
-  "engines": { "bun": "1.4.2" },
+  "engines": { "bun": "1.4.5" },
   "files": ["@types", "utils/*Util.ts", "README.md"],
   "exports": {
     "./VersionsDocument": "./@types/VersionsDocument.ts",

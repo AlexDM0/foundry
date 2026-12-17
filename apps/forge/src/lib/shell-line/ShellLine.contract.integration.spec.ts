@@ -95,7 +95,8 @@ const posixShellLine = shellLineFor('darwin', NO_HOST_SHELLS);
 function runReal(line: string, environment: Record<string, string> = { PATH: '/usr/bin:/bin' }): { meaning: string; output: string } {
   const { argv } = spawningShellRequestOf(posixShellLine, line, STATUS_FILE);
   const run = Bun.spawnSync({ cmd: [...argv], env: environment });
-  return { meaning: posixShellLine.exitMeaningOf({ exitCode: run.exitCode, signalCode: run.signalCode ?? null, recordedStatus: null }), output: run.stdout.toString() };
+  const meaning = posixShellLine.exitMeaningOf({ exitCode: run.exitCode, signalCode: run.signalCode === undefined ? null : String(run.signalCode), recordedStatus: null });
+  return { meaning, output: run.stdout.toString() };
 }
 
 test('a real passing line reads passed, a real failing one failed, and one naming no command cannot-run', () => {

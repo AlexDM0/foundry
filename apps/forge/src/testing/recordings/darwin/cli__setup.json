@@ -2,7 +2,7 @@
   "stamp": {
     "boundary": "cli/setup/",
     "system": "setup tools",
-    "version": "bun 1.4.2, git 2.55.0",
+    "version": "bun 1.4.5, git 2.55.0",
     "os": "darwin"
   },
   "answers": [
@@ -11,7 +11,7 @@
       "answer": {
         "kind": "finished",
         "exitCode": 0,
-        "stdout": "1.4.2\n",
+        "stdout": "1.4.5\n",
         "stderr": ""
       }
     },

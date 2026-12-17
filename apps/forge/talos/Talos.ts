@@ -24,6 +24,7 @@ import { type TalosStartFile, talosStartFileOf }               from '../src/doma
 import { TALOS_PROTOCOL_VERSION, TALOS_RECORD_FORMAT_VERSION } from '../src/domain/talos/constants/TalosProtocol.ts';
 import type { LocalEndpoint }                                  from '../src/lib/local-endpoint/LocalEndpoint.ts';
 import { localEndpointFor }                                    from '../src/lib/local-endpoint/LocalEndpointFor.ts';
+import { signalNameOf }                                        from '../src/lib/process-identity/ProcessIdentity.ts';
 import type { SupervisedSpawnOptions }                         from '../src/lib/process-identity/ProcessSupervision.ts';
 import { processSupervisionFor }                               from '../src/lib/process-identity/ProcessSupervisionFor.ts';
 import {
@@ -100,7 +101,7 @@ function spawnChildWith(spawnOptions: SupervisedSpawnOptions): (request: ChildSp
       standardOutput: child.stdout,
       standardError:  child.stderr,
       exited:         child.exited,
-      signalCode:     () => child.signalCode,
+      signalCode:     () => signalNameOf(child.signalCode),
     };
   };
 }
