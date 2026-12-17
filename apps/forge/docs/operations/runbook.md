@@ -286,7 +286,7 @@ A hold stops launches whatever its text says. Parking adds a decision, but answe
 
 | The `held:` text | What happened | Do this first |
 | --- | --- | --- |
-| `parked:failed-passes` | `FAILED_TRIES_BEFORE_PARKING` [failed tries](../glossary.md#failed-try) | `jq` the [log](../glossary.md#log) (see [Logs worth a line](#logs-worth-a-line)) for each `job-ended` cause. |
+| `parked:failed-tries` | `FAILED_TRIES_BEFORE_PARKING` [failed tries](../glossary.md#failed-try) | `jq` the [log](../glossary.md#log) (see [Logs worth a line](#logs-worth-a-line)) for each `job-ended` cause. |
 | `parked:red-resumes-spent` | [Red handoffs](../glossary.md#red-handoff) past the gate step's count, or sent-back reviews, ran out | Read `gate-failure.md`, or the newest `review-recorded` record of the ticket in the log. |
 | `parked:gate-halts-for-you` | A gate of a step whose "When a gate fails" halts for you went red | Read `gate-failure.md`; fix the branch or the gate, then `ticket unhold`. |
 | `parked:job-lost` and other incident kinds | The incident defaulted or was parked | Read the incident's record in `log.jsonl`. |
@@ -672,7 +672,7 @@ forge unpause
 
 `ticket ready` refuses a ticket with no numbered Acceptance or no Brief, so `--body` gives both. `FORGE_FAKE_AGENT=1`
 launches a scripted agent that spends no subscription. It ends without a valid [report](../glossary.md#report), so
-`ticket show 001` soon reads `parked:failed-passes`.
+`ticket show 001` soon reads `parked:failed-tries`.
 
 Only `FORGE_ROOT` points a command at it from elsewhere. `AGENT_PROGRESS_ROOT` is silently ignored, so the
 command walks up from your current folder and can reach your real board.

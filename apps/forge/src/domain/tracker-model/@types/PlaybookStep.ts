@@ -13,7 +13,7 @@ import type { HookId }                                                      from
  * `hook-returns-spent`: a hook's no past its count; the ticket is parked at its hook point and keeps it. `gate-halts-for-you`: the first red
  * of a gate step set to halt for User.
  */
-export type ParkCause = 'failed-passes' | 'red-resumes-spent' | 'gate-halts-for-you' | 'hook-returns-spent';
+export type ParkCause = 'failed-tries' | 'red-resumes-spent' | 'gate-halts-for-you' | 'hook-returns-spent';
 
 /** A decision code opens from the facts; its questions are worded by the caller, never by the policy. */
 export interface DecisionDraft {

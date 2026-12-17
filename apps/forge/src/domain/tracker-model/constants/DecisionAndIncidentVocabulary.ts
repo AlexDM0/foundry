@@ -62,7 +62,7 @@ export const RETIRED_DECISION_REASON = 'its kind retired: the pipeline is set up
 /** Why an open `checks-not-set` decision is withdrawn when an Apply stores a pipeline. */
 export const PIPELINE_APPLIED_DECISION_REASON = 'a pipeline was applied';
 
-/** A ticket the lifecycle parks is held with this prefix before its park cause, as `parked:failed-passes`. */
+/** A ticket the lifecycle parks is held with this prefix before its park cause, as `parked:failed-tries`. */
 export const PARKED_HOLD_PREFIX = 'parked:';
 
 /** A ticket an interruption holds, as `interrupted:merge`; User's resume lifts it with no fresh attempt, unlike an unhold. */

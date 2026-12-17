@@ -237,7 +237,7 @@ describe('liftInterruptedHold', () => {
   });
 
   test('a parked: hold and a ticket with no hold are refused ticket-not-interrupted, with nothing changed', () => {
-    const parkedFixture = boardFixture({ tickets: [ticketFixture({ id: '001', hold: 'parked:failed-passes' })] });
+    const parkedFixture = boardFixture({ tickets: [ticketFixture({ id: '001', hold: 'parked:failed-tries' })] });
     expectRefusedWithNothingChanged(parkedFixture, () => parkedFixture.board.liftInterruptedHold('001', CHANGED_AT), 'ticket-not-interrupted');
 
     const unheldFixture = boardFixture({ tickets: [ticketFixture({ id: '001' })] });

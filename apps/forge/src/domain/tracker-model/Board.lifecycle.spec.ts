@@ -148,7 +148,7 @@ describe('advancing the lifecycle applies what the policy derives', () => {
 
     advance(board);
 
-    expect(board.tickets()[0]?.frontmatter.hold).toBe('parked:failed-passes');
+    expect(board.tickets()[0]?.frontmatter.hold).toBe('parked:failed-tries');
     expect(board.decisions().map((decision) => [decision.kind, decision.ticketIds, decision.askedBy, decision.context]))
       .toEqual([['parked', ['001'], 'hephaestus', 'Example context']]);
     expect(board.incidents()).toEqual([]);

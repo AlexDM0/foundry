@@ -124,13 +124,13 @@ describe('a ticket target', () => {
   });
 
   test('a ticket with neither, a parked hold and a running job included, is refused ticket-not-interrupted', () => {
-    const { board, records } = boardWithTickets([{ id: '001', hold: 'parked:failed-passes' }]);
+    const { board, records } = boardWithTickets([{ id: '001', hold: 'parked:failed-tries' }]);
     buildOf(board, '001', null);
     const countBefore = records.length;
 
     expect(refusalDetailOf(() => resume(board, { ticketReference: '001' }))).toEqual({ reason: 'ticket-not-interrupted', ticketId: '001' });
     expect(records).toHaveLength(countBefore);
-    expect(board.ticketByReference('001')?.frontmatter.hold).toBe('parked:failed-passes');
+    expect(board.ticketByReference('001')?.frontmatter.hold).toBe('parked:failed-tries');
   });
 
   test('an unknown ticket is refused as every ticket lookup refuses one', () => {

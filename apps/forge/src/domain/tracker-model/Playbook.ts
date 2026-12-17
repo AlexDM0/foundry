@@ -647,7 +647,7 @@ function parkStepsOf(facts: IndexedPlaybookFacts, limits: LifecycleLimits): Play
     .filter((ticket) => ticket.hold === undefined && ticket.waitsAt === undefined && (ticket.status === 'in-progress' || ticket.status === 'in-review'))
     .filter((ticket) => !ticketHasAJob(ticket.id, facts))
     .flatMap((ticket): PlaybookStep[] => {
-      if (FailedTryUtil.failedTriesOf(ticket.id, facts.logRecords) >= limits.FAILED_TRIES_BEFORE_PARKING) return [{ kind: 'park', ticketId: ticket.id, cause: 'failed-passes' }];
+      if (FailedTryUtil.failedTriesOf(ticket.id, facts.logRecords) >= limits.FAILED_TRIES_BEFORE_PARKING) return [{ kind: 'park', ticketId: ticket.id, cause: 'failed-tries' }];
       return reviewResumesAreSpent(ticket, facts, limits) ? [{ kind: 'park', ticketId: ticket.id, cause: 'red-resumes-spent' }] : [];
     });
 }
