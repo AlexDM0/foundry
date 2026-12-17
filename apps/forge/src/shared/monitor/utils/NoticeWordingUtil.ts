@@ -112,7 +112,7 @@ function noticeSentenceOf(notice: NoticeFacts): string {
 }
 
 /**
- * A header warning with the facts its sentence names: the failed pass's code version, step and error, or the unreadable file, with the
+ * A header warning with the facts its sentence names: the failed try's code version, step and error, or the unreadable file, with the
  * problem a document mapper words into the served `reason`.
  */
 export interface WordedWarning {

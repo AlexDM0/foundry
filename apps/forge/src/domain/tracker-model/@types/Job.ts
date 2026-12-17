@@ -195,7 +195,7 @@ export interface Job {
   ticketIds:           string[];
   /** A merge agent's merge job; `null` for every other job. */
   parentJobId:         string | null;
-  /** From 1; a fresh agent after a failed pass or a `replaced` job is a new job one attempt on. */
+  /** From 1; a fresh agent after a failed try or a `replaced` job is a new job one attempt on. */
   attempt:             number;
   /**
    * Where the job's ticket lands (`TicketLineUtil.targetBranchOf`): the main line or a track branch; the main line for a merge-to-main
@@ -266,7 +266,7 @@ export type StartOrigin = 'user' | 'successor';
 /** How a merge reached its target: `landed` fast-forwarded the main line, `integrated` a track branch. */
 export type LandingKind = 'landed' | 'integrated';
 
-/** `cannot-run` is a gate that never judged the tree (exit 126 or 127, or a signal), never a failed pass. */
+/** `cannot-run` is a gate that never judged the tree (exit 126 or 127, or a signal), never a failed try. */
 export type GateOutcome = 'passed' | 'failed' | 'cannot-run';
 
 /** What a gate reported of its own tool's cache: every task replayed from it, some, or none. A gate that reports nothing has none. */

@@ -10,7 +10,7 @@ import {
   test
 } from 'bun:test';
 
-import { FailedPassUtil }                                              from '../../domain/tracker-model/utils/FailedPassUtil.ts';
+import { FailedTryUtil }                                               from '../../domain/tracker-model/utils/FailedTryUtil.ts';
 import { commitResolved, linkedWorktreeRead, stepIn }                  from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit, type RecordedGitStage, type RecordedGitStep } from '../../testing/RecordedGit.ts';
 import {
@@ -88,7 +88,7 @@ describe('a later version that changes the board\'s gates', () => {
 });
 
 describe('a stale green\'s regate stopped at the run\'s own stop', () => {
-  test('could not run: it opens gate-cannot-run with gate-retry, returns no work and spends no failed pass', async () => {
+  test('could not run: it opens gate-cannot-run with gate-retry, returns no work and spends no failed try', async () => {
     const current = createRecordedAirlocksHarness([{ id: '010', track: TRACK_KEY, pipelineVersion: 2 }]);
     harness = current;
     recordedGit.answerFrom(trackLandingAnswersOf(current));
@@ -100,7 +100,7 @@ describe('a stale green\'s regate stopped at the run\'s own stop', () => {
 
     expect(current.board.incidents().map((incident) => [incident.kind, incident.ticketIds, incident.defaultMove])).toEqual([['gate-cannot-run', ['010'], 'gate-retry']]);
     expect(current.board.tickets()[0]?.frontmatter.status).toBe('in-review');
-    expect(FailedPassUtil.failedPassesOf('010', current.board.logRecordsSoFar())).toBe(0);
+    expect(FailedTryUtil.failedTriesOf('010', current.board.logRecordsSoFar())).toBe(0);
   });
 });
 

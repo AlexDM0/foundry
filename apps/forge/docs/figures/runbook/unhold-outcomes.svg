@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="462" viewBox="0 0 680 462" role="img" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
   <title>What ticket unhold starts depends on where the ticket stands</title>
-  <desc>ticket unhold only clears the hold, and what follows depends on where the ticket stands. committed: an ordinary candidate. in-progress: a fresh build attempt in the same worktree, with failed passes reset. in-review with a review phase: a new review and no builder. in-review with no review phase, or still queued: it queues to, or returns to, its Airlock. Each still has to pass the Not moving ladder.</desc>
+  <desc>ticket unhold only clears the hold, and what follows depends on where the ticket stands. committed: an ordinary candidate. in-progress: a fresh build attempt in the same worktree, with failed tries reset. in-review with a review phase: a new review and no builder. in-review with no review phase, or still queued: it queues to, or returns to, its Airlock. Each still has to pass the Not moving ladder.</desc>
   <defs><marker id="ah" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M0,0 L8,4.5 L0,9 z" fill="#73726c"/></marker></defs>
 
   <rect x="1" y="1" width="678" height="460" rx="16" fill="#FAF9F5" stroke="#ECE7DC" stroke-width="1.5"/>
@@ -24,7 +24,7 @@
   <text x="317" y="236" font-size="15" font-weight="500" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#444441" text-anchor="middle">in-progress</text>
   <rect x="410" y="198" width="230" height="66" rx="8" fill="#E6F1FB" stroke="#CFE2F6"/>
   <text x="525" y="227.5" font-size="14" font-weight="500" fill="#0C447C" text-anchor="middle">Fresh build attempt</text>
-  <text x="525" y="244.5" font-size="12" fill="#185FA5" text-anchor="middle">same worktree, failed passes reset</text>
+  <text x="525" y="244.5" font-size="12" fill="#185FA5" text-anchor="middle">same worktree, failed tries reset</text>
   <path d="M215,309 H235" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
   <path d="M398,309 H407" fill="none" stroke="#bfbdb0" stroke-width="1.6" marker-end="url(#ah)"/>
   <rect x="238" y="276" width="158" height="66" rx="8" fill="#F1EFE8" stroke="#E1DDD0"/>

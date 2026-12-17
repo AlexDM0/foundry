@@ -99,7 +99,7 @@ export interface BoardJobDocument {
   readonly role:          string | null;
   readonly ticketIds:     readonly string[];
   readonly state:         JobState;
-  /** From 1; a fresh agent after a failed pass is a new job one attempt on. */
+  /** From 1; a fresh agent after a failed try is a new job one attempt on. */
   readonly attempt:       number;
   /** The newest child instance spawned or to spawn, from 1. */
   readonly childInstance: number;

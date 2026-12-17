@@ -13,7 +13,7 @@ import {
 } from '../../testing/BoardFixtures.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
 import { finishedJobRecords }      from './testing/LifecycleFixtures.ts';
-import { FailedPassUtil }          from './utils/FailedPassUtil.ts';
+import { FailedTryUtil }           from './utils/FailedTryUtil.ts';
 
 const CHANGED_AT = '2026-09-18T15:00:00+02:00';
 
@@ -245,16 +245,16 @@ describe('liftInterruptedHold', () => {
   });
 
   // The contrast is the point: an unhold would start a fresh attempt and read 0, so a crash's hold must not be lifted by one.
-  test('after the lift the ticket\'s failed passes read the same count as before it, where an unhold reads none', () => {
+  test('after the lift the ticket\'s failed tries read the same count as before it, where an unhold reads none', () => {
     const history = finishedJobRecords('J1', 'build', '001', 'failed');
     const liftedFixture = boardFixture({ tickets: [ticketFixture({ id: '001', hold: 'interrupted:merge' })] });
     liftedFixture.board.liftInterruptedHold('001', CHANGED_AT);
     const unheldFixture = boardFixture({ tickets: [ticketFixture({ id: '001', hold: 'interrupted:merge' })] });
     unheldFixture.board.unholdTicket('001', CHANGED_AT);
 
-    expect(FailedPassUtil.failedPassesOf('001', history)).toBe(1);
-    expect(FailedPassUtil.failedPassesOf('001', [...history, ...liftedFixture.records])).toBe(1);
-    expect(FailedPassUtil.failedPassesOf('001', [...history, ...unheldFixture.records])).toBe(0);
+    expect(FailedTryUtil.failedTriesOf('001', history)).toBe(1);
+    expect(FailedTryUtil.failedTriesOf('001', [...history, ...liftedFixture.records])).toBe(1);
+    expect(FailedTryUtil.failedTriesOf('001', [...history, ...unheldFixture.records])).toBe(0);
   });
 });
 

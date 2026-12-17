@@ -38,7 +38,7 @@ import {
 
 const POLICY_MODULE = 'src/domain/tracker-model/Playbook.ts';
 
-const FAILED_PASS_MODULE = 'src/domain/tracker-model/utils/FailedPassUtil.ts';
+const FAILED_TRY_MODULE = 'src/domain/tracker-model/utils/FailedTryUtil.ts';
 
 const LAUNCH_SLOT_MODULE = 'src/domain/tracker-model/utils/LaunchSlotUtil.ts';
 
@@ -98,7 +98,7 @@ const INTERRUPTED_BUILD = jobFixture({
   id: 'J1', ticketIds: ['001'], state: 'interrupted', interruption: 'talos-lost'
 });
 
-const TWO_FAILED_PASSES_WITH_REWORK_BETWEEN: LogRecord[] = [
+const TWO_FAILED_TRIES_WITH_REWORK_BETWEEN: LogRecord[] = [
   ticketRecord('ticket-started', '001'),
   ...finishedJobRecords('J1', 'build', '001', 'failed'),
   ticketRecord('ticket-finished', '001'),
@@ -396,10 +396,10 @@ const CLAIMS: PolicyClaim[] = [
     mutant: policyLine('ticket.waitsAt?.hooksHavePassed === true && ticket.hold === undefined', 'ticket.waitsAt?.hooksHavePassed === true'),
   },
   {
-    name:  'a ticket in progress waiting at the hook point after the build is not parked for its failed passes',
+    name:  'a ticket in progress waiting at the hook point after the build is not parked for its failed tries',
     facts: factsWith({
       tickets:    [ticketOf('001', 'in-progress', { waitsAt: { hookPoint: 'after-the-build', hooksHavePassed: false } })],
-      logRecords: TWO_FAILED_PASSES_WITH_REWORK_BETWEEN,
+      logRecords: TWO_FAILED_TRIES_WITH_REWORK_BETWEEN,
     }),
     holds:  (steps) => stepKindsOf(steps).length === 0,
     mutant: policyLine('ticket.hold === undefined && ticket.waitsAt === undefined && (', 'ticket.hold === undefined && ('),
@@ -576,32 +576,32 @@ const CLAIMS: PolicyClaim[] = [
     },
   },
   {
-    name:   'the second failed pass parks the ticket, rework between them kept, and opens no incident',
-    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: TWO_FAILED_PASSES_WITH_REWORK_BETWEEN }),
+    name:   'the second failed try parks the ticket, rework between them kept, and opens no incident',
+    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: TWO_FAILED_TRIES_WITH_REWORK_BETWEEN }),
     holds:  (steps) => stepKindsOf(steps).join(' ') === 'park',
-    mutant: policyLine('>= limits.FAILED_PASSES_BEFORE_PARKING', '> limits.FAILED_PASSES_BEFORE_PARKING'),
+    mutant: policyLine('>= limits.FAILED_TRIES_BEFORE_PARKING', '> limits.FAILED_TRIES_BEFORE_PARKING'),
   },
   {
-    name:   'a review that does not hold is a failed pass',
-    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: TWO_FAILED_PASSES_WITH_REWORK_BETWEEN }),
+    name:   'a review that does not hold is a failed try',
+    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: TWO_FAILED_TRIES_WITH_REWORK_BETWEEN }),
     holds:  (steps) => stepKindsOf(steps).join(' ') === 'park',
-    mutant: { modulePath: FAILED_PASS_MODULE, find: '[\'failed\', \'does-not-hold\']', replace: '[\'failed\']' },
+    mutant: { modulePath: FAILED_TRY_MODULE, find: '[\'failed\', \'does-not-hold\']', replace: '[\'failed\']' },
   },
   {
-    name:   'a start from review is rework and keeps the failed passes',
-    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: TWO_FAILED_PASSES_WITH_REWORK_BETWEEN }),
+    name:   'a start from review is rework and keeps the failed tries',
+    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: TWO_FAILED_TRIES_WITH_REWORK_BETWEEN }),
     holds:  (steps) => stepKindsOf(steps).join(' ') === 'park',
-    mutant: { modulePath: FAILED_PASS_MODULE, find: 'record.kind === \'ticket-started\' && !ticketIsInReview', replace: 'record.kind === \'ticket-started\'' },
+    mutant: { modulePath: FAILED_TRY_MODULE, find: 'record.kind === \'ticket-started\' && !ticketIsInReview', replace: 'record.kind === \'ticket-started\'' },
   },
   {
-    name:   'unholding a ticket starts its failed passes again, so it rebuilds',
-    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: [...TWO_FAILED_PASSES_WITH_REWORK_BETWEEN, ticketRecord('ticket-unheld', '001')] }),
+    name:   'unholding a ticket starts its failed tries again, so it rebuilds',
+    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: [...TWO_FAILED_TRIES_WITH_REWORK_BETWEEN, ticketRecord('ticket-unheld', '001')] }),
     holds:  (steps) => stepKindsOf(steps).join(' ') === 'launch-build',
-    mutant: { modulePath: FAILED_PASS_MODULE, find: '      failedPasses        = 0;\n      newestBuildWasBuilt = false;\n', replace: '      newestBuildWasBuilt = false;\n' },
+    mutant: { modulePath: FAILED_TRY_MODULE, find: '      failedTries         = 0;\n      newestBuildWasBuilt = false;\n', replace: '      newestBuildWasBuilt = false;\n' },
   },
   {
     name:   'a ticket parked in this pass does not launch in it',
-    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: TWO_FAILED_PASSES_WITH_REWORK_BETWEEN }),
+    facts:  factsWith({ tickets: [ticketOf('001', 'in-progress')], logRecords: TWO_FAILED_TRIES_WITH_REWORK_BETWEEN }),
     holds:  launchesExactly([]),
     mutant: policyLine('!ticketIdsSettledThisPass.has(ticket.id) && !ticketHasAJob', '!ticketHasAJob'),
   },

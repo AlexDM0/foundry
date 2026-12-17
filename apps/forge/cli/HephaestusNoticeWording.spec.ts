@@ -1,6 +1,6 @@
 /**
  * The notice lines `status` prints. What matters: the notice of passes abandoned in a row names their count, the reason as its stored
- * value and the reason in words, and says the forge keeps running, since an abandoned pass is no crash; it never calls them failed passes,
+ * value and the reason in words, and says the forge keeps running, since an abandoned pass is no crash; it never calls them failed tries,
  * the name a ticket's failed job outcomes own.
  */
 import { describe, expect, test } from 'bun:test';

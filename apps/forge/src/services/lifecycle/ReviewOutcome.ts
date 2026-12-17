@@ -236,17 +236,17 @@ function actOnWaiverAnswer(
   if (job === undefined) return { verdict: 'acted', logged: [] };
   const ticketId = ticketIdOf(job);
   const logged: LogRecord[] = [];
-  const endAsFailedPass = (cause: string): WaiverAnswerOutcome => {
+  const endAsFailedTry = (cause: string): WaiverAnswerOutcome => {
     logged.push(...board.endJob(job.id, { outcome: 'does-not-hold', cause }, at).logged);
     return { verdict: 'acted', logged };
   };
   const refused = answers.some((answer) => answer.trim().toLowerCase().startsWith(WAIVER_REFUSAL_ANSWER));
   if (refused && reviewerHadNoCode(board, job)) return { verdict: 'acted', logged: returnToTheBuilder(board, job, null, at) };
-  if (refused) return endAsFailedPass('waiver-refused');
+  if (refused) return endAsFailedTry('waiver-refused');
   const proposalsPath = waiverProposalsPathOf(jobFolder);
   const reading = new WaiverProposalsIngestion(proposalsPath).read();
   if (reading.verdict === 'unreadable') return { verdict: 'proposals-unreadable', proposalsPath, problem: reading.problem };
-  if (reading.verdict === 'absent') return endAsFailedPass('waiver-proposals-unreadable');
+  if (reading.verdict === 'absent') return endAsFailedTry('waiver-proposals-unreadable');
   const reviewRound = reviewRoundOfTheNewestRecord(board, ticketId);
   for (const proposal of reading.proposals) {
     const acceptanceItem = Number(proposal.item.replace(ACCEPTANCE_ITEM_PREFIX, ''));
@@ -269,7 +269,7 @@ function reviewRoundOfTheNewestRecord(board: Board, ticketId: string): number {
   return newest?.kind === 'review-recorded' ? newest.fields.round : 1;
 }
 
-/** A failed pass takes no round verdict, and a granted one is converging: neither was refused another round. */
+/** A failed try takes no round verdict, and a granted one is converging: neither was refused another round. */
 const VERDICTS_TAKING_NO_REFUSED_ROUND: readonly string[] = ['round-requested', 'does-not-hold'];
 
 type ReviewRecordedRecord = Extract<LogRecord, { kind: 'review-recorded' }>;

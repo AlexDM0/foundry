@@ -34,7 +34,7 @@ import { RESUME_POLICY_OF_CAUSE, type ResumePolicy }                            
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                                                from './constants/Statuses.ts';
 import { ConcurrencyUtil }                                                                       from './utils/ConcurrencyUtil.ts';
 import { DocumentAgentJobUtil }                                                                  from './utils/DocumentAgentJobUtil.ts';
-import { FailedPassUtil }                                                                        from './utils/FailedPassUtil.ts';
+import { FailedTryUtil }                                                                         from './utils/FailedTryUtil.ts';
 import { HookRunUtil, type HookRunStanding }                                                     from './utils/HookRunUtil.ts';
 import { TicketDefaultsUtil }                                                                    from './utils/TicketDefaultsUtil.ts';
 import type { DependencyStanding }                                                               from './utils/TicketDependencyUtil.ts';
@@ -647,7 +647,7 @@ function parkStepsOf(facts: IndexedPlaybookFacts, limits: LifecycleLimits): Play
     .filter((ticket) => ticket.hold === undefined && ticket.waitsAt === undefined && (ticket.status === 'in-progress' || ticket.status === 'in-review'))
     .filter((ticket) => !ticketHasAJob(ticket.id, facts))
     .flatMap((ticket): PlaybookStep[] => {
-      if (FailedPassUtil.failedPassesOf(ticket.id, facts.logRecords) >= limits.FAILED_PASSES_BEFORE_PARKING) return [{ kind: 'park', ticketId: ticket.id, cause: 'failed-passes' }];
+      if (FailedTryUtil.failedTriesOf(ticket.id, facts.logRecords) >= limits.FAILED_TRIES_BEFORE_PARKING) return [{ kind: 'park', ticketId: ticket.id, cause: 'failed-passes' }];
       return reviewResumesAreSpent(ticket, facts, limits) ? [{ kind: 'park', ticketId: ticket.id, cause: 'red-resumes-spent' }] : [];
     });
 }

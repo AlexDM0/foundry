@@ -2,7 +2,7 @@
 import type { RoundLimits } from './ReviewRound.ts';
 
 export interface LifecycleThresholds extends RoundLimits {
-  FAILED_PASSES_BEFORE_PARKING:             number;
+  FAILED_TRIES_BEFORE_PARKING:              number;
   CONSECUTIVE_DEAD_AGENTS_BEFORE_STOPPING:  number;
   CRASH_RESUMES_BEFORE_WAITING:             number;
   RED_HANDOFF_RESUMES_BEFORE_PARKING:       number;

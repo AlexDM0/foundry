@@ -138,7 +138,7 @@ describe('advancing the lifecycle applies what the policy derives', () => {
     expect(records.every((record) => record.at === FIXTURE_AT)).toBe(true);
   });
 
-  test('a second failed pass holds the ticket parked and opens a parked decision worded by the caller', () => {
+  test('a second failed try holds the ticket parked and opens a parked decision worded by the caller', () => {
     const storedLogRecords = [
       ticketRecord('ticket-started', '001'),
       ...finishedJobRecords('J1', 'build', '001', 'failed'),
@@ -263,7 +263,7 @@ describe('what code counts and acts on alone', () => {
     expect(stepKindsOf(advance(board).steps)).toContain('pause-hephaestus');
   });
 
-  test('one failed pass rebuilds on the next attempt and opens nothing', () => {
+  test('one failed try rebuilds on the next attempt and opens nothing', () => {
     const storedLogRecords = [ticketRecord('ticket-started', '001'), ...finishedJobRecords('J1', 'build', '001', 'failed')];
     const { board } = lifecycleBoardOf({ tickets: [ticketWith('001', { status: 'in-progress' })], storedLogRecords });
 

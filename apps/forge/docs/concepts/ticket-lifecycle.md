@@ -164,10 +164,10 @@ The commits stay on the branch.
 A red gate on a review job resumes the reviewer the same way, on its own count. Customs takes the first way back too
 when the fault is one a session can fix: no commit, a dirty worktree, or missing gate claims.
 
-A [failed pass](../glossary.md#failed-pass) is the harsher path, for an ending the session cannot repair, such as a
+A [failed try](../glossary.md#failed-try) is the harsher path, for an ending the session cannot repair, such as a
 session that exits cleanly with no valid report. A session that crashes is resumed instead and does not count. The next
-job of that kind starts fresh on the same branch, and `FAILED_PASSES_BEFORE_PARKING` (2) of them park the ticket. A
-review that resumes its builder is not a failed pass.
+job of that kind starts fresh on the same branch, and `FAILED_TRIES_BEFORE_PARKING` (2) of them park the ticket. A
+review that resumes its builder is not a failed try.
 
 Every way back ends the same way once its bound is reached: a `parked:<cause>` hold and a `parked` decision to User,
 with the status unchanged.
@@ -218,7 +218,7 @@ These belong to this story.
 | Filing, readying, moves, release | `src/domain/tracker-model/TicketMoves.ts` | `fileTicket`, `readyDraftTickets`, `moveTicket`, `releaseTickets` | `src/domain/tracker-model/Board.ticketMoves.spec.ts`, `src/domain/tracker-model/Board.ready.spec.ts`, `src/domain/tracker-model/Board.trackMerge.spec.ts` |
 | What launches next, and held | `src/domain/tracker-model/Playbook.ts` | `nextStepsOf`, `candidateOf`, `ticketIsHeld` | `src/domain/tracker-model/Playbook.spec.ts` |
 | Counts toward parking | `src/domain/tracker-model/Playbook.ts` | `handoffCycleResumesOf`, `redHandoffStepsOf` | `src/domain/tracker-model/Playbook.redHandoff.spec.ts` |
-| Failed passes | `src/domain/tracker-model/utils/FailedPassUtil.ts` | `failedPassesOf` | `src/domain/tracker-model/utils/FailedPassUtil.spec.ts` |
+| Failed tries | `src/domain/tracker-model/utils/FailedTryUtil.ts` | `failedTriesOf` | `src/domain/tracker-model/utils/FailedTryUtil.spec.ts` |
 | A build job, its handoff included | `src/services/hephaestus/BuildJobPass.ts`, `src/services/hephaestus/BuildJobCustoms.ts`, `src/services/hephaestus/GateSettlement.ts` | `applyObservation`, `verifyAndRoute`, `settleGate` | `src/services/hephaestus/BuildJobSessions.buildJobFrames.spec.ts` |
 | What a review leads to | `src/services/lifecycle/ReviewOutcome.ts` | `settleReviewPass` | `src/services/lifecycle/ReviewOutcome.spec.ts` |
 | The queue mark | `src/domain/tracker-model/MergeQueueMarks.ts` | `queueTicketForMerge` | `src/services/hephaestus/BoardState.mergeQueue.spec.ts` |

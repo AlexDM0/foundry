@@ -286,7 +286,7 @@ A hold stops launches whatever its text says. Parking adds a decision, but answe
 
 | The `held:` text | What happened | Do this first |
 | --- | --- | --- |
-| `parked:failed-passes` | `FAILED_PASSES_BEFORE_PARKING` [failed passes](../glossary.md#failed-pass) | `jq` the [log](../glossary.md#log) (see [Logs worth a line](#logs-worth-a-line)) for each `job-ended` cause. |
+| `parked:failed-passes` | `FAILED_TRIES_BEFORE_PARKING` [failed tries](../glossary.md#failed-try) | `jq` the [log](../glossary.md#log) (see [Logs worth a line](#logs-worth-a-line)) for each `job-ended` cause. |
 | `parked:red-resumes-spent` | [Red handoffs](../glossary.md#red-handoff) past the gate step's count, or sent-back reviews, ran out | Read `gate-failure.md`, or the newest `review-recorded` record of the ticket in the log. |
 | `parked:gate-halts-for-you` | A gate of a step whose "When a gate fails" halts for you went red | Read `gate-failure.md`; fix the branch or the gate, then `ticket unhold`. |
 | `parked:job-lost` and other incident kinds | The incident defaulted or was parked | Read the incident's record in `log.jsonl`. |
@@ -305,7 +305,7 @@ forge decide E3 -- "Brief corrected, restarting"
 forge ticket unhold 003
 ```
 
-![ticket unhold only clears the hold, and what follows depends on where the ticket stands. committed: an ordinary candidate. in-progress: a fresh build attempt in the same worktree, with failed passes reset. in-review with a review phase: a new review and no builder. in-review with no review phase, or still queued: it queues to, or returns to, its Airlock. Each still has to pass the Not moving ladder.](../figures/runbook/unhold-outcomes.png)
+![ticket unhold only clears the hold, and what follows depends on where the ticket stands. committed: an ordinary candidate. in-progress: a fresh build attempt in the same worktree, with failed tries reset. in-review with a review phase: a new review and no builder. in-review with no review phase, or still queued: it queues to, or returns to, its Airlock. Each still has to pass the Not moving ladder.](../figures/runbook/unhold-outcomes.png)
 
 *Notice that an `in-review` ticket gets no builder, so any fix must already be committed on the branch.*
 

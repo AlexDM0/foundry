@@ -1,7 +1,7 @@
 /**
  * How a forge program's run ends as Gaia's command verdict: a done update whose restart the live Hephaestus did not take is restart pending,
  * since the old code still drives, a refusal keeps the forge's code and sentence, and each unfinished run is Gaia's own verdict. No forge was
- * recorded answering the failed pass yet (docs/backlog.md).
+ * recorded answering the failed try yet (docs/backlog.md).
  */
 import { describe, expect, test } from 'bun:test';
 

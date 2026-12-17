@@ -68,7 +68,6 @@ Read the row that fits the context. Component names are capitalised, like the el
 | Word | Meaning | How to recognise it |
 | --- | --- | --- |
 | **pass** | the [Pass](#pass), Hephaestus's loop | capitalised; `runOnePass`, `passes` |
-| | a [failed pass](#failed-pass), a bound on a ticket's jobs | only in "failed pass"; `FailedPassUtil`, `FAILED_PASSES_BEFORE_PARKING` |
 | | a review pass, the same thing as a [review round](#review-round) | code comments, `reviewPassCount`; this documentation says review round |
 | **phase** | a pipeline phase: Ticket, Build, Review or Merge, each a list of steps | the pipeline version's `ticketPhase` … `mergePhase` |
 | | a [gate phase](#gate-phase): `build`, `review` or `merge` | a gate's `phases`, `greenPhase` on a row, `GatePhase` |
@@ -243,7 +242,7 @@ The pure table of which command, sent through the [Hatch](#hatch), each job role
 
 ### bound
 
-A `SCREAMING_CASE` constant that limits a count, such as `FAILED_PASSES_BEFORE_PARKING`, or a step's setting that does,
+A `SCREAMING_CASE` constant that limits a count, such as `FAILED_TRIES_BEFORE_PARKING`, or a step's setting that does,
 such as a gate step's count. A resume bound ends in a [park](#park), a replacement or an incident; a [turn
 bound](#turn-bound) stops a step's agent, and the [call budget](#call-budget) an Assistant's turn.
 
@@ -462,9 +461,9 @@ A bug naming a delivered ticket in its [introducedBy](#introducedby) field, coun
 `<data>/jobs/J<n>/events-<instance>.ndjson`, the events one [child instance](#child-instance) wrote. It differs from
 the board's [log](#log).
 
-### failed pass
+### failed try
 
-A job on a ticket that ended `failed` or `does-not-hold`, counted by `FailedPassUtil`; enough of them [park](#park) the
+A job on a ticket that ended `failed` or `does-not-hold`, counted by `FailedTryUtil`; enough of them [park](#park) the
 ticket. A review that does not hold stays with its reviewer, which fixes its own findings; only a review whose branch could not
 be brought up to the target sends the build back, and that counts toward the [handoff cycle](#handoff-cycle).
 

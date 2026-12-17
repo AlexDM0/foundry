@@ -129,6 +129,10 @@ const RETIRED_NAMES = [
   'baton',
   'BATON',
   'watcher-lost',
+  'FailedPassUtil',
+  'failedPassesOf',
+  'outcomeIsAFailedPass',
+  'FAILED_PASSES_BEFORE_PARKING',
 ];
 
 /** `<file>: <retired name>` pairs a file may keep. */

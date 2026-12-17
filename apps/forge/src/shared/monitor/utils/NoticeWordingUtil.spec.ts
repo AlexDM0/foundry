@@ -110,7 +110,7 @@ describe('NoticeWordingUtil.warningsOf', () => {
     expect(NoticeWordingUtil.headerWarningFactsOf({ restartWarning: null, unreadableFiles: 'none' })).toEqual({ restartWarning: null, unreadableFiles: [] });
   });
 
-  test('a default for another cause and no failed pass warn of nothing', () => {
+  test('a default for another cause and no failed try warn of nothing', () => {
     const notices = [{
       kind: 'incident-defaulted', incidentId: 'I3', move: 'job-fresh', cause: 'turn-closed'
     }];

@@ -26,7 +26,7 @@ export const FIXTURE_OBSERVATIONS: PlaybookObservations = {
 
 /** The values `src/shared/constants/LifecycleLimits.ts` passes in, which the tracker model may not import. */
 export const FIXTURE_LIMITS: LifecycleLimits = {
-  FAILED_PASSES_BEFORE_PARKING:             2,
+  FAILED_TRIES_BEFORE_PARKING:              2,
   CONSECUTIVE_DEAD_AGENTS_BEFORE_STOPPING:  2,
   ROUND_GRANTED_ON_REWORK_ALONE:            2,
   FINDINGS_SHRINK_FACTOR_PER_ROUND:         2,

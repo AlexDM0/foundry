@@ -325,7 +325,7 @@ describeWhenGitIsRecorded('a review pass settled by code', () => {
     expect(ReviewOutcome.nonConvergingTicketIdsOf(logRecords, board.appliedPipeline(), LIFECYCLE_LIMITS)).toEqual(['001']);
   });
 
-  test('a failed pass over the threshold takes no round verdict, so it shows no rounds-not-converging', () => {
+  test('a failed try over the threshold takes no round verdict, so it shows no rounds-not-converging', () => {
     branchAt(GIT_SCENARIOS.REVIEW_WITH_MANY_REWORKED_LINES, FIX_COMMIT);
     const outcome = settle(reviewJobAtRound(1), report([claim('A1', 'holds'), claim('A2', 'does-not-hold')]));
 

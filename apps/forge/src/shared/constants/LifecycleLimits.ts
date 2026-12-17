@@ -3,7 +3,7 @@ import type { LifecycleThresholds } from '../../domain/tracker-model/@types/Life
 import { DISPATCH_PROTOCOL }        from './DispatchProtocol.ts';
 
 export const LIFECYCLE_LIMITS = {
-  FAILED_PASSES_BEFORE_PARKING:             2,
+  FAILED_TRIES_BEFORE_PARKING:              2,
   // Agents that died back to back, across tickets, are a session limit or an outage rather than tickets failing: dispatching stops instead of parking.
   CONSECUTIVE_DEAD_AGENTS_BEFORE_STOPPING:  2,
   ROUND_GRANTED_ON_REWORK_ALONE:            2,

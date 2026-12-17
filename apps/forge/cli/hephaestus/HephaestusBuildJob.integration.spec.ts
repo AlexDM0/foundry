@@ -376,7 +376,7 @@ describe('a merge gate on the real Talos', () => {
 describe('operational failures on the real Talos', () => {
   // Each line passes where `checks` tries it, in the main checkout, and cannot run only on the built tree.
   const cannotRunLines = [['exits 127', 'exit 127'], ['exits 126', 'exit 126'], ['is killed by a signal', 'kill -9 $$']];
-  test.each(cannotRunLines)('a checks process that %s opens gate-cannot-run, never a failed pass', async (_name, cannotRun) => {
+  test.each(cannotRunLines)('a checks process that %s opens gate-cannot-run, never a failed try', async (_name, cannotRun) => {
     await run(['gate', 'add', 'checks', '--', `test ! -f built.txt || ${cannotRun}`]);
     await run(['gate', 'assistant', 'on']);
     await fileTheTicket();

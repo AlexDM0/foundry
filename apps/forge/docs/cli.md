@@ -1865,7 +1865,7 @@ argument that starts with `J` is a job, any other a ticket. Under a job the Boun
   change, outage, refused key, a missing pipeline). An instructed resume sets the job's `crashResumes` back to 0; for a
   lost line, the next pass runs the line again in its next instance.
 - A ticket instructs its waiting job and lifts a hold that starts with `interrupted:`, logged
-  `ticket-interrupted-hold-lifted` in place of `ticket-unheld`, so the ticket's failed passes and its builder's returns
+  `ticket-interrupted-hold-lifted` in place of `ticket-unheld`, so the ticket's failed tries and its builder's returns
   are kept. A ticket with neither is refused `ticket-not-interrupted` (exit 1). `ticket unhold` lifts the same hold as
   a person's unhold, with its resets.
 - `--all` instructs every job whose resume waits for an instruction, a lost line's job included, lifts every
@@ -2069,7 +2069,7 @@ message.
 | what happens | what shows | moves for User or the Assistant |
 | --- | --- | --- |
 | worktree creation, the install line or a gating prepare step fails, or a gating prepare step changes a tracked file | incident `setup-failed`; the job ends `stopped` | `worktree repair`, `ticket park` |
-| the session exits without a valid report, the report says `cannot-build`, a commit carries an attribution trailer, or Customs refuses for any reason the next row does not name | a [failed pass](glossary.md#failed-pass), `job-ended` `failed` with its cause; an attribution trailer also shows the `attribution-found` notice, and a V13 refusal also opens the `branch-touches-agent-config` decision | none: the next attempt is automatic, up to the bound; answer the decision where one opened |
+| the session exits without a valid report, the report says `cannot-build`, a commit carries an attribution trailer, or Customs refuses for any reason the next row does not name | a [failed try](glossary.md#failed-try), `job-ended` `failed` with its cause; an attribution trailer also shows the `attribution-found` notice, and a V13 refusal also opens the `branch-touches-agent-config` decision | none: the next attempt is automatic, up to the bound; answer the decision where one opened |
 | a gate fails, Customs refuses V3 (no commit, where one is owed: a track-merge ticket's build whose HEAD holds the main tip its line merge recorded owes none), V4 (a dirty worktree), V15 (a gate of the next gate step neither claimed on HEAD nor named in `gatesNotRun`), or a session working off a red handoff spends its call budget and grace | a [red handoff](glossary.md#red-handoff): the same session resumes on `gate-failure.md`, the red-handoff note, up to the gate step's count ("returns the work at most", 2 by default) for a red gate and `RED_HANDOFF_RESUMES_BEFORE_PARKING` (2) for a refused check, then the ticket parks `parked:red-resumes-spent` with a `parked` decision; a gate step that "halts for you" parks it `parked:gate-halts-for-you` at its first red, resuming nothing. A gate step switched off runs no gate, and "Run merge gates" off lands a merged tree with no gate run | `ticket unhold` for a fresh attempt |
 | the report says `blocked` | incident `blocked`; the job ends `blocked` | `job fresh`, `worktree repair`, `ticket park` |
 | the report says `wound-down`, or a session not working off a red handoff spends its call budget and grace | incident `out-of-calls` | `job fresh`, `ticket park` |

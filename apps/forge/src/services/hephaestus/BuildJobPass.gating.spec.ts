@@ -29,7 +29,7 @@ import type { LogRecord }                                         from '../../do
 import type { PipelineDefinition }                                from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { GateFields }                                        from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { AppliedPipelineUtil }                                    from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
-import { FailedPassUtil }                                         from '../../domain/tracker-model/utils/FailedPassUtil.ts';
+import { FailedTryUtil }                                          from '../../domain/tracker-model/utils/FailedTryUtil.ts';
 import { branchNamesOf }                                          from '../../shared/BranchNames.ts';
 import { LINE_TIME_BOUND_MILLISECONDS }                           from '../../shared/constants/HephaestusLimits.ts';
 import { PRODUCT_NAMES }                                          from '../../shared/constants/ProductNames.ts';
@@ -847,7 +847,7 @@ describe('the step run times', () => {
     expect(stepRunFieldsOf(records)).toMatchObject([{ stepName: 'install' }, { stepName: 'generate', runMilliseconds: LINE_TIME_BOUND_MILLISECONDS, ending: 'time-bound' }]);
   });
 
-  testWhenGitIsRecorded('an install step past the run\'s own stop opens a gate-cannot-run on it, waits for gate-retry and counts no failed pass', async () => {
+  testWhenGitIsRecorded('an install step past the run\'s own stop opens a gate-cannot-run on it, waits for gate-retry and counts no failed try', async () => {
     const scene = gatingScene();
     const preparing = { ...scene.jobOf('build'), state: 'preparing' } as Job;
     const { board, records, jobId } = boardJobIn(TWO_PREPARE_STEPS, 'preparing');
@@ -862,10 +862,10 @@ describe('the step run times', () => {
       ['gate-cannot-run', { step: 'install', gate: 'generate' }, 'gate-retry'],
     ]);
     expect(records.find((record) => record.kind === 'job-ended')?.fields).toMatchObject({ outcome: 'stopped' });
-    expect(FailedPassUtil.failedPassesOf('001', board.logRecordsSoFar())).toBe(0);
+    expect(FailedTryUtil.failedTriesOf('001', board.logRecordsSoFar())).toBe(0);
 
     board.handleIncident('I1', 'gate-retry', SETTLED_AT);
-    expect([board.incidents(), FailedPassUtil.failedPassesOf('001', board.logRecordsSoFar())]).toEqual([[], 0]);
+    expect([board.incidents(), FailedTryUtil.failedTriesOf('001', board.logRecordsSoFar())]).toEqual([[], 0]);
   });
 
   testWhenGitIsRecorded('a gate run records one step run for each of its steps at its settlement, in the manifest\'s phase', async () => {

@@ -1,6 +1,6 @@
 /**
  * A build job's code behind the Talos boundary, `src/testing/RecordedTalosStages.ts` playing the session and gates: each step is a job state,
- * each operational failure opens its own incident or decision rather than a failed pass, and a root tracker without entities asks git exactly the
+ * each operational failure opens its own incident or decision rather than a failed try, and a root tracker without entities asks git exactly the
  * frozen calls.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -474,7 +474,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'operational failures', () => 
   });
 
   const cannotRunEnds = [['exits 127', { exitCode: 127 }], ['exits 126', { exitCode: 126 }]] as const;
-  test.each(cannotRunEnds)('a checks process that %s opens gate-cannot-run, never a failed pass', async (_name, cannotRunEnd) => {
+  test.each(cannotRunEnds)('a checks process that %s opens gate-cannot-run, never a failed try', async (_name, cannotRunEnd) => {
     world.scriptLine('example-checks', cannotRunEnd);
     await run(['gate', 'add', 'checks', '--', 'example-checks']);
     const drivePass = await drivePassPlaying(buildingSession());
@@ -547,7 +547,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'operational failures', () => 
   });
 });
 
-describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'failed passes', () => {
+describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'failed tries', () => {
   test('an attribution trailer fails the pass with cause attribution and shows the attribution-found notice', async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     const drivePass = await drivePassPlaying(buildingSession('tree changed with trailer'));

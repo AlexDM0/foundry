@@ -132,7 +132,7 @@ export class TicketSettings {
   }
 
   /**
-   * User's resume of a ticket an interruption held: the `interrupted:` hold goes with no `ticket-unheld`, so its failed passes and its
+   * User's resume of a ticket an interruption held: the `interrupted:` hold goes with no `ticket-unheld`, so its failed tries and its
    * builder's returns are kept and no fresh attempt starts. Any other hold, or none, is refused `ticket-not-interrupted`.
    */
   liftInterruptedHold(ticketId: string, at: string): TicketChanged {
