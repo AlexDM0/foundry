@@ -249,6 +249,14 @@ User asked for an opus agent on D2a and a discussion of the other open points (D
 39. **The last three Proposed points (D2d, D16d, D23).** Claude listed stopping other forges before the run, "Update
     forge" as its own goal, and befores and afters for pass 1's visible fixes. User: "Agreed, mark all three as
     decided". All three are Decided.
+40. **The machine CLI's place (D2b).** It is package 6.G of Hestia's run 1, after 4.G and before 6.B, on
+    `hestia-local`. Its note names commit `cafb2d758`, so that commit must stay reachable until 6.G is built.
+41. **The movie (D23a to D23c).** User: "I want you to think about the movie that describes part 1 and part 2 and what
+    we would need to explain the process. There could be a voiceover from you?" Claude named six records that cannot be
+    recovered after the run, and asked who it is for. User: "User only, with perhaps a distilled down version down the
+    line. As for voice, you have a conversation mode which does voice well". Claude had said it has no voice and
+    withdrew that; whether voice mode's audio can be saved, and whether it reads literally, is unverified. User:
+    "Agreed, write it into the plan".
 
 ### Facts from the agent's report
 

@@ -336,6 +336,29 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   in the same state and at the same window size as the before. A design change is not finished until its after exists.
   Every visible fix of pass 1 gets a before and an after the same way. Nothing under
   `.claude/.evidence/ui-iteration/` is cleaned up.
+- **D23a. Decided.** Both passes also record what the movie needs and nobody can recover later:
+  - **field notes**, `field-notes.md` in the cycle's folder: at each stop, finding above minor, fix that held or did
+    not, and design choice, two or three sentences on what Claude expected, what happened and what it thought, written
+    at that moment;
+  - **click positions**: each action's place in the page and the window size, in the journey log with its screenshot,
+    so stills can be animated with a moving cursor;
+  - **the map per cycle**: a copy of `application-map.md` in the cycle's folder when the cycle ends;
+  - **the fixed screens**: the same few screens, named in `route.md`, taken every cycle in the same state and at one
+    window size;
+  - **the test website** after every feature that landed;
+  - **the response times** of D19b, per control and cycle, in the journey log.
+
+  Each field note is marked essential or detail, for a short version later. Private details are kept out of the
+  screenshots where possible.
+- **D23b. Decided.** The movie is made after the run, for User only; a distilled version for others may follow. It is a
+  page with a timeline, captions and sound, from which the video is made. Its chapters are the cycles, and each stands
+  on its own. Part 1 asks whether Gaia works: its map lights up as the walks get further. Part 2 asks whether the
+  design makes sense, and tells a few design problems in full, from the need to the before and after. It is frank about
+  wrong turns, and each chapter ends with the decisions made without User, so User can overrule them. Claude narrates
+  in the first person, from the field notes.
+- **D23c. Open.** The voice. User proposed Claude's voice mode, recorded scene by scene. To test after the run: whether
+  it reads a script literally and keeps one tone across recordings. A speech program is the fallback. It does not hold
+  up the run.
 
 ## The pass-1 playbook
 
@@ -366,7 +389,8 @@ Every step that touches the UI goes through Gaia (D12). The orchestrator starts 
    - on a UI already passed, a quick check that its fixes held (D18);
    - at the frontier, every branch explored, every element used, every control timed under load (D16a, D19a,
      D19b);
-   - every screen screenshotted in both windows (D4a), every event in the journey log (D23);
+   - every screen screenshotted in both windows (D4a), every event in the journey log (D23), and what
+     the movie needs (D23a);
    - every finding written to the cycle's findings file the moment it is made, with its UI, its goal, the steps to
      bring it back, its screenshots and back-end evidence, and whether it is above minor;
    - on a doubt about state, the back end read first (D7c);
@@ -379,7 +403,7 @@ Every step that touches the UI goes through Gaia (D12). The orchestrator starts 
 6. When the board's batch is released, stop the try's forge and any abandoned one, and check with the inventory that
    nothing of them is running (D5a).
 7. Deploy (D2, D2a). The next cycle's fresh forge completes the deploy's version check.
-8. Count the cycle against D9.
+8. Copy the map into the cycle's folder (D23a) and count the cycle against D9.
 
 ### When pass 1 ends
 
@@ -431,7 +455,7 @@ of the design:
 - **D8f. Decided.** Pass 2 is done when the last full review finds nothing that meets D8e and the walk after it is
   clean. D9's cap applies: if new findings have not fallen after four cycles, the run stops and asks User.
 - **D8c. Decided.** A UI that differs from a design is kept only with its argument, listed in `deviations.md`.
-- **D17, D17a and D23** apply to every design change: mockups for the large ones, and the pictures for the movie.
+- **D17, D17a, D23 and D23a** apply to every design change: mockups for the large ones, and the pictures for the movie.
 - **D18** applies as in pass 1.
 
 ## Records
@@ -445,7 +469,7 @@ of the design:
 | Pass 1's artifacts (D20) | `docs/research/ui-iteration/pass-1/` | tracked |
 | The run's state (D21) | `.claude/.evidence/ui-iteration/status.json`, written by `.bin/` | local, kept |
 | The journey log (D23) | `.claude/.evidence/ui-iteration/journey.jsonl` | local, kept |
-| Findings, screenshots, back-end evidence | `.claude/.evidence/ui-iteration/cycle-<n>/` | local, kept |
+| Findings, field notes, screenshots, the map's copy, back-end evidence | `.claude/.evidence/ui-iteration/cycle-<n>/` | local, kept |
 | Design changes' pictures and records (D23) | `.claude/.evidence/ui-iteration/design-changes/<name>/` | local, kept |
 | Tickets | `.agent-progress/` | disposable |
 
@@ -455,7 +479,7 @@ of the design:
 - Editing any forge's data or the machine's state files (D5).
 - The quality of what the test project's agents produce, and their prompts and templates (D13a).
 - Data-path fixes on views Hestia's run 2 rewrites (D1a).
-- The animated page or movie itself; the run only collects its input (D23).
+- Making the movie; the run only collects its input (D23, D23a, D23b).
 - Moving the UI guidelines into tracked docs. For later.
 - Forge tracking this repository. For later, once forge can take over from agent-progress (D6).
 
