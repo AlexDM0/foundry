@@ -262,7 +262,7 @@ Asking a session to finish its work and report.
 
 **Forge**:
 **Hephaestus** and **Talos** together: the program that runs a **Board**'s **Pipeline** and its **Agents**. Hestia,
-which stores the **Board**, and Gaia, through which **User** works, are applications of their own.
+which stores the **Board**, and the application through which **User** works, are programs of their own.
 _Avoid_: Engine
 
 **Hephaestus**:
