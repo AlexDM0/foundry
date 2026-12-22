@@ -292,7 +292,8 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   When the walk stops or the batch closes, the orchestrator starts an agent-progress orchestrator (the
   agent-progress-orchestrate skill) and gives it that file; it files the tickets, and the orchestrator starts the board
   (the dispatcher). The file's header tells the orchestrator that every ticket names `CONSTITUTION.md` as the rules its
-  fix follows. Quality observations for pass 2 (D19) are a section of the file that is never handed over. D9's counts are taken from these files.
+  fix follows. Quality observations for pass 2 (D19) are a section of the file that is never handed over. D9's counts
+  are taken from these files.
 - **D7a. Decided.** Every fix follows `CONSTITUTION.md`. agent-progress's defaults cover everything else: its briefs,
   models, slots, review rounds and release.
 - **D10. Decided.** A decision that would normally be User's, other than a large design change, is decided by a Fable
@@ -375,8 +376,8 @@ Every step that touches the UI goes through Gaia (D12). The orchestrator starts 
 2. Add `.bin/` to `.gitignore`, build the status CLI (D21), and create `.claude/.evidence/ui-iteration/` with
    `status.json` and `journey.jsonl`, and `decisions.md`, `deviations.md` and `pass-1/` in this folder.
 3. Initialise agent-progress with `--no-claude-md` (D6).
-4. Check that the machine CLI and Gaia's code version (D2b) came with Hestia's development, deploy main into the installed
-   clone, and check that the inventory lists every process as current (D2a).
+4. Check that the machine CLI and Gaia's code version (D2b) came with Hestia's development, deploy main into the
+   installed clone, and check that the inventory lists every process as current (D2a).
 5. Ask `request_access` for Google Chrome (read tier), and check that a subagent can use the built-in browser and
    computer use (D22).
 6. Check that Gaia's page works in the built-in browser beside its own window (D4), that a forge starts from
