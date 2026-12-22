@@ -257,6 +257,8 @@ User asked for an opus agent on D2a and a discussion of the other open points (D
     line. As for voice, you have a conversation mode which does voice well". Claude had said it has no voice and
     withdrew that; whether voice mode's audio can be saved, and whether it reads literally, is unverified. User:
     "Agreed, write it into the plan".
+42. **The voice (D23c).** User: "I signed up with elevenlabs for the voice". It replaces the test of voice mode. Claude
+    proposed that User approves the script before it is sent, since it goes to an outside service. User: "Agreed".
 
 ### Facts from the agent's report
 

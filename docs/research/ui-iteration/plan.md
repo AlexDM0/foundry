@@ -356,9 +356,10 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   design makes sense, and tells a few design problems in full, from the need to the before and after. It is frank about
   wrong turns, and each chapter ends with the decisions made without User, so User can overrule them. Claude narrates
   in the first person, from the field notes.
-- **D23c. Open.** The voice. User proposed Claude's voice mode, recorded scene by scene. To test after the run: whether
-  it reads a script literally and keeps one tone across recordings. A speech program is the fallback. It does not hold
-  up the run.
+- **D23c. Decided.** The voice is ElevenLabs, one audio file per scene, so a scene can be made again on its own. Claude
+  writes the script after the run, without names, paths or other private details, and User approves it before any of it
+  is sent. User chooses the voice from one real paragraph read in a few voices. User stores the API key in the Mac's
+  keychain; it never enters a chat, the repository or any output.
 
 ## The pass-1 playbook
 
