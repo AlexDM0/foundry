@@ -39,8 +39,7 @@ Everything the run needs from the rest of the system, in one place.
 - **Forge**: Hephaestus (the overseer) and Talos (its process supervisor, which starts and watches the agent
   children). Forge is headless and serves no page.
 - **Hestia**: one data service per forge (`apps/hestia/`). It stores the forge's data, streams its changes and relays
-  between Gaia and the forge. Hestia comes in two runs: run 1 is merged before this run starts; run 2 later moves the
-  rest of Gaia's views onto Hestia's stores, and until then some views read the assembled board document.
+  between Gaia and the forge. All its planned development is merged before this run starts (D1).
 - **Gaia**: the one window User works through. Its window is a page served by Gaia's Bun process, shown in a window
   of the Chrome in `/Applications` started with `--app`, its own profile under `~/.gaia/browser-profile`, and
   `--remote-debugging-pipe` (`apps/gaia/src/features/launcher/BrowserWindowWatch.ts`). The debugging pipe is held by
@@ -115,8 +114,10 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
 
 ### When, where and in what passes
 
-- **D1. Decided.** The run starts when User points an agent at this plan, once User is happy with the merged open work
-  (Hestia's run 1). Reason: User decides when the system is ready to be tested.
+- **D1. Decided.** The run starts when User points an agent at this plan, once all of Hestia's planned development
+  is merged and User is happy with it. Reason: User decides when the system is ready to be tested, and a walk before
+  that would test screens that are about to change. Where this plan names a screen or a panel, the merged code's name
+  counts.
 - **D19. Decided.** Two passes. Pass 1 makes the system work as designed. Pass 2 runs this whole exercise again for
   the quality of the design. In pass 1, quality observations are logged for pass 2, not acted on; where the design is
   silent or stale, working code that is internally consistent is accepted. Reason: each pass has one judge; the design
@@ -126,9 +127,7 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   flow does) goes to D10; code accepted where the design is silent is noted in `ui-findings.md` for pass 2.
 - **D20. Decided.** This plan outlines both passes; User starts pass 2 by hand. Pass 2 is fed by three artifacts of
   pass 1 (see "What pass 1 hands to pass 2").
-- **D1a. Decided.** Front-end fixes (feedback on a press, a loading state, a missing control) are made on every view.
-  Data-path fixes on views that Hestia's run 2 rewrites are logged for run 2 with their evidence, not fixed. For those
-  views, pass 1's end condition reads "works, or logged for run 2". Reason: run 2 replaces their data path.
+- **D1a. Decided.** Every finding of pass 1 is fixed in this run, in the page and in its data path, on every view.
 - **D11. Decided.** Each test project is a local-only git repository: no GitHub, no code host, no remote. The Airlock
   lands on its local main line. Reason: the code-host connector has not landed.
 - **D11a. Decided.** Test repositories live under `~/development/gaia-ui-iteration/`, one folder per try, named
@@ -264,8 +263,8 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   current. The proof is the code version (a hash of the program's code taken when the process starts), not the commit.
   Nothing restarts before setup has finished: it could report the new version while running on old dependencies. After
   each restart of Gaia, two screenshots of the real window around a navigation check for the known paint freeze.
-- **D2b. Decided.** A machine CLI is built as a package of Hestia's run 1, so it is merged with that run, before this
-  one starts (D1). It is a command of Gaia's, not of forge's, because nothing forge depends on may name Gaia; it works
+- **D2b. Decided.** A machine CLI is built with Hestia's planned development, so it is merged before this run starts
+  (D1). It is a command of Gaia's, not of forge's, because nothing forge depends on may name Gaia; it works
   when Gaia is closed. It has:
   - **an inventory** of every running Gaia, Hephaestus, Talos, Hestia and agent child on the machine: its forge's
     folder, process id, start time, running version (asked from the process, never read from disk), installed version,
@@ -293,8 +292,7 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   When the walk stops or the batch closes, the orchestrator starts an agent-progress orchestrator (the
   agent-progress-orchestrate skill) and gives it that file; it files the tickets, and the orchestrator starts the board
   (the dispatcher). The file's header tells the orchestrator that every ticket names `CONSTITUTION.md` as the rules its
-  fix follows. Findings for Hestia's run 2 (D1a) and quality observations for pass 2 (D19) are sections of the file
-  that are never handed over. D9's counts are taken from these files.
+  fix follows. Quality observations for pass 2 (D19) are a section of the file that is never handed over. D9's counts are taken from these files.
 - **D7a. Decided.** Every fix follows `CONSTITUTION.md`. agent-progress's defaults cover everything else: its briefs,
   models, slots, review rounds and release.
 - **D10. Decided.** A decision that would normally be User's, other than a large design change, is decided by a Fable
@@ -356,10 +354,14 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   design makes sense, and tells a few design problems in full, from the need to the before and after. It is frank about
   wrong turns, and each chapter ends with the decisions made without User, so User can overrule them. Claude narrates
   in the first person, from the field notes.
-- **D23c. Decided.** The voice is ElevenLabs, one audio file per scene, so a scene can be made again on its own. Claude
-  writes the script after the run, without names, paths or other private details, and User approves it before any of it
-  is sent. User chooses the voice from one real paragraph read in a few voices. User stores the API key in the Mac's
-  keychain; it never enters a chat, the repository or any output.
+- **D23c. Decided.** The voice is ElevenLabs' "Hope - Nonchalant Host" (voice id `xGUHhh2nTjMT9ipYdJSa`, model
+  `eleven_v4`), generated through the ElevenLabs MCP, so no API key is needed. Claude writes the script after the run,
+  without names, paths or other private details, and User approves it before any of it is sent.
+- **D23d. Decided.** The script is written in blocks of one or two sentences, one audio file each, so a block can be
+  made again on its own. A take comes back with the start and end of every word; these are kept beside its audio. The
+  page ties captions and movements to words, not to a clock, and sets the silence between blocks itself. In five test
+  takes the voices spoke 150 to 160 words a minute, at about one credit per character, so 20 to 30 minutes takes 18,000
+  to 27,000 credits, more than the free plan's 10,000 a month.
 
 ## The pass-1 playbook
 
@@ -373,7 +375,7 @@ Every step that touches the UI goes through Gaia (D12). The orchestrator starts 
 2. Add `.bin/` to `.gitignore`, build the status CLI (D21), and create `.claude/.evidence/ui-iteration/` with
    `status.json` and `journey.jsonl`, and `decisions.md`, `deviations.md` and `pass-1/` in this folder.
 3. Initialise agent-progress with `--no-claude-md` (D6).
-4. Check that the machine CLI and Gaia's code version (D2b) came with Hestia's run 1, deploy main into the installed
+4. Check that the machine CLI and Gaia's code version (D2b) came with Hestia's development, deploy main into the installed
    clone, and check that the inventory lists every process as current (D2a).
 5. Ask `request_access` for Google Chrome (read tier), and check that a subagent can use the built-in browser and
    computer use (D22).
@@ -409,8 +411,7 @@ Every step that touches the UI goes through Gaia (D12). The orchestrator starts 
 ### When pass 1 ends
 
 1. Write the three artifacts of pass 1 (below) in their final form.
-2. Write the run's outcome at the head of `decisions.md`: the cycles run, the clean ones, the findings left for
-   Hestia's run 2.
+2. Write the run's outcome at the head of `decisions.md`: the cycles run, the clean ones, the findings left open.
 3. The extra forges are removed (D5a); the agent-progress tickets may be deleted (D6). Nothing under
    `.claude/.evidence/ui-iteration/` is removed.
 
@@ -479,7 +480,6 @@ of the design:
 - A code host, pull requests or any push (D11, D2).
 - Editing any forge's data or the machine's state files (D5).
 - The quality of what the test project's agents produce, and their prompts and templates (D13a).
-- Data-path fixes on views Hestia's run 2 rewrites (D1a).
 - Making the movie; the run only collects its input (D23, D23a, D23b).
 - Moving the UI guidelines into tracked docs. For later.
 - Forge tracking this repository. For later, once forge can take over from agent-progress (D6).

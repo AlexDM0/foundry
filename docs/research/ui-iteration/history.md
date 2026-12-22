@@ -259,6 +259,14 @@ User asked for an opus agent on D2a and a discussion of the other open points (D
     "Agreed, write it into the plan".
 42. **The voice (D23c).** User: "I signed up with elevenlabs for the voice". It replaces the test of voice mode. Claude
     proposed that User approves the script before it is sent, since it goes to an outside service. User: "Agreed".
+43. **The start moves (D1, D1a).** The session that drives Hestia reported User's words there: "after run 1, we do run
+    2. The UI iteration will go if all of hestia's rework and planned development is done." With no later run to hand
+    problems to, the exception for data-path fixes is dropped. User here: "run 2 is not yours to worry about. You focus
+    on the UI plan".
+44. **The voice chosen (D23c, D23d).** Five takes of one ten-second script: George, Daniel, Alice, and Hope in two
+    versions. User: "I like hopes 1st one", the nonchalant one. The ElevenLabs MCP generates speech and returns word
+    times, so the API key is dropped. Between the last two sentences every take left 0.12 to 0.20 seconds, too short for
+    a dry line, hence the blocks with their own silence.
 
 ### Facts from the agent's report
 
