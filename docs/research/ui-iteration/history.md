@@ -246,6 +246,9 @@ User asked for an opus agent on D2a and a discussion of the other open points (D
     and two rules against endless redesign. User: "Agreed, write it into the plan and commit".
 38. **Who builds the machine CLI (D2b).** Claude had it built between Hestia's merge and cycle 1. User: "Add the cli to
     hestias task list in the running refactor. That can pick it up".
+39. **The last three Proposed points (D2d, D16d, D23).** Claude listed stopping other forges before the run, "Update
+    forge" as its own goal, and befores and afters for pass 1's visible fixes. User: "Agreed, mark all three as
+    decided". All three are Decided.
 
 ### Facts from the agent's report
 

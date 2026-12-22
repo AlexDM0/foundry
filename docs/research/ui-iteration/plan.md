@@ -167,7 +167,7 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
 - **D16. Decided.** The run checks all of Gaia: every part and every UI element is tested and evaluated.
 - **D16c. Decided.** Gaia's own controls to reboot itself and to stop and restart a forge's programs are goals on the
   route. Reason: deploys use the machine CLI (D2b), so nothing else would test them.
-- **D16d. Proposed.** "Update forge" is a goal of its own: a forge set up before an install-version change is updated
+- **D16d. Decided.** "Update forge" is a goal of its own: a forge set up before an install-version change is updated
   through Gaia. Reason: every cycle starts on a fresh forge, so no deploy ever needs it.
 - **D16a. Decided.** The design documents are a guideline, not a checklist. The walking agent moves through the UIs
   to reach the goals; on every UI it reaches, it explores every branch. Goals it discovers along the way are kept for
@@ -281,7 +281,7 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   contract and install versions.
 - **D2c. Decided.** The machine CLI must not hide a problem in Gaia. Between cycles it is used freely, to deploy and to
   clean up. During a walk D5 holds: Gaia first, and every use of a lifecycle command is a finding.
-- **D2d. Proposed.** Other forges running on the machine are stopped before the run. Reason: they share the installed
+- **D2d. Decided.** Other forges running on the machine are stopped before the run. Reason: they share the installed
   clone and would show as old after every deploy.
 
 ### Tracking and fixing
@@ -334,7 +334,7 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   it can be read. Every design change also has a record that links its pictures: the before, taken before anything is built; the
   options considered, the rejected ones with why; the chosen mockup; and the after, from the real Gaia once deployed,
   in the same state and at the same window size as the before. A design change is not finished until its after exists.
-  *Proposed:* every visible fix of pass 1 gets a before and an after the same way. Nothing under
+  Every visible fix of pass 1 gets a before and an after the same way. Nothing under
   `.claude/.evidence/ui-iteration/` is cleaned up.
 
 ## The pass-1 playbook
