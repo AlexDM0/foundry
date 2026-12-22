@@ -218,3 +218,44 @@ In order of the discussion.
 32. **The last Proposed points.** Claude listed D19-1, D3c, D16b, D19b's "names what was running" and D7's batch
     reading (the batch closes at the end of a UI once it holds at least five findings). User: "seems good". All five
     are Decided. Left open on purpose: D2a (a fact for the builder) and pass 2's D8a, D8b and D17a (Postponed by D20).
+
+## The open points, 22 December 2026
+
+User asked for an opus agent on D2a and a discussion of the other open points (D8a, D8b, D17a).
+
+33. **Versions and restarts (D2, D2a).** The agent read main and `hestia-local`. Hephaestus, Talos and Hestia report a
+    code version, a content hash and not a commit; Gaia reports none. Claude proposed Gaia's own "Reboot Gaia" for the
+    restart. Because every cycle starts on a fresh forge, the old one is stopped before the deploy instead of restarted
+    on new code, which swapped the last steps of the cycle.
+34. **The machine CLI (D2b, D2c, D4).** User: "You can add an inventory to the cli which lists all running processes and
+    their versions", then "You can also add lifecycle management to the cli". Claude placed it with Gaia because nothing
+    forge depends on may name Gaia, and added the rule that it must not hide problems in Gaia. The agent found that
+    Gaia's page needs a one-time code bought with Gaia's token and that no command issues one; Claude offered a command
+    that opens the page or a menu item User clicks after every reboot, and recommended the command. User: "agreed on the
+    CLI". That other forges are stopped before the run (D2d) was not answered on its own and stays Proposed.
+35. **Whether a button has a reason (D8b).** Claude proposed the three questions, and removing and listing except where a
+    capability is lost. User: "Agreed. Remove and list. It could be possible that a redesign is the solution. Not just
+    remove or keep. A different shape or place or reduced functionality of the rest is picked up by the system is also
+    possible. Depends on the case".
+36. **Large design changes (D17a, D8d, D23).** Claude proposed the four signs of a large change. User: "if a change is
+    needed, spin up an agent that is charged with finding the best way to address the issue through design. That will
+    lead to something we can implement. Remember that this must keep screenshots for the final changes movie". Asked
+    whether D17 still held, User: "Keep the mockups for large changes". Befores and afters for pass 1's visible fixes are
+    Claude's and Proposed.
+37. **When the design review runs (D8a, D8e, D8f).** Claude proposed a full review first and last, partial ones between,
+    and two rules against endless redesign. User: "Agreed, write it into the plan and commit".
+38. **Who builds the machine CLI (D2b).** Claude had it built between Hestia's merge and cycle 1. User: "Add the cli to
+    hestias task list in the running refactor. That can pick it up".
+
+### Facts from the agent's report
+
+Read from code, nothing tried live; paths are on `hestia-local` unless marked main.
+
+- Hephaestus hashes its code once at start (`HephaestusForeground.ts:551`) and Hestia captures its version at start
+  (`Hestia.ts:218,242-258`). Talos is handed Hephaestus's value (`TalosStart.ts:421`), so it can look old when it is new.
+- Gaia's health and `/api/versions` carry contract and install versions only (main: `VersionsRoute.ts:10`,
+  `HealthDocument.ts:23`).
+- Setup exits 0 when a step fails and marks it `✘` (main: `GaiaCheckout.ts:44`).
+- "Reboot Gaia" works without an update; "Restart" only after one (main: `GaiaUpdate.ts:179-184`). Forges survive it.
+- `hestia-local` has no restart of Hestia alone and drops main's `restart` and `talos-restart` verbs.
+- Unverified: whether the paint freeze still occurs, and how long Talos waits for busy agents.

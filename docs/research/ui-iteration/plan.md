@@ -165,6 +165,10 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   ipsum paragraph, each later one adding a small thing below; taken in order, one per configuration. Each is filed
   through Gaia's intake, and the intake agent turns it into a proper ticket and spec; the one-liner is only the input.
 - **D16. Decided.** The run checks all of Gaia: every part and every UI element is tested and evaluated.
+- **D16c. Decided.** Gaia's own controls to reboot itself and to stop and restart a forge's programs are goals on the
+  route. Reason: deploys use the machine CLI (D2b), so nothing else would test them.
+- **D16d. Proposed.** "Update forge" is a goal of its own: a forge set up before an install-version change is updated
+  through Gaia. Reason: every cycle starts on a fresh forge, so no deploy ever needs it.
 - **D16a. Decided.** The design documents are a guideline, not a checklist. The walking agent moves through the UIs
   to reach the goals; on every UI it reaches, it explores every branch. Goals it discovers along the way are kept for
   future runs. A state that no branch reaches (a refusal, a parked ticket, a red gate, an unreadable or crashed forge)
@@ -197,9 +201,10 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
 - **D12. Decided.** Every step goes through Gaia. The terminal and the back end are for troubleshooting and drilling
   down only. A step that cannot be done in Gaia is a finding, never worked around.
 - **D4. Decided.** The walking agent acts in Gaia's page opened in the built-in browser (the localhost address Gaia's
-  window loads). At each stage it also takes a read-only screenshot of the real Gaia window through computer use, to
-  catch what happens only there (painting, focus, the freeze after a restart). Before cycle 1, the run checks that
-  Gaia's page accepts a second browser on its address; if it refuses or treats it as another session, that is the
+  window loads), opened with the machine CLI's command (D2b), because the page needs a one-time code that only Gaia's
+  own window receives and a restart of Gaia drops every session. At each stage it also takes a read-only screenshot of
+  the real Gaia window through computer use, to catch what happens only there (painting, focus, the freeze after a
+  restart). Before cycle 1, the run checks that the page works in both browsers at once; if it does not, that is the
   first finding and a stop.
 - **D4a. Decided.** Every screen the walking agent sees is screenshotted, in both windows, and every screenshot is
   kept after the run.
@@ -219,7 +224,7 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   forge, through Gaia. Data is never modified: no edit of a forge's files, `~/.forge-monitor/` or `~/.gaia/`. Every
   fallback to a restart or a new forge is a finding. Reason: the UI must be enough to fix every issue.
 - **D5a. Decided.** An abandoned forge has its Hephaestus, Talos and Hestia stopped, through Gaia first and with the
-  stop verb if Gaia cannot (which is itself a finding). The abandonment ends with a read-only process check: no
+  machine CLI if Gaia cannot (which is itself a finding). The abandonment ends with the machine CLI's inventory: no
   Hephaestus, Talos, Hestia or agent child of that forge is still alive; a survivor is a finding. Extra forges are
   removed when the run is over.
 - **D5c. Decided.** Before cycle 1, the run checks whether Hestia's writes are atomic (a stop cannot leave a
@@ -251,11 +256,33 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   fallen after four cycles, the run stops and asks User.
 - **D2. Decided.** A fix reaches the system under test by a local pull, never a push: in
   `~/development/foundry-executable`, `git pull --ff-only /Users/alexdemulder/development/forge main`, then
-  `apps/forge/setup.sh`, then a restart of Hephaestus, Talos, Hestia (within D5c) and Gaia. The deploy ends by checking
-  that every running process reports the new commit. Reason: nothing leaves the machine, and a running process keeps
-  its old code until it restarts.
-- **D2a. Open.** How each process's running version is read, and how Gaia itself is restarted after a deploy. The
-  builder finds the means before cycle 1; neither may modify data.
+  `apps/forge/setup.sh`, whose output is searched for `✘` because it exits 0 even when a step failed. Reason: nothing
+  leaves the machine, and a running process keeps its old code until it restarts.
+- **D2a. Decided.** The order of a deploy: stop the old try's forge, its Hestia included; pull and run setup; restart
+  Gaia; start the next cycle's fresh forge through Gaia; run the inventory. All but the fresh forge goes through the
+  machine CLI, so a deploy also works when Gaia hangs. The deploy counts only when every line of the inventory says
+  current. The proof is the code version (a hash of the program's code taken when the process starts), not the commit.
+  Nothing restarts before setup has finished: it could report the new version while running on old dependencies. After
+  each restart of Gaia, two screenshots of the real window around a navigation check for the known paint freeze.
+- **D2b. Decided.** A machine CLI is built as a package of Hestia's run 1, so it is merged with that run, before this
+  one starts (D1). It is a command of Gaia's, not of forge's, because nothing forge depends on may name Gaia; it works
+  when Gaia is closed. It has:
+  - **an inventory** of every running Gaia, Hephaestus, Talos, Hestia and agent child on the machine: its forge's
+    folder, process id, start time, running version (asked from the process, never read from disk), installed version,
+    and a verdict of current, old or not answering. It reads the machine's processes as well as the registered forges,
+    so a leftover process shows. It changes nothing;
+  - **lifecycle commands**, start, stop and restart, for Gaia or for one named forge, whole or only its Hephaestus,
+    Talos or Hestia. A stop succeeds only when the process is gone, a restart only when a new process answers with the
+    installed version. A busy agent finishes its turn unless a flag says otherwise. There is no default of everything;
+  - **a command that opens Gaia's page in a chosen browser** without showing Gaia's token. Before it is built, check
+    that a program under User's account can already read that token, so the command opens no new way in.
+
+  With it, Gaia computes its code version once at start and reports it in its health answer; today it reports only
+  contract and install versions.
+- **D2c. Decided.** The machine CLI must not hide a problem in Gaia. Between cycles it is used freely, to deploy and to
+  clean up. During a walk D5 holds: Gaia first, and every use of a lifecycle command is a finding.
+- **D2d. Proposed.** Other forges running on the machine are stopped before the run. Reason: they share the installed
+  clone and would show as old after every deploy.
 
 ### Tracking and fixing
 
@@ -280,6 +307,10 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   ticket. A decision comes to User when it would overturn something User settled in words, or would be hard to undo
   once merged. Every decision goes into `decisions.md` with the question, both sides, the decision and its facts.
 - **D17. Decided.** A large design change goes to User as a mockup before it is built; Fable does not decide it.
+- **D17a. Decided.** A design change is large when at least one of these is true: something moves to another screen or
+  panel; the steps of a flow change; the system takes over a decision User used to make; a pattern used on many screens
+  changes. Every other design change is built and listed. Mockups are shown to User in one round, the current
+  screenshot beside the proposed screen with a sentence or two on why, while other work goes on.
 
 ### Records and resuming
 
@@ -300,7 +331,11 @@ click or type in them. macOS Accessibility and Screen Recording are granted to t
   fix released with its tokens (copied from agent-progress before its tickets are deleted), a deploy and its
   versions, a restart, an abandoned forge, a Fable decision, a mockup. Cost also comes from the test project's
   pipeline agents as forge or Hestia report it, and from the orchestrator's usage at each walk's start and end, where
-  it can be read. Nothing under `.claude/.evidence/ui-iteration/` is cleaned up.
+  it can be read. Every design change also has a record that links its pictures: the before, taken before anything is built; the
+  options considered, the rejected ones with why; the chosen mockup; and the after, from the real Gaia once deployed,
+  in the same state and at the same window size as the before. A design change is not finished until its after exists.
+  *Proposed:* every visible fix of pass 1 gets a before and an after the same way. Nothing under
+  `.claude/.evidence/ui-iteration/` is cleaned up.
 
 ## The pass-1 playbook
 
@@ -314,11 +349,12 @@ Every step that touches the UI goes through Gaia (D12). The orchestrator starts 
 2. Add `.bin/` to `.gitignore`, build the status CLI (D21), and create `.claude/.evidence/ui-iteration/` with
    `status.json` and `journey.jsonl`, and `decisions.md`, `deviations.md` and `pass-1/` in this folder.
 3. Initialise agent-progress with `--no-claude-md` (D6).
-4. Deploy main into the installed clone and find how each process's version is read (D2, D2a).
+4. Check that the machine CLI and Gaia's code version (D2b) came with Hestia's run 1, deploy main into the installed
+   clone, and check that the inventory lists every process as current (D2a).
 5. Ask `request_access` for Google Chrome (read tier), and check that a subagent can use the built-in browser and
    computer use (D22).
-6. Check that Gaia's page accepts a second browser (D4), that a forge starts from `~/development/gaia-ui-iteration/`
-   (D11a), and whether Hestia's writes are atomic (D5c). A failed check is the first finding.
+6. Check that Gaia's page works in the built-in browser beside its own window (D4), that a forge starts from
+   `~/development/gaia-ui-iteration/` (D11a), and whether Hestia's writes are atomic (D5c). A failed check is the first finding.
 7. Write the first route into `pass-1/route.md`: the configurations of D3a and D3b with their features from
    `features.md`, then the goals of D16b.
 
@@ -340,8 +376,9 @@ Every step that touches the UI goes through Gaia (D12). The orchestrator starts 
 5. The orchestrator hands the findings file to an agent-progress orchestrator, which files the tickets; the
    orchestrator starts the board (D6b). Decisions go through D10 into `decisions.md`; a large design change gets a
    mockup and waits for User (D17), and the branch behind it stays parked.
-6. When the board's batch is released, deploy and check the versions (D2).
-7. Stop the try's forge and any abandoned one, and check nothing of them is running (D5a).
+6. When the board's batch is released, stop the try's forge and any abandoned one, and check with the inventory that
+   nothing of them is running (D5a).
+7. Deploy (D2, D2a). The next cycle's fresh forge completes the deploy's version check.
 8. Count the cycle against D9.
 
 ### When pass 1 ends
@@ -357,7 +394,8 @@ Every step that touches the UI goes through Gaia (D12). The orchestrator starts 
 Three documents in `docs/research/ui-iteration/pass-1/`, kept current through pass 1, rewritten in place:
 
 - **`application-map.md`**, the chart: every UI with how it is reached, its branches and controls, and the states it
-  can show, the conditional ones with their setups.
+  can show, the conditional ones with their setups. For each control: the goal it served, what it did, and where else
+  the same action exists; a control that served no goal is a candidate for pass 2, not a verdict (D8b).
 - **`route.md`**, the route: the goals in walking order with each goal's setup, including the goals found along the
   way. Kept for future runs.
 - **`ui-findings.md`**, the UI findings: the quality observations pass 1 logged and did not act on, each with its UI,
@@ -371,14 +409,30 @@ of the design:
 - **D8. Decided.** A design agent analyses the screenshots against the constitution, the UI guidelines and the rule on
   cognitive load, for consistency (the same thing labelled, placed and shaped the same way on every screen), and for
   whether each control is needed: every button in the UI has to have a reason to be there.
+- **D8a. Decided.** Pass 2 starts with a full review, on the screenshots of pass 1's last clean walk. The screenshots
+  are grouped by kind of element, not by screen: one agent per group, then one that merges their findings. Later cycles
+  review what changed and every screen that uses the same element. A last full review closes the pass. The reviews run
+  on opus, at high effort for the first and last and at medium in between.
+- **D8b. Decided.** Each control is held against three questions: does User have a goal, or a way out of a problem, that
+  needs it; could the system do it itself; is this the right place for it. They find what is wrong; the outcome depends
+  on the case: keep, remove, move, reshape, or shrink, where the system takes over a part and User keeps the rest. The
+  review judges the need, not the button. How rarely a control is used is never a reason to remove it, only to make it
+  less prominent. The change is made and listed with its reason; one that would take a capability from User goes to
+  User first.
+- **D8d. Decided.** The review writes down the problem, never the solution: what User is trying to do, what gets in the
+  way, and the screenshots. A design agent (opus at high effort) is then charged with finding the best way to solve it
+  through design. It works out several solutions, picks one with its reasons, and delivers something that can be built:
+  a mockup made from Gaia's design system, the behaviour in every state, and the screens it changes. Problems that
+  share a cause or a screen go to one design agent. The result becomes an agent-progress ticket, after User has seen
+  the mockup when the change is large (D17, D17a), and the walking agent checks what was built against the mockup.
+- **D8e. Decided.** Two rules keep the pass finite. A decided design is reopened only with something new, such as a
+  problem that showed up in a walk; every reviewer gets the earlier choices with their reasons. A finding names its
+  harm: what User cannot find, misreads or does for nothing, or the rule or screen it contradicts.
+- **D8f. Decided.** Pass 2 is done when the last full review finds nothing that meets D8e and the walk after it is
+  clean. D9's cap applies: if new findings have not fallen after four cycles, the run stops and asks User.
 - **D8c. Decided.** A UI that differs from a design is kept only with its argument, listed in `deviations.md`.
-- **D17. Decided.** Large design changes go to User as mockups.
-- **D18 and D9** apply as in pass 1.
-- **D8a. Postponed.** When the design agent runs and on what model.
-- **D8b. Postponed.** The test for whether a button has a reason.
-- **D17a. Postponed.** What counts as a large design change, and how a mockup is shown.
-
-These wait for pass 1's results (D20).
+- **D17, D17a and D23** apply to every design change: mockups for the large ones, and the pictures for the movie.
+- **D18** applies as in pass 1.
 
 ## Records
 
@@ -392,6 +446,7 @@ These wait for pass 1's results (D20).
 | The run's state (D21) | `.claude/.evidence/ui-iteration/status.json`, written by `.bin/` | local, kept |
 | The journey log (D23) | `.claude/.evidence/ui-iteration/journey.jsonl` | local, kept |
 | Findings, screenshots, back-end evidence | `.claude/.evidence/ui-iteration/cycle-<n>/` | local, kept |
+| Design changes' pictures and records (D23) | `.claude/.evidence/ui-iteration/design-changes/<name>/` | local, kept |
 | Tickets | `.agent-progress/` | disposable |
 
 ## Out of scope
@@ -406,12 +461,13 @@ These wait for pass 1's results (D20).
 
 ## Open risks
 
-- Gaia's page may refuse a second browser (D4); then no route meets D12 until Gaia supports it.
+- Gaia's page may not work in two browsers at once (D4); then no route meets D12 until it does.
+- A bug in the machine CLI could stop the wrong process (D2b); its own review and naming every target are the guard.
 - Gaia may have no way to remove a forge; abandoned forges then stay in the Forges view until the run ends (D5a).
 - A subagent may not get computer use; then the walk runs in the orchestrator and its context grows (D22).
 - Hestia's writes may not be atomic; until fixed, every hung relay costs a new forge (D5c, D5d).
 - Every restart re-runs pipeline setup on opus at high (D14); many restarts make pass 1 expensive.
-- A process left running on old code silently tests the previous build; D2's version check is the guard.
+- A process left running on old code silently tests the previous build; the inventory is the guard (D2a).
 - Fable decisions merged during the run compound into later cycles before User sees them (D10); `decisions.md` is
   where User overrules them.
 
