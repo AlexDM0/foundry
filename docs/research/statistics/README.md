@@ -15,8 +15,8 @@ December 2026. **Nothing is built, and there is no date:** building starts when 
 `statistics-plan.html` is `plan.md` as a page to browse; where they differ, `plan.md` is right. Which board asks the API
 for what is in `data-model.md`, section 5.1; what is written, and how, is in section 5.2.
 
-**The canvas is private to User.** Someone else can open it only after User shares it from its page. Its source is on
-User's Mac, in the main checkout's `.claude/.evidence/statistics-dashboards/`, which git ignores.
+**The canvas is private to User.** Someone else can open it only after User shares it from its page. The files that
+generate it are on User's Mac only, in a folder that git ignores; the canvas itself holds every board.
 
 ## Terms
 
@@ -73,14 +73,6 @@ otherwise: the conflict record (D12), the rest of a job's configuration (D16), a
 - Whether the engine's own API (`/api/v3/commands`) follows the path rule of step 1. Claude recommends it.
 - Where the text of a cleared ticket is kept, which an exact rerun needs. It belongs with the transcripts plan and
   matters only once reruns exist.
-
-**Not drawn yet,** to design with the step that needs it:
-
-- Where someone takes a step or puts it back (step 4), on the ticket panel. Until roles have more than one person, no one
-  needs it.
-- Where the Pipeline names an agent's vendor and billing (step 5), beside its model and effort.
-- The form that corrects a price and the confirmation that changes the currency (step 6). Their buttons are drawn, and
-  the form is the one of "changing a price".
 
 **To check while building:**
 

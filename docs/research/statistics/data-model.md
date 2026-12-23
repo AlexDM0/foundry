@@ -695,20 +695,24 @@ are a proposal:
 | `model-price-correct` | Changes the amounts or dates of a price that exists, also an earlier one. Refused when two periods would overlap |
 | `model-price-remove` | Removes a price |
 | `model-prices-propose` | Starts the pipeline agent for prices. Its proposal is state until User saves it, which sends `model-price-set`, or discards it |
-| `step-take`, `step-put-back` | Someone starts on a step that waits for their role, or lets it go. Only offered where the role has more than one person |
+| `step-take`, `step-put-back` | Someone starts on a step that waits for their role, or lets it go. Only offered where the role has more than one person. Anyone in the role may put a step back for someone else, so it never stays stuck |
 
 **The Pipeline names each agent's vendor and billing** (D26). Today the forge has one `PipelineAgent` (vendor and
-program) and one `PipelineBilling`. Both move to each agent of the Pipeline, beside its model and effort:
+program) and one `PipelineBilling`. They stay as the forge's agent, which every step follows until User gives a step
+an agent of its own. A step's model and effort are its own already:
 
 ```ts
-interface PipelineAgentSettings {
-  readonly vendor:  string;
-  readonly program: AgentProgramChoice;
-  readonly billing: PipelineBilling;                               // subscription, or per token with an optional cap
-  readonly model:   AgentModel;
-  readonly effort:  AgentEffort;
-}
+type StepAgent =
+  | { readonly follows: 'forge' }                                  // the forge's agent, program and billing
+  | {
+    readonly vendor:  string;
+    readonly program: AgentProgramChoice;
+    readonly billing: PipelineBilling;                             // subscription, or per token with an optional cap
+  };
 ```
+
+**Who took a step is on the open step only.** The ticket panel shows the name, so that two people do not do the same
+work. The `wait` measurement that follows holds the moments and the role, never the name (D25).
 
 **The cap stays in dollars.** `maxBudgetUsd` is a limit that the agent's program enforces itself, so it is shown in
 dollars also for a forge that bills in euros. It is the one amount that is not in the forge's currency.

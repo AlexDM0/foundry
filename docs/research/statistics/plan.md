@@ -318,6 +318,10 @@ The states each screen can be in, on the same canvas:
 - [A price being changed](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceChange)
 - [Prices proposed by the pipeline agent](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceProposal)
 - [Prices of a new forge](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePricesFirst), where its currency is picked
+- [A price being corrected](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceCorrection)
+- [The currency being changed](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateCurrencyChange)
+- [A step with an agent of its own](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateAgentStep), in the Pipeline's step dialog
+- [Taking a step](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTakeStep) on the ticket panel, for a role with more than one person
 - [Several people and engines](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTeam)
 
 Most boards show a forge with one person, so they say "waits on you". "Several people and
@@ -325,12 +329,22 @@ engines" shows roles (D25) and several engines (D21).
 
 **Colours in the charts.** User asked for more colour on 23 December 2026.
 
-- **Forges, and models,** take four series colours in a fixed order: blue, yellow, violet, pink. They passed a check
-  for colour-blind readers in both themes. Yellow and pink are weak on white, so a name or a figure always stands
-  beside them. A fifth series has no colour yet: group the smallest as "Other".
-- **The two pipeline versions** on Changes are yellow (before) and blue (after). **Ticket sizes** on Cost are five
+- **Forges, and models,** take four series colours in a fixed order: blue, sand, sky and brown, chosen to sit beside
+  forge's graphite and orange. User does not want pink or purple. They passed a check for colour-blind readers in both
+  themes. Sand and sky are weak on white, and brown on the dark theme, so a name or a figure always stands beside
+  them. A fifth series has no colour yet: group the smallest as "Other".
+
+  | Series | Light | Dark |
+  | --- | --- | --- |
+  | 1, blue | `#14619c` | `#2f7fc4` |
+  | 2, sand | `#d99a2b` | `#c9922e` |
+  | 3, sky | `#5bb0e5` | `#52a3da` |
+  | 4, brown | `#9c5a20` | `#9a5518` |
+
+- **The two pipeline versions** on Changes are sand (before) and blue (after). **Ticket sizes** on Cost are five
   shades of blue.
-- **Findings** on Quality are shades of teal, the colour of the review phase, and crimson for "Ships a bug".
+- **Findings** on Quality are shades of teal, the colour of the review phase. "Ships a bug" has the crimson diamond of
+  a failure beside its name.
 - **Orange, green, teal and crimson** are never a series colour, since they already mean something in forge.
 - **This is an exception to rule FC10** of the colour guidelines, which keeps identity colours for epics. The
   guidelines do not say so yet.
