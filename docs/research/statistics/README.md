@@ -1,7 +1,7 @@
 # Statistics: start here
 
 The handover of forge's statistics: what is logged, how Hestia stores and answers it, and what Gaia shows. Designed in
-December 2026. **Nothing is built, and there is no date:** building starts when User asks for it.
+December 2026. **Nothing is built yet:** it is run 3 of the Hestia work, after run 2 (User, 23 December 2026).
 
 ## What to read, in this order
 
@@ -42,6 +42,8 @@ generate it are on User's Mac only, in a folder that git ignores; the canvas its
 
 ## Before building starts
 
+- **Run 3 has its own plan,** with the packages and User's answers of 23 December 2026: `docs/monorepo/hestia/run-3/` on
+  the branch `hestia-local`. It also lists where it corrects these documents. Where the two differ, that plan is right.
 - `hestia-local` holds the Hestia that this design changes. Start from what has landed by then: the design describes that
   branch at `f25d5750e`, of 23 December 2026.
 - The Assistant is treated as removed.
@@ -59,7 +61,7 @@ showing.
 | 2 | One stream per type, column files and `queryColumns` | Section 4 | A figure over 200,000 measurements opens no line, and rebuilt column files give the same answer |
 | 3 | The twelve types, run configurations, and what an open thing keeps | Sections 3.1 to 3.4 | Each type can be appended and read back |
 | 4 | The forge's agent services: in the onboarding, in their tab with the tools, and as a dropdown in a step. The Forge settings page goes | Section 5.2 | One forge runs agents of two vendors, and on two subscriptions of one vendor |
-| 5 | The engine writes ten of the types, and Hestia the two about engines: tokens per model, subagent and prompt length first, then phases, waits, holds and the rest. With it, a ticket needs a size before it is readied (D13), kept refs are pushed (D15), and a step can be taken and put back (D25) | Sections 3.2, 3.4 and 5.2 | A scratch ticket from intake to landing leaves every type that applies to it, and the launch of an engine that is lost is still written |
+| 5 | The engine writes ten of the types, and Hestia the two about engines: tokens per model, subagent and prompt length first, then phases, waits, holds and the rest. With it, a ticket needs a size before it is readied (D13), and a step can be taken and put back (D25) | Sections 3.2, 3.4 and 5.2 | A scratch ticket from intake to landing leaves every type that applies to it, and the launch of an engine that is lost is still written |
 | 6 | The figures over one type, then those over several, without costs | Section 5 | Each request of section 5.1 answers its board, and a launch with two records counts once |
 | 7 | The currency, the prices, their tab, the costs in the figures, and the pipeline agent's proposal | Sections 3.5 and 5.2 | The tab lists every model in the statistics, and changing a price changes a cost and no measurement |
 | 8 | Gaia's screens | Sections 5.1 and 5.3, and the canvas | Each board and state on the canvas exists, but for the line of step 9, the compounding button, and the two that need several people in a role: "Several people and engines" and "Taking a step" |
@@ -83,7 +85,6 @@ D25, D26 and D27.
 
 - Whether a subagent's transcript names the model of each call. The agent's own messages do.
 - Whether the agent's program tells which subscription it runs on (D20), and can keep two sign-ins on one machine (D26).
-- Whether code hosts keep the custom refs that D15 pushes.
 - Roles need people with an identity. Until then forge writes the fixed value `USER`, and every wait has one role.
 - The glossary's "Phase" gets a wider meaning (`plan.md`, "Open risks"), and rule FC10 of the colour guidelines an
   exception for charts. Those guidelines are in no tracked file: `docs/monorepo/context-pipeline-handoff.md` says where.

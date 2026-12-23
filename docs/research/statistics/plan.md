@@ -108,9 +108,11 @@ charging them to a reviewer is analysis.
 
 **D15. Your diffs stay available for later analysis by agents.** Decided: logging only, compounding reads what is
 logged. The ingredients are already recorded and linked by ticket: the start and end commits of each User run and of
-each worker's round, the Spec or Plan versions each run read (`madeFrom`), and the review record. On a forge that
-pushes to origin, the kept refs of a ticket's recorded commits are pushed with its branch, so they survive a squash
-and the engine. Decided *(inferred)*.
+each worker's round, the Spec or Plan versions each run read (`madeFrom`), and the review record.
+
+**Forge keeps no hidden refs for these commits, and pushes none.** Decided on 23 December 2026: "I don't like a shadow
+git". Forge merges a ticket's branch, so its commits stay in the Target's history. Storing them as patches, as
+transcripts are stored, is an idea for later, needed only if landings squash.
 
 ### Conflicts and velocity
 
@@ -294,7 +296,7 @@ From a sweep of `apps/forge` on 17 December 2026. The Board's log is `log.jsonl`
 | Review | `review-recorded`: findings with severity, class, outcome; rework lines | — |
 | Conflicts | `merge-started` predicted conflict files; Merge agent outcome | Conflicting files and the other ticket per attempt |
 | Gate items | `pipeline-step-ran`: step, gate, phase, run time, ending; subject the Board | Job, ticket, tree, place, exit code, timestamps, slot wait, red output |
-| Your commits | Start and end commit of each User run in the ticket's `meta.json`, kept under refs | Pushed with the branch on forges that push |
+| Your commits | Start and end commit of each User run in the ticket's `meta.json`, kept under refs | The refs go (D15) |
 | Configuration | Each instruction file's hash per launch (`instructions-<n>.json`), the Constitution's included; the Constitution's commit on `pipeline-applied` | The content kept by hash; the pipeline version per launch and the real model id (Proposed) |
 | Ticket size | Optional `size`, XS to XXL | Required when readied |
 | Phases | Planned as `stages` in the Hestia contract plan | Renamed to phases; hook-point phases |
@@ -387,9 +389,8 @@ engines" shows roles (D25) and several engines (D21).
 
 - **Claude Code prunes local transcripts,** after 30 days by default (`cleanupPeriodDays`). Until the transcripts plan
   is built, compounding on a local machine sees about a month.
-- **Custom refs on a code host.** Whether every code host accepts and keeps the pushed kept refs (D15) is unverified.
-- **Kept refs grow without bound.** Only `clear --all` removes a ticket's kept refs, so they are kept for as long as
-  compounding needs them, and are never pruned.
+- **A landing that squashes loses a ticket's own commits** (D15). Forge merges today. Raise this when the code host
+  plan brings squash or rebase landings.
 - **The Airlock ignores dependencies.** It picks by priority, clean merges first, fewest conflicts caused, readiness
   and ticket id, or by User's accepts under merge approval (`AirlockAllocation.ts`). So the Airlock itself can land a
   dependent before its dependency, and a conflict of D12's second cause is not always User's.

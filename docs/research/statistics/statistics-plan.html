@@ -239,7 +239,7 @@ const DECISIONS = [
     body: "<p>User's own commits on a ticket's branch at Approve the code, or at a hook done by User, are measured against the agents' work through git. Comparing them to the agents' diff and charging them to a reviewer is analysis.</p>" },
   { id: "D15", area: "Review", title: "User's diffs stay available for later analysis by agents", status: "decided",
     body: "<p>Logging only; compounding reads what is logged. The ingredients are already recorded and linked by ticket: the start and end commits of each User run and of each worker's round, the Spec or Plan versions each run read (<code>madeFrom</code>), and the review record.</p>",
-    parts: [{ status: "inferred", text: "On a forge that pushes to origin, the kept refs of a ticket's recorded commits are pushed with its branch, so they survive a squash and the engine." }] },
+    parts: [{ status: "decided", text: "Forge keeps no hidden refs for these commits, and pushes none. Its merges keep them in the Target's history. Storing them as patches is an idea for later, needed only if landings squash." }] },
   { id: "D12", area: "Conflicts and velocity", title: "Conflicts show whether the ticket split and dependencies are clean", status: "decided",
     body: "<p>The analysis tells three causes apart: an unclean split, landing out of dependency order (for example through User's approval order), and plain parallelism. Whether a pair shared an Intake or Epic and was ordered is read from the tickets later.</p>",
     parts: [{ status: "proposed", text: "Per Airlock attempt that conflicts, log the conflicting files and the other ticket or tickets that landed on the Target since the branch's base and touched them." }] },
@@ -295,7 +295,7 @@ const TODAY = [
   { fact: "Review", today: "review-recorded: findings with severity, class, outcome; rework lines", gap: "" },
   { fact: "Conflicts", today: "merge-started predicted conflict files; Merge agent outcome", gap: "Conflicting files and the other ticket per attempt" },
   { fact: "Gate items", today: "pipeline-step-ran: step, gate, phase, run time, ending; subject the Board", gap: "Job, ticket, tree, place, exit code, timestamps, slot wait, red output" },
-  { fact: "User's commits", today: "Start and end commit of each User run in the ticket's meta.json, kept under refs", gap: "Pushed with the branch on forges that push" },
+  { fact: "User's commits", today: "Start and end commit of each User run in the ticket's meta.json, kept under refs", gap: "The refs go (D15)" },
   { fact: "Configuration", today: "Each instruction file's hash per launch, the Constitution's included; the Constitution's commit on pipeline-applied", gap: "The content kept by hash; the pipeline version per launch and the real model id (Proposed)" },
   { fact: "Ticket size", today: "Optional size, XS to XXL", gap: "Required when readied" },
   { fact: "Phases", today: "Planned as stages in the Hestia contract plan", gap: "Renamed to phases; hook-point phases" },
@@ -314,8 +314,7 @@ const OUT_OF_SCOPE = [
 
 const RISKS = [
   { title: "Claude Code prunes local transcripts", text: "Its cleanupPeriodDays setting removes old sessions, 30 days by default. Until the transcripts plan is built, compounding on a local machine sees about a month.", source: 13 },
-  { title: "Custom refs on a code host", text: "Whether every code host accepts and keeps the pushed kept refs (D15) is not yet confirmed." },
-  { title: "Kept refs grow without bound", text: "Only clear --all removes a ticket's kept refs, so they are kept for as long as compounding needs them, and are never pruned." },
+  { title: "A landing that squashes loses a ticket's own commits", text: "Forge merges today. Raise this when the code host plan brings squash or rebase landings (D15)." },
   { title: "The Airlock ignores dependencies", text: "It picks by priority, clean merges first, fewest conflicts caused, readiness and ticket id, or by User's accepts under merge approval. So the Airlock itself can land a dependent before its dependency, and a conflict of D12's second cause is not always User's.", source: 14 },
   { title: "Glossary", text: "\"Phase\" changes from one of four stages to a timed span of a ticket's progress, of one of five kinds, a hook point being one. That is a glossary change for the build, not made now.", source: 5 }
 ];

@@ -823,7 +823,7 @@ On 23 December 2026:
 | Where are agents and subscriptions set up? | As a list of agent services, in the onboarding and later in a tab. An agent only picks one in a dropdown |
 | Where are the agent, its program and its tools set? | On the Agent services tab. The Forge settings page goes (section 5.2) |
 | In which currency? | One per forge, dollars or euros, never both |
-| When is this built? | Later, with no date. This stays a plan. The usage limit history (D20) has no hurry either |
+| When is this built? | As run 3 of the Hestia work, after run 2 ([`README.md`](README.md)). The usage limit history (D20) has no hurry either |
 
 When it is built, the stored format changes. Before 1.0 a forge set up earlier is then set up again and loses its
 earlier measurements.
