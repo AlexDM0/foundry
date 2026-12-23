@@ -674,7 +674,7 @@ conflicts in the statistics.
 | D24, a return names its launch | Proposed | The other way round: the launch names the red it `repairs`. A return is written before its launch exists, and a measurement never changes |
 | D25, roles and never people | Decided, details proposed | `role`, `peopleInRole` and `takes` on `wait`, `role` on people's commits, no engine or machine anywhere |
 | D26, a vendor and billing per agent | Decided | The run configuration records both, with the agent of the Pipeline, so no lookup in a pipeline version is needed |
-| D27, prices typed in Gaia, in the browser | Replaced by User's decision on prices | Section 3.5. The plan still has to follow |
+| D27, a price with a period per model | Decided, details proposed | Section 3.5 |
 
 **What the boards show and this cannot give:**
 
@@ -683,7 +683,6 @@ conflicts in the statistics.
 | Cost | The usage limits and the week's line | The machine's own list (D20) |
 | Statistics, Cost, Ticket cost | Tokens of a launch that still runs | A measurement comes at its end; the live figure is the engine's flow |
 | Statistics | Agents in flight now | The launches that still run are the engine's flow. Those that ended are counted from `launch` |
-| Statistics, Cost | Cost at the typed prices | The prices are only in the browser (D27). Gaia works it out from the tokens per model and kind in `agent-use` |
 | Bottlenecks | "Now" | Open waits and holds are state: ask the tickets and the engines |
 | Bottlenecks | "All slots in use 62% of the day" | The slots belong to the machine and are shared by its forges. `engine-hold` only says when a full machine kept this forge waiting |
 | Quality | Bugs that got past a review and are not fixed yet | State: ask the tickets. `bugs-past-review` counts a bug once its fix lands |

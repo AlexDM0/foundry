@@ -73,6 +73,8 @@ agent. Interruptions already end a launch, so their gaps fall outside it.
   Adapter reads the vendor's stream.
 - Holds: tokens by kind (input, cache read, cache creation, output, thinking), totals per model, turns, wall-clock
   time, vendor API time, held time, peak context, cost, and per tool the number of calls and their time.
+- Tokens always come with the exact model that used them, for the agent and for each of its subagents. Cache creation is
+  split by how long the cache keeps it, five minutes or an hour. Decided on 23 December 2026.
 - Per-path detail (reads and writes per file) is not kept. In remote-state v4 an engine's raw logs go with the
   engine, so that detail is lost on remote engines.
 
@@ -204,7 +206,7 @@ configured to come from a different vendor, so one forge can use several subscri
 per token.
 
 - **A forge's Statistics hold everything about that forge:** its usage limits, tokens, waiting, quality and changes.
-  They need nothing from Gaia but the prices of D27.
+  They need nothing from Gaia.
 - **The limits of every subscription its agents use** stand at the top of Cost, the one that runs out first as a chart.
   Only the limits a subscription has are shown: not every one has a five-hour limit. Forges on one subscription each
   show the same limit. An agent paid per token has no limit and shows its spend there.
@@ -214,19 +216,24 @@ per token.
 - **Agents in flight** needs no new record: it is counted from the start and end of each launch (D9), and the launches
   that still run come from the engines.
 - **The Pipeline has to name a vendor and a billing per agent.** Today it holds one of each for the whole forge
-  (`PipelineAgent`, "the agent every job of the forge runs", and `PipelineBilling`). A launch already leads to its
-  vendor through its run configuration, and to the billing through its Pipeline version once that holds it per agent.
+  (`PipelineAgent`, "the agent every job of the forge runs", and `PipelineBilling`). Each launch's run
+  configuration records the agent of the Pipeline, its vendor and its billing. That record is Proposed.
 
-**D27. User types the price of each model in Gaia.** Decided on 23 December 2026, but for the points marked. Every model
-has its own price, so a cost is added up per model and is never a number of tokens times an average price.
+**D27. Each model has a price with a period, typed in the pipeline designer.** Decided on 23 December 2026, but for the
+points marked. It replaces the decision of earlier that day to keep prices in the browser. Every model has its own
+price, so a cost is added up per model and is never a number of tokens times an average price.
 
-- **The prices are kept in the browser for now,** and not in Hestia. Another browser starts without them.
-- **A price has four parts,** per million tokens: new input, written to cache, read from cache and output. Proposed: the
-  parts differ much in price, and tokens read from the cache cost money although "tokens" leaves them out.
-- **Gaia works out the cost.** Hestia does not know the prices, so it answers tokens per model and kind, and never a
-  cost at these prices.
+- **User types prices in an optional tab of the pipeline designer,** for all models selected in the Pipeline. The tab
+  also lists models that launches really used, such as a subagent's. That last part is Proposed.
+- **A price has a valid-from and a valid-to date.** A launch uses the price that held when it started, so a new price
+  leaves past costs alone. Correcting an old price corrects the costs of its period.
+- **A cost is always calculated when it is asked for,** and never stored. Editing a price rewrites no statistics.
+- **A price is for the exact model,** such as one version of Opus, since the Pipeline's "opus" can come to mean another.
+- **A price has five parts,** per million tokens: new input, cache writes kept for five minutes, cache writes kept for
+  an hour, cache reads and output. Tokens read from the cache cost money although "tokens" leaves them out.
+- **Hestia keeps the prices per forge and calculates the cost;** Gaia adds up the forges. They stand beside the
+  Pipeline, not in a version of it, or a new price would look like a new Pipeline. Proposed.
 - **A model without a price** is named, and a total it belongs to is marked as incomplete. Proposed.
-- **A changed price changes the cost of past days too,** since no price is kept with a date. Proposed.
 - **The cost a vendor reports** (D17) stays recorded, and these views do not show it. Proposed.
 
 ### Later
