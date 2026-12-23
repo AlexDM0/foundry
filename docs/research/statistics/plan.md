@@ -61,8 +61,7 @@ phase. They are not called phases. Decided *(inferred)*.
 
 **D6. Tokens and turns per agentic task.** Decided. The agentic task is a **Job** (an Intake, a Spec or Plan agent, a
 build, a review, an agent hook). Figures are recorded **per launch**, so the cost of a Red handoff's rework stays
-visible; the Job total is their sum. The Assistant never ends, so its figures need a cut-off (per Incident or per
-day). Proposed.
+visible; the Job total is their sum.
 
 **D9. Wall-clock time per launch.** Decided. Each launch records wall-clock time, the vendor's API time and the time
 held (waiting for User's answer, or for a gate in a handoff), so a slow vendor or a slow gate is not blamed on the
@@ -169,9 +168,8 @@ Afterwards a full slot, a pause and a usage limit look the same. The same record
 **D22. Statistics read records that come in start and end pairs.** Proposed, and now a requirement: the time per phase,
 split into work and waits, rests on it. It covers the phases (D7), the waits on a person (D3) and the holds of D21.
 
-**D23. Tokens spent outside a ticket.** Proposed. The Assistant's figures are cut off per day, which settles D6's open
-choice, because the spend is read per day. Flint's tokens are logged in `flint-brain-ended` and become a measurement,
-so a statistic can read them.
+**D23. Tokens spent outside a ticket.** Dropped on 23 December 2026. The Assistant will be removed, and Flint is only
+code that uses no tokens. Any other agent outside a ticket, such as an Intake, is a Job and is counted as one (D6).
 
 **D24. A return names the launch it started.** Proposed. The record of D5 carries the launch that repairs it, so the
 tokens and time of that launch (D6, D9) can be added up per gate.
@@ -233,7 +231,6 @@ From a sweep of `apps/forge` on 17 December 2026. The Board's log is `log.jsonl`
 | Gate statistics | Served in the pipeline record as `gateStatistics` since Forge 7.4 | — |
 | Usage limit readings | `usage-windows.json`, the newest reading of each window | Every changed reading, with its time, on that machine only (D20) |
 | Launch holds | The ticket's own present causes on the ticket; a full slot or a pause only in the running forge; `usage-limit-hit` | Start, end and cause of each hold, of the ticket or of an engine; when each engine was connected (D21) |
-| Flint's tokens | `flint-brain-ended`: tokens, calls | A measurement (D23) |
 | Human steps | When a wait starts and ends; a sign-off names who gave it | The role, when it was taken, how many people held the role; no name (D25) |
 
 ## The artboards
@@ -242,7 +239,7 @@ Drawn on 23 December 2026 with made-up figures, on one canvas: https://claude.ai
 
 | Board | Place | Question | Rests on |
 | --- | --- | --- | --- |
-| [Statistics](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Main) | Gaia's rail | How fast do we spend, and will the usage limit last? | D17, D20, D23 |
+| [Statistics](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Main) | Gaia's rail | How fast do we spend, and will the usage limit last? | D17, D20 |
 | [Cost](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeCost) | A forge's Statistics menu | What does a ticket cost, and which stand out? | D6, D13, D17 |
 | [Bottlenecks](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeBottlenecks) | A forge's Statistics menu | Which phase blocks, and on what? | D2, D3, D7, D14, D21, D22, D25 |
 | [Quality](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeQuality) | A forge's Statistics menu | Which checks cost us, and what do reviews catch? | D5, D10, D14, D24 |
@@ -292,8 +289,7 @@ The boards show one person: they still say "waits on you" and do not yet show ro
 
 - Fold the measurement records into the Hestia plan: the records of D5, D9, D12, D14 and D17, the phase entries of
   D7, and the session id.
-- Settle the Proposed points: D12's conflict record, the D16 fingerprint and D20 to D25.
-- Record D20 and D21 first: neither can be worked out afterwards, so each week without them is lost to the statistics.
+- Settle the Proposed points: D12's conflict record, the D16 fingerprint and D20 to D22, D24 and D25.
 - Check whether code hosts keep pushed custom refs before D15 rests on it.
 
 ## Sources
