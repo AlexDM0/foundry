@@ -92,6 +92,7 @@
     <a href="#principles">Principles</a>
     <a href="#decisions">Decisions</a>
     <a href="#today">Recorded today</a>
+    <a href="#artboards">The artboards</a>
     <a href="#scope">Out of scope</a>
     <a href="#risks">Open risks</a>
     <a href="#next">Next steps</a>
@@ -100,7 +101,8 @@
 
   <main>
     <h1>Statistics and velocity: what forge logs</h1>
-    <p class="subtitle">The plan from the brainstorm of 17 December 2026, for Gaia, Hestia, Hephaestus and Talos.</p>
+    <p class="subtitle">The plan from the brainstorm of 17 December 2026, for Gaia, Hestia, Hephaestus and Talos.
+    D20 to D25 were added on 23 December 2026, from the dashboards drawn for this data.<sup><a href="#source-16">[16]</a></sup></p>
 
     <section id="goal" class="card">
       <p>Forge logs enough facts, at the moment they happen, to answer later questions about <strong>insights, team
@@ -143,6 +145,25 @@
       <tbody></tbody>
     </table>
 
+    <h2 id="artboards">The artboards</h2>
+    <p class="muted">Drawn on 23 December 2026 with made-up figures, on <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF">one canvas</a>.</p>
+    <table>
+      <thead><tr><th>Board</th><th>Place</th><th>Question</th><th>Rests on</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Main">Statistics</a></td><td>Gaia's rail</td><td>How fast do we spend, and will the usage limit last?</td><td>D17, D20, D23</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeCost">Cost</a></td><td>A forge's Statistics menu</td><td>What does a ticket cost, and which stand out?</td><td>D6, D13, D17</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeBottlenecks">Bottlenecks</a></td><td>A forge's Statistics menu</td><td>Which phase blocks, and on what?</td><td>D2, D3, D7, D14, D21, D22, D25</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeQuality">Quality</a></td><td>A forge's Statistics menu</td><td>Which checks cost us, and what do reviews catch?</td><td>D5, D10, D14, D24</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeChanges">Changes</a></td><td>A forge's Statistics menu</td><td>Did the last pipeline version help, and what is next?</td><td>D16, D17</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-TicketCost">Ticket cost</a></td><td>The ticket panel</td><td>Why did this ticket cost this much?</td><td>D5, D6, D17</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Inventory">Inventory</a></td><td>Canvas only</td><td>What do we collect, and what is missing?</td><td>All</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-WhenWeLook">Use cases</a></td><td>Canvas only</td><td>When do we look at which figure?</td><td>—</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Briefs">Screen briefs</a></td><td>Canvas only</td><td>What is each screen for?</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p>The states each screen can be in: <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePartial">one forge not read</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateBilling">paid per token</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateLoading">reading</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateNothingLanded">nothing landed yet</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateFewTickets">too few tickets</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateOneVersion">one version</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTicketRunning">still building</a>.</p>
+    <p>The boards show one person: they still say &quot;waits on you&quot; and do not yet show roles (D25) or several engines (D21).</p>
+
     <h2 id="scope">Out of scope</h2>
     <div class="card"><ul id="scope-list" style="margin:0;padding-left:18px"></ul></div>
 
@@ -165,7 +186,7 @@ const PRINCIPLES = [
   { key: "P4", text: "Hephaestus writes the facts, Hestia answers statistics as named queries, Gaia shows them.", source: 1 }
 ];
 
-const AREAS = ["People", "Phases and tasks", "Review", "Conflicts and velocity", "Gates", "Later"];
+const AREAS = ["People", "Phases and tasks", "Review", "Conflicts and velocity", "Gates", "Limits and holds", "Later"];
 
 const DECISIONS = [
   { id: "D1", area: "People", title: "Team composition means human review capacity", status: "decided",
@@ -176,6 +197,14 @@ const DECISIONS = [
     body: "<p>Logging guarantees an explicit start and end of every wait, sharing the same subject. The start of a Spec or Plan review is the start of its hook-point phase (D7). A wait passed by hand or cleared by a reset ends with its cause.</p>" },
   { id: "D4", area: "People", title: "Working days are analysis", status: "decided",
     body: "<p>Logging stores wall-clock timestamps only; a working calendar is applied when a statistic is queried.</p>" },
+  { id: "D25", area: "People", title: "Statistics count roles, never named people", status: "decided",
+    body: "<p>Several people may take the same step, depending on their role, so a wait belongs to the role the step needs. No record kept for statistics holds a person's name, or anything that stands for one.</p><p><strong>The paper trail keeps its names.</strong> Who signed off on what, on which version and when, stays recorded with the work, as git keeps the authors of commits. No statistic reads the name. On <code>hestia-local</code> a sign-off already holds the person, but forge writes the fixed value <code>USER</code> until people have an identity, so a shared forge needs that first.</p><p>A role held by one person still points to that person; the count of people in the role makes it visible.</p>",
+    parts: [
+      { status: "proposed", text: "Each human step logs the role it needs, when it became available, when someone took it, when it was put back or finished, and how many people held the role at that time." },
+      { status: "proposed", text: "The wait has two parts: until someone takes the step, and until it is finished. Taking a step is an action of its own. With one person in the role nothing is shown, and the wait is one." },
+      { status: "proposed", text: "The changes a person makes (D11, D15) are counted for the role they acted in." },
+      { status: "proposed", text: "The engine's name and machine leave the measurements, which hold both today (about.engine). No statistic groups by them." }
+    ] },
   { id: "D5", area: "Review", title: "Back and forth: an existing agent brought back because a gate is red", status: "decided",
     body: "<p>A Red handoff, or the Merge agent on a red Merged tree.<sup><a href=\"#source-5\">[5]</a></sup> A Re-reviewer is a fresh agent and does not count.</p>",
     parts: [{ status: "inferred", text: "Each return logs its cause (gate, Customs check or a hook's no), the gate name or Customs check id, the exit code and the resume count." }] },
@@ -196,9 +225,15 @@ const DECISIONS = [
     body: "<ul><li>Written per launch through a new capability of the agent Port, \"measurements of a session\": only the agent Adapter reads the vendor's stream.<sup><a href=\"#source-4\">[4]</a></sup></li><li>Holds tokens by kind (input, cache read, cache creation, output, thinking), totals per model, turns, wall-clock time, vendor API time, held time, peak context, cost, and per tool the number of calls and their time.</li><li>Per-path detail is not kept. In remote-state v4 an engine's raw logs go with the engine.<sup><a href=\"#source-3\">[3]</a></sup></li></ul>" },
   { id: "SID", area: "Phases and tasks", title: "The session id, returned by every launch", status: "decided",
     body: "<p>The launch always returns the session id that took effect, read from the agent's first event, and forge logs it under a vendor-neutral name with the launch's subagent sessions. An Adapter whose vendor accepts a chosen id still passes the id forge derives from the tracker id and the owning Job,<sup><a href=\"#source-7\">[7]</a></sup> so a session stays findable after a crash before its id was recorded.</p>" },
+  { id: "D22", area: "Phases and tasks", title: "Statistics read records that come in start and end pairs", status: "proposed",
+    body: "<p>Now a requirement: the time per phase, split into work and waits, rests on it. It covers the phases (D7), the waits on a person (D3) and the holds of D21.</p>" },
+  { id: "D23", area: "Phases and tasks", title: "Tokens spent outside a ticket", status: "proposed",
+    body: "<p>The Assistant's figures are cut off per day, which settles D6's open choice, because the spend is read per day. Flint's tokens are logged in <code>flint-brain-ended</code><sup><a href=\"#source-6\">[6]</a></sup> and become a measurement, so a statistic can read them.</p>" },
   { id: "D16", area: "Phases and tasks", title: "The configuration of each Job", status: "decided",
     body: "<p>The version of the Constitution a Job used is kept. Each launch already records the content hash of every instruction file it read, the Constitution's included, but not the content; keeping the content by that hash closes it.<sup><a href=\"#source-4\">[4]</a></sup></p>",
     parts: [{ status: "proposed", text: "The rest of the fingerprint: the Pipeline's content hash per Job, and the real model id with the vendor's version beside the tier." }] },
+  { id: "D24", area: "Review", title: "A return names the launch it started", status: "proposed",
+    body: "<p>The record of D5 carries the launch that repairs it, so the tokens and time of that launch (D6, D9) can be added up per gate.</p>" },
   { id: "D10", area: "Review", title: "Findings per reviewer are a count of the findings list", status: "decided",
     body: "<p>The review record holds severity, class and outcome (fixed or filed) per finding.<sup><a href=\"#source-6\">[6]</a></sup> Counting per severity and class is analysis. A rule a finding cites is not logged: only an instruction could ask for it (P2).</p>" },
   { id: "D11", area: "Review", title: "User's changes before a ticket lands, measured through git", status: "decided",
@@ -214,6 +249,19 @@ const DECISIONS = [
     parts: [{ status: "inferred", text: "Size becomes required when a ticket is readied." }] },
   { id: "D14", area: "Gates", title: "What each gate item's record carries", status: "decided",
     body: "<ul><li>Its Job, ticket and tree.</li><li>Where it ran: handoff, review catch-up, merge before User's accept, the Airlock's Merged tree.</li><li>Start and end timestamps beside its awake run time.</li><li>Its exit code, with \"could not run\" kept apart from red.</li><li>Its wait for a gate slot.</li><li>For a red item, the tail of its output, capped in size.</li></ul>" },
+  { id: "D20", area: "Limits and holds", title: "Readings of a usage limit over time, private to each person", status: "decided",
+    body: "<p>Each reading that differs from the one before is kept: the window, the share used, the reset and the time of the reading. Today <code>usage-windows.json</code> keeps only the newest, so the line over the week cannot be drawn.</p><p>The limit belongs to a subscription, and on a shared forge each person's engine may run on their own. The share also holds that person's use outside forge, so <strong>it stays private to them</strong>: neither a reading nor its share goes to Hestia, and the team sees only that an engine is held, and until when (D21). This is an exception to P3, on purpose.</p>",
+    parts: [
+      { status: "proposed", text: "The readings stay on the machine whose engine took them: the engine appends to a list in its monitor folder, and Gaia on that machine reads it." },
+      { status: "proposed", text: "A reading names its subscription, so two on one machine are never drawn as one. Whether the agent's program tells which one it runs on is to be checked." },
+      { status: "proposed", text: "The share is never split over forges, since it holds use outside them." }
+    ] },
+  { id: "D21", area: "Limits and holds", title: "Why a ready ticket did not launch, from when until when", status: "decided",
+    body: "<p>Each hold logs its start, its end and its cause, in Hestia. There are two kinds:</p><ul><li><strong>A hold of the ticket</strong> keeps it from every engine: an open Decision or Incident, a dependency, its documents, a landing queue.</li><li><strong>A hold of an engine</strong> keeps every ticket from that engine: no free launch slot, a usage limit, a pause. A usage limit's hold gives the time it ends and never the share used (D20).</li></ul><p>Today a full slot, a pause and a usage limit look the same afterwards. The same records time the wait for a reviewer's launch.</p>",
+    parts: [
+      { status: "proposed", text: "The record names neither the engine nor its machine, since a laptop stands for its owner (D25): an id made afresh at each connection pairs the start with the end." },
+      { status: "proposed", text: "The times each engine was connected are logged too: a ticket waits on engines only while no connected engine can take it." }
+    ] },
   { id: "D18", area: "Later", title: "No experiment mark now", status: "decided",
     body: "<p>When experiments are designed, the mark goes on every record kind in one go.<sup><a href=\"#source-4\">[4]</a></sup></p>" },
   { id: "D19", area: "Later", title: "Full agent sessions are not kept by the product", status: "decided",
@@ -235,13 +283,17 @@ const TODAY = [
   { fact: "Configuration", today: "Each instruction file's hash per launch, the Constitution's included; the Constitution's commit on pipeline-applied", gap: "The content kept by hash; the Pipeline's hash per Job and the real model id (Proposed)" },
   { fact: "Ticket size", today: "Optional size, XS to XXL", gap: "Required when readied" },
   { fact: "Phases", today: "Planned as stages in the Hestia contract plan", gap: "Renamed to phases; hook-point phases" },
-  { fact: "Gate statistics", today: "Served in the pipeline record as gateStatistics since Forge 7.4", gap: "" }
+  { fact: "Gate statistics", today: "Served in the pipeline record as gateStatistics since Forge 7.4", gap: "" },
+  { fact: "Usage limit readings", today: "usage-windows.json, the newest reading of each window", gap: "Every changed reading, with its time, on that machine only (D20)" },
+  { fact: "Launch holds", today: "The ticket's own present causes on the ticket; a full slot or a pause only in the running forge; usage-limit-hit", gap: "Start, end and cause of each hold, of the ticket or of an engine; when each engine was connected (D21)" },
+  { fact: "Flint's tokens", today: "flint-brain-ended: tokens, calls", gap: "A measurement (D23)" },
+  { fact: "Human steps", today: "When a wait starts and ends; a sign-off names who gave it", gap: "The role, when it was taken, how many people held the role; no name (D25)" }
 ];
 
 const OUT_OF_SCOPE = [
   "Statistic definitions, working calendars, attribution rules and every derived figure (analysis).",
   "The compounding process itself, and the agents that analyse diffs.",
-  "Gaia's views of statistics.",
+  "Building Gaia's views of statistics; their design is under The artboards.",
   "Experiments and their mark (D18).",
   "Exporting full sessions (D19)."
 ];
@@ -251,13 +303,14 @@ const RISKS = [
   { title: "Custom refs on a code host", text: "Whether every code host accepts and keeps the pushed kept refs (D15) is not yet confirmed." },
   { title: "Kept refs grow without bound", text: "Only clear --all removes a ticket's kept refs, so they are kept for as long as compounding needs them, and are never pruned." },
   { title: "The Airlock ignores dependencies", text: "It picks by priority, clean merges first, fewest conflicts caused, readiness and ticket id, or by User's accepts under merge approval. So the Airlock itself can land a dependent before its dependency, and a conflict of D12's second cause is not always User's.", source: 14 },
-  { title: "Hestia's statistics read only measurements", text: "Section 3.6 of the Hestia plan defines a statistic as a query over measurements. Waits computed from start and end records (D3) need statistics to read those records as well. Proposed: only records that come in start and end pairs.", source: 1 },
+  { title: "Hestia's statistics read only measurements", text: "Section 3.6 of the Hestia plan defines a statistic as a query over measurements. Waits computed from start and end records (D3) need statistics to read those records as well. Proposed: only records that come in start and end pairs (D22).", source: 1 },
   { title: "Glossary", text: "\"Phase\" changes from one of four stages to a timed span of a ticket's progress, of one of five kinds, a hook point being one. That is a glossary change for the build, not made now.", source: 5 }
 ];
 
 const NEXT_STEPS = [
   "Fold the measurement records into the Hestia plan: the records of D5, D9, D12, D14 and D17, the phase entries of D7, and the session id.",
-  "Settle the Proposed points: D6's Assistant cut-off, D12's conflict record, the D16 fingerprint and Hestia's statistics over start and end pairs.",
+  "Settle the Proposed points: D12's conflict record, the D16 fingerprint and D20 to D25.",
+  "Record D20 and D21 first: neither can be worked out afterwards, so each week without them is lost to the statistics.",
   "Check whether code hosts keep pushed custom refs before D15 rests on it."
 ];
 
@@ -276,7 +329,8 @@ const SOURCES = [
   { text: "Claude Compliance API, sessions", url: "https://platform.claude.com/docs/en/manage-claude/compliance-sessions" },
   { text: "Claude Code, settings reference (cleanupPeriodDays)", url: "https://code.claude.com/docs/en/settings-reference" },
   { text: "apps/forge/src/services/hephaestus/AirlockAllocation.ts: the Airlock's order" },
-  { text: "apps/forge/docs/reference/hephaestus-api.md: the gate statistics served since Forge 7.4" }
+  { text: "apps/forge/docs/reference/hephaestus-api.md: the gate statistics served since Forge 7.4" },
+  { text: "The statistics dashboards, with an inventory of what is recorded", url: "https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF" }
 ];
 
 const STATUS_LABEL = { decided: "Decided", inferred: "Decided, inferred", proposed: "Proposed", open: "Open" };

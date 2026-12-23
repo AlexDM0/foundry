@@ -2,7 +2,8 @@
 
 The result of the brainstorm of 17 December 2026. Each point is marked **Decided** (User settled it), **Proposed**
 (Claude's, not confirmed) or **Open**. Points marked *(inferred)* were read from a short "agreed" or from an example,
-not stated in words.
+not stated in words. D20 to D25 were added on 23 December 2026, from the dashboards drawn for this data ("What the
+dashboards add").
 
 ## Goal
 
@@ -127,6 +128,78 @@ before User's accept, the Airlock's Merged tree); start and end timestamps besid
 with "could not run" kept apart from red; its wait for a gate slot; and for a red item, the tail of its output,
 capped in size. Decided.
 
+### What the dashboards add
+
+The dashboards of 23 December 2026 (Sources) were compared with this plan and with the `hestia-local` branch. Most of
+what they show is covered above. They need two facts that are not (D20, D21) and settle three points further (D22 to
+D24). D25 says how people are counted once several share a forge.
+
+**D20. Readings of a usage limit over time.** Each reading that differs from the one before is kept: the window, the
+share used, the reset and the time of the reading. Today `usage-windows.json` keeps only the newest, and the Hestia plan
+makes it a flow that is never stored. Without the history the pace since the window began can be shown, but not the line
+over the week.
+
+- **A person's usage stays private to them.** Decided on 23 December 2026. The limit belongs to a subscription, and on a
+  shared forge each person's engine may run on their own. The share used also holds that person's use outside forge, so
+  neither a reading nor its share goes to Hestia. The team sees only that an engine is held, and until when (D21).
+- **The readings stay on the machine whose engine took them.** Proposed. The engine appends to a list in its monitor
+  folder where it overwrites today, and Gaia on that machine reads the list. A second machine on the same subscription
+  shows the right share, with gaps for the time its own engines did not run.
+- **A reading names its subscription,** so two subscriptions on one machine are never drawn as one. Proposed. Whether the
+  agent's program tells which one it runs on is to be checked.
+- **The share is never split over forges,** since it holds use outside them. Proposed.
+
+This is an exception to P3: the readings do not outlive the machine, on purpose.
+
+**D21. Why a ready ticket did not launch, from when until when.** Decided on 23 December 2026, but for the points marked.
+Each hold logs its start, its end and its cause, in Hestia. There are two kinds:
+
+- **A hold of the ticket,** which keeps it from every engine: an open Decision or Incident, a dependency, its documents,
+  a landing queue.
+- **A hold of an engine,** which keeps every ticket from that engine: no free launch slot, a usage limit, a pause. A
+  usage limit's hold gives the time it ends and never the share used (D20). An engine on a laptop stands for its owner,
+  so the record names neither the engine nor its machine: an id made afresh at each connection pairs the start with the
+  end (Proposed, from D25).
+
+A ticket waits on engines only while no connected engine can take it, so that wait is worked out from the engines' holds
+and the times each engine was connected, which are logged as well (Proposed). Today the present cause is in two places
+and its history in neither: Hestia's ticket holds the ticket's own causes, and only the running engine knows its own.
+Afterwards a full slot, a pause and a usage limit look the same. The same records time the wait for a reviewer's launch.
+
+**D22. Statistics read records that come in start and end pairs.** Proposed, and now a requirement: the time per phase,
+split into work and waits, rests on it. It covers the phases (D7), the waits on a person (D3) and the holds of D21.
+
+**D23. Tokens spent outside a ticket.** Proposed. The Assistant's figures are cut off per day, which settles D6's open
+choice, because the spend is read per day. Flint's tokens are logged in `flint-brain-ended` and become a measurement,
+so a statistic can read them.
+
+**D24. A return names the launch it started.** Proposed. The record of D5 carries the launch that repairs it, so the
+tokens and time of that launch (D6, D9) can be added up per gate.
+
+**D25. Statistics count roles, never named people.** Decided on 23 December 2026. Several people may take the same step,
+depending on their role, so a wait belongs to the role the step needs. No record kept for statistics holds a person's
+name, or anything that stands for one.
+
+**The paper trail keeps its names.** Decided on 23 December 2026. Who signed off on what, on which version and when,
+stays recorded with the work, as git keeps the authors of commits. It answers "who approved this?" for one ticket. No
+statistic reads the name. On `hestia-local` a sign-off already holds the person (`personId`), with the version and the
+moment. Forge writes the fixed value `USER` there until people have an identity, so a shared forge needs that first.
+
+What follows for the statistics is Proposed:
+
+- **Each human step logs** the role it needs, when it became available, when someone took it, when it was put back or
+  finished, and how many people held the role at that time. This refines the waits of D2 and D3.
+- **The wait has two parts:** until someone takes the step, and until it is finished. A long first part says a role has
+  too few people or nobody noticed; a long second part says the step itself is hard. Taking a step is an action of its
+  own, since opening something is not yet working on it. With one person in the role nothing is shown, and the wait is
+  one.
+- **The changes a person makes (D11, D15)** are counted for the role they acted in.
+- **The engine's name and machine leave the measurements.** Every measurement holds both today (`about.engine`), and on
+  a laptop they point to its owner. No statistic groups by them.
+
+A role held by one person still points to that person. That cannot be avoided, and the count of people in the role makes
+it visible.
+
 ### Later
 
 **D18. An experiment mark** is not added now. When experiments are designed, the mark goes on every record kind in
@@ -158,12 +231,44 @@ From a sweep of `apps/forge` on 17 December 2026. The Board's log is `log.jsonl`
 | Ticket size | Optional `size`, XS to XXL | Required when readied |
 | Phases | Planned as `stages` in the Hestia contract plan | Renamed to phases; hook-point phases |
 | Gate statistics | Served in the pipeline record as `gateStatistics` since Forge 7.4 | — |
+| Usage limit readings | `usage-windows.json`, the newest reading of each window | Every changed reading, with its time, on that machine only (D20) |
+| Launch holds | The ticket's own present causes on the ticket; a full slot or a pause only in the running forge; `usage-limit-hit` | Start, end and cause of each hold, of the ticket or of an engine; when each engine was connected (D21) |
+| Flint's tokens | `flint-brain-ended`: tokens, calls | A measurement (D23) |
+| Human steps | When a wait starts and ends; a sign-off names who gave it | The role, when it was taken, how many people held the role; no name (D25) |
+
+## The artboards
+
+Drawn on 23 December 2026 with made-up figures, on one canvas: https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF
+
+| Board | Place | Question | Rests on |
+| --- | --- | --- | --- |
+| [Statistics](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Main) | Gaia's rail | How fast do we spend, and will the usage limit last? | D17, D20, D23 |
+| [Cost](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeCost) | A forge's Statistics menu | What does a ticket cost, and which stand out? | D6, D13, D17 |
+| [Bottlenecks](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeBottlenecks) | A forge's Statistics menu | Which phase blocks, and on what? | D2, D3, D7, D14, D21, D22, D25 |
+| [Quality](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeQuality) | A forge's Statistics menu | Which checks cost us, and what do reviews catch? | D5, D10, D14, D24 |
+| [Changes](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeChanges) | A forge's Statistics menu | Did the last pipeline version help, and what is next? | D16, D17 |
+| [Ticket cost](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-TicketCost) | The ticket panel | Why did this ticket cost this much? | D5, D6, D17 |
+| [Inventory](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Inventory) | Canvas only | What do we collect, and what is missing? | All |
+| [Use cases](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-WhenWeLook) | Canvas only | When do we look at which figure? | — |
+| [Screen briefs](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Briefs) | Canvas only | What is each screen for? | — |
+
+The states each screen can be in, on the same canvas:
+
+- [One forge not read](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePartial)
+- [Paid per token](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateBilling)
+- [Reading](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateLoading)
+- [Nothing landed yet](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateNothingLanded)
+- [Too few tickets](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateFewTickets)
+- [One version](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateOneVersion)
+- [Still building](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTicketRunning)
+
+The boards show one person: they still say "waits on you" and do not yet show roles (D25) or several engines (D21).
 
 ## Out of scope
 
 - Statistic definitions, working calendars, attribution rules and every derived figure (analysis).
 - The compounding process itself, and the agents that analyse diffs.
-- Gaia's views of statistics.
+- Building Gaia's views of statistics; their design is under "The artboards".
 - Experiments and their mark (D18).
 - Exporting full sessions (D19).
 
@@ -179,7 +284,7 @@ From a sweep of `apps/forge` on 17 December 2026. The Board's log is `log.jsonl`
   dependent before its dependency, and a conflict of D12's second cause is not always User's.
 - **Hestia's statistics read only measurements.** Section 3.6 of the Hestia plan defines a statistic as a query over
   measurements. Waits computed from start and end records (D3) need statistics to read those records as well.
-  Proposed: only records that come in start and end pairs.
+  Proposed: only records that come in start and end pairs (D22).
 - **Glossary.** "Phase" changes from "one of four stages" to "a timed span of a ticket's progress, of one of five
   kinds, a hook point being one". That is a glossary change for the build, not made now.
 
@@ -187,12 +292,13 @@ From a sweep of `apps/forge` on 17 December 2026. The Board's log is `log.jsonl`
 
 - Fold the measurement records into the Hestia plan: the records of D5, D9, D12, D14 and D17, the phase entries of
   D7, and the session id.
-- Settle the Proposed points: D6's Assistant cut-off, D12's conflict record, the D16 fingerprint and Hestia's
-  statistics over start and end pairs.
+- Settle the Proposed points: D12's conflict record, the D16 fingerprint and D20 to D25.
+- Record D20 and D21 first: neither can be worked out afterwards, so each week without them is lost to the statistics.
 - Check whether code hosts keep pushed custom refs before D15 rests on it.
 
 ## Sources
 
+- The dashboards, with an inventory of what is recorded: https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF
 - `docs/monorepo/hestia/plan-of-attack.md`, section 3.6: measurements and statistics.
 - `.claude/.evidence/hestia-contract-direction/plan.md`, section 6.3: the ticket's stages.
 - `docs/research/remote-state/remote-state-v4.html`: transient engines, code in git, Hestia without git.
