@@ -397,11 +397,29 @@ adding or removing a price writes that price's own record and nothing else, and 
 
 - **A launch uses the price that held at its `startedAt`.** A new price therefore leaves past costs alone. Correcting
   an old price, or its dates, changes the costs of that period at once.
-- **The periods of one model never overlap.** Entering a new price ends the present one at the new `validFrom`. A gap
-  is allowed.
-- **Tokens without a price** count as tokens. The cost names the models that had none, and is marked incomplete.
-- **User types prices in an optional tab of the pipeline designer.** It lists every model selected in the Pipeline,
-  and every model that launches really used, or a subagent's model would never get a price.
+- **A price ends where the next one of that model starts.** Entering a new price sets the `validTo` of the present one
+  to the new `validFrom`, and that moment itself counts as the new price. User never types that end. When the start of
+  a price is corrected, the end of the one before it moves along if the two touched. Removing a price leaves its
+  period without one.
+- **The periods of one model never overlap.** A gap exists only where User ends or removes a price on purpose.
+- **Tokens without a price** count as tokens. The cost names the models that had none, and is marked incomplete with a
+  "+". An amount that has no price at all reads "No price", never zero.
+- **The statistics decide which models need a price, not the Pipeline** (User, 23 December 2026). The optional Prices
+  tab lists every exact model that has tokens in the forge's statistics, a subagent's too. A model selected in the
+  Pipeline appears after its first launch, so nobody has to know in advance which version "opus" means. Before the
+  first launch the tab says "Models appear here once an agent has used them".
+- **An older model stays in the list** as long as the statistics hold its tokens. Its row says when it was last used,
+  and its price has no end: after a move from Opus 5.5 to Opus 5.6, past costs need the price of the first and new
+  costs that of the second.
+- **Every model has a price of its own.** A price is never copied, suggested or assumed from another version of the
+  model. Without its own price, a model has none.
+- **A first price is offered from the model's first launch,** in the form and in the pipeline agent's proposal, or its
+  earlier tokens would stay without a price. User can pick another date.
+- **"Change" offers two things:** a new price from a date, or a correction of this one. A price that ended folds away
+  under "Prices that ended", with the same button; its form also has the end date.
+- **A date in a form is the start of that day where User is.** The page sends it as an `Instant`.
+- **Statistics link to the prices.** Where a cost leaves out a model, the page names the model and links to the Prices
+  tab of the forge that used it. In Gaia that is one link per forge.
 - **A forge shows its costs in one currency,** `'USD'` or `'EUR'`, a setting of the forge that User picks before the
   first price. A price does not repeat it, and nothing is ever converted. Changing it later removes the forge's
   prices, after a confirmation, since the same numbers would mean something else.
@@ -414,7 +432,8 @@ adding or removing a price writes that price's own record and nothing else, and 
 - **User can ask the pipeline agent to fill them in.** It reads the vendors' price lists and proposes a price per
   model, with its source. Nothing counts until User saves it, so a misread page never changes a cost. Today that agent
   has no web access (`webNetworkDomains: 'none'`), so it gets the domains of the vendors' price lists and no others.
-  The lists are in dollars, so for a forge that shows euros it says so and fills in nothing.
+  The lists are in dollars, so for a forge that shows euros it fills in nothing and says: "The price lists are in
+  dollars. Type this forge's prices in euros yourself." A model that is on no list stays without a price, and is named.
 
 ## 4. Storage in the files adapter
 
@@ -502,7 +521,7 @@ operation of a transaction, so a fact and the change it describes land together.
 | `GET /api/statistics/measurements/counts/v1?by=` | How many, by `type` or `result` |
 | `GET /api/statistics/figures/v1` | The catalogue: each figure's name, values with their unit, groupings and filters |
 | `GET /api/statistics/figures/v1/{name}` | One figure |
-| `GET /api/statistics/model-prices/v1` | The forge's currency, and all prices with their periods |
+| `GET /api/statistics/model-prices/v1` | The forge's currency, all prices with their periods, and the pipeline agent's proposal while it is not saved |
 | `GET /api/statistics/run-configurations/v1/{id}` | One run configuration |
 | `GET /api/statistics/run-configurations/v1/{id}/files/{sha256}` | An instruction file's bytes |
 
@@ -587,7 +606,7 @@ out. An empty list means that the cost is complete.
 | Figure | Over | Time | Values | Groupings |
 | --- | --- | --- | --- | --- |
 | `step-times` | `step-run` | ended | typical time, total time, failed runs, slot wait. Without profile runs and runs that gave no verdict | step, step kind, gate phase, place |
-| `agent-use` | `launch` | ended | tokens by kind, cost, largest cost of one launch, launches without a readable session, API calls, turns, API time | phase type, ticket, epic, role, pipeline agent, model, agent service, vendor, paid by, red id |
+| `agent-use` | `launch` | ended | tokens by kind, cost, largest cost of one launch, first and last launch, launches without a readable session, API calls, turns, API time | phase type, ticket, epic, role, pipeline agent, model, agent service, vendor, paid by, red id |
 | `launches-in-flight` | `launch` | overlaps | one row for each moment the number changes, with the new number | – |
 | `ticket-totals` | `delivery` with its `launch`, `return`, `review`, `step-run` | landed | tokens by kind and cost, in all, of repairs and of later reviews; API calls, returns by cause, reviews, green at the first handoff | ticket, phase type, model, size, pipeline version |
 | `time-split` | `delivery` with its `phase`, `launch`, `wait`, `ticket-hold`, `step-run`, `engine-hold`, `engine-connection` | landed | time from written to landed, and its parts | ticket, phase type, part |
@@ -660,12 +679,13 @@ show the open waits from the tickets beside this figure, or the longest wait of 
 | | Agents in flight, every three hours | `launches-in-flight`; Gaia adds the forges by time and takes the highest of three hours |
 | | Landed, and tokens per landing | `ticket-flow`, with the tokens above |
 | Cost | Tokens per day, by phase | `agent-use?group-by=phase-type&per=day` |
-| | The dots per size, the ticket list, the average per phase | `ticket-totals?group-by=ticket,phase-type`, one request for all three, in tokens and in the forge's currency |
+| | The dots per size, the ticket list, the average per phase | `ticket-totals?group-by=ticket,phase-type`, one request for all three, in tokens |
+| | The cost, and the models without a price | `agent-use`, with `modelsWithoutPrice` |
 | | Spend at the API, largest launch | `agent-use?group-by=paid-by` |
 | | Tokens per day, by model | `agent-use?group-by=model&per=day` |
 | | Launches held by a limit | `holds?cause=usage-limit` |
 | Pipeline, Agent services | The list, who uses them, and whether this machine is signed in | The list and the Pipeline; the last from the engine |
-| Pipeline, Prices | The currency, the prices, and the models that need one | `model-prices`, the Pipeline, and `agent-use?group-by=model,pipeline-agent` |
+| Pipeline, Prices | The currency, the prices, and the models that need one, with who uses them and when they were last used | `model-prices`, and `agent-use?group-by=model,pipeline-agent` over all time. "Used by" names the agents of the newest pipeline version that ran on it; without any, the row says when it was last used |
 | Bottlenecks | Time per phase and its parts | `time-split?group-by=phase-type,part` |
 | | What holds each wait, with the longest | `time-split` for the average, `waited-time?group-by=part,phase-type` for the longest |
 | | Hours waited per day | `waited-time?group-by=part&per=day` |
@@ -683,7 +703,19 @@ show the open waits from the tickets beside this figure, or the longest wait of 
 | Ticket cost | Its steps, with repairs and reviews | `measurements?type=launch&ticket=T58`, and `ticket-totals?group-by=size` to compare |
 
 "Before" is the same request over the period before. The page takes titles from the tickets. "Now" and a launch that
-still runs are state, not measurements.
+still runs are state, not measurements. "What limits it" on Bottlenecks ("5 slots", "2 gate slots on each engine") comes
+from the forge's settings.
+
+**When a figure is shown:**
+
+- **Averages, and the comparison of two versions, start at 8 landed tickets,** for a comparison 8 under each version.
+  Below that Bottlenecks shows each ticket by itself, and Changes says how many have landed. A median per size on Cost
+  is drawn for any number, with the count beside it.
+- **A difference between two versions is named only when their middle halves do not overlap,** the quarter to
+  three-quarter range of each. Otherwise it reads "Too close to tell". The average number of reviews follows the same
+  rule.
+- **A usage limit is shown with the name of its agent service,** since one forge can have two subscriptions of a vendor.
+- **A wait on a role of one person is shown whole,** apart from waits that split at the moment someone takes them (D25).
 
 ### 5.2 What is written, and how
 
@@ -694,9 +726,11 @@ are a proposal:
 | --- | --- |
 | `forge-currency-set` | Sets the forge's currency. With prices present it asks for a confirmation and removes them |
 | `agent-service-set` | Adds or changes one of the forge's agent services, also which one new steps get |
+| `agent-service-local-set` | Sets the program and the sign-in of an agent service on the engine's own machine. Nothing of it goes to Hestia |
+| `agent-service-sign-in` | Opens the vendor's program so that User can sign in there |
 | `agent-service-remove` | Removes one. Refused while a step picks it. Its name stays readable for past launches |
 | `model-price-set` | Adds a price for a model from a date, and ends the present one there |
-| `model-price-correct` | Changes the amounts or dates of a price that exists, also an earlier one. Refused when two periods would overlap |
+| `model-price-correct` | Changes the amounts, dates or long-prompt set of a price that exists, the present one or one that ended. Refused when two periods would overlap |
 | `model-price-remove` | Removes a price |
 | `model-prices-propose` | Starts the pipeline agent for prices. Its proposal is state until User saves it, which sends `model-price-set`, or discards it |
 | `step-take`, `step-put-back` | Someone starts on a step that waits for their role, or lets it go. Only offered where the role has more than one person. Anyone in the role may put a step back for someone else, so it never stays stuck |
@@ -722,7 +756,9 @@ interface LocalAgentService {                                   // on the engine
 ```
 
 - **A step holds only the key,** beside its model and effort. Which models it offers follows from the agent service's
-  vendor.
+  vendor. Today's `AgentModel` knows only Claude's four, so it becomes a choice per vendor: `'opus'` at Claude,
+  `'gpt-5.3-codex'` at OpenAI. `modelTier` in the run configuration holds the same value.
+- **An agent that is no step,** such as an Intake, runs on the agent service for new steps. Proposed.
 - **Changing a step's agent service makes a new pipeline version,** like its model does. Changing the agent service
   itself does not.
 - **A second subscription of one vendor needs a sign-in of its own,** apart from the machine's. User signs in with the
@@ -730,7 +766,8 @@ interface LocalAgentService {                                   // on the engine
   sign-ins on one machine.
 - **An engine that lacks a sign-in or key** cannot run the steps on that agent service. That is an `engine-hold` with
   the cause `not-signed-in`, so the wait is explained.
-- **A usage limit holds one agent service,** so steps on the others go on.
+- **A usage limit or a missing sign-in holds one agent service,** so steps on the others go on. A full slot or a pause
+  holds the whole engine.
 
 **The Forge settings page goes** (User, 23 December 2026). Today it is the last item of "More for this pipeline", and
 holds the one agent, its program, the tools, and how it is paid where that does not fit the agent. The agent, its
@@ -753,7 +790,7 @@ kind, and only over eight landed tickets or more.
 | The longest wait | It is the largest part of the time that is no agent at work, and longer than in the period before | `time-split` |
 | A gate that is often red | At least 5 of its newest 30 runs are red; the one with the most repair tokens | `step-times`, `agent-use` |
 | A class of findings | It holds at least a quarter of all findings | `review-results` |
-| An expensive ticket | It took more than twice the median of its size; the highest ratio | `ticket-totals` |
+| An expensive ticket | It took more than twice the median of its size; of those, the one with the most tokens above it | `ticket-totals` |
 
 "Start a compounding run" and "Last run" come with compounding, which is not designed here. Leave them out until then.
 
@@ -781,6 +818,7 @@ On 23 December 2026:
 | Is it recorded why a ready ticket did not launch? | Yes, as holds of a ticket and of an engine (D21) |
 | What shape has a measurement? | A `type` from a union of strings, with a `data` that holds only what that type needs (section 3.1) |
 | Do gate runs name the kind of machine? | No. Other work on the same machine delays a gate as well, so gate times are broad averages |
+| Which models need a price? | Every exact model in the forge's statistics, older ones too, each with its own. The Pipeline does not decide it (section 3.5) |
 | Where do costs come from? | From prices in Hestia, per forge, with a valid-from and valid-to date. User types them in an optional tab of the pipeline designer or asks the pipeline agent for them. Always calculated when asked; editing a price never rewrites statistics (section 3.5) |
 | Where are agents and subscriptions set up? | As a list of agent services, in the onboarding and later in a tab. An agent only picks one in a dropdown |
 | Where are the agent, its program and its tools set? | On the Agent services tab. The Forge settings page goes (section 5.2) |

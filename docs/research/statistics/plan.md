@@ -159,7 +159,8 @@ marked. Each hold logs its start, its end and its cause, in Hestia. There are tw
 
 - **A hold of the ticket,** which keeps it from every engine: an open Decision or Incident, a dependency, its
   documents, a landing queue, or User who holds it.
-- **A hold of an engine,** which keeps every ticket from that engine: no free launch slot, a usage limit, a pause. A
+- **A hold of an engine:** no free launch slot or a pause, which keep every ticket from that engine, and a usage limit
+  or a missing sign-in, which hold only the steps on one agent service (D26). A
   usage limit's hold gives the time it ends and never the share used (D20). An engine on a laptop stands for its owner,
   so the record names neither the engine nor its machine: an id made afresh at each connection pairs the start with the
   end (Proposed, from D25).
@@ -214,8 +215,8 @@ per token.
   each show the same limit. An agent paid per token has no limit and shows its spend there.
 - **Gaia shows what can be added up over the forges:** tokens, tickets landed, agents in flight and cost, in total,
   over time and per forge. Waiting, quality and changes are not shown there.
-- **Tokens lead, and cost comes second.** On a subscription money is not what runs out. Cost is one figure and a
-  switch.
+- **Tokens lead, and cost comes second.** On a subscription money is not what runs out. Cost is one figure, and in
+  Gaia also a switch of the chart.
 - **Agents in flight** needs no new record: it is counted from the start and end of each launch (D9), and the launches
   that still run come from the engines.
 - **A forge has a list of agent services.** Decided. An agent service is one way to run agents: a vendor's program,
@@ -237,11 +238,15 @@ per token.
 the points marked. It replaces the decision of earlier that day to keep prices in the browser. Every model has its own
 price, so a cost is added up per model and is never a number of tokens times an average price.
 
-- **User types prices in an optional tab of the pipeline designer,** for all models selected in the Pipeline and all
-  models that launches really used, such as a subagent's.
+- **User types prices in an optional tab of the pipeline designer.** The statistics decide which models it lists, not
+  the Pipeline: every exact model that has tokens there, such as a subagent's.
+- **Older models keep their price.** After a move from Opus 5.5 to Opus 5.6 the statistics hold both, so both need a
+  price. Each has its own, and none is taken over from another version.
+- **Statistics that meet a model without a price** name it and link to the Prices tab of that forge.
 - **A forge shows its costs in one currency,** dollars or euros, and never in both. All its prices and costs are in
   it, and nothing is converted.
-- **A price has a valid-from and a valid-to date.** A launch uses the price that held when it started, so a new price
+- **A price has a valid-from and a valid-to date.** Its end is set by itself, to the start of that model's next price;
+  the latest price has none. A launch uses the price that held when it started, so a new price
   leaves past costs alone. Correcting an old price corrects the costs of its period.
 - **A cost is always calculated when it is asked for,** and never stored. Editing a price rewrites no statistics.
 - **A price is for the exact model,** such as one version of Opus, since the Pipeline's "opus" can come to mean
@@ -258,7 +263,7 @@ price, so a cost is added up per model and is never a number of tokens times an 
   its cost chart shows one currency at a time.
 - **Some models charge more for a long prompt,** so the tokens are kept per prompt length and a price can have a
   second set of five parts. Proposed.
-- **A model without a price** is named, and a total it belongs to is marked as incomplete. Proposed.
+- **A total that leaves out a model without a price** is marked as incomplete. Proposed.
 - **The cost a vendor reports** (D17) stays recorded, and these views do not show it. Proposed.
 
 ### Later
@@ -322,7 +327,7 @@ The states each screen can be in, on the same canvas:
 
 - [One forge not read](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePartial)
 - [Paid per token](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateBilling)
-- [A model without a price](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePrices)
+- [A model without a price](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePrices), and [the same on a forge's Cost](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateCostNoPrice)
 - [Two currencies](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateCurrencies)
 - [Reading](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateLoading)
 - [Nothing landed yet](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateNothingLanded)
@@ -332,10 +337,11 @@ The states each screen can be in, on the same canvas:
 - [A price being changed](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceChange)
 - [Prices proposed by the pipeline agent](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceProposal)
 - [Prices of a new forge](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePricesFirst), where its currency is picked
-- [A price being corrected](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceCorrection)
+- [A price being corrected](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceCorrection), here with its second set for long prompts
 - [The currency being changed](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateCurrencyChange)
 - [Agent services in the onboarding](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateSetupConnections), its first step
 - [Adding an agent service](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateConnectionForm), the same form in the onboarding and the tab
+- [Changing an agent service](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateServiceEdit), with why one cannot be removed
 - [A step that picks an agent service](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateAgentStep), in the Pipeline's step dialog
 - [Taking a step](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTakeStep) on the ticket panel, for a role with more than one person
 - [Several people and engines](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTeam)

@@ -37,7 +37,8 @@ generate it are on User's Mac only, in a folder that git ignores; the canvas its
 4. Readings of a usage limit never go to Hestia (D20).
 5. A forge shows its costs in one currency, and nothing is converted (D27). The providers bill; forge only shows, so no
    text on a screen says that forge bills.
-6. Dates are ISO strings in UTC that end in `Z`.
+6. The statistics decide which models need a price, older ones too, and no price is taken from another model (D27).
+7. Dates are ISO strings in UTC that end in `Z`.
 
 ## Before building starts
 
@@ -56,12 +57,12 @@ showing.
 | --- | --- | --- | --- |
 | 1 | The version before the first dynamic path part, in all of Hestia | Section 5 | Every client is generated again and no old path is served |
 | 2 | One stream per type, column files and `queryColumns` | Section 4 | A figure over 200,000 measurements opens no line, and rebuilt column files give the same answer |
-| 3 | The twelve types, run configurations, and what an open thing keeps | Sections 3.1 to 3.4 | A lost engine's launch is still counted, once |
-| 4 | The engine writes ten of them, and Hestia the two about engines: tokens per model, subagent and prompt length first, then phases, waits, holds and the rest. With it, a ticket needs a size before it is readied (D13) and kept refs are pushed (D15) | Sections 3.2 and 3.4 | A scratch ticket from intake to landing leaves every type that applies to it |
-| 5 | The forge's agent services: in the onboarding, in their tab with the tools, and as a dropdown in a step. The Forge settings page goes | Section 5.2 | One forge runs agents of two vendors, and on two subscriptions of one vendor |
-| 6 | The currency, the prices, their tab, and the pipeline agent's proposal | Sections 3.5 and 5.2 | Changing a price changes a cost and no measurement |
-| 7 | The figures over one type, then those over several | Section 5 | Each request of section 5.1 answers its board |
-| 8 | Gaia's screens | Sections 5.1 and 5.3, and the canvas | Each board and state on the canvas exists, but for the line of step 9 and the compounding button |
+| 3 | The twelve types, run configurations, and what an open thing keeps | Sections 3.1 to 3.4 | Each type can be appended and read back |
+| 4 | The forge's agent services: in the onboarding, in their tab with the tools, and as a dropdown in a step. The Forge settings page goes | Section 5.2 | One forge runs agents of two vendors, and on two subscriptions of one vendor |
+| 5 | The engine writes ten of the types, and Hestia the two about engines: tokens per model, subagent and prompt length first, then phases, waits, holds and the rest. With it, a ticket needs a size before it is readied (D13), kept refs are pushed (D15), and a step can be taken and put back (D25) | Sections 3.2, 3.4 and 5.2 | A scratch ticket from intake to landing leaves every type that applies to it, and the launch of an engine that is lost is still written |
+| 6 | The figures over one type, then those over several, without costs | Section 5 | Each request of section 5.1 answers its board, and a launch with two records counts once |
+| 7 | The currency, the prices, their tab, the costs in the figures, and the pipeline agent's proposal | Sections 3.5 and 5.2 | The tab lists every model in the statistics, and changing a price changes a cost and no measurement |
+| 8 | Gaia's screens | Sections 5.1 and 5.3, and the canvas | Each board and state on the canvas exists, but for the line of step 9, the compounding button, and the two that need several people in a role: "Several people and engines" and "Taking a step" |
 | 9 | The history of usage limits, on the engine's own machine | D20 in `plan.md` | The line over the week is drawn |
 
 Step 9 depends on none of the others, so it can also go first.
@@ -69,7 +70,8 @@ Step 9 depends on none of the others, so it can also go first.
 ## Still open
 
 **For User to confirm.** Points marked Proposed are Claude's elaboration. Build them as written unless User decides
-otherwise: the conflict record (D12), the rest of a job's configuration (D16), and details of D20, D21, D25 and D27.
+otherwise: the conflict record (D12), the rest of a job's configuration (D16), and details of D20, D21,
+D25, D26 and D27.
 
 **Not decided:**
 
