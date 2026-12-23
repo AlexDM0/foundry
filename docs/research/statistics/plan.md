@@ -50,8 +50,8 @@ when a statistic is queried.
 
 - They are called **Phases**, not stages. The Hestia contract plan's `stages` (ticketing, building, reviewing,
   merging) take this name.
-- A **hook point is a phase of its own**. Every phase logs its start, end and outcome; a phase with an agentic part
-  also logs tokens and turns.
+- A **hook point is a phase of its own**. Every phase logs its start, end and outcome. The tokens and turns of a phase
+  are added up from its launches.
 - One phase per hook point, not per hook: the ticket waits until all its hooks settle. Each hook run is a timed
   record inside it. Decided *(inferred)*.
 - A phase entry carries the phase it belongs to, so a Ticket phase cut by hook points still adds up to one pass;
@@ -157,8 +157,8 @@ This is an exception to P3: the readings do not outlive the machine, on purpose.
 **D21. Why a ready ticket did not launch, from when until when.** Decided on 23 December 2026, but for the points marked.
 Each hold logs its start, its end and its cause, in Hestia. There are two kinds:
 
-- **A hold of the ticket,** which keeps it from every engine: an open Decision or Incident, a dependency, its documents,
-  a landing queue.
+- **A hold of the ticket,** which keeps it from every engine: an open Decision or Incident, a dependency, its
+  documents, a landing queue, or User who holds it.
 - **A hold of an engine,** which keeps every ticket from that engine: no free launch slot, a usage limit, a pause. A
   usage limit's hold gives the time it ends and never the share used (D20). An engine on a laptop stands for its owner,
   so the record names neither the engine nor its machine: an id made afresh at each connection pairs the start with the
@@ -208,7 +208,7 @@ configured to come from a different vendor, so one forge can use several subscri
 per token.
 
 - **A forge's Statistics hold everything about that forge:** its usage limits, tokens, waiting, quality and changes.
-  They need nothing from Gaia.
+  They need nothing from Gaia, but for one line: which other forges on this machine share a subscription.
 - **The limits of every subscription its agents use** stand at the top of Cost, the one that runs out first as a chart.
   Only the limits a subscription has are shown: not every one has a five-hour limit. Forges on one subscription each
   show the same limit. An agent paid per token has no limit and shows its spend there.
@@ -309,6 +309,7 @@ The states each screen can be in, on the same canvas:
 - [One forge not read](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePartial)
 - [Paid per token](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateBilling)
 - [A model without a price](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePrices)
+- [Two currencies](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateCurrencies)
 - [Reading](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateLoading)
 - [Nothing landed yet](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateNothingLanded)
 - [Too few tickets](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateFewTickets)

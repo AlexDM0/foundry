@@ -223,7 +223,7 @@ interface WaitData extends AboutTickets {                          // D2, D3, D2
 
 interface TicketHoldData extends AboutTickets {                    // D21
   readonly result:   'lifted' | 'withdrawn';
-  readonly cause:    'decision' | 'incident' | 'dependency' | 'documents' | 'landing-queue' | 'held-by-user';
+  readonly cause:    'decision' | 'incident' | 'dependency' | 'documents' | 'landing-queue' | 'held-by-user';   // D21
   readonly causeIds: readonly string[];                            // the decisions, incidents or tickets; else empty
 }
 
@@ -501,7 +501,7 @@ operation of a transaction, so a fact and the change it describes land together.
 | `GET /api/statistics/measurements/counts/v1?by=` | How many, by `type` or `result` |
 | `GET /api/statistics/figures/v1` | The catalogue: each figure's name, values with their unit, groupings and filters |
 | `GET /api/statistics/figures/v1/{name}` | One figure |
-| `GET /api/statistics/model-prices/v1` | All prices, with their periods |
+| `GET /api/statistics/model-prices/v1` | The forge's currency, and all prices with their periods |
 | `GET /api/statistics/run-configurations/v1/{id}` | One run configuration |
 | `GET /api/statistics/run-configurations/v1/{id}/files/{sha256}` | An instruction file's bytes |
 
@@ -528,8 +528,8 @@ again. The types about tickets also take `ticket`, `epic`, `phase` and `phase-ty
 `job`, `run-configuration` and `instruction-file` (the hash of one file); the last two go through the launch. A type
 adds its own: `step`, `step-kind`, `gate-phase` and `place` for step runs, `role` and `model` for launches,
 `wait-kind` and `role` for waits, `cause` for holds and returns, `vendor` for holds of an engine, `pipeline-version`
-for phases, launches and deliveries, `size` for deliveries. A filter that a named type or figure does not have is
-refused with `400`, never ignored.
+for phases, launches and deliveries, `size` for deliveries. A filter takes one value or several, with commas. A filter
+that a named type or figure does not have is refused with `400`, never ignored.
 
 **Comparing one brief with the next** uses `instruction-file`, on `agent-use`, `review-results`, `returns` and
 `step-times`. A brief can change without a new pipeline version, so `pipeline-version` alone would miss it. Figures
@@ -590,12 +590,12 @@ out. An empty list means that the cost is complete.
 | `launches-in-flight` | `launch` | overlaps | one row for each moment the number changes, with the new number | – |
 | `ticket-totals` | `delivery` with its `launch`, `return`, `review`, `step-run` | landed | tokens by kind and cost, in all, of repairs and of later reviews; API calls, returns by cause, reviews, green at the first handoff | ticket, phase type, model, size, pipeline version |
 | `time-split` | `delivery` with its `phase`, `launch`, `wait`, `ticket-hold`, `step-run`, `engine-hold`, `engine-connection` | landed | time from written to landed, and its parts | ticket, phase type, part |
-| `waits` | `wait` | ended | count, typical, slow and longest time; the same until taken | wait kind, role |
+| `waits` | `wait` | ended | count, people in the role at the newest; typical, slow and longest time of the whole wait, until taken, and once taken | wait kind, role |
 | `waited-time` | the same, without `delivery` | overlaps | total and longest time | part, phase type |
-| `holds` | `ticket-hold`, `engine-hold` | overlaps | count, longest, total and last time. Two engines held at once count that time once | cause, vendor |
+| `holds` | `ticket-hold`, `engine-hold`, `engine-connection` | overlaps | count, longest, total and last time. Two engines held at once count that time once. The times without any connected engine count as the cause `no-engine` | cause, vendor |
 | `ticket-flow` | `phase`, `delivery` | ended | tickets readied for the first time, landed, abandoned | – |
 | `returns` | `return` | ended | count | cause, red id, ticket |
-| `review-results` | `review` | landed | passes by verdict, findings, rework lines, builders' lines up to the first review | ticket, severity, class |
+| `review-results` | `delivery` with its `review` | landed | passes by verdict, findings, rework lines, builders' lines up to the first review | ticket, severity, class |
 | `conflicts` | `conflict` | ended | count, files | target, epic, result |
 | `velocity` | `delivery` | ended | count, typical time, changed lines | size, ticket type, epic |
 | `bugs-past-review` | `delivery` with `introducedBy` | ended | count | the ticket that caused it, epic |
@@ -609,20 +609,21 @@ prices.
 `gate-typical-time`, `gate-red-count`, `step-run-times` and the three `tokens-…` statistics; `review-results` replaces
 `review-figures`.
 
-**`ticket-totals`, `time-split`, `waited-time` and `ticket-flow` read several types.** Today's definitions read one,
-so these are new work in the statistics layer.
+**`ticket-totals`, `time-split`, `waited-time`, `holds`, `review-results` and `ticket-flow` read several types.**
+Today's definitions read one, so these are new work in the statistics layer.
 
 **The parts of a ticket's time** are the same in `time-split` and `waited-time`. Each moment counts once, for the
 first part of this list that applies. So an open question that is a wait and a hold at once is counted once:
 
-1. An agent at work. A launch that is held counts as what it is held for.
-2. A wait on a person, by its kind, and a ticket that User holds.
-3. A dependency, an incident, or the landing queue.
+1. An agent or a gate at work. A launch that is held for an answer or a gate slot counts as that wait instead.
+2. A wait on a person, by its kind, and a ticket that User holds. Where the role has more than one person it is two
+   parts: until someone takes the step, and once it is taken.
+3. A dependency, an incident, documents that are not ready, or the landing queue.
 4. A gate slot.
 5. A launch slot, a pause, a usage limit, or no engine. The time from `queuedAt` to `startedAt` is split by the holds
    and connections of the engines, for the launch's vendor. It counts as held only while no connected engine could
    launch it.
-6. Other, so that the parts always add up.
+6. Other, so that the parts always add up. A page may leave a part of under two minutes on average out of its bars.
 
 Without part 5 a laptop that was closed overnight looks like twelve hours of waiting for a slot. An engine's hold is
 recorded only while work waits for it.
@@ -658,26 +659,73 @@ show the open waits from the tickets beside this figure, or the longest wait of 
 | | Agents in flight, every three hours | `launches-in-flight`; Gaia adds the forges by time and takes the highest of three hours |
 | | Landed, and tokens per landing | `ticket-flow`, with the tokens above |
 | Cost | Tokens per day, by phase | `agent-use?group-by=phase-type&per=day` |
-| | The dots per size, the ticket list, the average per phase | `ticket-totals?group-by=ticket,phase-type`, one request for all three, in tokens and in dollars |
+| | The dots per size, the ticket list, the average per phase | `ticket-totals?group-by=ticket,phase-type`, one request for all three, in tokens and in the forge's currency |
 | | Spend at the API, largest launch | `agent-use?group-by=billing` |
-| Pipeline, Prices | The prices, and the models that need one | `model-prices`, the Pipeline, and `agent-use?group-by=model,pipeline-agent` |
+| | Tokens per day, by model | `agent-use?group-by=model&per=day` |
 | | Launches held by a limit | `holds?cause=usage-limit` |
+| Pipeline, Prices | The currency, the prices, and the models that need one | `model-prices`, the Pipeline, and `agent-use?group-by=model,pipeline-agent` |
 | Bottlenecks | Time per phase and its parts | `time-split?group-by=phase-type,part` |
 | | What holds each wait, with the longest | `time-split` for the average, `waited-time?group-by=part,phase-type` for the longest |
 | | Hours waited per day | `waited-time?group-by=part&per=day` |
 | | Readied and landed per day | `ticket-flow?per=day` |
 | | What waited on a person, or on a role | `waits?group-by=wait-kind`, with `role` where several people share the forge |
 | | Why nothing could launch | `waited-time?group-by=part` for the total, `holds?group-by=cause` for how often |
-| Quality | Newest 30 runs, in order; typical time | The first 30 of `measurements?type=step-run&step=lint`, per gate; `step-times?group-by=step&step-kind=gate&newest=30` |
+| Quality | Newest 30 runs, in order; typical time | The first 30 of `measurements?type=step-run&step=lint&result=passed,failed,time-bound`, per gate, with every `place` but `profile`; `step-times?group-by=step&step-kind=gate&newest=30` |
 | | Time per gate; repairs per gate | `step-times?group-by=step`; `agent-use?group-by=red-id` |
 | | Green at the first handoff, reviews per ticket | `ticket-totals?group-by=ticket` |
 | | Findings, by class and severity; lines | `review-results?group-by=class,severity`; `review-results` |
 | | Bugs that got past a review, once fixed | `bugs-past-review` |
-| Changes | One version against the one before | `ticket-totals` and `time-split`, both with `pipeline-version=13` and then `14` |
+| Changes | Tokens per ticket over time | `ticket-totals?group-by=ticket` |
+| | "Worth improving" | Section 5.3 |
+| | One version against the one before | `ticket-totals` and `time-split`, both with `pipeline-version=13` and then `14` |
 | Ticket cost | Its steps, with repairs and reviews | `measurements?type=launch&ticket=T58`, and `ticket-totals?group-by=size` to compare |
 
 "Before" is the same request over the period before. The page takes titles from the tickets. "Now" and a launch that
 still runs are state, not measurements.
+
+### 5.2 What is written, and how
+
+Hestia's statistics endpoints only read. Every change goes through the engine, as a command like its others; the names
+are a proposal:
+
+| Command | Does |
+| --- | --- |
+| `forge-currency-set` | Sets the forge's currency. With prices present it asks for a confirmation and removes them |
+| `model-price-set` | Adds a price for a model from a date, and ends the present one there |
+| `model-price-correct` | Changes the amounts or dates of a price that exists, also an earlier one. Refused when two periods would overlap |
+| `model-price-remove` | Removes a price |
+| `model-prices-propose` | Starts the pipeline agent for prices. Its proposal is state until User saves it, which sends `model-price-set`, or discards it |
+| `step-take`, `step-put-back` | Someone starts on a step that waits for their role, or lets it go. Only offered where the role has more than one person |
+
+**The Pipeline names each agent's vendor and billing** (D26). Today the forge has one `PipelineAgent` (vendor and
+program) and one `PipelineBilling`. Both move to each agent of the Pipeline, beside its model and effort:
+
+```ts
+interface PipelineAgentSettings {
+  readonly vendor:  string;
+  readonly program: AgentProgramChoice;
+  readonly billing: PipelineBilling;                               // subscription, or per token with an optional cap
+  readonly model:   AgentModel;
+  readonly effort:  AgentEffort;
+}
+```
+
+**The cap stays in dollars.** `maxBudgetUsd` is a limit that the agent's program enforces itself, so it is shown in
+dollars also for a forge that bills in euros. It is the one amount that is not in the forge's currency.
+
+### 5.3 "Worth improving" on the Changes board
+
+The page picks these itself, from figures that the other boards show already. Proposed: at most four lines, one of each
+kind, and only over eight landed tickets or more.
+
+| Line | Appears when | From |
+| --- | --- | --- |
+| The longest wait | It is the largest part of the time that is no agent at work, and longer than in the period before | `time-split` |
+| A gate that is often red | At least 5 of its newest 30 runs are red; the one with the most repair tokens | `step-times`, `agent-use` |
+| A class of findings | It holds at least a quarter of all findings | `review-results` |
+| An expensive ticket | It took more than twice the median of its size; the highest ratio | `ticket-totals` |
+
+"Start a compounding run" and "Last run" come with compounding, which is not designed here. Leave them out until then.
 
 ## 6. What this leaves out
 
