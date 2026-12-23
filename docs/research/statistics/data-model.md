@@ -3,16 +3,16 @@
 A design of 23 December 2026 for the facts that [`plan.md`](plan.md) decided to log. Nothing of it is built. It starts
 from Hestia as `hestia-local` has it at `f25d5750e`, which already keeps a `measurement` stream and answers seven
 statistics. References such as D7 name the plan's decisions. What User decided about this design is in section 7, and
-how it meets the dashboards and D20 to D25 in section 8.
+how it meets the dashboards and D20 to D27 in section 8.
 
 ## 1. The design in short
 
 | Part | Design |
 | --- | --- |
-| What is stored | **Measurements**: one immutable record for each thing that ended, in twelve kinds. The engine writes it in the transaction that ends the thing; Hestia writes the two about engines |
-| What is never stored | A duration that two timestamps give, a total, an average, a working day. A **figure** computes them when it is asked for |
-| Beside the measurements | One small collection, **run configurations**: the instructions and settings that launches ran under, each distinct set kept once |
-| On disk | One append-only stream per kind, as JSON lines. Each full segment gets a small column file, which can always be rebuilt from the lines |
+| What is stored | **Measurements**: one immutable record for each thing that ended, of twelve types. The engine writes it in the transaction that ends the thing; Hestia writes the two about engines |
+| What is never stored | A cost at User's prices, a duration that two timestamps give, a total, an average, a working day. A **figure** computes them when it is asked for |
+| Beside the measurements | Two small collections. **Run configurations**: the instructions and settings that launches ran under, each distinct set kept once. **Model prices**: what a model costs, from when until when |
+| On disk | One append-only stream per type, as JSON lines. Each full segment gets a small column file, which can always be rebuilt from the lines |
 | API | Every endpoint starts with `statistics/`: `measurements` for the facts, `figures` for the answers, `run-configurations` for what the agents ran under |
 
 **An open thing is state, an ended thing is a measurement.** A wait that is still going on is on the ticket or the
@@ -33,34 +33,87 @@ Today every kind has the same `about` and `numbers` objects, mostly `null`, in o
 | `step-run`, `gate-run`, `gate-profile-run` | `step-run` | One record per gate item (D14); a profile is a `place`, a cache report a field |
 | `review` | `review`, with its findings | D10 |
 | `usage-limit-met` | `engine-hold` | It says from when until when. The launch that was hit ends with `usage-limit` as its result |
-| `about.engine`, on every kind | gone | D25 |
+| `about` and `numbers`, on every kind | `data`, with only the fields of its type | Section 3.1 |
+| `about.engine` | gone | D25 |
 | – | `phase`, `hook-run`, `wait`, `ticket-hold`, `engine-connection`, `return`, `conflict`, `delivery` | D7, D2, D21, D5, D12, D13 |
 
 ## 3. The models
 
-### 3.1 What every measurement has
+### 3.1 The envelope: a type and its data
+
+Every measurement has the same small envelope. `type` says what ended, and `data` holds only what matters for that type.
 
 ```ts
-interface MeasurementBase {
-  readonly id:              string;             // '<kind>-<position>', given by Hestia
-  readonly position:        number;             // its place in its kind's stream, given by Hestia
-  readonly sequence:        number;             // the transaction that wrote it, which orders all kinds
-  readonly startedAt:       Instant;            // equal to endedAt for something with no length
-  readonly endedAt:         Instant;
-  readonly ticketIds:       readonly TicketId[];
-  readonly epicKeys:        readonly string[];  // copied when written, so a figure per epic needs no join
-  readonly phaseId:         string | null;      // the ticket phase it happened in
-  readonly jobId:           string | null;
-  readonly pipelineVersion: number | null;
+type Instant = string;                         // '2026-12-23T14:05:09.123Z'
+
+interface MeasurementOf<Type extends string, Data> {
+  readonly position:  number;                  // its place in its type's stream, given by Hestia
+  readonly sequence:  number;                  // the transaction that wrote it, which orders all types
+  readonly type:      Type;
+  readonly startedAt: Instant;                 // equal to endedAt for something with no length
+  readonly endedAt:   Instant;
+  readonly data:      Data;
+}
+
+type Measurement =
+  | MeasurementOf<'phase', PhaseData>
+  | MeasurementOf<'launch', LaunchData>
+  | MeasurementOf<'step-run', StepRunData>
+  | MeasurementOf<'hook-run', HookRunData>
+  | MeasurementOf<'wait', WaitData>
+  | MeasurementOf<'ticket-hold', TicketHoldData>
+  | MeasurementOf<'engine-hold', EngineHoldData>
+  | MeasurementOf<'engine-connection', EngineConnectionData>
+  | MeasurementOf<'return', ReturnData>
+  | MeasurementOf<'review', ReviewData>
+  | MeasurementOf<'conflict', ConflictData>
+  | MeasurementOf<'delivery', DeliveryData>;
+```
+
+**Every date is an ISO 8601 string in UTC**, with milliseconds and `Z`, as `toISOString` writes it. That is Hestia's
+rule for every model already. It holds for the JSON lines, the column files, what an engine sends and what the API
+answers. A time in another form, such as an offset or a vendor's own reset time, is converted before it is written.
+
+The API also returns an `id`, `<type>-<position>`. It is not stored, since the two fields give it.
+
+Two sets of fields come back in the data of several types. The engine types have neither:
+
+```ts
+interface AboutTickets {
+  readonly ticketIds: readonly TicketId[];
+  readonly epicKeys:  readonly string[];       // copied when written, so a figure per epic survives a clear
+  readonly phase:     PhaseReference | null;   // the ticket phase it happened in; null for several tickets
+}
+
+interface PhaseReference {
+  readonly id:        string;
+  readonly type:      'ticketing' | 'building' | 'reviewing' | 'merging';   // a hook point has the type of the phase it is in
+  readonly hookPoint: HookPointName | null;    // null outside a hook point
+}
+
+interface AboutJob extends AboutTickets {
+  readonly jobId:        string | null;        // null when no job ran it, such as a hook that a script does
+  readonly launchNumber: number | null;        // the launch it belongs to, from 1 within its job; null when none did
 }
 ```
 
-A `phaseId` is the ticket and the place in its append-only list of phases: `T12/3`. A hook point inside that phase is
+**The job and the launch number together name one launch.** A job has several launches, and each can run under other
+instructions. Through this pair a gate run, a return or a review leads to its launch, and from there to the exact
+instructions and the transcript, which is named by the same pair. A gate run or return belongs to the launch whose work
+was checked.
+
+The phase's type stands beside its id on purpose. A `phase` measurement is written when the phase ends, so tokens spent
+in a phase that still runs would otherwise belong to no phase.
+
+A phase id is the ticket and the place in its append-only list of phases: `T12/3`. A hook point inside that phase is
 `T12/3/1`. Ticket ids are never handed out twice, so a phase id stays unique after a clear.
 
-### 3.2 The twelve kinds
+The pipeline's version is on `phase` and `delivery` only. The other types find it through their phase once it
+ended, and a launch also through its run configuration.
 
-| Kind | One record per | Answers |
+### 3.2 The twelve types
+
+| Type | One record per | Answers |
 | --- | --- | --- |
 | `phase` | pass of a ticket through a phase, hook points included | Where does a ticket's time go? |
 | `launch` | launch of an agent | What did the work cost? |
@@ -68,7 +121,7 @@ A `phaseId` is the ticket and the place in its append-only list of phases: `T12/
 | `hook-run` | run of one hook | Which hooks say no? |
 | `wait` | step that a person had to take | Does a role have enough people? |
 | `ticket-hold` | cause that kept a ticket from every engine | Why could this ticket not start? |
-| `engine-hold` | cause that kept an engine from launching anything | Why did nothing start? |
+| `engine-hold` | cause that kept an engine from launching, for one vendor or for all | Why did nothing start? |
 | `engine-connection` | time an engine was connected | Was there an engine at all? |
 | `return` | time an agent is brought back by a red | How much back and forth? |
 | `review` | reviewer pass | What do reviewers find? |
@@ -76,29 +129,29 @@ A `phaseId` is the ticket and the place in its append-only list of phases: `T12/
 | `delivery` | ticket that landed | Velocity, by size |
 
 ```ts
-interface PhaseMeasurement extends MeasurementBase {               // D7
-  readonly kind:          'phase';
-  readonly result:        PhaseOutcome;                            // built, approved, returned, merged, passed, …
-  readonly phaseType:     'ticketing' | 'building' | 'reviewing' | 'merging' | 'hook-point';
-  readonly partOfPhaseId: string | null;                           // a hook point's phase; null for the other four
-  readonly hookPoint:     HookPointName | null;
+interface PhaseData extends AboutTickets {                         // D7
+  readonly result:          PhaseOutcome;                          // readied, built, approved, returned, merged, abandoned, …
+  readonly pipelineVersion: number | null;
 }
 
-interface LaunchMeasurement extends MeasurementBase {              // D6, D9, D17
-  readonly kind:               'launch';
-  readonly result:             JobOutcome | InterruptionCause;
+interface LaunchData extends AboutJob {                            // D6, D9, D17
+  readonly result:             JobOutcome | InterruptionCause | 'engine-lost';
   readonly jobKind:            JobKind;
   readonly role:               JobRole;
-  readonly launchNumber:       number;                             // from 1 within its job
+  readonly launchNumber:       number;                             // never null here
+  readonly reviewRound:        number | null;                      // null for a launch that reviews nothing
+  readonly queuedAt:           Instant | null;                     // when only an engine was missing; it got one at startedAt
   readonly runConfigurationId: string;
+  readonly startCommit:        string | null;                      // where its worktree stood; null without a repository
+  readonly ticketContentHashes: readonly string[];                 // one per ticketIds, in that order
   readonly sessionId:          string | null;
-  readonly subagentSessionIds: readonly string[];
-  readonly startedByReturn:    { readonly cause: 'gate' | 'customs' | 'hook'; readonly redName: string } | null;   // D24
+  readonly repairs:            { readonly cause: 'gate' | 'customs' | 'hook'; readonly redId: string } | null;   // D24: the red it repairs, also after an interruption
   readonly session:            SessionFigures | null;              // null: could not be read, which is not zero
 }
 
 interface SessionFigures {
-  readonly models:                    readonly ModelUse[];         // the totals are their sum
+  readonly models:                    readonly ModelUse[];         // the whole launch, its subagents included; the totals are their sum
+  readonly subagents:                 readonly SubagentUse[];      // each a part of models, never added to it
   readonly tools:                     readonly { readonly toolName: string; readonly calls: number; readonly milliseconds: number }[];
   readonly turns:                     number;
   readonly apiCalls:                  number;
@@ -107,20 +160,24 @@ interface SessionFigures {
   readonly held:                      readonly { readonly for: 'answer' | 'gate'; readonly startedAt: Instant; readonly endedAt: Instant }[];
 }
 
+interface SubagentUse {
+  readonly sessionId: string;                                      // the vendor's id of the subagent
+  readonly models:    readonly ModelUse[];
+}
+
 interface ModelUse {
   readonly modelId: string;                                        // the real id, not the tier
   readonly tokens:  {
-    readonly input:         number;
+    readonly input:         number;                                // without what was read from or written to the cache
     readonly cacheRead:     number;
-    readonly cacheCreation: number;
+    readonly cacheCreation: { readonly fiveMinutes: number; readonly oneHour: number };   // by how long the cache keeps it: the prices differ
     readonly output:        number;
     readonly thinking:      number | null;                         // part of output; null where the vendor does not tell it apart
   };
-  readonly costUsd: number | null;
+  readonly reportedCostUsd: number | null;                         // the vendor's own figure; kept, never shown (section 3.5)
 }
 
-interface StepRunMeasurement extends MeasurementBase {             // D14
-  readonly kind:                 'step-run';
+interface StepRunData extends AboutJob {                           // D14
   readonly result:               'passed' | 'failed' | 'cannot-run' | 'time-bound';
   readonly stepKind:             'prepare' | 'gate';
   readonly stepKey:              string;                           // the id, so a renamed gate keeps its runs
@@ -134,20 +191,17 @@ interface StepRunMeasurement extends MeasurementBase {             // D14
   readonly queuedAt:             Instant | null;                   // when it asked for a gate slot; it got one at startedAt
   readonly exitCode:             number | null;
   readonly cacheReport:          'hit' | 'partial' | 'miss' | null;
-  readonly outputTail:           string | null;                    // a red's last 4 KB
+  readonly outputTail:           string | null;                    // a red's last 4 KB, redacted (section 3.4)
 }
 
-interface HookRunMeasurement extends MeasurementBase {             // D7
-  readonly kind:       'hook-run';
+interface HookRunData extends AboutJob {                           // D7
   readonly result:     'said-yes' | 'said-no' | 'could-not-run' | 'passed-by-hand';
   readonly hookId:     string;
-  readonly hookPoint:  HookPointName;
   readonly doneBy:     'agent' | 'script' | 'user';
   readonly isBlocking: boolean;
 }
 
-interface WaitMeasurement extends MeasurementBase {                // D2, D3, D25
-  readonly kind:         'wait';
+interface WaitData extends AboutTickets {                          // D2, D3, D25
   readonly result:       'settled' | 'changes-asked' | 'passed-by-hand' | 'reset';
   readonly waitKind:     'spec-approval' | 'plan-approval' | 'draft-readying' | 'code-approval' | 'merge-acceptance' | 'decision' | 'hook-sign-off';
   readonly role:         string;                                   // the role the step needs (D25)
@@ -156,52 +210,46 @@ interface WaitMeasurement extends MeasurementBase {                // D2, D3, D2
   readonly subject:
     | { readonly kind: 'document'; readonly name: string; readonly versionNumber: number }
     | { readonly kind: 'code'; readonly commit: string }
-    | { readonly kind: 'decision'; readonly decisionId: string }
+    | { readonly kind: 'decision'; readonly decisionId: string; readonly decisionKind: DecisionKind }   // a question, a refused merge, a spent budget, …
     | { readonly kind: 'hook'; readonly hookId: string }
     | { readonly kind: 'ticket' };
 }
 
-interface TicketHoldMeasurement extends MeasurementBase {          // D21
-  readonly kind:     'ticket-hold';
+interface TicketHoldData extends AboutTickets {                    // D21
   readonly result:   'lifted' | 'withdrawn';
-  readonly cause:    'decision' | 'incident' | 'dependency' | 'documents' | 'landing-queue';
+  readonly cause:    'decision' | 'incident' | 'dependency' | 'documents' | 'landing-queue' | 'held-by-user';
   readonly causeIds: readonly string[];                            // the decisions, incidents or tickets; else empty
 }
 
-interface EngineHoldMeasurement extends MeasurementBase {          // D21; about no ticket
-  readonly kind:         'engine-hold';
+interface EngineHoldData {                                         // D21; about no ticket
   readonly result:       'lifted' | 'connection-ended';
   readonly cause:        'no-slot' | 'usage-limit' | 'paused';
   readonly connectionId: string;                                   // made afresh at each connection, so it points to no machine
+  readonly vendor:       string | null;                            // the only vendor it keeps from launching; null for all
   readonly limit:        { readonly window: string; readonly resetsAt: Instant } | null;   // never the share used (D20)
 }
 
-interface EngineConnectionMeasurement extends MeasurementBase {    // D21; about no ticket
-  readonly kind:         'engine-connection';
+interface EngineConnectionData {                                   // D21; about no ticket
   readonly result:       'closed' | 'lost';
   readonly connectionId: string;
 }
 
-interface ReturnMeasurement extends MeasurementBase {              // D5
-  readonly kind:        'return';
+interface ReturnData extends AboutJob {                            // D5
   readonly result:      'gate' | 'customs' | 'hook';               // what was red
-  readonly redName:     string;                                    // the gate's, the Customs check's or the hook's id
-  readonly exitCode:    number | null;
+  readonly redId:       string;                                    // the gate's stepKey, or the Customs check's or hook's id
   readonly resumeCount: number;
 }
 
-interface ReviewMeasurement extends MeasurementBase {              // D10
-  readonly kind:                    'review';
+interface ReviewData extends AboutJob {                            // D10
   readonly result:                  ReviewVerdict;
   readonly round:                   number;
   readonly findings:                readonly { readonly severity: FindingSeverity; readonly class: FindingClass; readonly outcome: FindingOutcome }[];
   readonly fixReworkedCodeLines:    number;
   readonly rebaseReworkedCodeLines: number;
-  readonly builderChange:           ChangeSize;
+  readonly changeAtStart:           ChangeSize | null;             // from the Target to the review's start; null: could not be read
 }
 
-interface ConflictMeasurement extends MeasurementBase {            // D12
-  readonly kind:             'conflict';
+interface ConflictData extends AboutJob {                          // D12
   readonly result:           'resolved' | 'cannot-resolve' | 'stopped';
   readonly target:           string;
   readonly baseCommit:       string;
@@ -210,13 +258,14 @@ interface ConflictMeasurement extends MeasurementBase {            // D12
   readonly otherTickets:     readonly { readonly ticketId: TicketId; readonly files: readonly string[] }[];
 }
 
-interface DeliveryMeasurement extends MeasurementBase {            // D11, D13, D15; from filed to landed
-  readonly kind:            'delivery';
+interface DeliveryData extends AboutTickets {                      // D11, D13, D15; from filed to landed
   readonly result:          'merged' | 'delivered-by-hand';
   readonly ticketType:      TicketType;
   readonly size:            TicketSize | null;                     // null only for a ticket readied before size was required
   readonly baseCommit:      string;
   readonly deliveredCommit: string;
+  readonly pipelineVersion: number | null;
+  readonly introducedBy:    TicketId | null;                       // for a bug: the ticket that caused it, where known
   readonly change:          ChangeSize;
   readonly commitsByPeople: readonly { readonly role: string; readonly place: 'approve-the-code' | 'hook'; readonly fromCommit: string; readonly toCommit: string; readonly change: ChangeSize }[];
 }
@@ -228,13 +277,24 @@ interface ChangeSize {
 }
 ```
 
-Three choices need a reason:
+Eight choices need a reason:
 
+- **Tokens never stand without the model that used them,** for the agent and for each subagent. Costs need it, and so
+  does the question which model did what. Today forge adds up a subagent's tokens to one number without a model or
+  kind (`SubagentFacts.tokens`), so its reader of subagent transcripts has to keep the model of each call. Where a
+  vendor's totals leave out the subagents, the engine adds them to `models`.
 - **`ChangeSize` departs from the plan's P1**, which has sizes computed later. Hestia holds no git, so without the
   counts it could not answer velocity by size. The commits stay beside them, so any other measure can still be taken.
 - **`findings` repeats part of the ticket's review**, without its text. A clear removes the ticket; the counts remain.
-
-- **The two engine kinds are written by Hestia**, not by the engine, since a lost engine writes nothing. Hestia keeps
+- **`queuedAt` on a launch** is a moment, like a gate's. Without it, the wait for a slot has to be rebuilt from the
+  holds and connections of every engine, for every launch. The holds now only explain that wait.
+- **`repairs` is carried over an interruption.** A launch that goes on after a usage limit repairs the same red as the
+  one before it, until the next handoff. Otherwise a gate's reds look cheaper than they were.
+- **`introducedBy` is copied when the bug's fix lands.** By then the cause is usually known, and the copy survives a
+  clear of either ticket. It tells which reviews let a bug through.
+- **`changeAtStart` counts the whole change again at each review**, earlier reviewers' fixes included. Only the first
+  review's is the builders' own, so a figure never adds them up.
+- **The two engine types are written by Hestia**, not by the engine, since a lost engine writes nothing. Hestia keeps
   one small record per open connection, with its open holds. When the connection ends, it closes both. If Hestia itself
   stopped without warning, it closes them at its next start, at the time of its last commit.
 
@@ -246,13 +306,74 @@ interface RunConfiguration {
   readonly instructionFiles: readonly { readonly path: string; readonly role: 'constitution' | 'instructions'; readonly file: FileReference }[];
   readonly pipelineVersion:  number | null;                        // that version's record already keeps the content
   readonly agentProgram:     { readonly vendor: string; readonly version: string };
-  readonly modelTier:        AgentModel;
+  readonly pipelineAgent:    string;                               // which agent of the Pipeline it ran as
+  readonly billing:          'subscription' | 'per-token';
+  readonly modelTier:        AgentModel;                           // what the Pipeline asked for; a launch's ModelUse says what ran
   readonly effort:           AgentEffort;
 }
 ```
 
 This is a collection and not a stream, because only a record's file reference keeps bytes from removal. A hundred
 launches under one Constitution share one record and one file.
+
+**Which model runs in which task is known twice.** The Pipeline defines the model of each of its agents, and the run
+configuration copies that with the agent's name and its billing. Each launch then records the models it really used,
+with the tokens of each, since "opus" can mean another version next month, and an agent can start subagents on another
+model.
+
+### 3.4 Several engines, and engines that disappear
+
+- **A lost engine's launches are still counted.** The engine that takes over the work writes a `launch` for each one
+  that was running, with `engine-lost` as its result, `session: null`, and the last moment Hestia heard from the lost
+  engine as its end. The ticket's phase stays open, since the next engine goes on with it. Figures say how many
+  launches had no readable session, so missing tokens are never shown as zero.
+- **An engine that comes back may still write its launch.** Its change to the work is refused, but its tokens were
+  spent, so Hestia accepts the measurement by itself. That launch then has two records. Figures count a job and launch
+  number once, and take the record that has a session. `measurements` returns both, so a page that lists launches
+  applies the same rule.
+- **All dates follow Hestia's clock.** An engine compares its clock with Hestia's when it connects, and corrects what it
+  writes. Otherwise a phase that starts on one engine and ends on another could get a wrong or negative length.
+- **`queuedAt` of a launch comes from Hestia,** which keeps with the work since when only an engine was missing. The
+  engine that launches it copies the date. A date in an engine's memory would go with that engine.
+- **Text is made safe before it is sent.** The engine replaces known secrets and token shapes in `outputTail`, by the
+  same rule as for transcripts, and the path of the home folder. Every path in a field is relative to the repository.
+
+**What an open thing keeps in Hestia,** so that any engine can write its measurement later:
+
+| Open | Keeps |
+| --- | --- |
+| Launch | its number, start, `queuedAt`, run configuration, start commit, ticket content hashes, the red it repairs |
+| Phase | its start and pipeline version |
+| Wait | its start, role, how many people held that role, and when it was taken and put back, without names |
+| Hold of a ticket or an engine | its start and cause |
+
+### 3.5 Model prices
+
+```ts
+interface ModelPrice {
+  readonly id:                      string;
+  readonly modelId:                 string;                        // the real id, as in ModelUse
+  readonly validFrom:               Instant;
+  readonly validTo:                 Instant | null;                // the first moment it no longer holds; null for the present price
+  readonly dollarsPerMillionTokens: { readonly input: number; readonly cacheCreation: { readonly fiveMinutes: number; readonly oneHour: number }; readonly cacheRead: number; readonly output: number };
+}
+```
+
+**A cost is calculated when it is asked for, and stored nowhere.** A figure adds up the tokens per model, kind and
+price period, and multiplies each sum by its price. No line, column file or total holds a cost. Changing, adding or
+removing a price writes that price's own record and nothing else, and the next request uses it.
+
+- **A launch uses the price that held at its `startedAt`.** A new price therefore leaves past costs alone. Correcting
+  an old price, or its dates, changes the costs of that period at once.
+- **The periods of one model never overlap.** Entering a new price ends the present one at the new `validFrom`. A gap
+  is allowed.
+- **Tokens without a price** count as tokens. The cost names the models that had none, and is marked incomplete.
+- **User types prices in an optional tab of the pipeline designer.** It lists every model selected in the Pipeline,
+  and every model that launches really used, or a subagent's model would never get a price.
+- **Prices are kept beside the Pipeline, not in a version of it.** Otherwise a new price makes a new pipeline version,
+  and a comparison of versions compares two identical Pipelines.
+- **They are ordinary state of the forge,** written through the engine like its other settings. Each forge has its
+  own.
 
 ## 4. Storage in the files adapter
 
@@ -287,14 +408,16 @@ store/
       000000000001.jsonl            the measurements, the only truth
       000000000001.columns.json     derived, for a full segment only
       000000010001.jsonl            the open segment, no column file yet
-    measurement-step-run/ …         one folder per kind
+    measurement-step-run/ …         one folder per type
   files/<first two hex digits>/<sha256>
 ```
 
-- **One stream per kind.** Each kind declares only its own columns, and a figure over launches never passes the step
-  runs, which are most of the data. All kinds of one transaction still land in its one atomic commit.
-- **Columns.** Text is stored as numbers into a list of distinct values, times and numbers as they are. A list field,
-  such as a launch's models, keeps one value per element, so two columns of one list stay aligned.
+- **One stream per type.** Each type declares only its own columns, and a figure over launches never passes the step
+  runs, which are most of the data. All types of one transaction still land in its one atomic commit.
+- **Columns.** Text is stored as numbers into a list of distinct values, dates as their ISO strings,
+  numbers as they are. The adapter turns the dates into numbers once, when it loads a column file, so a figure still
+  calculates with numbers. A list field, such as a launch's models, keeps one value per element, so two columns of one
+  list stay aligned.
 - **The column file is a cache.** It carries the segment's byte count and a hash of the declared columns. When it is
   missing or either differs, the adapter rebuilds it from the lines. A figure that needs a new column therefore covers
   the past.
@@ -328,15 +451,16 @@ possible later step; it would replace this section and leave the models and the 
 ## 5. The API
 
 All reads, for the engine and the portal token. An engine writes measurements through the existing `append`
-operation of a transaction, so a fact and the change it describes land together. Hestia writes the two engine kinds.
+operation of a transaction, so a fact and the change it describes land together. Hestia writes the two engine types.
 
 | Endpoint | Answers |
 | --- | --- |
-| `GET /api/statistics/measurements/v1` | Measurements, newest first, in pages. `kind` takes one or several; several are merged by sequence number |
+| `GET /api/statistics/measurements/v1` | Measurements, newest first, in pages. `type` takes one or several; several are merged by sequence number |
 | `GET /api/statistics/measurements/v1/{id}` | One measurement |
-| `GET /api/statistics/measurements/counts/v1?by=` | How many, by `kind` or `result` |
+| `GET /api/statistics/measurements/counts/v1?by=` | How many, by `type` or `result` |
 | `GET /api/statistics/figures/v1` | The catalogue: each figure's name, values with their unit, groupings and filters |
 | `GET /api/statistics/figures/v1/{name}` | One figure |
+| `GET /api/statistics/model-prices/v1` | All prices, with their periods |
 | `GET /api/statistics/run-configurations/v1/{id}` | One run configuration |
 | `GET /api/statistics/run-configurations/v1/{id}/files/{sha256}` | An instruction file's bytes |
 
@@ -358,17 +482,37 @@ API (`/api/v3/commands`) follows the same rule, which Claude recommends.
 
 They replace the endpoints `measurements`, `measurements/counts`, `measurements/{position}` and `statistics/{name}`.
 
-**Filters.** Every kind takes `ticket`, `epic`, `job`, `phase`, `result`, `pipeline-version`, `from`, `to` and
-`after-sequence`; the last is where a clear starts the count again. A kind adds its own: `step`, `gate-phase` and
-`place` for step runs, `role` and `model` for launches, `wait-kind` and `role` for waits, `cause` for holds, `size` for
-deliveries. A filter that a named kind or figure does not have is refused with `400`, never ignored.
+**Filters.** Every type takes `result`, `from`, `to` and `after-sequence`; the last is where a clear starts the count
+again. The types about tickets also take `ticket`, `epic`, `phase` and `phase-type`. Those about a job also take
+`job`, `run-configuration` and `instruction-file` (the hash of one file); the last two go through the launch. A type
+adds its own: `step`, `step-kind`, `gate-phase` and `place` for step runs, `role` and `model` for launches,
+`wait-kind` and `role` for waits, `cause` for holds and returns, `vendor` for holds of an engine, `pipeline-version`
+for phases, launches and deliveries, `size` for deliveries. A filter that a named type or figure does not have is
+refused with `400`, never ignored.
 
-**Grouping.** `group-by` takes up to two of the figure's groupings. `per=day|week|month` adds a bucket of time by
-`endedAt` and then requires `time-zone`, an IANA name: Hestia never guesses whose day it is. `newest=30` counts only the
-newest 30 measurements of each group, as the Gates panel does.
+**Comparing one brief with the next** uses `instruction-file`, on `agent-use`, `review-results`, `returns` and
+`step-times`. A brief can change without a new pipeline version, so `pipeline-version` alone would miss it. Figures
+per ticket do not take this filter, since one ticket's launches can run under several briefs.
+
+**The time asked for.** `from` and `to` mean one of three things, fixed per figure and named in the catalogue:
+
+- **Ended in it:** counts, tokens and typical times. A launch over midnight counts on the day it ended.
+- **Overlaps it:** totals of time and what was in flight. A wait of 14 hours over midnight is split over both days, and
+  one that began before `from` counts from `from`.
+- **Landed in it:** figures per ticket. They choose the tickets by their `delivery`, then read everything about those
+  tickets, however old. Filtering the launches by date would leave out the start of a ticket that took long.
+
+**A launch about several tickets, or none, counts as outside tickets** in every figure, such as an Intake's. By epic
+it counts only when its tickets share one epic. Today's `tokens-per-ticket` counts such a launch in full for each
+ticket. `measurements?ticket=T58` still returns it, and a page shows it apart from the ticket's total.
+
+**Grouping.** `group-by` takes up to two of the figure's groupings. `per=hour|day|week|month` adds a bucket of
+time by the same rule as above, and then requires `time-zone`, an IANA name: Hestia never guesses whose day it is.
+A row gives the start of its bucket as a date with `Z`: 23 December in Amsterdam is `2026-12-22T23:00:00.000Z`.
+`newest=30` counts only the newest 30 measurements of each group, as the Gates panel does.
 
 ```http
-GET /api/statistics/figures/v1/waits?group-by=wait-kind&from=2026-12-01T00:00:00Z
+GET /api/statistics/figures/v1/waits?group-by=wait-kind&from=2026-12-01T00:00:00.000Z
 ```
 
 ```json
@@ -395,36 +539,106 @@ One row per group, with its values by name. Today's answer repeats the group for
 
 **The first figures.** Each is one definition file, as today:
 
-| Figure | Over | Values | Groupings |
-| --- | --- | --- | --- |
-| `step-times` | `step-run` | typical time, total time, failed runs, slot wait | step, gate phase, place |
-| `agent-use` | `launch` | tokens by kind, cost, largest cost of one launch, API calls, turns, API time | phase type, ticket, epic, role, model, red name |
-| `ticket-totals` | `delivery` with its `launch`, `return`, `review` | tokens, API calls, time, returns, reviews | ticket, or size, pipeline version (then typical, lower and upper quartile) |
-| `time-split` | `phase` with its `launch`, `wait`, holds, `step-run` | average time an agent works, waits for a slot or queue, waits on a person | phase type, step, ticket |
-| `waits` | `wait` | count, typical, slow, longest and total time; the same until taken | wait kind, role |
-| `holds` | `ticket-hold`, `engine-hold` | count, longest and total time | cause |
-| `returns` | `return` | count | cause, red name, ticket |
-| `review-results` | `review` | passes by verdict, findings, rework lines | ticket, severity, class |
-| `conflicts` | `conflict` | count, files | target, epic, result |
-| `velocity` | `delivery` | count, typical time, changed lines | size, ticket type, epic |
+| Figure | Over | Time | Values | Groupings |
+| --- | --- | --- | --- | --- |
+| `step-times` | `step-run` | ended | typical time, total time, failed runs, slot wait. Without profile runs and runs that gave no verdict | step, step kind, gate phase, place |
+| `agent-use` | `launch` | ended | tokens by kind, cost, largest cost of one launch, launches without a readable session, API calls, turns, API time | phase type, ticket, epic, role, pipeline agent, model, vendor, billing, red id |
+| `launches-in-flight` | `launch` | overlaps | one row for each moment the number changes, with the new number | – |
+| `ticket-totals` | `delivery` with its `launch`, `return`, `review`, `step-run` | landed | tokens by kind and cost, in all, of repairs and of later reviews; API calls, returns by cause, reviews, green at the first handoff | ticket, phase type, model, size, pipeline version |
+| `time-split` | `delivery` with its `phase`, `launch`, `wait`, `ticket-hold`, `step-run`, `engine-hold`, `engine-connection` | landed | time from written to landed, and its parts | ticket, phase type, part |
+| `waits` | `wait` | ended | count, typical, slow and longest time; the same until taken | wait kind, role |
+| `waited-time` | the same, without `delivery` | overlaps | total and longest time | part, phase type |
+| `holds` | `ticket-hold`, `engine-hold` | overlaps | count, longest, total and last time. Two engines held at once count that time once | cause, vendor |
+| `ticket-flow` | `phase`, `delivery` | ended | tickets readied for the first time, landed, abandoned | – |
+| `returns` | `return` | ended | count | cause, red id, ticket |
+| `review-results` | `review` | landed | passes by verdict, findings, rework lines, builders' lines up to the first review | ticket, severity, class |
+| `conflicts` | `conflict` | ended | count, files | target, epic, result |
+| `velocity` | `delivery` | ended | count, typical time, changed lines | size, ticket type, epic |
+| `bugs-past-review` | `delivery` with `introducedBy` | ended | count | the ticket that caused it, epic |
+
+A figure that gives one row per ticket gives sums, and each of its rows also carries the ticket's size, type, pipeline
+version and landing date. Grouped by anything else, it also gives the average, the median and the quartiles over the
+tickets. Vendor and billing come from the launch's run configuration, a small collection that is in memory. So are the
+prices.
 
 "Typical" is the median and "slow" the 90th percentile. `step-times` and `agent-use` replace today's
 `gate-typical-time`, `gate-red-count`, `step-run-times` and the three `tokens-…` statistics; `review-results` replaces
 `review-figures`.
 
-**`ticket-totals` and `time-split` read several kinds.** Today's definitions read one, so these two are new work in the
-statistics layer. `time-split` counts each moment once, or its parts would add up to more than the ticket took. Proposed
-order: an agent at work wins over a wait on a person, and that wins over a slot or a queue. A launch that is held counts
-as what it is held for.
+**`ticket-totals`, `time-split`, `waited-time` and `ticket-flow` read several types.** Today's definitions read one,
+so these are new work in the statistics layer.
+
+**The parts of a ticket's time** are the same in `time-split` and `waited-time`. Each moment counts once, for the
+first part of this list that applies. So an open question that is a wait and a hold at once is counted once:
+
+1. An agent at work. A launch that is held counts as what it is held for.
+2. A wait on a person, by its kind, and a ticket that User holds.
+3. A dependency, an incident, or the landing queue.
+4. A gate slot.
+5. A launch slot, a pause, a usage limit, or no engine. The time from `queuedAt` to `startedAt` is split by the holds
+   and connections of the engines, for the launch's vendor. It counts as held only while no connected engine could
+   launch it.
+6. Other, so that the parts always add up.
+
+Without part 5 a laptop that was closed overnight looks like twelve hours of waiting for a slot. An engine's hold is
+recorded only while work waits for it.
+
+**Definitions the figures share:**
+
+- **A wait belongs to the phase of its kind.** `code-approval` counts under reviewing, although Hestia keeps it in the
+  merging pass. The merging phase counts until the landing, also when hooks run after it.
+- **A hook point lies inside its phase.** Sums per phase leave out the records with a `hookPoint`, or that time counts
+  twice.
+- **A review round counts once,** by its newest record: a rebase or a fix records the round again. Today's
+  `review-figures` has the same rule.
+- **Green at the first handoff** means that every gate of the ticket's first build handoff passed. Returns by Customs,
+  hooks or a merged tree do not count.
+- **A pipeline version** on a phase is the one that applied at its start, and on a delivery the one at the landing. A
+  ticket whose phases name more than one version is marked as mixed, and a comparison of versions leaves it out.
+- **The peak over several forges** is not the sum of their peaks. Gaia adds the rows of `launches-in-flight` by time,
+  with the launches that still run, and then takes the highest.
+
+**Totals per ticket are not stored.** They would answer the boards at once, but a new figure would then miss the past.
+They are also cheap: finding and adding up all rows of 44 tickets among 210,000 took about 0.6 ms (made-up data, plain
+columns in memory, without reading any file).
 
 **What `waits` does not show:** a wait that still goes on, since it is no measurement yet. A page about capacity must
 show the open waits from the tickets beside this figure, or the longest wait of all is missing from it.
+
+### 5.1 What the boards ask
+
+| Board | Shows | Asks |
+| --- | --- | --- |
+| Statistics, per forge | Tokens and cost per day, by model | `agent-use?group-by=model&per=day` |
+| | Paid per token | `agent-use?group-by=model,billing` |
+| | Agents in flight, every three hours | `launches-in-flight`; Gaia adds the forges by time and takes the highest of three hours |
+| | Landed, and tokens per landing | `ticket-flow`, with the tokens above |
+| Cost | Tokens per day, by phase | `agent-use?group-by=phase-type&per=day` |
+| | The dots per size, the ticket list, the average per phase | `ticket-totals?group-by=ticket,phase-type`, one request for all three, in tokens and in dollars |
+| | Spend at the API, largest launch | `agent-use?group-by=billing` |
+| | Launches held by a limit | `holds?cause=usage-limit` |
+| Bottlenecks | Time per phase and its parts | `time-split?group-by=phase-type,part` |
+| | What holds each wait, with the longest | `time-split` for the average, `waited-time?group-by=part,phase-type` for the longest |
+| | Hours waited per day | `waited-time?group-by=part&per=day` |
+| | Readied and landed per day | `ticket-flow?per=day` |
+| | What waited on a person | `waits?group-by=wait-kind` |
+| Quality | Newest 30 runs, in order; typical time | The first 30 of `measurements?type=step-run&step=lint`, per gate; `step-times?group-by=step&step-kind=gate&newest=30` |
+| | Time per gate; repairs per gate | `step-times?group-by=step`; `agent-use?group-by=red-id` |
+| | Green at the first handoff, reviews per ticket | `ticket-totals?group-by=ticket` |
+| | Findings, by class and severity; lines | `review-results?group-by=class,severity`; `review-results` |
+| | Bugs that got past a review, once fixed | `bugs-past-review` |
+| Changes | One version against the one before | `ticket-totals` and `time-split`, both with `pipeline-version=13` and then `14` |
+| Ticket cost | Its steps, with repairs and reviews | `measurements?type=launch&ticket=T58`, and `ticket-totals?group-by=size` to compare |
+
+"Before" is the same request over the period before. The page takes titles from the tickets. "Now" and a launch that
+still runs are state, not measurements.
 
 ## 6. What this leaves out
 
 - Usage limit readings (D20): private to a person, so never in Hestia.
 - Working days and calendars. `waits` answers wall-clock time (D4).
-- The experiment mark (D18): a later field on every kind.
+- The experiment mark (D18): a later field of the envelope.
+- A figure over `hook-run` or `commitsByPeople`. No board asks for one; `measurements` gives the facts.
 - A ready-made record per ticket. `measurements?ticket=T12` answers it.
 - Compression of old segments. By the estimate above, 3,000 tickets take about 100 MB.
 
@@ -438,6 +652,9 @@ On 23 December 2026:
 | How is the Assistant's use measured? | It is not: the Assistant will be removed, and this design treats it as removed |
 | Does a `wait` record which person ended it? | No. The plan's D25 says the same for every record kept for statistics |
 | Is it recorded why a ready ticket did not launch? | Yes, as holds of a ticket and of an engine (D21) |
+| What shape has a measurement? | A `type` from a union of strings, with a `data` that holds only what that type needs (section 3.1) |
+| Do gate runs name the kind of machine? | No. Other work on the same machine delays a gate as well, so gate times are broad averages |
+| Where do costs come from? | From prices with a valid-from and valid-to date, typed in an optional tab of the pipeline designer. Always calculated when asked; editing a price never rewrites statistics (section 3.5) |
 | When is this built? | Later, with no date. This stays a plan. The usage limit history (D20) has no hurry either |
 
 When it is built, the stored format changes. Before 1.0 a forge set up earlier is then set up again and loses its
@@ -446,16 +663,18 @@ earlier measurements.
 Facts that are not logged cannot be recovered, so tickets that run before this is built have no waits, phases or
 conflicts in the statistics.
 
-## 8. How this meets D20 to D25 and the dashboards
+## 8. How this meets D20 to D27 and the dashboards
 
 | Plan | Standing | In this design |
 | --- | --- | --- |
 | D20, usage limit readings | Private: decided. Where they are kept: proposed | Not in Hestia. The engine's machine keeps them |
-| D21, why nothing launched | Decided, details proposed | `ticket-hold`, `engine-hold`, `engine-connection`. How long a ticket waited for an engine is worked out, not stored: the time before its launch when no hold of its own was open and no connected engine was free |
+| D21, why nothing launched | Decided, details proposed | `ticket-hold`, `engine-hold`, `engine-connection`. How long a ticket waited for an engine is `queuedAt` to `startedAt` on its launch; the holds and connections say why |
 | D22, statistics over start and end pairs | Proposed | Not needed: one record holds both timestamps |
 | D23, tokens outside a ticket | Dropped | Nothing special is needed. The Assistant goes and Flint is only code. Any other agent outside a ticket, such as an Intake, has a `launch` with no ticket |
-| D24, a return names its launch | Proposed | The other way round: the launch names its return. A return is written before its launch exists, and a measurement never changes |
+| D24, a return names its launch | Proposed | The other way round: the launch names the red it `repairs`. A return is written before its launch exists, and a measurement never changes |
 | D25, roles and never people | Decided, details proposed | `role`, `peopleInRole` and `takes` on `wait`, `role` on people's commits, no engine or machine anywhere |
+| D26, a vendor and billing per agent | Decided | The run configuration records both, with the agent of the Pipeline, so no lookup in a pipeline version is needed |
+| D27, prices typed in Gaia, in the browser | Replaced by User's decision on prices | Section 3.5. The plan still has to follow |
 
 **What the boards show and this cannot give:**
 
@@ -465,10 +684,15 @@ conflicts in the statistics.
 | Statistics, Ticket cost | Tokens of a launch that still runs | A measurement comes at its end; the live figure is the engine's flow |
 | Bottlenecks | "Now" | Open waits and holds are state: ask the tickets and the engines |
 | Bottlenecks | "All slots in use 62% of the day" | The slots belong to the machine and are shared by its forges. `engine-hold` only says when a full machine kept this forge waiting |
-| Quality | "Bugs that got past a review" | A count over tickets (`introducedBy`), which someone may set long after the review. A clear removes it |
+| Quality | Bugs that got past a review and are not fixed yet | State: ask the tickets. `bugs-past-review` counts a bug once its fix lands |
+
+**Not decided: the ticket's text for a rerun.** `ticketContentHashes` shows whether a ticket changed, but a clear
+removes the text itself. Rerunning a cleared ticket needs that text kept somewhere, which belongs with the transcripts
+plan.
 
 **One condition on phases:** the wait before a build belongs to the build on the Bottlenecks board. So a phase has to
-start when the one before it ends, and not when its first agent launches.
+start when the one before it ends, and not when its first agent launches. A ticket that is filed ready still gets a
+ticketing phase, of no length, or `ticket-flow` would not see it readied.
 
 ## Sources
 
