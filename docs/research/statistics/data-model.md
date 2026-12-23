@@ -680,8 +680,10 @@ conflicts in the statistics.
 
 | Board | Shows | Why not |
 | --- | --- | --- |
-| Statistics | The week limit and its line | The machine's own list (D20) |
-| Statistics, Ticket cost | Tokens of a launch that still runs | A measurement comes at its end; the live figure is the engine's flow |
+| Cost | The usage limits and the week's line | The machine's own list (D20) |
+| Statistics, Cost, Ticket cost | Tokens of a launch that still runs | A measurement comes at its end; the live figure is the engine's flow |
+| Statistics | Agents in flight now | The launches that still run are the engine's flow. Those that ended are counted from `launch` |
+| Statistics, Cost | Cost at the typed prices | The prices are only in the browser (D27). Gaia works it out from the tokens per model and kind in `agent-use` |
 | Bottlenecks | "Now" | Open waits and holds are state: ask the tickets and the engines |
 | Bottlenecks | "All slots in use 62% of the day" | The slots belong to the machine and are shared by its forges. `engine-hold` only says when a full machine kept this forge waiting |
 | Quality | Bugs that got past a review and are not fixed yet | State: ask the tickets. `bugs-past-review` counts a bug once its fix lands |
@@ -696,7 +698,7 @@ ticketing phase, of no length, or `ticket-flow` would not see it readied.
 
 ## Sources
 
-- [`plan.md`](plan.md): the decisions D1 to D25 and the principles P1 to P4.
+- [`plan.md`](plan.md): the decisions D1 to D27 and the principles P1 to P4.
 - The dashboards: https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF
 - On `hestia-local`: `apps/hestia/src/model-source/models/MeasurementModel.ts`, `apps/hestia/src/statistics/`,
   `apps/hestia/src/storage/files/`, `docs/monorepo/hestia/0F-data-contract.md` (sections 8 and 10),

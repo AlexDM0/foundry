@@ -2,7 +2,7 @@
 
 The result of the brainstorm of 17 December 2026. Each point is marked **Decided** (User settled it), **Proposed**
 (Claude's, not confirmed) or **Open**. Points marked *(inferred)* were read from a short "agreed" or from an example,
-not stated in words. D20 to D25 were added on 23 December 2026, from the dashboards drawn for this data ("What the
+not stated in words. D20 to D27 were added on 23 December 2026, from the dashboards drawn for this data ("What the
 dashboards add").
 
 ## Goal
@@ -131,7 +131,8 @@ capped in size. Decided.
 
 The dashboards of 23 December 2026 (Sources) were compared with this plan and with the `hestia-local` branch. Most of
 what they show is covered above. They need two facts that are not (D20, D21) and settle three points further (D22 to
-D24). D25 says how people are counted once several share a forge.
+D24). D25 says how people are counted once several share a forge, D26 what Gaia
+shows beside each forge, and D27 where prices come from.
 
 **D20. Readings of a usage limit over time.** Each reading that differs from the one before is kept: the window, the
 share used, the reset and the time of the reading. Today `usage-windows.json` keeps only the newest, and the Hestia plan
@@ -198,6 +199,36 @@ What follows for the statistics is Proposed:
 A role held by one person still points to that person. That cannot be avoided, and the count of people in the role makes
 it visible.
 
+**D26. A forge is complete by itself, and Gaia adds up.** Decided on 23 December 2026. Each agent of a forge can be
+configured to come from a different vendor, so one forge can use several subscriptions, and pay for some of its agents
+per token.
+
+- **A forge's Statistics hold everything about that forge:** its usage limits, tokens, waiting, quality and changes.
+  They need nothing from Gaia but the prices of D27.
+- **The limits of every subscription its agents use** stand at the top of Cost, the one that runs out first as a chart.
+  Only the limits a subscription has are shown: not every one has a five-hour limit. Forges on one subscription each
+  show the same limit. An agent paid per token has no limit and shows its spend there.
+- **Gaia shows what can be added up over the forges:** tokens, tickets landed, agents in flight and cost, in total, over
+  time and per forge. Waiting, quality and changes are not shown there.
+- **Tokens lead, and cost comes second.** On a subscription money is not what runs out. Cost is one figure and a switch.
+- **Agents in flight** needs no new record: it is counted from the start and end of each launch (D9), and the launches
+  that still run come from the engines.
+- **The Pipeline has to name a vendor and a billing per agent.** Today it holds one of each for the whole forge
+  (`PipelineAgent`, "the agent every job of the forge runs", and `PipelineBilling`). A launch already leads to its
+  vendor through its run configuration, and to the billing through its Pipeline version once that holds it per agent.
+
+**D27. User types the price of each model in Gaia.** Decided on 23 December 2026, but for the points marked. Every model
+has its own price, so a cost is added up per model and is never a number of tokens times an average price.
+
+- **The prices are kept in the browser for now,** and not in Hestia. Another browser starts without them.
+- **A price has four parts,** per million tokens: new input, written to cache, read from cache and output. Proposed: the
+  parts differ much in price, and tokens read from the cache cost money although "tokens" leaves them out.
+- **Gaia works out the cost.** Hestia does not know the prices, so it answers tokens per model and kind, and never a
+  cost at these prices.
+- **A model without a price** is named, and a total it belongs to is marked as incomplete. Proposed.
+- **A changed price changes the cost of past days too,** since no price is kept with a date. Proposed.
+- **The cost a vendor reports** (D17) stays recorded, and these views do not show it. Proposed.
+
 ### Later
 
 **D18. An experiment mark** is not added now. When experiments are designed, the mark goes on every record kind in
@@ -239,8 +270,8 @@ Drawn on 23 December 2026 with made-up figures, on one canvas: https://claude.ai
 
 | Board | Place | Question | Rests on |
 | --- | --- | --- | --- |
-| [Statistics](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Main) | Gaia's rail | How fast do we spend, and will the usage limit last? | D17, D20 |
-| [Cost](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeCost) | A forge's Statistics menu | What does a ticket cost, and which stand out? | D6, D13, D17 |
+| [Statistics](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Main) | Gaia's rail | What do all forges spend, and how busy are they? | D9, D17, D26, D27 |
+| [Cost](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeCost) | A forge's Statistics menu | Will the usage limit last, what does a ticket cost, and which stand out? | D6, D13, D17, D20, D21, D26, D27 |
 | [Bottlenecks](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeBottlenecks) | A forge's Statistics menu | Which phase blocks, and on what? | D2, D3, D7, D14, D21, D22, D25 |
 | [Quality](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeQuality) | A forge's Statistics menu | Which checks cost us, and what do reviews catch? | D5, D10, D14, D24 |
 | [Changes](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeChanges) | A forge's Statistics menu | Did the last pipeline version help, and what is next? | D16, D17 |
@@ -253,6 +284,7 @@ The states each screen can be in, on the same canvas:
 
 - [One forge not read](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePartial)
 - [Paid per token](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateBilling)
+- [A model without a price](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePrices)
 - [Reading](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateLoading)
 - [Nothing landed yet](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateNothingLanded)
 - [Too few tickets](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateFewTickets)
@@ -289,7 +321,7 @@ The boards show one person: they still say "waits on you" and do not yet show ro
 
 - Fold the measurement records into the Hestia plan: the records of D5, D9, D12, D14 and D17, the phase entries of
   D7, and the session id.
-- Settle the Proposed points: D12's conflict record, the D16 fingerprint and D20 to D22, D24 and D25.
+- Settle the Proposed points: D12's conflict record, the D16 fingerprint and D20 to D22, D24, D25 and D27.
 - Check whether code hosts keep pushed custom refs before D15 rests on it.
 
 ## Sources

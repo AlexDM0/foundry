@@ -102,7 +102,7 @@
   <main>
     <h1>Statistics and velocity: what forge logs</h1>
     <p class="subtitle">The plan from the brainstorm of 17 December 2026, for Gaia, Hestia, Hephaestus and Talos.
-    D20 to D25 were added on 23 December 2026, from the dashboards drawn for this data.<sup><a href="#source-16">[16]</a></sup></p>
+    D20 to D27 were added on 23 December 2026, from the dashboards drawn for this data.<sup><a href="#source-16">[16]</a></sup></p>
 
     <section id="goal" class="card">
       <p>Forge logs enough facts, at the moment they happen, to answer later questions about <strong>insights, team
@@ -150,8 +150,8 @@
     <table>
       <thead><tr><th>Board</th><th>Place</th><th>Question</th><th>Rests on</th></tr></thead>
       <tbody>
-        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Main">Statistics</a></td><td>Gaia's rail</td><td>How fast do we spend, and will the usage limit last?</td><td>D17, D20</td></tr>
-        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeCost">Cost</a></td><td>A forge's Statistics menu</td><td>What does a ticket cost, and which stand out?</td><td>D6, D13, D17</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Main">Statistics</a></td><td>Gaia's rail</td><td>What do all forges spend, and how busy are they?</td><td>D9, D17, D26, D27</td></tr>
+        <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeCost">Cost</a></td><td>A forge's Statistics menu</td><td>Will the usage limit last, what does a ticket cost, and which stand out?</td><td>D6, D13, D17, D20, D21, D26, D27</td></tr>
         <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeBottlenecks">Bottlenecks</a></td><td>A forge's Statistics menu</td><td>Which phase blocks, and on what?</td><td>D2, D3, D7, D14, D21, D22, D25</td></tr>
         <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeQuality">Quality</a></td><td>A forge's Statistics menu</td><td>Which checks cost us, and what do reviews catch?</td><td>D5, D10, D14, D24</td></tr>
         <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeChanges">Changes</a></td><td>A forge's Statistics menu</td><td>Did the last pipeline version help, and what is next?</td><td>D16, D17</td></tr>
@@ -161,7 +161,7 @@
         <tr><td><a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Briefs">Screen briefs</a></td><td>Canvas only</td><td>What is each screen for?</td><td>—</td></tr>
       </tbody>
     </table>
-    <p>The states each screen can be in: <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePartial">one forge not read</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateBilling">paid per token</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateLoading">reading</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateNothingLanded">nothing landed yet</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateFewTickets">too few tickets</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateOneVersion">one version</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTicketRunning">still building</a>.</p>
+    <p>The states each screen can be in: <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePartial">one forge not read</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateBilling">paid per token</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePrices">a model without a price</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateLoading">reading</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateNothingLanded">nothing landed yet</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateFewTickets">too few tickets</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateOneVersion">one version</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTicketRunning">still building</a>.</p>
     <p>The boards show one person: they still say &quot;waits on you&quot; and do not yet show roles (D25) or several engines (D21).</p>
 
     <h2 id="scope">Out of scope</h2>
@@ -262,6 +262,16 @@ const DECISIONS = [
       { status: "proposed", text: "The record names neither the engine nor its machine, since a laptop stands for its owner (D25): an id made afresh at each connection pairs the start with the end." },
       { status: "proposed", text: "The times each engine was connected are logged too: a ticket waits on engines only while no connected engine can take it." }
     ] },
+  { id: "D26", area: "Limits and holds", title: "A forge is complete by itself, and Gaia adds up", status: "decided",
+    body: "<p>Each agent of a forge can be configured to come from a different vendor, so one forge can use several subscriptions, and pay for some of its agents per token.</p><ul><li><strong>A forge's Statistics hold everything about that forge:</strong> its usage limits, tokens, waiting, quality and changes. They need nothing from Gaia but the prices of D27.</li><li><strong>The limits of every subscription its agents use</strong> stand at the top of Cost, the one that runs out first as a chart. Only the limits a subscription has are shown: not every one has a five-hour limit. An agent paid per token has no limit and shows its spend there.</li><li><strong>Gaia shows what can be added up over the forges:</strong> tokens, tickets landed, agents in flight and cost, in total, over time and per forge. Waiting, quality and changes are not shown there.</li><li><strong>Tokens lead, and cost comes second.</strong> On a subscription money is not what runs out.</li></ul><p>Agents in flight needs no new record: it is counted from the start and end of each launch (D9), and the launches that still run come from the engines.</p><p><strong>The Pipeline has to name a vendor and a billing per agent.</strong> Today it holds one of each for the whole forge.</p>" },
+  { id: "D27", area: "Limits and holds", title: "User types the price of each model in Gaia", status: "decided",
+    body: "<p>Every model has its own price, so a cost is added up per model and is never a number of tokens times an average price.</p><ul><li><strong>The prices are kept in the browser for now,</strong> and not in Hestia. Another browser starts without them.</li><li><strong>Gaia works out the cost.</strong> Hestia does not know the prices, so it answers tokens per model and kind, and never a cost at these prices.</li></ul>",
+    parts: [
+      { status: "proposed", text: "A price has four parts, per million tokens: new input, written to cache, read from cache and output." },
+      { status: "proposed", text: "A model without a price is named, and a total it belongs to is marked as incomplete." },
+      { status: "proposed", text: "A changed price changes the cost of past days too, since no price is kept with a date." },
+      { status: "proposed", text: "The cost a vendor reports (D17) stays recorded, and these views do not show it." }
+    ] },
   { id: "D18", area: "Later", title: "No experiment mark now", status: "decided",
     body: "<p>When experiments are designed, the mark goes on every record kind in one go.<sup><a href=\"#source-4\">[4]</a></sup></p>" },
   { id: "D19", area: "Later", title: "Full agent sessions are not kept by the product", status: "decided",
@@ -308,7 +318,7 @@ const RISKS = [
 
 const NEXT_STEPS = [
   "Fold the measurement records into the Hestia plan: the records of D5, D9, D12, D14 and D17, the phase entries of D7, and the session id.",
-  "Settle the Proposed points: D12's conflict record, the D16 fingerprint and D20 to D22, D24 and D25.",
+  "Settle the Proposed points: D12's conflict record, the D16 fingerprint and D20 to D22, D24, D25 and D27.",
   "Check whether code hosts keep pushed custom refs before D15 rests on it."
 ];
 
