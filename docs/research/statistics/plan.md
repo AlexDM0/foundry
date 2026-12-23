@@ -74,7 +74,7 @@ agent. Interruptions already end a launch, so their gaps fall outside it.
 - Holds: tokens by kind (input, cache read, cache creation, output, thinking), totals per model, turns, wall-clock
   time, vendor API time, held time, peak context, cost, and per tool the number of calls and their time.
 - Tokens always come with the exact model that used them, for the agent and for each of its subagents. Cache creation is
-  split by how long the cache keeps it, five minutes or an hour. Decided on 23 December 2026.
+  split into short and long, by how long the cache keeps it. Decided on 23 December 2026.
 - Per-path detail (reads and writes per file) is not kept. In remote-state v4 an engine's raw logs go with the
   engine, so that detail is lost on remote engines.
 
@@ -168,14 +168,15 @@ and the times each engine was connected, which are logged as well (Proposed). To
 and its history in neither: Hestia's ticket holds the ticket's own causes, and only the running engine knows its own.
 Afterwards a full slot, a pause and a usage limit look the same. The same records time the wait for a reviewer's launch.
 
-**D22. Statistics read records that come in start and end pairs.** Proposed, and now a requirement: the time per phase,
-split into work and waits, rests on it. It covers the phases (D7), the waits on a person (D3) and the holds of D21.
+**D22. Statistics read records that come in start and end pairs.** Replaced by [`data-model.md`](data-model.md), where
+one record holds both timestamps. What it has to serve stays: the time per phase, split into work and waits, rests on
+it. It covers the phases (D7), the waits on a person (D3) and the holds of D21.
 
 **D23. Tokens spent outside a ticket.** Dropped on 23 December 2026. The Assistant will be removed, and Flint is only
 code that uses no tokens. Any other agent outside a ticket, such as an Intake, is a Job and is counted as one (D6).
 
-**D24. A return names the launch it started.** Proposed. The record of D5 carries the launch that repairs it, so the
-tokens and time of that launch (D6, D9) can be added up per gate.
+**D24. A launch names the red it repairs.** Turned around by [`data-model.md`](data-model.md), since a return is written
+before its launch exists. The tokens and time of that launch (D6, D9) can so be added up per gate.
 
 **D25. Statistics count roles, never named people.** Decided on 23 December 2026. Several people may take the same step,
 depending on their role, so a wait belongs to the role the step needs. No record kept for statistics holds a person's
@@ -217,22 +218,27 @@ per token.
   that still run come from the engines.
 - **The Pipeline has to name a vendor and a billing per agent.** Today it holds one of each for the whole forge
   (`PipelineAgent`, "the agent every job of the forge runs", and `PipelineBilling`). Each launch's run
-  configuration records the agent of the Pipeline, its vendor and its billing. That record is Proposed.
+  configuration records the agent of the Pipeline, its vendor and its billing.
 
 **D27. Each model has a price with a period, typed in the pipeline designer.** Decided on 23 December 2026, but for the
 points marked. It replaces the decision of earlier that day to keep prices in the browser. Every model has its own
 price, so a cost is added up per model and is never a number of tokens times an average price.
 
-- **User types prices in an optional tab of the pipeline designer,** for all models selected in the Pipeline. The tab
-  also lists models that launches really used, such as a subagent's. That last part is Proposed.
+- **User types prices in an optional tab of the pipeline designer,** for all models selected in the Pipeline and all
+  models that launches really used, such as a subagent's.
+- **User can ask the pipeline agent to fill them in.** Proposed: it reads only the vendors' price lists, names its
+  source, and proposes; nothing counts until User saves it.
 - **A price has a valid-from and a valid-to date.** A launch uses the price that held when it started, so a new price
   leaves past costs alone. Correcting an old price corrects the costs of its period.
 - **A cost is always calculated when it is asked for,** and never stored. Editing a price rewrites no statistics.
 - **A price is for the exact model,** such as one version of Opus, since the Pipeline's "opus" can come to mean another.
-- **A price has five parts,** per million tokens: new input, cache writes kept for five minutes, cache writes kept for
-  an hour, cache reads and output. Tokens read from the cache cost money although "tokens" leaves them out.
+- **A price has five parts,** per million tokens: new input, short cache writes, long cache writes, cache reads and
+  output. Claude keeps a cache write for five minutes or an hour, OpenAI for 30 minutes or 12 hours. Tokens read from
+  the cache cost money although "tokens" leaves them out.
+- **Some models charge more for a long prompt,** so the tokens are kept per prompt length and a price can have a
+  second set of five parts. Proposed.
 - **Hestia keeps the prices per forge and calculates the cost;** Gaia adds up the forges. They stand beside the
-  Pipeline, not in a version of it, or a new price would look like a new Pipeline. Proposed.
+  Pipeline, not in a version of it, or a new price would look like a new Pipeline.
 - **A model without a price** is named, and a total it belongs to is marked as incomplete. Proposed.
 - **The cost a vendor reports** (D17) stays recorded, and these views do not show it. Proposed.
 
@@ -282,6 +288,7 @@ Drawn on 23 December 2026 with made-up figures, on one canvas: https://claude.ai
 | [Bottlenecks](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeBottlenecks) | A forge's Statistics menu | Which phase blocks, and on what? | D2, D3, D7, D14, D21, D22, D25 |
 | [Quality](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeQuality) | A forge's Statistics menu | Which checks cost us, and what do reviews catch? | D5, D10, D14, D24 |
 | [Changes](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeChanges) | A forge's Statistics menu | Did the last pipeline version help, and what is next? | D16, D17 |
+| [Prices](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-PipelinePrices) | A tab of the pipeline designer | What does each model cost, and from when? | D26, D27 |
 | [Ticket cost](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-TicketCost) | The ticket panel | Why did this ticket cost this much? | D5, D6, D17 |
 | [Inventory](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Inventory) | Canvas only | What do we collect, and what is missing? | All |
 | [Use cases](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-WhenWeLook) | Canvas only | When do we look at which figure? | — |
@@ -297,8 +304,12 @@ The states each screen can be in, on the same canvas:
 - [Too few tickets](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateFewTickets)
 - [One version](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateOneVersion)
 - [Still building](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTicketRunning)
+- [A price being changed](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceChange)
+- [Prices proposed by the pipeline agent](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceProposal)
+- [Several people and engines](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTeam)
 
-The boards show one person: they still say "waits on you" and do not yet show roles (D25) or several engines (D21).
+Most boards show a forge with one person, so they say "waits on you". The last state shows roles (D25) and several
+engines (D21).
 
 ## Out of scope
 
@@ -320,7 +331,7 @@ The boards show one person: they still say "waits on you" and do not yet show ro
   dependent before its dependency, and a conflict of D12's second cause is not always User's.
 - **Hestia's statistics read only measurements.** Section 3.6 of the Hestia plan defines a statistic as a query over
   measurements. Waits computed from start and end records (D3) need statistics to read those records as well.
-  Proposed: only records that come in start and end pairs (D22).
+  [`data-model.md`](data-model.md) solves this: an ended wait is one measurement.
 - **Glossary.** "Phase" changes from "one of four stages" to "a timed span of a ticket's progress, of one of five
   kinds, a hook point being one". That is a glossary change for the build, not made now.
 
@@ -328,7 +339,7 @@ The boards show one person: they still say "waits on you" and do not yet show ro
 
 - Fold the measurement records into the Hestia plan: the records of D5, D9, D12, D14 and D17, the phase entries of
   D7, and the session id.
-- Settle the Proposed points: D12's conflict record, the D16 fingerprint and D20 to D22, D24, D25 and D27.
+- Settle the points still Proposed: D12's conflict record, the D16 fingerprint, and details of D20, D21, D25 and D27.
 - Check whether code hosts keep pushed custom refs before D15 rests on it.
 
 ## Sources

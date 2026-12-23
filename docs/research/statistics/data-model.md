@@ -166,15 +166,20 @@ interface SubagentUse {
 }
 
 interface ModelUse {
-  readonly modelId: string;                                        // the real id, not the tier
-  readonly tokens:  {
-    readonly input:         number;                                // without what was read from or written to the cache
-    readonly cacheRead:     number;
-    readonly cacheCreation: { readonly fiveMinutes: number; readonly oneHour: number };   // by how long the cache keeps it: the prices differ
-    readonly output:        number;
-    readonly thinking:      number | null;                         // part of output; null where the vendor does not tell it apart
-  };
+  readonly modelId:         string;                                // the real id, not the tier
+  readonly tokens:          readonly TokenUse[];                   // one per prompt length that occurred
+  readonly webSearches:     number;                                // counted, not priced (section 6)
   readonly reportedCostUsd: number | null;                         // the vendor's own figure; kept, never shown (section 3.5)
+}
+
+interface TokenUse {
+  readonly promptsUpTo:     100_000 | 200_000 | 272_000 | null;    // the prompt length of these requests; null: longer than all
+  readonly input:           number;                                // without what was read from or written to the cache
+  readonly shortCacheWrite: number;                                // Claude: kept 5 minutes; OpenAI: 30 minutes
+  readonly longCacheWrite:  number;                                // Claude: kept 1 hour; OpenAI: 12 hours
+  readonly cacheRead:       number;
+  readonly output:          number;
+  readonly thinking:        number | null;                         // part of output; null where the vendor does not tell it apart
 }
 
 interface StepRunData extends AboutJob {                           // D14
@@ -351,17 +356,42 @@ model.
 
 ```ts
 interface ModelPrice {
-  readonly id:                      string;
-  readonly modelId:                 string;                        // the real id, as in ModelUse
-  readonly validFrom:               Instant;
-  readonly validTo:                 Instant | null;                // the first moment it no longer holds; null for the present price
-  readonly dollarsPerMillionTokens: { readonly input: number; readonly cacheCreation: { readonly fiveMinutes: number; readonly oneHour: number }; readonly cacheRead: number; readonly output: number };
+  readonly id:         string;
+  readonly modelId:    string;                                     // the real id, as in ModelUse
+  readonly validFrom:  Instant;
+  readonly validTo:    Instant | null;                             // the first moment it no longer holds; null for the present price
+  readonly prices:     TokenPrices;
+  readonly longPrompt: { readonly above: 100_000 | 200_000 | 272_000; readonly prices: TokenPrices } | null;
+}
+
+interface TokenPrices {                                            // dollars per million tokens
+  readonly input:           number;
+  readonly shortCacheWrite: number | null;                         // null: charged as input
+  readonly longCacheWrite:  number | null;
+  readonly cacheRead:       number;
+  readonly output:          number;
 }
 ```
 
-**A cost is calculated when it is asked for, and stored nowhere.** A figure adds up the tokens per model, kind and
-price period, and multiplies each sum by its price. No line, column file or total holds a cost. Changing, adding or
-removing a price writes that price's own record and nothing else, and the next request uses it.
+**The five prices are the vendors' own fields,** looked up on 23 December 2026:
+
+| Field | Claude | OpenAI |
+| --- | --- | --- |
+| `input` | Base input tokens | Input |
+| `shortCacheWrite` | 5m cache writes, 1.25 times input | 30m write, 1.25 times input from GPT-5.6; older models charge it as input |
+| `longCacheWrite` | 1h cache writes, twice the input | 12h write, 2.5 times input from GPT-5.6 |
+| `cacheRead` | Cache hits and refreshes | Cached input |
+| `output` | Output tokens, thinking included | Output |
+| `longPrompt` | Haiku 5.5 above 100,000 tokens: five times as much | Some models above 272,000 tokens |
+
+**The prompt's length is recorded because the price can depend on it.** A vendor charges a whole request at the higher
+price, so the length has to be known per request and cannot be found in a launch's totals. The engine puts each
+request in the shortest `promptsUpTo` it fits. A vendor that uses another limit adds a value to that list; older
+measurements do not know it.
+
+**A cost is calculated when it is asked for, and stored nowhere.** A figure adds up the tokens per model, kind, prompt
+length and price period, and multiplies each sum by its price. No line, column file or total holds a cost. Changing,
+adding or removing a price writes that price's own record and nothing else, and the next request uses it.
 
 - **A launch uses the price that held at its `startedAt`.** A new price therefore leaves past costs alone. Correcting
   an old price, or its dates, changes the costs of that period at once.
@@ -372,8 +402,11 @@ removing a price writes that price's own record and nothing else, and the next r
   and every model that launches really used, or a subagent's model would never get a price.
 - **Prices are kept beside the Pipeline, not in a version of it.** Otherwise a new price makes a new pipeline version,
   and a comparison of versions compares two identical Pipelines.
-- **They are ordinary state of the forge,** written through the engine like its other settings. Each forge has its
-  own.
+- **They are ordinary state in Hestia,** a collection per forge, written through the engine like its other settings.
+  Gaia keeps no prices and adds up the costs of the forges.
+- **User can ask the pipeline agent to fill them in.** It reads the vendors' price lists and proposes a price per
+  model, with its source. Nothing counts until User saves it, so a misread page never changes a cost. Today that agent
+  has no web access (`webNetworkDomains: 'none'`), so it gets the domains of the vendors' price lists and no others.
 
 ## 4. Storage in the files adapter
 
@@ -616,12 +649,14 @@ show the open waits from the tickets beside this figure, or the longest wait of 
 | Cost | Tokens per day, by phase | `agent-use?group-by=phase-type&per=day` |
 | | The dots per size, the ticket list, the average per phase | `ticket-totals?group-by=ticket,phase-type`, one request for all three, in tokens and in dollars |
 | | Spend at the API, largest launch | `agent-use?group-by=billing` |
+| Pipeline, Prices | The prices, and the models that need one | `model-prices`, the Pipeline, and `agent-use?group-by=model,pipeline-agent` |
 | | Launches held by a limit | `holds?cause=usage-limit` |
 | Bottlenecks | Time per phase and its parts | `time-split?group-by=phase-type,part` |
 | | What holds each wait, with the longest | `time-split` for the average, `waited-time?group-by=part,phase-type` for the longest |
 | | Hours waited per day | `waited-time?group-by=part&per=day` |
 | | Readied and landed per day | `ticket-flow?per=day` |
-| | What waited on a person | `waits?group-by=wait-kind` |
+| | What waited on a person, or on a role | `waits?group-by=wait-kind`, with `role` where several people share the forge |
+| | Why nothing could launch | `waited-time?group-by=part` for the total, `holds?group-by=cause` for how often |
 | Quality | Newest 30 runs, in order; typical time | The first 30 of `measurements?type=step-run&step=lint`, per gate; `step-times?group-by=step&step-kind=gate&newest=30` |
 | | Time per gate; repairs per gate | `step-times?group-by=step`; `agent-use?group-by=red-id` |
 | | Green at the first handoff, reviews per ticket | `ticket-totals?group-by=ticket` |
@@ -636,6 +671,8 @@ still runs are state, not measurements.
 ## 6. What this leaves out
 
 - Usage limit readings (D20): private to a person, so never in Hestia.
+- Prices for what forge does not use: fast mode, batches and processing in one region. A web search is charged apart
+  ($10 per 1,000 at Claude), so searches are counted but no cost includes them.
 - Working days and calendars. `waits` answers wall-clock time (D4).
 - The experiment mark (D18): a later field of the envelope.
 - A figure over `hook-run` or `commitsByPeople`. No board asks for one; `measurements` gives the facts.
@@ -654,7 +691,7 @@ On 23 December 2026:
 | Is it recorded why a ready ticket did not launch? | Yes, as holds of a ticket and of an engine (D21) |
 | What shape has a measurement? | A `type` from a union of strings, with a `data` that holds only what that type needs (section 3.1) |
 | Do gate runs name the kind of machine? | No. Other work on the same machine delays a gate as well, so gate times are broad averages |
-| Where do costs come from? | From prices with a valid-from and valid-to date, typed in an optional tab of the pipeline designer. Always calculated when asked; editing a price never rewrites statistics (section 3.5) |
+| Where do costs come from? | From prices in Hestia, per forge, with a valid-from and valid-to date. User types them in an optional tab of the pipeline designer or asks the pipeline agent for them. Always calculated when asked; editing a price never rewrites statistics (section 3.5) |
 | When is this built? | Later, with no date. This stays a plan. The usage limit history (D20) has no hurry either |
 
 When it is built, the stored format changes. Before 1.0 a forge set up earlier is then set up again and loses its
@@ -669,12 +706,12 @@ conflicts in the statistics.
 | --- | --- | --- |
 | D20, usage limit readings | Private: decided. Where they are kept: proposed | Not in Hestia. The engine's machine keeps them |
 | D21, why nothing launched | Decided, details proposed | `ticket-hold`, `engine-hold`, `engine-connection`. How long a ticket waited for an engine is `queuedAt` to `startedAt` on its launch; the holds and connections say why |
-| D22, statistics over start and end pairs | Proposed | Not needed: one record holds both timestamps |
+| D22, statistics over start and end pairs | Replaced by this design | Not needed: one record holds both timestamps |
 | D23, tokens outside a ticket | Dropped | Nothing special is needed. The Assistant goes and Flint is only code. Any other agent outside a ticket, such as an Intake, has a `launch` with no ticket |
-| D24, a return names its launch | Proposed | The other way round: the launch names the red it `repairs`. A return is written before its launch exists, and a measurement never changes |
+| D24, a return names its launch | Turned around by this design | The other way round: the launch names the red it `repairs`. A return is written before its launch exists, and a measurement never changes |
 | D25, roles and never people | Decided, details proposed | `role`, `peopleInRole` and `takes` on `wait`, `role` on people's commits, no engine or machine anywhere |
 | D26, a vendor and billing per agent | Decided | The run configuration records both, with the agent of the Pipeline, so no lookup in a pipeline version is needed |
-| D27, a price with a period per model | Decided, details proposed | Section 3.5 |
+| D27, a price with a period per model | Decided | Section 3.5 |
 
 **What the boards show and this cannot give:**
 
@@ -703,5 +740,6 @@ ticketing phase, of no length, or `ticket-flow` would not see it readied.
   `apps/hestia/src/storage/files/`, `docs/monorepo/hestia/0F-data-contract.md` (sections 8 and 10),
   `docs/monorepo/hestia/run-2/plan-of-attack.md` and `run-2/packages/G1.C.md`.
 - `apps/forge/docs/research/compounding/data-and-improvements.md`: the gaps G1 to G7.
+- Prices: https://platform.claude.com/docs/en/about-claude/pricing and https://developers.openai.com/api/docs/pricing
 - The measurements of section 4.1: Bun 1.4.5, 23 December 2026, each size run once. The prototype wrote shorter lines
   (450 bytes against 736) and was a script, not an adapter, so its figures show the order of size, not a promise.
