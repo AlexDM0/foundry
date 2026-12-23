@@ -1,6 +1,7 @@
 # Statistics: the data model, its storage and its API
 
-A design of 23 December 2026 for the facts that [`plan.md`](plan.md) decided to log. Nothing of it is built. It starts
+A design of 23 December 2026 for the facts that [`plan.md`](plan.md) decided to log. Nothing of it is built;
+[`README.md`](README.md) gives the order of building. It starts
 from Hestia as `hestia-local` has it at `f25d5750e`, which already keeps a `measurement` stream and answers seven
 statistics. References such as D7 name the plan's decisions. What User decided about this design is in section 7, and
 how it meets the dashboards and D20 to D27 in section 8.
@@ -11,9 +12,9 @@ how it meets the dashboards and D20 to D27 in section 8.
 | --- | --- |
 | What is stored | **Measurements**: one immutable record for each thing that ended, of twelve types. The engine writes it in the transaction that ends the thing; Hestia writes the two about engines |
 | What is never stored | A cost at User's prices, a duration that two timestamps give, a total, an average, a working day. A **figure** computes them when it is asked for |
-| Beside the measurements | Two small collections. **Run configurations**: the instructions and settings that launches ran under, each distinct set kept once. **Model prices**: what a model costs, from when until when |
+| Beside the measurements | Two small collections. **Run configurations**: the instructions and settings that launches ran under, each distinct set kept once. **Model prices**: what a model costs in the forge's currency, from when until when |
 | On disk | One append-only stream per type, as JSON lines. Each full segment gets a small column file, which can always be rebuilt from the lines |
-| API | Every endpoint starts with `statistics/`: `measurements` for the facts, `figures` for the answers, `run-configurations` for what the agents ran under |
+| API | Every endpoint starts with `statistics/`: `measurements` for the facts, `figures` for the answers, `run-configurations` for what the agents ran under, `model-prices` for the prices |
 
 **An open thing is state, an ended thing is a measurement.** A wait that is still going on is on the ticket or the
 decision, with its start. When it ends, the engine reads that start and writes one measurement with both timestamps.
@@ -364,7 +365,7 @@ interface ModelPrice {
   readonly longPrompt: { readonly above: 100_000 | 200_000 | 272_000; readonly prices: TokenPrices } | null;
 }
 
-interface TokenPrices {                                            // dollars per million tokens
+interface TokenPrices {                                            // per million tokens, in the forge's currency
   readonly input:           number;
   readonly shortCacheWrite: number | null;                         // null: charged as input
   readonly longCacheWrite:  number | null;
@@ -400,6 +401,11 @@ adding or removing a price writes that price's own record and nothing else, and 
 - **Tokens without a price** count as tokens. The cost names the models that had none, and is marked incomplete.
 - **User types prices in an optional tab of the pipeline designer.** It lists every model selected in the Pipeline,
   and every model that launches really used, or a subagent's model would never get a price.
+- **A forge bills in one currency,** `'USD'` or `'EUR'`, a setting of the forge that User picks before the first
+  price. A price does not repeat it, and nothing is ever converted. Changing it later removes the forge's prices,
+  after a confirmation, since the same numbers would mean something else.
+- **Gaia never adds two currencies.** Forges that bill differently get a total each, and the cost chart shows one
+  currency at a time.
 - **Prices are kept beside the Pipeline, not in a version of it.** Otherwise a new price makes a new pipeline version,
   and a comparison of versions compares two identical Pipelines.
 - **They are ordinary state in Hestia,** a collection per forge, written through the engine like its other settings.
@@ -407,6 +413,7 @@ adding or removing a price writes that price's own record and nothing else, and 
 - **User can ask the pipeline agent to fill them in.** It reads the vendors' price lists and proposes a price per
   model, with its source. Nothing counts until User saves it, so a misread page never changes a cost. Today that agent
   has no web access (`webNetworkDomains: 'none'`), so it gets the domains of the vendors' price lists and no others.
+  The lists are in dollars, so for a forge that bills in euros it says so and fills in nothing.
 
 ## 4. Storage in the files adapter
 
@@ -436,6 +443,7 @@ Three causes, none of them the JSON lines themselves:
 ```
 store/
   records/run-configuration/<sha256>.json
+  records/model-price/<id>.json
   streams/
     measurement-launch/
       000000000001.jsonl            the measurements, the only truth
@@ -570,6 +578,9 @@ One row per group, with its values by name. Today's answer repeats the group for
 `figure` in it. `sampleCount` stays, so a reader can tell a median of 2 from a median of 200. A `value` over nothing is
 `null`, never zero.
 
+**A cost carries two fields more:** `currency`, and `modelsWithoutPrice`, the ids of models whose tokens it leaves
+out. An empty list means that the cost is complete.
+
 **The first figures.** Each is one definition file, as today:
 
 | Figure | Over | Time | Values | Groupings |
@@ -673,6 +684,7 @@ still runs are state, not measurements.
 - Usage limit readings (D20): private to a person, so never in Hestia.
 - Prices for what forge does not use: fast mode, batches and processing in one region. A web search is charged apart
   ($10 per 1,000 at Claude), so searches are counted but no cost includes them.
+- Exchange rates. A forge has one currency, and no amount is converted.
 - Working days and calendars. `waits` answers wall-clock time (D4).
 - The experiment mark (D18): a later field of the envelope.
 - A figure over `hook-run` or `commitsByPeople`. No board asks for one; `measurements` gives the facts.
@@ -692,6 +704,7 @@ On 23 December 2026:
 | What shape has a measurement? | A `type` from a union of strings, with a `data` that holds only what that type needs (section 3.1) |
 | Do gate runs name the kind of machine? | No. Other work on the same machine delays a gate as well, so gate times are broad averages |
 | Where do costs come from? | From prices in Hestia, per forge, with a valid-from and valid-to date. User types them in an optional tab of the pipeline designer or asks the pipeline agent for them. Always calculated when asked; editing a price never rewrites statistics (section 3.5) |
+| In which currency? | One per forge, dollars or euros, never both |
 | When is this built? | Later, with no date. This stays a plan. The usage limit history (D20) has no hurry either |
 
 When it is built, the stored format changes. Before 1.0 a forge set up earlier is then set up again and loses its
@@ -711,7 +724,7 @@ conflicts in the statistics.
 | D24, a return names its launch | Turned around by this design | The other way round: the launch names the red it `repairs`. A return is written before its launch exists, and a measurement never changes |
 | D25, roles and never people | Decided, details proposed | `role`, `peopleInRole` and `takes` on `wait`, `role` on people's commits, no engine or machine anywhere |
 | D26, a vendor and billing per agent | Decided | The run configuration records both, with the agent of the Pipeline, so no lookup in a pipeline version is needed |
-| D27, a price with a period per model | Decided | Section 3.5 |
+| D27, a price with a period per model | Decided, details proposed | Section 3.5 |
 
 **What the boards show and this cannot give:**
 
@@ -721,7 +734,6 @@ conflicts in the statistics.
 | Statistics, Cost, Ticket cost | Tokens of a launch that still runs | A measurement comes at its end; the live figure is the engine's flow |
 | Statistics | Agents in flight now | The launches that still run are the engine's flow. Those that ended are counted from `launch` |
 | Bottlenecks | "Now" | Open waits and holds are state: ask the tickets and the engines |
-| Bottlenecks | "All slots in use 62% of the day" | The slots belong to the machine and are shared by its forges. `engine-hold` only says when a full machine kept this forge waiting |
 | Quality | Bugs that got past a review and are not fixed yet | State: ask the tickets. `bugs-past-review` counts a bug once its fix lands |
 
 **Not decided: the ticket's text for a rerun.** `ticketContentHashes` shows whether a ticket changed, but a clear
@@ -735,6 +747,7 @@ ticketing phase, of no length, or `ticket-flow` would not see it readied.
 ## Sources
 
 - [`plan.md`](plan.md): the decisions D1 to D27 and the principles P1 to P4.
+- [`../transcripts/plan.md`](../transcripts/plan.md): the transcript of each launch.
 - The dashboards: https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF
 - On `hestia-local`: `apps/hestia/src/model-source/models/MeasurementModel.ts`, `apps/hestia/src/statistics/`,
   `apps/hestia/src/storage/files/`, `docs/monorepo/hestia/0F-data-contract.md` (sections 8 and 10),

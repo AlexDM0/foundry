@@ -1,16 +1,17 @@
 # Statistics and velocity: what forge logs
 
-The result of the brainstorm of 17 December 2026. Each point is marked **Decided** (User settled it), **Proposed**
-(Claude's, not confirmed) or **Open**. Points marked *(inferred)* were read from a short "agreed" or from an example,
-not stated in words. D20 to D27 were added on 23 December 2026, from the dashboards drawn for this data ("What the
-dashboards add").
+The result of the brainstorm of 17 December 2026. Start with [`README.md`](README.md), which says how this plan, the
+data model and the dashboards fit together. Each point is marked **Decided** (User settled it) or **Proposed**
+(Claude's elaboration, not confirmed by User: build it as written unless User decides otherwise). Points marked
+*(inferred)* were read from a short "agreed" or from an example, not stated in words. D20 to D27 were added on 23
+December 2026, from the dashboards drawn for this data ("What the dashboards add").
 
 ## Goal
 
 Forge logs enough facts, at the moment they happen, to answer later questions about insights, team composition and
 compounding: tokens, turns and time per agentic task, waits on people, review findings, back and forth, conflicts,
-gate timings and velocity. This plan designs **what is logged**. Statistics, calendars and the compounding process
-are analysis over that log and come later.
+gate timings and velocity. This plan decides **what is logged**, and why. [`data-model.md`](data-model.md) designs how
+it is stored and answered. Calendars and the compounding process are analysis over that log and come later.
 
 The design must work in the target of remote-state v4 (`docs/research/remote-state/remote-state-v4.html`): Hestia
 owns the data and holds no git, engines are transient, and code travels only through git.
@@ -19,7 +20,7 @@ owns the data and holds no git, engines are transient, and code travels only thr
 
 | # | Principle | Status |
 | --- | --- | --- |
-| P1 | Log facts with their timestamps when they happen. Durations, working days, sizes and attributions are computed by the analysis, never stored. | Decided |
+| P1 | Log facts with their timestamps when they happen. Durations, working days, sizes and attributions are computed by the analysis, never stored. One exception: the line counts of a change are stored, since Hestia holds no git (`data-model.md`, section 3.2). | Decided |
 | P2 | Log only from forge's own records and its Report contract (the structured result Customs checks). Never depend on what an agent's instructions ask it to write: the instructions belong to the Board's Pipeline. | Decided |
 | P3 | What must outlive an engine goes to Hestia or to git when it happens (remote-state v4). Code and commits go to git, never into Hestia. | Decided |
 | P4 | Hephaestus writes the facts, Hestia answers statistics as named queries, Gaia shows them (`docs/monorepo/hestia/plan-of-attack.md`, section 3.6). | Decided (existing design) |
@@ -72,7 +73,8 @@ agent. Interruptions already end a launch, so their gaps fall outside it.
 - Written per launch through a new capability of the agent Port, "measurements of a session": only the agent
   Adapter reads the vendor's stream.
 - Holds: tokens by kind (input, cache read, cache creation, output, thinking), totals per model, turns, wall-clock
-  time, vendor API time, held time, peak context, cost, and per tool the number of calls and their time.
+  time, vendor API time, held time, peak context, the cost the vendor reports, and per tool the number of calls and
+  their time.
 - Tokens always come with the exact model that used them, for the agent and for each of its subagents. Cache creation is
   split into short and long, by how long the cache keeps it. Decided on 23 December 2026.
 - Per-path detail (reads and writes per file) is not kept. In remote-state v4 an engine's raw logs go with the
@@ -93,8 +95,8 @@ real model id with the vendor's version beside the tier, is Proposed.
 
 **D5. Back and forth** is the number of times an existing agent is brought back because a gate is red: a Red handoff,
 or the Merge agent on a red Merged tree. Decided. A Re-reviewer is a fresh agent and does not count. Each return
-logs its cause (gate, Customs check or a hook's no), the gate name or Customs check id, the exit code and the
-resume count. Decided *(inferred)*.
+logs its cause (gate, Customs check or a hook's no), the gate's or Customs check's id and the resume count. The exit
+code is on the gate's own record (D14). Decided *(inferred)*.
 
 **D10. Findings per reviewer** are a count of the review record's findings list, which holds severity, class and
 outcome (fixed or filed). Decided. Counting per severity and class is analysis. A "rule a finding cites" is not
@@ -131,10 +133,9 @@ capped in size. Decided.
 
 ### What the dashboards add
 
-The dashboards of 23 December 2026 (Sources) were compared with this plan and with the `hestia-local` branch. Most of
-what they show is covered above. They need two facts that are not (D20, D21) and settle three points further (D22 to
-D24). D25 says how people are counted once several share a forge, D26 what Gaia
-shows beside each forge, and D27 where prices come from.
+The dashboards of 23 December 2026 were compared with this plan and with the `hestia-local` branch. Most of what they
+show is covered above. D20 and D21 add two facts, and D22 to D24 settle three points further. D25 says how people are
+counted once several share a forge, D26 what Gaia shows beside each forge, and D27 where prices come from.
 
 **D20. Readings of a usage limit over time.** Each reading that differs from the one before is kept: the window, the
 share used, the reset and the time of the reading. Today `usage-windows.json` keeps only the newest, and the Hestia plan
@@ -220,25 +221,31 @@ per token.
   (`PipelineAgent`, "the agent every job of the forge runs", and `PipelineBilling`). Each launch's run
   configuration records the agent of the Pipeline, its vendor and its billing.
 
-**D27. Each model has a price with a period, typed in the pipeline designer.** Decided on 23 December 2026, but for the
-points marked. It replaces the decision of earlier that day to keep prices in the browser. Every model has its own
+**D27. Each model has a price with a period, typed in the pipeline designer.** Decided on 23 December 2026, but for
+the points marked. It replaces the decision of earlier that day to keep prices in the browser. Every model has its own
 price, so a cost is added up per model and is never a number of tokens times an average price.
 
 - **User types prices in an optional tab of the pipeline designer,** for all models selected in the Pipeline and all
   models that launches really used, such as a subagent's.
-- **User can ask the pipeline agent to fill them in.** Proposed: it reads only the vendors' price lists, names its
-  source, and proposes; nothing counts until User saves it.
+- **A forge bills in one currency,** dollars or euros, and never in both. All its prices and costs are in it, and
+  nothing is converted.
 - **A price has a valid-from and a valid-to date.** A launch uses the price that held when it started, so a new price
   leaves past costs alone. Correcting an old price corrects the costs of its period.
 - **A cost is always calculated when it is asked for,** and never stored. Editing a price rewrites no statistics.
-- **A price is for the exact model,** such as one version of Opus, since the Pipeline's "opus" can come to mean another.
+- **A price is for the exact model,** such as one version of Opus, since the Pipeline's "opus" can come to mean
+  another.
 - **A price has five parts,** per million tokens: new input, short cache writes, long cache writes, cache reads and
   output. Claude keeps a cache write for five minutes or an hour, OpenAI for 30 minutes or 12 hours. Tokens read from
   the cache cost money although "tokens" leaves them out.
+- **Hestia keeps the prices per forge and calculates the cost;** Gaia adds up the forges. Prices stand beside the
+  Pipeline, not in a version of it, or a new price would look like a new Pipeline.
+- **User can ask the pipeline agent to fill the prices in.** Decided. How is Proposed: it reads only the vendors'
+  price lists, names its source, and proposes; nothing counts until User saves it. Those lists are in dollars, so for
+  a forge that bills in euros it says so and fills in nothing.
+- **Forges with different currencies are never added into one amount.** Proposed. Gaia shows a total per currency, and
+  its cost chart shows one currency at a time.
 - **Some models charge more for a long prompt,** so the tokens are kept per prompt length and a price can have a
   second set of five parts. Proposed.
-- **Hestia keeps the prices per forge and calculates the cost;** Gaia adds up the forges. They stand beside the
-  Pipeline, not in a version of it, or a new price would look like a new Pipeline.
 - **A model without a price** is named, and a total it belongs to is marked as incomplete. Proposed.
 - **The cost a vendor reports** (D17) stays recorded, and these views do not show it. Proposed.
 
@@ -247,9 +254,9 @@ price, so a cost is added up per model and is never a number of tokens times an 
 **D18. An experiment mark** is not added now. When experiments are designed, the mark goes on every record kind in
 one go. Decided.
 
-**D19. Full agent sessions** are not kept by the product. A Board may later export them to its own collector,
-outside Hestia, through the agent Adapter's launch settings; this is not built now. Early compounding reads the
-sessions on the local machine. Decided.
+**D19. Full agent sessions** are not part of the statistics. Decided. On 17 December the product was not to keep them
+at all; [the transcripts plan](../transcripts/plan.md) of 23 December replaces that. It keeps one transcript per
+launch in Hestia, for the newest 100 tickets, and is a feature of its own.
 
 ## What forge records today
 
@@ -258,7 +265,9 @@ From a sweep of `apps/forge` on 17 December 2026. The Board's log is `log.jsonl`
 
 | Fact | Today | Gap for this plan |
 | --- | --- | --- |
-| Tokens and cost per Job | `agent-stopped`: input (with cache), cache read, output, cost, top-level calls | Per launch; cache creation apart; thinking; totals per model; turns; API time; held time; per-tool figures |
+| Tokens and cost per Job | `agent-stopped`: input (with cache), cache read, output, cost, top-level calls | Per launch; cache writes apart, short and long; thinking; per exact model and prompt length; turns; API time; held time; per-tool figures |
+| Tokens of a subagent | One number, without its model (`SubagentFacts.tokens` on `hestia-local`) | Per exact model and kind, like the agent's own (D17) |
+| Prices | None; only the cost the vendor reports | A price per model with its period, in the forge's currency (D27) |
 | Turns | Only the bound (`session-bound.json`) | Not recorded |
 | Session id | Derived from tracker id and Job id, passed with `--session-id` | Not logged |
 | Spec and Plan | `ticket-document-versioned`, `ticket-document-approved` | — |
@@ -269,7 +278,7 @@ From a sweep of `apps/forge` on 17 December 2026. The Board's log is `log.jsonl`
 | Conflicts | `merge-started` predicted conflict files; Merge agent outcome | Conflicting files and the other ticket per attempt |
 | Gate items | `pipeline-step-ran`: step, gate, phase, run time, ending; subject the Board | Job, ticket, tree, place, exit code, timestamps, slot wait, red output |
 | Your commits | Start and end commit of each User run in the ticket's `meta.json`, kept under refs | Pushed with the branch on forges that push |
-| Configuration | Each instruction file's hash per launch (`instructions-<n>.json`), the Constitution's included; the Constitution's commit on `pipeline-applied` | The content kept by hash; the Pipeline's hash per Job and the real model id (Proposed) |
+| Configuration | Each instruction file's hash per launch (`instructions-<n>.json`), the Constitution's included; the Constitution's commit on `pipeline-applied` | The content kept by hash; the pipeline version per launch and the real model id (Proposed) |
 | Ticket size | Optional `size`, XS to XXL | Required when readied |
 | Phases | Planned as `stages` in the Hestia contract plan | Renamed to phases; hook-point phases |
 | Gate statistics | Served in the pipeline record as `gateStatistics` since Forge 7.4 | — |
@@ -279,7 +288,8 @@ From a sweep of `apps/forge` on 17 December 2026. The Board's log is `log.jsonl`
 
 ## The artboards
 
-Drawn on 23 December 2026 with made-up figures, on one canvas: https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF
+Drawn on 23 December 2026 on one canvas: https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF. The figures are made up; the
+prices are the vendors' list prices of that day.
 
 | Board | Place | Question | Rests on |
 | --- | --- | --- | --- |
@@ -306,41 +316,47 @@ The states each screen can be in, on the same canvas:
 - [Still building](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTicketRunning)
 - [A price being changed](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceChange)
 - [Prices proposed by the pipeline agent](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceProposal)
+- [Prices of a new forge](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePricesFirst), where its currency is picked
 - [Several people and engines](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTeam)
 
-Most boards show a forge with one person, so they say "waits on you". The last state shows roles (D25) and several
-engines (D21).
+Most boards show a forge with one person, so they say "waits on you". "Several people and
+engines" shows roles (D25) and several engines (D21).
+
+**Colours in the charts.** User asked for more colour on 23 December 2026.
+
+- **Forges, and models,** take four series colours in a fixed order: blue, yellow, violet, pink. They passed a check
+  for colour-blind readers in both themes. Yellow and pink are weak on white, so a name or a figure always stands
+  beside them. A fifth series has no colour yet: group the smallest as "Other".
+- **The two pipeline versions** on Changes are yellow (before) and blue (after). **Ticket sizes** on Cost are five
+  shades of blue.
+- **Findings** on Quality are shades of teal, the colour of the review phase, and crimson for "Ships a bug".
+- **Orange, green, teal and crimson** are never a series colour, since they already mean something in forge.
+- **This is an exception to rule FC10** of the colour guidelines, which keeps identity colours for epics. The
+  guidelines do not say so yet.
 
 ## Out of scope
 
-- Statistic definitions, working calendars, attribution rules and every derived figure (analysis).
+- Working calendars and attribution rules (analysis). The figures themselves are in `data-model.md`, section 5.
 - The compounding process itself, and the agents that analyse diffs.
-- Building Gaia's views of statistics; their design is under "The artboards".
 - Experiments and their mark (D18).
-- Exporting full sessions (D19).
+- Keeping transcripts (D19), which has its own plan.
 
 ## Open risks
 
-- **Claude Code prunes local transcripts.** Its `cleanupPeriodDays` setting removes old sessions, 30 days by default.
-  Early compounding on a local machine then sees about a month, unless the machine that runs the forge raises it.
+- **Claude Code prunes local transcripts,** after 30 days by default (`cleanupPeriodDays`). Until the transcripts plan
+  is built, compounding on a local machine sees about a month.
 - **Custom refs on a code host.** Whether every code host accepts and keeps the pushed kept refs (D15) is unverified.
 - **Kept refs grow without bound.** Only `clear --all` removes a ticket's kept refs, so they are kept for as long as
   compounding needs them, and are never pruned.
 - **The Airlock ignores dependencies.** It picks by priority, clean merges first, fewest conflicts caused, readiness
   and ticket id, or by User's accepts under merge approval (`AirlockAllocation.ts`). So the Airlock itself can land a
   dependent before its dependency, and a conflict of D12's second cause is not always User's.
-- **Hestia's statistics read only measurements.** Section 3.6 of the Hestia plan defines a statistic as a query over
-  measurements. Waits computed from start and end records (D3) need statistics to read those records as well.
-  [`data-model.md`](data-model.md) solves this: an ended wait is one measurement.
 - **Glossary.** "Phase" changes from "one of four stages" to "a timed span of a ticket's progress, of one of five
   kinds, a hook point being one". That is a glossary change for the build, not made now.
 
 ## Next steps
 
-- Fold the measurement records into the Hestia plan: the records of D5, D9, D12, D14 and D17, the phase entries of
-  D7, and the session id.
-- Settle the points still Proposed: D12's conflict record, the D16 fingerprint, and details of D20, D21, D25 and D27.
-- Check whether code hosts keep pushed custom refs before D15 rests on it.
+The order of building, and what is still open, are in [`README.md`](README.md).
 
 ## Sources
 

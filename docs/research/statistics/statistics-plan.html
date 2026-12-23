@@ -108,14 +108,13 @@
       <p>Forge logs enough facts, at the moment they happen, to answer later questions about <strong>insights, team
       composition and compounding</strong>: tokens, turns and time per agentic task, waits on people, review findings,
       back and forth, conflicts, gate timings and velocity.</p>
-      <p>This plan designs <strong>what is logged</strong>. Statistics, calendars and the compounding process are
-      analysis over that log, and come later. The design must work in the target of remote-state v4, where Hestia owns
+      <p>This plan decides <strong>what is logged</strong>, and why. <code>data-model.md</code> designs how it is stored and
+      answered, and <code>README.md</code> says how the parts fit together. Calendars and the compounding process come later. The design must work in the target of remote-state v4, where Hestia owns
       the data and holds no git, engines are transient, and code travels only through git.<sup><a href="#source-3">[3]</a></sup></p>
       <div class="legend">
         <span class="chip decided">Decided</span><span class="muted" style="font-size:13px">User settled it</span>
         <span class="chip inferred">Decided, inferred</span><span class="muted" style="font-size:13px">read from a short "agreed"</span>
-        <span class="chip proposed">Proposed</span><span class="muted" style="font-size:13px">Claude's, not confirmed</span>
-        <span class="chip open">Open</span>
+        <span class="chip proposed">Proposed</span><span class="muted" style="font-size:13px">Claude's elaboration, not confirmed: build it as written unless User decides otherwise</span>
       </div>
     </section>
 
@@ -162,7 +161,7 @@
       </tbody>
     </table>
     <p>The states each screen can be in: <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePartial">one forge not read</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateBilling">paid per token</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePrices">a model without a price</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateLoading">reading</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateNothingLanded">nothing landed yet</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateFewTickets">too few tickets</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateOneVersion">one version</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTicketRunning">still building</a>.</p>
-    <p>Added with the prices: <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-PipelinePrices">the Prices tab</a> of the pipeline designer, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceChange">a price being changed</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceProposal">prices proposed by the pipeline agent</a>, and <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTeam">several people and engines</a>. Most boards show a forge with one person, so they say &quot;waits on you&quot;; the last one shows roles (D25) and several engines (D21).</p>
+    <p>Added with the prices: <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-PipelinePrices">the Prices tab</a> of the pipeline designer, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceChange">a price being changed</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceProposal">prices proposed by the pipeline agent</a>, <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePricesFirst">the prices of a new forge</a>, and <a href="https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTeam">several people and engines</a>. Most boards show a forge with one person, so they say &quot;waits on you&quot;; the last one shows roles (D25) and several engines (D21).</p>
 
     <h2 id="scope">Out of scope</h2>
     <div class="card"><ul id="scope-list" style="margin:0;padding-left:18px"></ul></div>
@@ -222,7 +221,7 @@ const DECISIONS = [
   { id: "D9", area: "Phases and tasks", title: "Wall-clock time per launch", status: "decided",
     body: "<p>Each launch records wall-clock time, the vendor's API time and the time held (waiting for User's answer, or for a gate in a handoff), so a slow vendor or a slow gate is not blamed on the agent. Interruptions already end a launch, so their gaps fall outside it.</p>" },
   { id: "D17", area: "Phases and tasks", title: "The session digest, written when the Job ends", status: "decided",
-    body: "<ul><li>Written per launch through a new capability of the agent Port, \"measurements of a session\": only the agent Adapter reads the vendor's stream.<sup><a href=\"#source-4\">[4]</a></sup></li><li>Holds tokens by kind (input, cache read, cache creation, output, thinking), totals per model, turns, wall-clock time, vendor API time, held time, peak context, cost, and per tool the number of calls and their time.</li><li>Tokens always come with the exact model that used them, for the agent and for each of its subagents. Cache creation is split into short and long, by how long the cache keeps it.</li><li>Per-path detail is not kept. In remote-state v4 an engine's raw logs go with the engine.<sup><a href=\"#source-3\">[3]</a></sup></li></ul>" },
+    body: "<ul><li>Written per launch through a new capability of the agent Port, \"measurements of a session\": only the agent Adapter reads the vendor's stream.<sup><a href=\"#source-4\">[4]</a></sup></li><li>Holds tokens by kind (input, cache read, cache creation, output, thinking), totals per model, turns, wall-clock time, vendor API time, held time, peak context, the cost the vendor reports, and per tool the number of calls and their time.</li><li>Tokens always come with the exact model that used them, for the agent and for each of its subagents. Cache creation is split into short and long, by how long the cache keeps it.</li><li>Per-path detail is not kept. In remote-state v4 an engine's raw logs go with the engine.<sup><a href=\"#source-3\">[3]</a></sup></li></ul>" },
   { id: "SID", area: "Phases and tasks", title: "The session id, returned by every launch", status: "decided",
     body: "<p>The launch always returns the session id that took effect, read from the agent's first event, and forge logs it under a vendor-neutral name with the launch's subagent sessions. An Adapter whose vendor accepts a chosen id still passes the id forge derives from the tracker id and the owning Job,<sup><a href=\"#source-7\">[7]</a></sup> so a session stays findable after a crash before its id was recorded.</p>" },
   { id: "D22", area: "Phases and tasks", title: "Statistics read records that come in start and end pairs", status: "decided",
@@ -265,21 +264,24 @@ const DECISIONS = [
   { id: "D26", area: "Limits and holds", title: "A forge is complete by itself, and Gaia adds up", status: "decided",
     body: "<p>Each agent of a forge can be configured to come from a different vendor, so one forge can use several subscriptions, and pay for some of its agents per token.</p><ul><li><strong>A forge's Statistics hold everything about that forge:</strong> its usage limits, tokens, waiting, quality and changes. They need nothing from Gaia.</li><li><strong>The limits of every subscription its agents use</strong> stand at the top of Cost, the one that runs out first as a chart. Only the limits a subscription has are shown: not every one has a five-hour limit. An agent paid per token has no limit and shows its spend there.</li><li><strong>Gaia shows what can be added up over the forges:</strong> tokens, tickets landed, agents in flight and cost, in total, over time and per forge. Waiting, quality and changes are not shown there.</li><li><strong>Tokens lead, and cost comes second.</strong> On a subscription money is not what runs out.</li></ul><p>Agents in flight needs no new record: it is counted from the start and end of each launch (D9), and the launches that still run come from the engines.</p><p><strong>The Pipeline has to name a vendor and a billing per agent.</strong> Today it holds one of each for the whole forge. Each launch's run configuration records the agent of the Pipeline, its vendor and its billing.</p>" },
   { id: "D27", area: "Limits and holds", title: "Each model has a price with a period, typed in the pipeline designer", status: "decided",
-    body: "<p>This replaces the decision of earlier that day to keep prices in the browser. Every model has its own price, so a cost is added up per model and is never a number of tokens times an average price.</p><ul><li><strong>User types prices in an optional tab of the pipeline designer,</strong> for all models selected in the Pipeline and all models that launches really used, such as a subagent's. User can also ask the pipeline agent to fill them in.</li><li><strong>A price has a valid-from and a valid-to date.</strong> A launch uses the price that held when it started, so a new price leaves past costs alone. Correcting an old price corrects the costs of its period.</li><li><strong>A cost is always calculated when it is asked for,</strong> and never stored. Editing a price rewrites no statistics.</li><li><strong>A price is for the exact model,</strong> such as one version of Opus, since the Pipeline's \"opus\" can come to mean another.</li><li><strong>A price has five parts,</strong> per million tokens: new input, short cache writes, long cache writes, cache reads and output. Claude keeps a cache write for five minutes or an hour, OpenAI for 30 minutes or 12 hours.</li><li><strong>Hestia keeps the prices per forge and calculates the cost,</strong> and Gaia adds up the forges. Prices stand beside the Pipeline, not in a version of it, or a new price would look like a new Pipeline.</li></ul>",
+    body: "<p>This replaces the decision of earlier that day to keep prices in the browser. Every model has its own price, so a cost is added up per model and is never a number of tokens times an average price.</p><ul><li><strong>User types prices in an optional tab of the pipeline designer,</strong> for all models selected in the Pipeline and all models that launches really used, such as a subagent's. User can also ask the pipeline agent to fill them in.</li><li><strong>A forge bills in one currency,</strong> dollars or euros, and never in both. All its prices and costs are in it, and nothing is converted.</li><li><strong>A price has a valid-from and a valid-to date.</strong> A launch uses the price that held when it started, so a new price leaves past costs alone. Correcting an old price corrects the costs of its period.</li><li><strong>A cost is always calculated when it is asked for,</strong> and never stored. Editing a price rewrites no statistics.</li><li><strong>A price is for the exact model,</strong> such as one version of Opus, since the Pipeline's \"opus\" can come to mean another.</li><li><strong>A price has five parts,</strong> per million tokens: new input, short cache writes, long cache writes, cache reads and output. Claude keeps a cache write for five minutes or an hour, OpenAI for 30 minutes or 12 hours.</li><li><strong>Hestia keeps the prices per forge and calculates the cost,</strong> and Gaia adds up the forges. Prices stand beside the Pipeline, not in a version of it, or a new price would look like a new Pipeline.</li></ul>",
     parts: [
-      { status: "proposed", text: "The pipeline agent reads only the vendors' price lists, names its source, and proposes; nothing counts until User saves it." },
+      { status: "proposed", text: "The pipeline agent reads only the vendors' price lists, names its source, and proposes; nothing counts until User saves it. Those lists are in dollars, so for a forge that bills in euros it says so and fills in nothing." },
+      { status: "proposed", text: "Forges with different currencies are never added into one amount. Gaia shows a total per currency, and its cost chart shows one currency at a time." },
       { status: "proposed", text: "Some models charge more for a long prompt, so the tokens are kept per prompt length and a price can have a second set of five parts." },
       { status: "proposed", text: "A model without a price is named, and a total it belongs to is marked as incomplete." },
       { status: "proposed", text: "The cost a vendor reports (D17) stays recorded, and these views do not show it." }
     ] },
   { id: "D18", area: "Later", title: "No experiment mark now", status: "decided",
     body: "<p>When experiments are designed, the mark goes on every record kind in one go.<sup><a href=\"#source-4\">[4]</a></sup></p>" },
-  { id: "D19", area: "Later", title: "Full agent sessions are not kept by the product", status: "decided",
-    body: "<p>A Board may later export them to its own collector, outside Hestia, through the agent Adapter's launch settings; this is not built now.<sup><a href=\"#source-10\">[10]</a></sup> The provider does not retain conversation content by default,<sup><a href=\"#source-11\">[11]</a></sup> and the Compliance API serves Claude Code transcripts only for Claude Enterprise sign-ins, not for API-key or Microsoft Foundry sessions.<sup><a href=\"#source-12\">[12]</a></sup> Early compounding reads the sessions on the local machine.</p>" }
+  { id: "D19", area: "Later", title: "Full agent sessions are not part of the statistics", status: "decided",
+    body: "<p>On 17 December the product was not to keep them at all. The transcripts plan of 23 December (docs/research/transcripts/plan.md) replaces that: it keeps one transcript per launch in Hestia, for the newest 100 tickets, and is a feature of its own. Why the vendor is no source for them: an export goes through OpenTelemetry only,<sup><a href=\"#source-10\">[10]</a></sup> the provider does not retain conversation content by default,<sup><a href=\"#source-11\">[11]</a></sup> and the Compliance API serves Claude Code transcripts only for Claude Enterprise sign-ins, not for API-key or Microsoft Foundry sessions.<sup><a href=\"#source-12\">[12]</a></sup></p>" }
 ];
 
 const TODAY = [
-  { fact: "Tokens and cost per Job", today: "agent-stopped: input (with cache), cache read, output, cost, top-level calls", gap: "Per launch; cache creation apart; thinking; totals per model; turns; API time; held time; per-tool figures" },
+  { fact: "Tokens and cost per Job", today: "agent-stopped: input (with cache), cache read, output, cost, top-level calls", gap: "Per launch; cache writes apart, short and long; thinking; per exact model and prompt length; turns; API time; held time; per-tool figures" },
+  { fact: "Tokens of a subagent", today: "One number, without its model", gap: "Per exact model and kind, like the agent's own (D17)" },
+  { fact: "Prices", today: "None; only the cost the vendor reports", gap: "A price per model with its period, in the forge's currency (D27)" },
   { fact: "Turns", today: "Only the bound (session-bound.json)", gap: "Not recorded" },
   { fact: "Session id", today: "Derived from tracker id and Job id, passed with --session-id", gap: "Not logged" },
   { fact: "Spec and Plan", today: "ticket-document-versioned, ticket-document-approved", gap: "" },
@@ -290,7 +292,7 @@ const TODAY = [
   { fact: "Conflicts", today: "merge-started predicted conflict files; Merge agent outcome", gap: "Conflicting files and the other ticket per attempt" },
   { fact: "Gate items", today: "pipeline-step-ran: step, gate, phase, run time, ending; subject the Board", gap: "Job, ticket, tree, place, exit code, timestamps, slot wait, red output" },
   { fact: "User's commits", today: "Start and end commit of each User run in the ticket's meta.json, kept under refs", gap: "Pushed with the branch on forges that push" },
-  { fact: "Configuration", today: "Each instruction file's hash per launch, the Constitution's included; the Constitution's commit on pipeline-applied", gap: "The content kept by hash; the Pipeline's hash per Job and the real model id (Proposed)" },
+  { fact: "Configuration", today: "Each instruction file's hash per launch, the Constitution's included; the Constitution's commit on pipeline-applied", gap: "The content kept by hash; the pipeline version per launch and the real model id (Proposed)" },
   { fact: "Ticket size", today: "Optional size, XS to XXL", gap: "Required when readied" },
   { fact: "Phases", today: "Planned as stages in the Hestia contract plan", gap: "Renamed to phases; hook-point phases" },
   { fact: "Gate statistics", today: "Served in the pipeline record as gateStatistics since Forge 7.4", gap: "" },
@@ -300,26 +302,22 @@ const TODAY = [
 ];
 
 const OUT_OF_SCOPE = [
-  "Statistic definitions, working calendars, attribution rules and every derived figure (analysis).",
+  "Working calendars and attribution rules (analysis). The figures themselves are in data-model.md, section 5.",
   "The compounding process itself, and the agents that analyse diffs.",
-  "Building Gaia's views of statistics; their design is under The artboards.",
   "Experiments and their mark (D18).",
-  "Exporting full sessions (D19)."
+  "Keeping transcripts (D19), which has its own plan."
 ];
 
 const RISKS = [
-  { title: "Claude Code prunes local transcripts", text: "Its cleanupPeriodDays setting removes old sessions, 30 days by default. Early compounding on a local machine then sees about a month, unless the machine that runs the forge raises it.", source: 13 },
+  { title: "Claude Code prunes local transcripts", text: "Its cleanupPeriodDays setting removes old sessions, 30 days by default. Until the transcripts plan is built, compounding on a local machine sees about a month.", source: 13 },
   { title: "Custom refs on a code host", text: "Whether every code host accepts and keeps the pushed kept refs (D15) is not yet confirmed." },
   { title: "Kept refs grow without bound", text: "Only clear --all removes a ticket's kept refs, so they are kept for as long as compounding needs them, and are never pruned." },
   { title: "The Airlock ignores dependencies", text: "It picks by priority, clean merges first, fewest conflicts caused, readiness and ticket id, or by User's accepts under merge approval. So the Airlock itself can land a dependent before its dependency, and a conflict of D12's second cause is not always User's.", source: 14 },
-  { title: "Hestia's statistics read only measurements", text: "Section 3.6 of the Hestia plan defines a statistic as a query over measurements. Waits computed from start and end records (D3) need statistics to read those records as well. Proposed: only records that come in start and end pairs (D22).", source: 1 },
   { title: "Glossary", text: "\"Phase\" changes from one of four stages to a timed span of a ticket's progress, of one of five kinds, a hook point being one. That is a glossary change for the build, not made now.", source: 5 }
 ];
 
 const NEXT_STEPS = [
-  "Fold the measurement records into the Hestia plan: the records of D5, D9, D12, D14 and D17, the phase entries of D7, and the session id.",
-  "Settle the Proposed points: D12's conflict record, the D16 fingerprint, and details of D20, D21, D25 and D27.",
-  "Check whether code hosts keep pushed custom refs before D15 rests on it."
+  "The order of building, and what is still open, are in README.md."
 ];
 
 const SOURCES = [
