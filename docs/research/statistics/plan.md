@@ -142,20 +142,20 @@ share used, the reset and the time of the reading. Today `usage-windows.json` ke
 makes it a flow that is never stored. Without the history the pace since the window began can be shown, but not the line
 over the week.
 
-- **A person's usage stays private to them.** Decided on 23 December 2026. The limit belongs to a subscription, and on a
-  shared forge each person's engine may run on their own. The share used also holds that person's use outside forge, so
-  neither a reading nor its share goes to Hestia. The team sees only that an engine is held, and until when (D21).
+- **A person's usage stays private to them.** Decided on 23 December 2026. The limit belongs to a subscription, and on
+  a shared forge each person's engine may run on their own. The share used also holds that person's use outside forge,
+  so neither a reading nor its share goes to Hestia. The team sees only that an engine is held, and until when (D21).
 - **The readings stay on the machine whose engine took them.** Proposed. The engine appends to a list in its monitor
   folder where it overwrites today, and Gaia on that machine reads the list. A second machine on the same subscription
   shows the right share, with gaps for the time its own engines did not run.
-- **A reading names its subscription,** so two subscriptions on one machine are never drawn as one. Proposed. Whether the
-  agent's program tells which one it runs on is to be checked.
+- **A reading names its subscription,** so two subscriptions on one machine are never drawn as one. Proposed. Whether
+  the agent's program tells which one it runs on is to be checked.
 - **The share is never split over forges,** since it holds use outside them. Proposed.
 
 This is an exception to P3: the readings do not outlive the machine, on purpose.
 
-**D21. Why a ready ticket did not launch, from when until when.** Decided on 23 December 2026, but for the points marked.
-Each hold logs its start, its end and its cause, in Hestia. There are two kinds:
+**D21. Why a ready ticket did not launch, from when until when.** Decided on 23 December 2026, but for the points
+marked. Each hold logs its start, its end and its cause, in Hestia. There are two kinds:
 
 - **A hold of the ticket,** which keeps it from every engine: an open Decision or Incident, a dependency, its
   documents, a landing queue, or User who holds it.
@@ -209,26 +209,29 @@ per token.
 
 - **A forge's Statistics hold everything about that forge:** its usage limits, tokens, waiting, quality and changes.
   They need nothing from Gaia, but for one line: which other forges on this machine share a subscription.
-- **The limits of every subscription its agents use** stand at the top of Cost, the one that runs out first as a chart.
-  Only the limits a subscription has are shown: not every one has a five-hour limit. Forges on one subscription each
-  show the same limit. An agent paid per token has no limit and shows its spend there.
-- **Gaia shows what can be added up over the forges:** tokens, tickets landed, agents in flight and cost, in total, over
-  time and per forge. Waiting, quality and changes are not shown there.
-- **Tokens lead, and cost comes second.** On a subscription money is not what runs out. Cost is one figure and a switch.
+- **The limits of every subscription its agents use** stand at the top of Cost, the one that runs out first as a
+  chart. Only the limits a subscription has are shown: not every one has a five-hour limit. Forges on one subscription
+  each show the same limit. An agent paid per token has no limit and shows its spend there.
+- **Gaia shows what can be added up over the forges:** tokens, tickets landed, agents in flight and cost, in total,
+  over time and per forge. Waiting, quality and changes are not shown there.
+- **Tokens lead, and cost comes second.** On a subscription money is not what runs out. Cost is one figure and a
+  switch.
 - **Agents in flight** needs no new record: it is counted from the start and end of each launch (D9), and the launches
   that still run come from the engines.
-- **A forge has a list of connections.** Decided. A connection is one way to run agents: a vendor's program, and the
-  subscription or API key that pays for it. There can be several, also two subscriptions of one vendor. User sets them
-  up in the onboarding, in the step that asks for billing today, and changes them later in the Connections tab of the
-  pipeline designer.
-- **An agent only picks a connection,** in a dropdown of its step, beside its model and effort. Nothing about a
-  connection is defined there. Decided.
-- **One connection is the one for new steps,** and also runs the pipeline agent during the onboarding. Proposed.
-- **A connection's name says what it is and never who owns it** (D25). The sign-in itself stays on each engine's
+- **A forge has a list of agent services.** Decided. An agent service is one way to run agents: a vendor's program,
+  and the subscription or API key that pays for it. There can be several, also two subscriptions of one vendor. User
+  sets them up in the onboarding, in the step that asks for billing today, and changes them later in the Agent
+  services tab of the pipeline designer.
+- **An agent only picks an agent service,** in a dropdown of its step, beside its model and effort. Nothing about
+  an agent service is defined there. Decided.
+- **One agent service is the one for new steps,** and also runs the pipeline agent during the onboarding. Proposed.
+- **An agent service's name says what it is and never who owns it** (D25). The sign-in itself stays on each engine's
   machine: Hestia holds the list, and no key, account or address. Proposed.
+- **The Forge settings page goes.** Decided. What it holds moves to the Agent services tab: the agent, its program and
+  how it is paid into each agent service, and the tools, which hold for every agent, below the list.
 - **Today a forge has one agent and one billing** (`PipelineAgent`, "the agent every job of the forge runs", and
-  `PipelineBilling`). Each launch's run configuration will record the agent of the Pipeline, its connection, its
-  vendor and its billing.
+  `PipelineBilling`). Each launch's run configuration will record the agent of the Pipeline, its agent service, its
+  vendor and how it was paid.
 
 **D27. Each model has a price with a period, typed in the pipeline designer.** Decided on 23 December 2026, but for
 the points marked. It replaces the decision of earlier that day to keep prices in the browser. Every model has its own
@@ -236,8 +239,8 @@ price, so a cost is added up per model and is never a number of tokens times an 
 
 - **User types prices in an optional tab of the pipeline designer,** for all models selected in the Pipeline and all
   models that launches really used, such as a subagent's.
-- **A forge bills in one currency,** dollars or euros, and never in both. All its prices and costs are in it, and
-  nothing is converted.
+- **A forge shows its costs in one currency,** dollars or euros, and never in both. All its prices and costs are in
+  it, and nothing is converted.
 - **A price has a valid-from and a valid-to date.** A launch uses the price that held when it started, so a new price
   leaves past costs alone. Correcting an old price corrects the costs of its period.
 - **A cost is always calculated when it is asked for,** and never stored. Editing a price rewrites no statistics.
@@ -250,7 +253,7 @@ price, so a cost is added up per model and is never a number of tokens times an 
   Pipeline, not in a version of it, or a new price would look like a new Pipeline.
 - **User can ask the pipeline agent to fill the prices in.** Decided. How is Proposed: it reads only the vendors'
   price lists, names its source, and proposes; nothing counts until User saves it. Those lists are in dollars, so for
-  a forge that bills in euros it says so and fills in nothing.
+  a forge that shows euros it says so and fills in nothing.
 - **Forges with different currencies are never added into one amount.** Proposed. Gaia shows a total per currency, and
   its cost chart shows one currency at a time.
 - **Some models charge more for a long prompt,** so the tokens are kept per prompt length and a price can have a
@@ -307,7 +310,8 @@ prices are the vendors' list prices of that day.
 | [Bottlenecks](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeBottlenecks) | A forge's Statistics menu | Which phase blocks, and on what? | D2, D3, D7, D14, D21, D22, D25 |
 | [Quality](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeQuality) | A forge's Statistics menu | Which checks cost us, and what do reviews catch? | D5, D10, D14, D24 |
 | [Changes](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeChanges) | A forge's Statistics menu | Did the last pipeline version help, and what is next? | D16, D17 |
-| [Connections](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-PipelineConnections) | A tab of the pipeline designer | Which agents and subscriptions can this forge use? | D26 |
+| [Phases](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-PipelinePhases) | A tab of the pipeline designer: the page of today | How does a ticket travel? | D26 |
+| [Agent services](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-PipelineConnections) | A tab of the pipeline designer | Which agents and subscriptions can this forge use? | D26 |
 | [Prices](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-PipelinePrices) | A tab of the pipeline designer | What does each model cost, and from when? | D26, D27 |
 | [Ticket cost](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-TicketCost) | The ticket panel | Why did this ticket cost this much? | D5, D6, D17 |
 | [Inventory](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Inventory) | Canvas only | What do we collect, and what is missing? | All |
@@ -330,9 +334,9 @@ The states each screen can be in, on the same canvas:
 - [Prices of a new forge](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePricesFirst), where its currency is picked
 - [A price being corrected](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceCorrection)
 - [The currency being changed](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateCurrencyChange)
-- [Connections in the onboarding](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateSetupConnections), its first step
-- [Adding a connection](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateConnectionForm), the same form in the onboarding and the tab
-- [A step that picks a connection](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateAgentStep), in the Pipeline's step dialog
+- [Agent services in the onboarding](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateSetupConnections), its first step
+- [Adding an agent service](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateConnectionForm), the same form in the onboarding and the tab
+- [A step that picks an agent service](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateAgentStep), in the Pipeline's step dialog
 - [Taking a step](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTakeStep) on the ticket panel, for a role with more than one person
 - [Several people and engines](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTeam)
 
@@ -341,10 +345,13 @@ engines" shows roles (D25) and several engines (D21).
 
 **Colours in the charts.** User asked for more colour on 23 December 2026.
 
-- **Forges, and models,** take four series colours in a fixed order: blue, sand, sky and brown, chosen to sit beside
-  forge's graphite and orange. User does not want pink or purple. They passed a check for colour-blind readers in both
-  themes. Sand and sky are weak on white, and brown on the dark theme, so a name or a figure always stands beside
-  them. A fifth series has no colour yet: group the smallest as "Other".
+- **Gaia's Statistics uses the colours of the phase chart,** as User asked: teal, orange, grey and green, in that
+  order, for forges and for models. There they stand for a forge or a model and not for a phase. Another order puts
+  grey beside teal, which is hard to tell apart. In the dark theme grey and green are close too, so a name always
+  stands beside them.
+- **Models on a forge's Cost view** take blue, sand, sky and brown, since the phase colours mean phases on that page.
+  So one model has another colour there than in Gaia. They passed a check for colour-blind readers in both themes.
+  Sand and sky are weak on white, and brown on the dark theme, so a name or a figure always stands beside them.
 
   | Series | Light | Dark |
   | --- | --- | --- |
@@ -353,11 +360,13 @@ engines" shows roles (D25) and several engines (D21).
   | 3, sky | `#5bb0e5` | `#52a3da` |
   | 4, brown | `#9c5a20` | `#9a5518` |
 
+- **A fifth series** has no colour in either set: group the smallest as "Other". User does not want pink or purple.
+- **Usage limits** are teal: the line, the area under it and the bars.
 - **The two pipeline versions** on Changes are sand (before) and blue (after). **Ticket sizes** on Cost are five
   shades of blue.
 - **Findings** on Quality are shades of teal, the colour of the review phase. "Ships a bug" has the crimson diamond of
   a failure beside its name.
-- **Orange, green, teal and crimson** are never a series colour, since they already mean something in forge.
+- **Crimson** is never a series colour, since it means failure.
 - **This is an exception to rule FC10** of the colour guidelines, which keeps identity colours for epics. The
   guidelines do not say so yet.
 

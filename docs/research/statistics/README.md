@@ -24,8 +24,8 @@ generate it are on User's Mac only, in a folder that git ignores; the canvas its
   **engine**, on a laptop or in the cloud. Several engines can share one forge.
 - **Hestia**: the service that stores a forge's data. **Gaia**: the window over all forges.
 - **Launch**: one start of an agent. A **job** can take several.
-- **Connection**: one way a forge can run agents, such as a Claude subscription or a Codex API key. Not to be confused
-  with an `engine-connection`, the time an engine was connected to Hestia.
+- **Agent service**: one way a forge can run agents, such as a Claude subscription or a Codex API key. Some boards on
+  the canvas still have "connection" in their file name, the word used before.
 - **Measurement**: the record of one thing that ended. **Figure**: an answer calculated from measurements.
 - **User**: the person who owns the forge.
 
@@ -35,7 +35,8 @@ generate it are on User's Mac only, in a folder that git ignores; the canvas its
 2. Tokens always stand with the exact model that used them, for subagents too (D17).
 3. No measurement names a person, an engine or a machine (D25).
 4. Readings of a usage limit never go to Hestia (D20).
-5. A forge bills in one currency, and nothing is converted (D27).
+5. A forge shows its costs in one currency, and nothing is converted (D27). The providers bill; forge only shows, so no
+   text on a screen says that forge bills.
 6. Dates are ISO strings in UTC that end in `Z`.
 
 ## Before building starts
@@ -57,7 +58,7 @@ showing.
 | 2 | One stream per type, column files and `queryColumns` | Section 4 | A figure over 200,000 measurements opens no line, and rebuilt column files give the same answer |
 | 3 | The twelve types, run configurations, and what an open thing keeps | Sections 3.1 to 3.4 | A lost engine's launch is still counted, once |
 | 4 | The engine writes ten of them, and Hestia the two about engines: tokens per model, subagent and prompt length first, then phases, waits, holds and the rest. With it, a ticket needs a size before it is readied (D13) and kept refs are pushed (D15) | Sections 3.2 and 3.4 | A scratch ticket from intake to landing leaves every type that applies to it |
-| 5 | The forge's connections: in the onboarding, in their tab, and as a dropdown in a step | Section 5.2 | One forge runs agents of two vendors, and on two subscriptions of one vendor |
+| 5 | The forge's agent services: in the onboarding, in their tab with the tools, and as a dropdown in a step. The Forge settings page goes | Section 5.2 | One forge runs agents of two vendors, and on two subscriptions of one vendor |
 | 6 | The currency, the prices, their tab, and the pipeline agent's proposal | Sections 3.5 and 5.2 | Changing a price changes a cost and no measurement |
 | 7 | The figures over one type, then those over several | Section 5 | Each request of section 5.1 answers its board |
 | 8 | Gaia's screens | Sections 5.1 and 5.3, and the canvas | Each board and state on the canvas exists, but for the line of step 9 and the compounding button |
