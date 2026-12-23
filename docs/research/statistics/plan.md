@@ -217,9 +217,18 @@ per token.
 - **Tokens lead, and cost comes second.** On a subscription money is not what runs out. Cost is one figure and a switch.
 - **Agents in flight** needs no new record: it is counted from the start and end of each launch (D9), and the launches
   that still run come from the engines.
-- **The Pipeline has to name a vendor and a billing per agent.** Today it holds one of each for the whole forge
-  (`PipelineAgent`, "the agent every job of the forge runs", and `PipelineBilling`). Each launch's run
-  configuration records the agent of the Pipeline, its vendor and its billing.
+- **A forge has a list of connections.** Decided. A connection is one way to run agents: a vendor's program, and the
+  subscription or API key that pays for it. There can be several, also two subscriptions of one vendor. User sets them
+  up in the onboarding, in the step that asks for billing today, and changes them later in the Connections tab of the
+  pipeline designer.
+- **An agent only picks a connection,** in a dropdown of its step, beside its model and effort. Nothing about a
+  connection is defined there. Decided.
+- **One connection is the one for new steps,** and also runs the pipeline agent during the onboarding. Proposed.
+- **A connection's name says what it is and never who owns it** (D25). The sign-in itself stays on each engine's
+  machine: Hestia holds the list, and no key, account or address. Proposed.
+- **Today a forge has one agent and one billing** (`PipelineAgent`, "the agent every job of the forge runs", and
+  `PipelineBilling`). Each launch's run configuration will record the agent of the Pipeline, its connection, its
+  vendor and its billing.
 
 **D27. Each model has a price with a period, typed in the pipeline designer.** Decided on 23 December 2026, but for
 the points marked. It replaces the decision of earlier that day to keep prices in the browser. Every model has its own
@@ -298,6 +307,7 @@ prices are the vendors' list prices of that day.
 | [Bottlenecks](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeBottlenecks) | A forge's Statistics menu | Which phase blocks, and on what? | D2, D3, D7, D14, D21, D22, D25 |
 | [Quality](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeQuality) | A forge's Statistics menu | Which checks cost us, and what do reviews catch? | D5, D10, D14, D24 |
 | [Changes](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-ForgeChanges) | A forge's Statistics menu | Did the last pipeline version help, and what is next? | D16, D17 |
+| [Connections](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-PipelineConnections) | A tab of the pipeline designer | Which agents and subscriptions can this forge use? | D26 |
 | [Prices](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-PipelinePrices) | A tab of the pipeline designer | What does each model cost, and from when? | D26, D27 |
 | [Ticket cost](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-TicketCost) | The ticket panel | Why did this ticket cost this much? | D5, D6, D17 |
 | [Inventory](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-Inventory) | Canvas only | What do we collect, and what is missing? | All |
@@ -320,7 +330,9 @@ The states each screen can be in, on the same canvas:
 - [Prices of a new forge](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePricesFirst), where its currency is picked
 - [A price being corrected](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StatePriceCorrection)
 - [The currency being changed](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateCurrencyChange)
-- [A step with an agent of its own](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateAgentStep), in the Pipeline's step dialog
+- [Connections in the onboarding](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateSetupConnections), its first step
+- [Adding a connection](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateConnectionForm), the same form in the onboarding and the tab
+- [A step that picks a connection](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateAgentStep), in the Pipeline's step dialog
 - [Taking a step](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTakeStep) on the ticket panel, for a role with more than one person
 - [Several people and engines](https://claude.ai/artifact/4L8gRzHZbGMMJr2gapxTmF#artboard-StateTeam)
 

@@ -122,7 +122,7 @@ ended, and a launch also through its run configuration.
 | `hook-run` | run of one hook | Which hooks say no? |
 | `wait` | step that a person had to take | Does a role have enough people? |
 | `ticket-hold` | cause that kept a ticket from every engine | Why could this ticket not start? |
-| `engine-hold` | cause that kept an engine from launching, for one vendor or for all | Why did nothing start? |
+| `engine-hold` | cause that kept an engine from launching, for one of the forge's connections or for all | Why did nothing start? |
 | `engine-connection` | time an engine was connected | Was there an engine at all? |
 | `return` | time an agent is brought back by a red | How much back and forth? |
 | `review` | reviewer pass | What do reviewers find? |
@@ -229,9 +229,9 @@ interface TicketHoldData extends AboutTickets {                    // D21
 
 interface EngineHoldData {                                         // D21; about no ticket
   readonly result:       'lifted' | 'connection-ended';
-  readonly cause:        'no-slot' | 'usage-limit' | 'paused';
-  readonly connectionId: string;                                   // made afresh at each connection, so it points to no machine
-  readonly vendor:       string | null;                            // the only vendor it keeps from launching; null for all
+  readonly cause:        'no-slot' | 'usage-limit' | 'paused' | 'not-signed-in';   // the last: this machine lacks the connection's sign-in or key
+  readonly connectionId: string;                                   // the engine's connection to Hestia, made afresh each time, so it points to no machine
+  readonly agentConnectionKey: string | null;                      // the only one of the forge's connections it holds (section 5.2); null for all
   readonly limit:        { readonly window: string; readonly resetsAt: Instant } | null;   // never the share used (D20)
 }
 
@@ -313,6 +313,7 @@ interface RunConfiguration {
   readonly pipelineVersion:  number | null;                        // that version's record already keeps the content
   readonly agentProgram:     { readonly vendor: string; readonly version: string };
   readonly pipelineAgent:    string;                               // which agent of the Pipeline it ran as
+  readonly agentConnectionKey: string;                             // which of the forge's connections it ran on (section 5.2)
   readonly billing:          'subscription' | 'per-token';
   readonly modelTier:        AgentModel;                           // what the Pipeline asked for; a launch's ModelUse says what ran
   readonly effort:           AgentEffort;
@@ -527,9 +528,9 @@ They replace the endpoints `measurements`, `measurements/counts`, `measurements/
 again. The types about tickets also take `ticket`, `epic`, `phase` and `phase-type`. Those about a job also take
 `job`, `run-configuration` and `instruction-file` (the hash of one file); the last two go through the launch. A type
 adds its own: `step`, `step-kind`, `gate-phase` and `place` for step runs, `role` and `model` for launches,
-`wait-kind` and `role` for waits, `cause` for holds and returns, `vendor` for holds of an engine, `pipeline-version`
-for phases, launches and deliveries, `size` for deliveries. A filter takes one value or several, with commas. A filter
-that a named type or figure does not have is refused with `400`, never ignored.
+`wait-kind` and `role` for waits, `cause` for holds and returns, `agent-connection` for launches and for holds of an
+engine, `pipeline-version` for phases, launches and deliveries, `size` for deliveries. A filter takes one value or
+several, with commas. A filter that a named type or figure does not have is refused with `400`, never ignored.
 
 **Comparing one brief with the next** uses `instruction-file`, on `agent-use`, `review-results`, `returns` and
 `step-times`. A brief can change without a new pipeline version, so `pipeline-version` alone would miss it. Figures
@@ -586,13 +587,13 @@ out. An empty list means that the cost is complete.
 | Figure | Over | Time | Values | Groupings |
 | --- | --- | --- | --- | --- |
 | `step-times` | `step-run` | ended | typical time, total time, failed runs, slot wait. Without profile runs and runs that gave no verdict | step, step kind, gate phase, place |
-| `agent-use` | `launch` | ended | tokens by kind, cost, largest cost of one launch, launches without a readable session, API calls, turns, API time | phase type, ticket, epic, role, pipeline agent, model, vendor, billing, red id |
+| `agent-use` | `launch` | ended | tokens by kind, cost, largest cost of one launch, launches without a readable session, API calls, turns, API time | phase type, ticket, epic, role, pipeline agent, model, agent connection, vendor, billing, red id |
 | `launches-in-flight` | `launch` | overlaps | one row for each moment the number changes, with the new number | – |
 | `ticket-totals` | `delivery` with its `launch`, `return`, `review`, `step-run` | landed | tokens by kind and cost, in all, of repairs and of later reviews; API calls, returns by cause, reviews, green at the first handoff | ticket, phase type, model, size, pipeline version |
 | `time-split` | `delivery` with its `phase`, `launch`, `wait`, `ticket-hold`, `step-run`, `engine-hold`, `engine-connection` | landed | time from written to landed, and its parts | ticket, phase type, part |
 | `waits` | `wait` | ended | count, people in the role at the newest; typical, slow and longest time of the whole wait, until taken, and once taken | wait kind, role |
 | `waited-time` | the same, without `delivery` | overlaps | total and longest time | part, phase type |
-| `holds` | `ticket-hold`, `engine-hold`, `engine-connection` | overlaps | count, longest, total and last time. Two engines held at once count that time once. The times without any connected engine count as the cause `no-engine` | cause, vendor |
+| `holds` | `ticket-hold`, `engine-hold`, `engine-connection` | overlaps | count, longest, total and last time. Two engines held at once count that time once. The times without any connected engine count as the cause `no-engine` | cause, agent connection |
 | `ticket-flow` | `phase`, `delivery` | ended | tickets readied for the first time, landed, abandoned | – |
 | `returns` | `return` | ended | count | cause, red id, ticket |
 | `review-results` | `delivery` with its `review` | landed | passes by verdict, findings, rework lines, builders' lines up to the first review | ticket, severity, class |
@@ -621,7 +622,7 @@ first part of this list that applies. So an open question that is a wait and a h
 3. A dependency, an incident, documents that are not ready, or the landing queue.
 4. A gate slot.
 5. A launch slot, a pause, a usage limit, or no engine. The time from `queuedAt` to `startedAt` is split by the holds
-   and connections of the engines, for the launch's vendor. It counts as held only while no connected engine could
+   and connections of the engines, for the connection the launch runs on. It counts as held only while no connected engine could
    launch it.
 6. Other, so that the parts always add up. A page may leave a part of under two minutes on average out of its bars.
 
@@ -663,6 +664,7 @@ show the open waits from the tickets beside this figure, or the longest wait of 
 | | Spend at the API, largest launch | `agent-use?group-by=billing` |
 | | Tokens per day, by model | `agent-use?group-by=model&per=day` |
 | | Launches held by a limit | `holds?cause=usage-limit` |
+| Pipeline, Connections | The connections, who uses them, and whether this machine is signed in | The list and the Pipeline; the last from the engine |
 | Pipeline, Prices | The currency, the prices, and the models that need one | `model-prices`, the Pipeline, and `agent-use?group-by=model,pipeline-agent` |
 | Bottlenecks | Time per phase and its parts | `time-split?group-by=phase-type,part` |
 | | What holds each wait, with the longest | `time-split` for the average, `waited-time?group-by=part,phase-type` for the longest |
@@ -691,25 +693,44 @@ are a proposal:
 | Command | Does |
 | --- | --- |
 | `forge-currency-set` | Sets the forge's currency. With prices present it asks for a confirmation and removes them |
+| `agent-connection-set` | Adds or changes one of the forge's connections, also which one new steps get |
+| `agent-connection-remove` | Removes one. Refused while a step picks it. Its name stays readable for past launches |
 | `model-price-set` | Adds a price for a model from a date, and ends the present one there |
 | `model-price-correct` | Changes the amounts or dates of a price that exists, also an earlier one. Refused when two periods would overlap |
 | `model-price-remove` | Removes a price |
 | `model-prices-propose` | Starts the pipeline agent for prices. Its proposal is state until User saves it, which sends `model-price-set`, or discards it |
 | `step-take`, `step-put-back` | Someone starts on a step that waits for their role, or lets it go. Only offered where the role has more than one person. Anyone in the role may put a step back for someone else, so it never stays stuck |
 
-**The Pipeline names each agent's vendor and billing** (D26). Today the forge has one `PipelineAgent` (vendor and
-program) and one `PipelineBilling`. They stay as the forge's agent, which every step follows until User gives a step
-an agent of its own. A step's model and effort are its own already:
+**The forge's connections** (D26). Today the forge has one `PipelineAgent` (vendor and program) and one
+`PipelineBilling`. A list of connections replaces both, and each agent of the Pipeline names one of them by its key:
 
 ```ts
-type StepAgent =
-  | { readonly follows: 'forge' }                                  // the forge's agent, program and billing
-  | {
-    readonly vendor:  string;
-    readonly program: AgentProgramChoice;
-    readonly billing: PipelineBilling;                             // subscription, or per token with an optional cap
-  };
+interface AgentConnection {                                        // in Hestia: the same for every engine
+  readonly key:           string;                                  // never reused, so past launches keep pointing to it
+  readonly name:          string;                                  // 'Claude subscription'; never a person's name (D25)
+  readonly vendor:        string;
+  readonly billing:       PipelineBilling;                         // subscription, or per token with an optional cap
+  readonly isForNewSteps: boolean;                                 // true for exactly one
+  readonly removedAt:     Instant | null;
+}
+
+interface LocalAgentConnection {                                   // on the engine's machine only
+  readonly key:     string;
+  readonly program: AgentProgramChoice;
+  readonly signIn:  'machine' | 'own';                             // 'own': kept apart, for a second subscription of a vendor
+}
 ```
+
+- **A step holds only the key,** beside its model and effort. Which models it offers follows from the connection's
+  vendor.
+- **Changing a step's connection makes a new pipeline version,** like its model does. Changing the connection itself
+  does not.
+- **A second subscription of one vendor needs a sign-in of its own,** apart from the machine's. User signs in with the
+  vendor's own program; forge never sees a password. To check while building: that each vendor's program can keep two
+  sign-ins on one machine.
+- **An engine that lacks a sign-in or key** cannot run the steps on that connection. That is an `engine-hold` with the
+  cause `not-signed-in`, so the wait is explained.
+- **A usage limit holds one connection,** so steps on the others go on.
 
 **Who took a step is on the open step only.** The ticket panel shows the name, so that two people do not do the same
 work. The `wait` measurement that follows holds the moments and the role, never the name (D25).
@@ -756,6 +777,7 @@ On 23 December 2026:
 | What shape has a measurement? | A `type` from a union of strings, with a `data` that holds only what that type needs (section 3.1) |
 | Do gate runs name the kind of machine? | No. Other work on the same machine delays a gate as well, so gate times are broad averages |
 | Where do costs come from? | From prices in Hestia, per forge, with a valid-from and valid-to date. User types them in an optional tab of the pipeline designer or asks the pipeline agent for them. Always calculated when asked; editing a price never rewrites statistics (section 3.5) |
+| Where are agents and subscriptions set up? | As a list of connections, in the onboarding and later in a tab. An agent only picks one in a dropdown |
 | In which currency? | One per forge, dollars or euros, never both |
 | When is this built? | Later, with no date. This stays a plan. The usage limit history (D20) has no hurry either |
 
@@ -775,7 +797,7 @@ conflicts in the statistics.
 | D23, tokens outside a ticket | Dropped | Nothing special is needed. The Assistant goes and Flint is only code. Any other agent outside a ticket, such as an Intake, has a `launch` with no ticket |
 | D24, a return names its launch | Turned around by this design | The other way round: the launch names the red it `repairs`. A return is written before its launch exists, and a measurement never changes |
 | D25, roles and never people | Decided, details proposed | `role`, `peopleInRole` and `takes` on `wait`, `role` on people's commits, no engine or machine anywhere |
-| D26, a vendor and billing per agent | Decided | The run configuration records both, with the agent of the Pipeline, so no lookup in a pipeline version is needed |
+| D26, several connections per forge | Decided, details proposed | `AgentConnection` (section 5.2). The run configuration records the connection, its vendor and its billing, with the agent of the Pipeline |
 | D27, a price with a period per model | Decided, details proposed | Section 3.5 |
 
 **What the boards show and this cannot give:**
